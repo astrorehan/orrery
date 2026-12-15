@@ -1,0 +1,17 @@
+[package]
+name = "orrery-venue-mock"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT"
+description = "MOCK yield venue for Orrery on testnet: a fixed APR paid from a reserve. Not a real yield source."
+
+[lib]
+crate-type = ["lib", "cdylib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }

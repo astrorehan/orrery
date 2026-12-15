@@ -40,7 +40,8 @@ export interface SpokeAddr {
   address: Buffer;
 }
 
-export type PocketKind = { tag: "Vault" } | { tag: "Spoke"; spoke: SpokeAddr };
+/** A venue is an owner-approved yield contract on Stellar (on testnet, a mock). */
+export type PocketKind = { tag: "Vault" } | { tag: "Spoke"; spoke: SpokeAddr } | { tag: "Venue"; venue: string };
 export type Payee = { tag: "Stellar"; address: string } | { tag: "Cctp"; to: SpokeAddr };
 export type Stage = "Push" | "Recall" | "Hop1" | "Hop2";
 
@@ -69,6 +70,8 @@ export interface PocketView {
   suspense: bigint;
   backlog: bigint;
   quarantined: boolean;
+  /** A venue whose share rate fell below the hub's mark: deposits are refused (414). */
+  impaired: boolean;
   book: Book;
 }
 
@@ -162,7 +165,9 @@ type Raw = Record<string, any>;
 const spokeAddr = (r: Raw): SpokeAddr => ({ domain: Number(r.domain), address: Buffer.from(r.address) });
 
 function kind(r: unknown[]): PocketKind {
-  return r[0] === "Vault" ? { tag: "Vault" } : { tag: "Spoke", spoke: spokeAddr(r[1] as Raw) };
+  if (r[0] === "Vault") return { tag: "Vault" };
+  if (r[0] === "Venue") return { tag: "Venue", venue: String(r[1]) };
+  return { tag: "Spoke", spoke: spokeAddr(r[1] as Raw) };
 }
 
 export function payee(r: unknown[]): Payee {
@@ -225,6 +230,7 @@ export function decodeState(r: Raw): HubState {
       suspense: big(p.suspense),
       backlog: big(p.backlog),
       quarantined: Boolean(p.quarantined),
+      impaired: Boolean(p.impaired),
       book: Object.fromEntries(Object.entries(p.book as Raw).map(([k, v]) => [k, big(v)])) as unknown as Book,
     })),
     flights: (r.flights as Raw[]).map(flight),
@@ -271,6 +277,9 @@ export const setMandate = (owner: Signer, p: Params, bands: Band[]) =>
   hubCall(owner, "set_mandate", [enc.params(p), xdr.ScVal.scvVec(bands.map(enc.band))]);
 export const registerSpoke = (owner: Signer, name: string, domain: number, address: Buffer, b: Band, r: Route) =>
   hubCall(owner, "register_spoke", [sv.sym(name), sv.u32(domain), sv.bytes(address), enc.band(b), enc.route(r)]);
+export const registerVenue = (owner: Signer, name: string, venue: string, b: Band, r: Route) =>
+  hubCall(owner, "register_venue", [sv.sym(name), sv.address(venue), enc.band(b), enc.route(r)]);
+export const setRoute = (owner: Signer, pocket: string, r: Route) => hubCall(owner, "set_route", [sv.sym(pocket), enc.route(r)]);
 /** Both the current and the new owner must authorize the handover. */
 export const transferOwnership = (signers: Signer, newOwner: string) => hubCall(signers, "transfer_ownership", [sv.address(newOwner)]);
 
@@ -287,6 +296,7 @@ export const CODES: Record<number, [law: string, name: string]> = {
   105: ["Perimeter", "UnknownObligation"],
   106: ["Perimeter", "NotDue"],
   107: ["Perimeter", "BadPayee"],
+  108: ["Perimeter", "VenueRoute"],
   201: ["Conservation", "UnknownSender"],
   202: ["Conservation", "BadMessage"],
   203: ["Conservation", "UnknownFlight"],

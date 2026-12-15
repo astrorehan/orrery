@@ -61,6 +61,10 @@ pub enum PocketKind {
     Vault,
     /// A keyless spoke contract on another chain.
     Spoke(SpokeAddr),
+    /// A yield venue on Stellar: an owner-approved contract with the venue
+    /// interface (`venue.rs`). Money moves in and out in the same
+    /// transaction, to and from the vault only.
+    Venue(Address),
 }
 
 /// CCTP settings of the rail between the hub and one spoke.
@@ -230,7 +234,11 @@ pub struct PocketView {
     /// Overdue money `e` could not drop yet; the next credits here absorb it.
     pub backlog: i128,
     pub quarantined: bool,
-    /// The hub's ledger for a spoke (all zero for the vault).
+    /// A venue whose share rate fell below the hub's mark, or that does not
+    /// answer: the breaker refuses new money into it (414). Always false for
+    /// the vault and spokes.
+    pub impaired: bool,
+    /// The hub's ledger for a spoke (all zero for the vault and venues).
     pub book: Book,
 }
 

@@ -25,6 +25,8 @@ pub enum Error {
     NotDue = 106,
     /// The payee cannot be paid on the route given (domain, decimals).
     BadPayee = 107,
+    /// A venue moves money only to and from the vault.
+    VenueRoute = 108,
 
     // --- 2xx Conservation: every unit is at rest or in flight with a deadline.
     /// A CCTP message from a domain/sender that is not a registered spoke.
@@ -69,6 +71,9 @@ pub enum Error {
     Unfunded = 412,
     /// A report was requested for this spoke too recently.
     RateLimited = 413,
+    /// The venue's share rate fell below its high-water mark (a loss, or a
+    /// venue that does not answer): it takes no new money until the owner looks.
+    VenueImpaired = 414,
 
     // --- 5xx Mandate: parameters that would weaken a law are refused.
     /// 2 * omega_max * (1/kappa + tip_rate) must be <= 1, or donations could farm fees and tips.

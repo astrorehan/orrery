@@ -34,6 +34,8 @@ pub enum Key {
     Flights,
     Obligations,
     Tip(Address),
+    /// Highest share rate seen for a venue pocket (the breaker's reference).
+    VenueMark(u32),
 }
 
 fn inst<T: soroban_sdk::TryFromVal<Env, soroban_sdk::Val>>(env: &Env, k: &Key) -> Option<T> {
@@ -176,6 +178,13 @@ pub fn obligations(env: &Env) -> Vec<Obligation> {
 }
 pub fn set_obligations(env: &Env, o: &Vec<Obligation>) {
     put_pers(env, &Key::Obligations, o)
+}
+
+pub fn venue_mark(env: &Env, i: u32) -> i128 {
+    pers(env, &Key::VenueMark(i)).unwrap_or(0)
+}
+pub fn set_venue_mark(env: &Env, i: u32, rate: i128) {
+    put_pers(env, &Key::VenueMark(i), &rate)
 }
 
 pub fn tips_owed_total(env: &Env) -> i128 {

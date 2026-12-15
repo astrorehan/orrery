@@ -18,3 +18,5 @@ soroban-sdk = { workspace = true, features = ["hazmat-address"] }
 [dev-dependencies]
 soroban-sdk = { workspace = true, features = ["testutils", "hazmat-address"] }
 proptest = { version = "1", default-features = false, features = ["std"] }
+# The testnet mock venue, to test the venue pocket against a real contract.
+orrery-venue-mock = { path = "../venue-mock" }

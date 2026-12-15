@@ -35,6 +35,7 @@ function pocket(index: number, name: string, b: Band, r: Route, e: bigint, w = e
     suspense: 0n,
     backlog: 0n,
     quarantined: false,
+    impaired: false,
     book,
   };
 }
@@ -124,4 +125,30 @@ test("the greedy policy finds the move with the largest gain", () => {
 test("amounts round down to whole CCTP units", () => {
   assert.equal(wholeUnits(123_456_789n), 123_456_780n);
   assert.equal(wholeUnits(-5n), -10n);
+});
+
+/** venue_unit.rs: World::demo() plus a venue `yield` banded 0..150k, capped at 120k per move. */
+function withVenue(cap = 120_000n * U): HubState {
+  const st = demo();
+  const v = pocket(4, "yield", band(0, 150_000, 0, 1, 5), { max_fee_out: 0n, max_fee_home: 0n, cap }, 0n);
+  st.pockets.push({ ...v, kind: { tag: "Venue", venue: "CVENUE" } });
+  return st;
+}
+
+test("a venue trades only with the vault, free and capped", () => {
+  const st = withVenue();
+  const q = plan(st, 0, 4, 100_000n * U);
+  assert.notEqual(typeof q, "number");
+  if (typeof q === "number") return;
+  assert.deepEqual([q.fee, q.credit, q.tip, q.deadline], [0n, 100_000n * U, U, st.now + 5n]);
+  for (const [from, to] of [[4, 1], [1, 4], [2, 4], [4, 3]]) assert.equal(plan(st, from, to, 10_000n * U), 108);
+  assert.equal(plan(st, 0, 4, 130_000n * U), 409);
+  st.pockets[4] = { ...st.pockets[4], impaired: true };
+  assert.equal(plan(st, 0, 4, 10_000n * U), 414, "the breaker refuses deposits");
+});
+
+test("the greedy policy fills a venue up to its route cap", () => {
+  // Parking 140k (the cap) beats closing base's gap (a gain of 120,000.05).
+  const c = bestMove(withVenue(140_000n * U))!;
+  assert.deepEqual([c.from, c.to, c.quote.amount, c.quote.gain], [0, 4, 140_000n * U, 140_000n * U * BPS]);
 });

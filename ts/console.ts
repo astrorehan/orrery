@@ -66,7 +66,7 @@ async function snapshot(): Promise<string> {
     })),
   );
   const d = loadDeployments();
-  return json({ hub: d.hub, hubExplorer: `${stellar.explorer}/contract/${hubId()}`, txExplorer: `${stellar.explorer}/tx/`, state: st, spokes, codes: CODES, events: feed.slice(-200), agents: agentLog.slice(-100) });
+  return json({ hub: d.hub, hubExplorer: `${stellar.explorer}/contract/${hubId()}`, contractExplorer: `${stellar.explorer}/contract/`, txExplorer: `${stellar.explorer}/tx/`, state: st, spokes, codes: CODES, events: feed.slice(-200), agents: agentLog.slice(-100) });
 }
 
 // The web app, when built (`web/dist`), is served at `/`; the plain console
@@ -204,9 +204,11 @@ async function tick() {
   for (const p of st.pockets) {
     const name = p.name, sp = spoke[name];
     const hi = BigInt(p.hi_eff) < 0n ? "∞" : usd(p.hi_eff);
-    const flags = [p.quarantined ? '<span class="bad">QUARANTINED</span>' : '', BigInt(p.suspense) > 0n ? 'suspense ' + usd(p.suspense) : '', BigInt(p.owed) > 0n ? 'owed ' + usd(p.owed) : ''].filter(Boolean).join(' · ');
-    rows += '<tr><td>' + name + '</td><td>' + (sp ? '<a href="' + sp.explorer + '" target="_blank">' + sp.label + '</a>' : 'Stellar') + '</td><td>' + usd(p.e) + '</td><td>' + usd(p.w) + '</td><td>[' + usd(p.lo_eff) + ', ' + hi + ']</td><td>' + usd(BigInt(p.dev) / 10000n) + '</td><td>' +
-      (sp && sp.onChain6 !== null ? usd(BigInt(sp.onChain6) * 10n) : name === 'vault' ? usd(st.vault_balance) : '') + '</td><td>' + flags + '</td></tr>';
+    const venue = p.kind.tag === 'Venue' ? p.kind.venue : '';
+    const where = sp ? '<a href="' + sp.explorer + '" target="_blank">' + sp.label + '</a>' : venue ? '<a href="' + s.contractExplorer + venue + '" target="_blank">Stellar venue (mock)</a>' : 'Stellar';
+    const flags = [p.quarantined ? '<span class="bad">QUARANTINED</span>' : '', p.impaired ? '<span class="bad">BREAKER</span>' : '', BigInt(p.suspense) > 0n ? 'suspense ' + usd(p.suspense) : '', BigInt(p.owed) > 0n ? 'owed ' + usd(p.owed) : ''].filter(Boolean).join(' · ');
+    rows += '<tr><td>' + name + '</td><td>' + where + '</td><td>' + usd(p.e) + '</td><td>' + usd(p.w) + '</td><td>[' + usd(p.lo_eff) + ', ' + hi + ']</td><td>' + usd(BigInt(p.dev) / 10000n) + '</td><td>' +
+      (sp && sp.onChain6 !== null ? usd(BigInt(sp.onChain6) * 10n) : name === 'vault' ? usd(st.vault_balance) : venue ? usd(p.w) : '') + '</td><td>' + flags + '</td></tr>';
   }
   document.getElementById("pockets").innerHTML = rows;
   const name = (i) => st.pockets[i].name;

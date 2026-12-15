@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["contracts/hub"]
+members = ["contracts/hub", "contracts/venue-mock"]
 
 [workspace.dependencies]
 soroban-sdk = "30"

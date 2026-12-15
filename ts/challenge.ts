@@ -104,6 +104,8 @@ export async function challenge(args: string[]): Promise<number> {
   say("Perimeter: money only moves between registered pockets.");
   await tryMove("Send the vault to an address of my own", "vault", "attacker", 5n * U, 101);
   await tryMove("Move money to where it already is (fee and tip farming)", "arc", "arc", 1n * U, 102);
+  const venue = st.pockets.find((p) => p.kind.tag === "Venue");
+  if (venue) await tryMove("Use the yield venue as a bridge to a chain of my choice", venue.name, arc.name, 1n * U, 108);
   say();
 
   say("Capacity and amounts.");
@@ -154,6 +156,13 @@ export async function challenge(args: string[]): Promise<number> {
       ]),
     isAuth,
   );
+  if (venue)
+    await other(
+      "Register my own account as a yield venue",
+      "the owner's signature",
+      () => invoke(attacker, hub, "register_venue", [sv.sym("mine"), sv.address(me), enc.band(venue.band), enc.route(venue.route)]),
+      isAuth,
+    );
   // A well-formed receipt from Arc's real spoke address, claiming 1,000,000 USDC.
   const fake = Buffer.alloc(RECEIPT_LEN);
   fake[0] = VERSION;

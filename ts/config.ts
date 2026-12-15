@@ -55,6 +55,18 @@ export interface SpokeDeployment {
   block?: number;
 }
 
+/** A yield venue on Stellar; on testnet, the MOCK in contracts/venue-mock. */
+export interface VenueDeployment {
+  contractId: string;
+  wasmHash: string;
+  deployTx: string;
+  aprBps: number;
+  /** The mock's admin can only cut its rate (to show the hub's breaker). */
+  admin: string;
+  reserveTx?: string;
+  registerTx?: string;
+}
+
 export interface Deployments {
   network: "testnet";
   hub?: {
@@ -66,8 +78,11 @@ export interface Deployments {
     deployedAt: string;
   };
   spokes: Record<string, SpokeDeployment>;
+  venues?: Record<string, VenueDeployment>;
   /** Transactions that prove a flow ran end to end (README links them). */
   evidence: Record<string, unknown>;
+  /** Earlier hubs with their spokes and evidence, newest last. */
+  history?: unknown[];
 }
 
 function readJson<T>(file: string): T {

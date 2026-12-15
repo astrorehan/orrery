@@ -14,7 +14,7 @@ import readline from "node:readline";
 import { Keypair } from "@stellar/stellar-sdk";
 import { parseUsdc, plainUsdc } from "./cctp.ts";
 import { hubId, stellar } from "./config.ts";
-import { BPS, CODES, claimTips, moveFunds, quoteMove, state, tipsOwed, UNBOUNDED, type HubState, type Quote } from "./hub.ts";
+import { BPS, CODES, claimTips, moveFunds, quoteMove, state, tipsOwed, UNBOUNDED, type HubState, type PocketKind, type Quote } from "./hub.ts";
 import { bestMove } from "./laws.ts";
 import { ContractError, ensureUsdcTrust, localKey, TxFailed } from "./stellar.ts";
 
@@ -46,6 +46,12 @@ function quoteView(q: Quote) {
   };
 }
 
+function where(k: PocketKind): string {
+  if (k.tag === "Vault") return "Stellar (the hub itself)";
+  if (k.tag === "Venue") return `Stellar yield venue ${k.venue} (testnet mock); trades with the vault only`;
+  return `CCTP domain ${k.spoke.domain}`;
+}
+
 function stateView(st: HubState) {
   const name = (i: number) => st.pockets[i].name;
   return {
@@ -54,13 +60,14 @@ function stateView(st: HubState) {
     frozen: st.frozen,
     pockets: st.pockets.map((p) => ({
       name: p.name,
-      where: p.kind.tag === "Vault" ? "Stellar (the hub itself)" : `CCTP domain ${p.kind.spoke.domain}`,
+      where: where(p.kind),
       counted: plainUsdc(p.e),
       landed: plainUsdc(p.w),
       band: [plainUsdc(p.lo_eff), p.hi_eff === UNBOUNDED ? "unbounded" : plainUsdc(p.hi_eff)],
       floor: plainUsdc(p.band.floor),
       deviation: plainUsdc(p.dev / BPS),
       quarantined: p.quarantined,
+      ...(p.kind.tag === "Venue" ? { breaker_tripped: p.impaired } : {}),
       owed_soon: plainUsdc(p.owed),
     })),
     in_flight: st.flights.map((f) => ({ id: Number(f.id), stage: f.stage, from: name(f.from), to: name(f.to), amount: plainUsdc(f.amount), deadline_unix: Number(f.deadline) })),

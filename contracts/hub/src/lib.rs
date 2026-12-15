@@ -6,9 +6,10 @@
 //! three laws:
 //!
 //! 1. **Perimeter.** Money only moves between registered pockets: the Stellar
-//!    vault and keyless spoke contracts on other CCTP chains. Burn destinations
-//!    come from the registry, never from the caller. Leaving the perimeter takes
-//!    an obligation the owner signed, paid from the hub.
+//!    vault, owner-approved yield venues on Stellar, and keyless spoke
+//!    contracts on other CCTP chains. Burn destinations come from the registry,
+//!    never from the caller. Leaving the perimeter takes an obligation the
+//!    owner signed, paid from the hub.
 //! 2. **Conservation.** Every unit is at rest in a known pocket or in flight
 //!    with an id and a deadline. In-flight money clears only through Circle
 //!    attestations: receipts from the destination spoke, or the hub's own
@@ -27,6 +28,7 @@ pub mod laws;
 pub mod ledger;
 mod storage;
 mod types;
+mod venue;
 
 #[cfg(test)]
 extern crate std;
@@ -40,7 +42,9 @@ pub use types::*;
 use cctp::{MessageTransmitterClient, TokenMessengerMinterClient};
 use ledger::{Balances, VAULT};
 use soroban_sdk::address_payload::AddressPayload;
-use soroban_sdk::{contract, contractimpl, symbol_short, token, Address, Bytes, BytesN, Env, Symbol, Vec};
+use soroban_sdk::auth::{ContractContext, InvokerContractAuthEntry, SubContractInvocation};
+use soroban_sdk::{contract, contractimpl, symbol_short, token, vec, Address, Bytes, BytesN, Env, IntoVal, Symbol, Vec};
+use venue::VenueClient;
 
 /// Registry bound: every check stays bounded (laws measured at 16 pockets).
 pub const MAX_POCKETS: u32 = 16;
@@ -65,11 +69,20 @@ struct Ctx {
     mask: u32,
 }
 
+/// How an accepted move travels.
+#[derive(Clone, Copy)]
+enum Leg {
+    /// Over CCTP, as a flight with a deadline.
+    Flight(Stage),
+    /// Into or out of a venue, completed in the same transaction.
+    Venue,
+}
+
 /// An accepted move, before it is executed.
 struct Plan {
     from: u32,
     to: u32,
-    stage: Stage,
+    leg: Leg,
     fee1: i128,
     fee2: i128,
     quote: Quote,
@@ -144,6 +157,36 @@ impl Hub {
         Ok(index)
     }
 
+    /// Approve a yield venue on Stellar. A perimeter change, so owner only.
+    /// The venue's current share rate becomes its breaker's reference.
+    /// `route.cap` caps each move into or out of it; fees must be zero.
+    pub fn register_venue(env: Env, name: Symbol, venue: Address, band: Band, route: Route) -> Result<u32, Error> {
+        storage::owner(&env).require_auth();
+        let n = storage::count(&env);
+        if n >= MAX_POCKETS {
+            return Err(Error::TooManyPockets);
+        }
+        let kind = PocketKind::Venue(venue.clone());
+        if storage::names(&env).contains_key(name.clone()) || (1..n).any(|i| storage::pocket(&env, i).kind == kind) {
+            return Err(Error::DuplicatePocket);
+        }
+        validate_venue_route(&route)?;
+        let vault = storage::pocket(&env, VAULT);
+        let mut bands = Vec::new(&env);
+        for i in 1..n {
+            bands.push_back(storage::pocket(&env, i).band);
+        }
+        bands.push_back(band.clone());
+        laws::validate_mandate(&storage::params(&env), &vault.band, bands.iter())?;
+        let rate = VenueClient::new(&env, &venue).rate();
+        let pocket = Pocket { name: name.clone(), kind, band, route };
+        let index = storage::add_pocket(&env, &pocket);
+        storage::set_venue_mark(&env, index, rate);
+        events::PocketRegistered { name, index, kind: pocket.kind }.publish(&env);
+        storage::bump_instance(&env);
+        Ok(index)
+    }
+
     /// Replace the mandate: global parameters and every pocket's band, in
     /// registry order. Refused if it would weaken a law (donation rule, lead rule).
     pub fn set_mandate(env: Env, params: Params, bands: Vec<Band>) -> Result<(), Error> {
@@ -176,10 +219,11 @@ impl Hub {
         storage::owner(&env).require_auth();
         let i = index_of(&env, &pocket)?;
         let mut p = storage::pocket(&env, i);
-        if p.kind == PocketKind::Vault {
-            return Err(Error::BadRoute);
+        match p.kind {
+            PocketKind::Vault => return Err(Error::BadRoute),
+            PocketKind::Venue(_) => validate_venue_route(&route)?,
+            PocketKind::Spoke(_) => validate_route(&route)?,
         }
-        validate_route(&route)?;
         p.route = route;
         storage::set_pocket(&env, i, &p);
         Ok(())
@@ -253,18 +297,28 @@ impl Hub {
         events::FreezeSet { frozen }.publish(&env);
     }
 
-    /// Freeze moves and command every spoke to send its landed money home,
-    /// whatever the bands say. Returns the flight ids.
+    /// Freeze moves, withdraw everything from the venues, and command every
+    /// spoke to send its landed money home, whatever the bands say. Returns
+    /// the flight ids. A venue that fails to pay is skipped, not fatal.
     pub fn evacuate(env: Env) -> Result<Vec<u64>, Error> {
         let owner = storage::owner(&env);
         owner.require_auth();
         storage::set_frozen(&env, true);
         events::FreezeSet { frozen: true }.publish(&env);
         let now = env.ledger().timestamp();
+        let me = env.current_contract_address();
         let mut flights = storage::flights(&env);
         let mut ids = Vec::new(&env);
         for i in 1..storage::count(&env) {
             let p = storage::pocket(&env, i);
+            if let PocketKind::Venue(v) = &p.kind {
+                let venue = VenueClient::new(&env, v);
+                let all = venue.try_balance(&me).ok().and_then(|r| r.ok()).unwrap_or(0);
+                if all > 0 && venue.try_withdraw(&me, &all).is_ok() {
+                    events::Evacuated { pocket: p.name, id: 0, amount: all }.publish(&env);
+                }
+                continue;
+            }
             let PocketKind::Spoke(addr) = &p.kind else { continue };
             let mut book = storage::book(&env, i);
             let (_, w) = ledger::spoke_base(&book);
@@ -324,7 +378,7 @@ impl Hub {
                 MoveResult { accepted: false, code: e as u32, id: 0, quote: Quote::default() }
             }
             Ok(plan) => {
-                let id = execute_move(&env, &mut ctx, &plan, &mover);
+                let (id, landed) = execute_move(&env, &mut ctx, &plan, &mover);
                 events::Moved {
                     mover,
                     id,
@@ -338,6 +392,9 @@ impl Hub {
                     deadline: plan.quote.deadline,
                 }
                 .publish(&env);
+                if let Some(tip) = landed {
+                    events::Landed { id, pocket: storage::pocket(&env, plan.to).name, on_time: true, tip }.publish(&env);
+                }
                 storage::bump_instance(&env);
                 MoveResult { accepted: true, code: 0, id, quote: plan.quote }
             }
@@ -661,10 +718,12 @@ fn plan_move(env: &Env, ctx: &Ctx, from: &Symbol, to: &Symbol, amount: i128) -> 
     }
     let p = storage::pocket(env, from);
     let q = storage::pocket(env, to);
-    let (stage, fee1, fee2) = match (&p.kind, &q.kind) {
-        (PocketKind::Vault, _) => (Stage::Push, q.route.max_fee_out, 0),
-        (_, PocketKind::Vault) => (Stage::Recall, p.route.max_fee_home, 0),
-        _ => (Stage::Hop1, p.route.max_fee_home, q.route.max_fee_out),
+    let (leg, fee1, fee2) = match (&p.kind, &q.kind) {
+        (PocketKind::Vault, PocketKind::Venue(_)) | (PocketKind::Venue(_), PocketKind::Vault) => (Leg::Venue, 0, 0),
+        (PocketKind::Venue(_), _) | (_, PocketKind::Venue(_)) => return Err(Error::VenueRoute),
+        (PocketKind::Vault, _) => (Leg::Flight(Stage::Push), q.route.max_fee_out, 0),
+        (_, PocketKind::Vault) => (Leg::Flight(Stage::Recall), p.route.max_fee_home, 0),
+        _ => (Leg::Flight(Stage::Hop1), p.route.max_fee_home, q.route.max_fee_out),
     };
     let amount = ledger::whole_units(amount);
     if amount <= 0 {
@@ -673,13 +732,16 @@ fn plan_move(env: &Env, ctx: &Ctx, from: &Symbol, to: &Symbol, amount: i128) -> 
     if is_quarantined(ctx, from) || is_quarantined(ctx, to) {
         return Err(Error::Quarantined);
     }
-    if ctx.flights.len() >= MAX_FLIGHTS {
+    if matches!(leg, Leg::Flight(_)) && ctx.flights.len() >= MAX_FLIGHTS {
         return Err(Error::TooManyFlights);
     }
     for (i, pk) in [(from, &p), (to, &q)] {
         if i != VAULT && ledger::in_flight_through(i, ctx.flights.iter()) + amount > pk.route.cap {
             return Err(Error::RouteCapExceeded);
         }
+    }
+    if is_impaired(env, to, &q) {
+        return Err(Error::VenueImpaired);
     }
     let fee = fee1 + fee2;
     let ps = side(env, ctx, from, &p);
@@ -691,18 +753,30 @@ fn plan_move(env: &Env, ctx: &Ctx, from: &Symbol, to: &Symbol, amount: i128) -> 
     Ok(Plan {
         from,
         to,
-        stage,
+        leg,
         fee1,
         fee2,
         quote: Quote { amount, fee, credit, gain: verdict.gain, required: verdict.required, tip, deadline },
     })
 }
 
-/// Send an accepted move on its way and record the flight.
-fn execute_move(env: &Env, ctx: &mut Ctx, plan: &Plan, mover: &Address) -> u64 {
+/// Send an accepted move on its way and record the flight. A venue move
+/// completes here instead, and returns the tip it earned on landing.
+fn execute_move(env: &Env, ctx: &mut Ctx, plan: &Plan, mover: &Address) -> (u64, Option<i128>) {
     let id = storage::take_id(env);
     let q = &plan.quote;
-    match plan.stage {
+    let stage = match plan.leg {
+        Leg::Venue => {
+            venue_move(env, plan);
+            // Landed in this transaction, so on time: the tip is earned now.
+            let tip = pay_tip(env, mover, q.tip);
+            ctx.budget.tip_left -= q.tip;
+            storage::set_budget(env, &ctx.budget);
+            return (id, Some(tip));
+        }
+        Leg::Flight(stage) => stage,
+    };
+    match stage {
         Stage::Push => {
             let PocketKind::Spoke(addr) = storage::pocket(env, plan.to).kind else { unreachable!() };
             burn_to_spoke(env, &addr, q.amount, plan.fee1, id);
@@ -721,7 +795,7 @@ fn execute_move(env: &Env, ctx: &mut Ctx, plan: &Plan, mover: &Address) -> u64 {
     }
     ctx.flights.push_back(Flight {
         id,
-        stage: plan.stage,
+        stage,
         from: plan.from,
         to: plan.to,
         amount: q.amount,
@@ -735,7 +809,52 @@ fn execute_move(env: &Env, ctx: &mut Ctx, plan: &Plan, mover: &Address) -> u64 {
     ctx.budget.fee_left -= q.fee;
     ctx.budget.tip_left -= q.tip;
     storage::set_budget(env, &ctx.budget);
-    id
+    (id, None)
+}
+
+/// Deposit into or withdraw from a venue. The hub authorizes exactly one USDC
+/// transfer, of exactly this amount, to exactly this venue.
+fn venue_move(env: &Env, plan: &Plan) {
+    let me = env.current_contract_address();
+    let amount = plan.quote.amount;
+    if plan.to == VAULT {
+        let PocketKind::Venue(v) = storage::pocket(env, plan.from).kind else { unreachable!() };
+        let venue = VenueClient::new(env, &v);
+        venue.withdraw(&me, &amount);
+        mark_venue(env, plan.from, venue.rate());
+    } else {
+        let PocketKind::Venue(v) = storage::pocket(env, plan.to).kind else { unreachable!() };
+        let usdc = storage::usdc(env);
+        env.authorize_as_current_contract(vec![
+            env,
+            InvokerContractAuthEntry::Contract(SubContractInvocation {
+                context: ContractContext {
+                    contract: usdc,
+                    fn_name: symbol_short!("transfer"),
+                    args: (me.clone(), v.clone(), amount).into_val(env),
+                },
+                sub_invocations: Vec::new(env),
+            }),
+        ]);
+        let venue = VenueClient::new(env, &v);
+        venue.deposit(&me, &amount);
+        mark_venue(env, plan.to, venue.rate());
+    }
+}
+
+/// The venue breaker: no new money into a venue whose share rate fell below
+/// the hub's mark, or that does not answer.
+fn is_impaired(env: &Env, i: u32, p: &Pocket) -> bool {
+    let PocketKind::Venue(v) = &p.kind else { return false };
+    let rate = VenueClient::new(env, v).try_rate().ok().and_then(|r| r.ok());
+    rate.map_or(true, |r| r < storage::venue_mark(env, i))
+}
+
+/// The breaker's reference only ever rises.
+fn mark_venue(env: &Env, i: u32, rate: i128) {
+    if rate > storage::venue_mark(env, i) {
+        storage::set_venue_mark(env, i, rate);
+    }
 }
 
 /// One end of a move as the laws see it.
@@ -746,12 +865,17 @@ fn side(env: &Env, ctx: &Ctx, i: u32, p: &Pocket) -> laws::Side {
 }
 
 fn balances(env: &Env, ctx: &Ctx, i: u32, p: &Pocket) -> Balances {
-    let base = match p.kind {
+    let base = match &p.kind {
         PocketKind::Vault => {
             let v = vault_base(env);
             (v, v)
         }
         PocketKind::Spoke(_) => ledger::spoke_base(&storage::book(env, i)),
+        // What the hub's shares are worth now; a venue that does not answer counts as empty.
+        PocketKind::Venue(v) => {
+            let b = VenueClient::new(env, v).try_balance(&env.current_contract_address()).ok().and_then(|r| r.ok()).unwrap_or(0);
+            (b, b)
+        }
     };
     let mask = ctx.mask;
     ledger::balances(i, base, ctx.flights.iter(), ctx.now, move |k| mask & (1 << k) != 0)
@@ -780,6 +904,7 @@ fn view(env: &Env, ctx: &Ctx, i: u32) -> PocketView {
         suspense: b.suspense,
         backlog: b.backlog,
         quarantined: is_quarantined(ctx, i),
+        impaired: is_impaired(env, i, &p),
         book: storage::book(env, i),
         pocket: p,
     }
@@ -798,15 +923,21 @@ fn vault_base(env: &Env) -> i128 {
 /// promised tip; late money earns nothing.
 fn land(env: &Env, ctx: &Ctx, f: &Flight, pocket: u32) {
     let on_time = ctx.now <= f.deadline;
-    let mut tip = 0;
-    if on_time && f.tip > 0 {
-        let available = vault_base(env);
-        tip = if f.tip < available { f.tip } else { available.max(0) };
-        if tip > 0 {
-            storage::add_tip(env, &f.mover, tip);
-        }
-    }
+    let tip = if on_time { pay_tip(env, &f.mover, f.tip) } else { 0 };
     events::Landed { id: f.id, pocket: storage::pocket(env, pocket).name, on_time, tip }.publish(env);
+}
+
+/// Credit a promised tip, never more than the vault holds.
+fn pay_tip(env: &Env, mover: &Address, promised: i128) -> i128 {
+    if promised <= 0 {
+        return 0;
+    }
+    let available = vault_base(env);
+    let tip = if promised < available { promised } else { available.max(0) };
+    if tip > 0 {
+        storage::add_tip(env, mover, tip);
+    }
+    tip
 }
 
 fn quarantine(env: &Env, ctx: &mut Ctx, pocket: u32, reason: Symbol, flight: u64) {
@@ -881,6 +1012,15 @@ fn position_obligation(obs: &Vec<Obligation>, id: u64) -> Option<u32> {
 }
 
 /// Fees must be whole CCTP units (multiples of 10 stroops); the cap positive.
+/// A venue is on Stellar: no CCTP fees, and its cap bounds each move.
+fn validate_venue_route(r: &Route) -> Result<(), Error> {
+    if r.max_fee_out == 0 && r.max_fee_home == 0 && r.cap > 0 {
+        Ok(())
+    } else {
+        Err(Error::BadRoute)
+    }
+}
+
 fn validate_route(r: &Route) -> Result<(), Error> {
     let ok = r.max_fee_out >= 0 && r.max_fee_home >= 0 && r.max_fee_out % 10 == 0 && r.max_fee_home % 10 == 0 && r.cap > 0;
     if ok {

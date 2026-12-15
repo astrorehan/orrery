@@ -1,5 +1,5 @@
 {
-  "note": "Testnet demo mandate. Amounts in USDC; weights 1.0 = 10000 bps. Spoke SLAs come from chains/<name>.json. The vault band is narrow so that a challenge run can unbalance a balanced treasury with about 1 USDC.",
+  "note": "Testnet demo mandate. Amounts in USDC; weights 1.0 = 10000 bps. Spoke SLAs come from chains/<name>.json. The vault band is narrow so that a challenge run can unbalance a balanced treasury with about 1 USDC. The venue is the MOCK in contracts/venue-mock: it holds what the vault and the spokes do not need, and its reserve pays the interest.",
   "params": {
     "minMove": "0.1",
     "epsilon": "0.01",
@@ -18,5 +18,8 @@
     "op": { "lo": "1", "hi": "10", "floor": "0", "weightBps": 10000, "maxFeeOut": "0", "maxFeeHome": "0", "cap": "50" },
     "fuji": { "lo": "1", "hi": "10", "floor": "0", "weightBps": 10000, "maxFeeOut": "0", "maxFeeHome": "0", "cap": "50" },
     "amoy": { "lo": "1", "hi": "10", "floor": "0", "weightBps": 10000, "maxFeeOut": "0", "maxFeeHome": "0", "cap": "50" }
+  },
+  "venues": {
+    "yield": { "lo": "0", "hi": "100", "floor": "0", "weightBps": 10000, "slaSecs": 5, "cap": "50", "aprBps": 500, "reserve": "1" }
   }
 }

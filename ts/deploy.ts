@@ -8,11 +8,11 @@ import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { Address, Operation } from "@stellar/stellar-sdk";
 import { ROOT, evmChain, loadDeployments, saveDeployments, stellar, type EvmChain } from "./config.ts";
-import { evmTo32, parseUsdc } from "./cctp.ts";
+import { evmTo32, parseUsdc, plainUsdc } from "./cctp.ts";
 import { evmAccount, publicClient, spokeAbi, transmitterAbi, walletClient, erc20Abi } from "./evm.ts";
-import { enc, registerSpoke, setMandate, state, type Band, type Params, type Route } from "./hub.ts";
+import { enc, registerSpoke, registerVenue, setMandate, state, type Band, type Params, type Route } from "./hub.ts";
 import { ownerSigner } from "./passkey.ts";
-import { contract32, hostOp, ownerKey, type Keypair, type Signer } from "./stellar.ts";
+import { buyUsdc, contract32, hostOp, invoke, ownerKey, sv, type Keypair, type Signer, type xdr } from "./stellar.ts";
 
 type Log = (line: string) => void;
 
@@ -20,12 +20,28 @@ interface MandateFile {
   params: { minMove: string; epsilon: string; kappa: number; feeBudget: string; tipBudget: string; tipRatePpm: number; tipCap: string };
   vault: { lo: string; hi: string; floor: string; weightBps: number; leadSecs: number };
   spokes: Record<string, { lo: string; hi: string; floor: string; weightBps: number; maxFeeOut: string; maxFeeHome: string; cap: string }>;
+  /** Yield venues on Stellar. On testnet each one is a deployment of the mock venue. */
+  venues?: Record<string, { lo: string; hi: string; floor: string; weightBps: number; slaSecs: number; cap: string; aprBps: number; reserve: string }>;
+}
+
+export interface VenuePlan {
+  band: Band;
+  route: Route;
+  aprBps: number;
+  /** USDC the deployer puts in the mock to pay its interest. */
+  reserve: bigint;
 }
 
 /** "12.5" USDC -> stroops. */
 export const usdc = parseUsdc;
 
-export function loadMandate(): { params: Params; vault: Band; spoke: (name: string) => { band: Band; route: Route } } {
+export function loadMandate(): {
+  params: Params;
+  vault: Band;
+  spoke: (name: string) => { band: Band; route: Route };
+  venue: (name: string) => VenuePlan | undefined;
+  bandOf: (name: string) => Band;
+} {
   const m: MandateFile = JSON.parse(fs.readFileSync(path.join(ROOT, "mandate.json"), "utf8"));
   const params: Params = {
     min_move: usdc(m.params.minMove),
@@ -52,48 +68,109 @@ export function loadMandate(): { params: Params; vault: Band; spoke: (name: stri
       route: { max_fee_out: usdc(s.maxFeeOut), max_fee_home: usdc(s.maxFeeHome), cap: usdc(s.cap) },
     };
   };
-  return { params, vault, spoke };
+  const venue = (name: string): VenuePlan | undefined => {
+    const v = m.venues?.[name];
+    if (!v) return undefined;
+    return {
+      band: { lo: usdc(v.lo), hi: usdc(v.hi), floor: usdc(v.floor), weight_bps: BigInt(v.weightBps), lead_secs: 0n, sla_secs: BigInt(v.slaSecs) },
+      route: { max_fee_out: 0n, max_fee_home: 0n, cap: usdc(v.cap) },
+      aprBps: v.aprBps,
+      reserve: usdc(v.reserve),
+    };
+  };
+  const bandOf = (name: string) => (name === "vault" ? vault : (venue(name)?.band ?? spoke(name).band));
+  return { params, vault, spoke, venue, bandOf };
 }
 
-/** Build the hub's wasm with the stellar CLI (reproducible release profile). */
-export function buildHub(log: Log): Buffer {
-  log("building the hub (stellar contract build)…");
-  execFileSync("stellar", ["contract", "build", "--manifest-path", path.join(ROOT, "contracts/hub/Cargo.toml")], {
+/** Build a Soroban contract's wasm with the stellar CLI (reproducible release profile). */
+function buildWasm(crate: "hub" | "venue-mock", log: Log): Buffer {
+  log(`building ${crate} (stellar contract build)…`);
+  execFileSync("stellar", ["contract", "build", "--manifest-path", path.join(ROOT, `contracts/${crate}/Cargo.toml`)], {
     cwd: ROOT,
     stdio: ["ignore", "ignore", "inherit"],
     env: { ...process.env, CARGO_BUILD_JOBS: process.env.CARGO_BUILD_JOBS ?? "2", CARGO_INCREMENTAL: "0" },
   });
-  return fs.readFileSync(path.join(ROOT, "target/wasm32v1-none/release/orrery_hub.wasm"));
+  return fs.readFileSync(path.join(ROOT, `target/wasm32v1-none/release/orrery_${crate.replace("-", "_")}.wasm`));
+}
+
+export const buildHub = (log: Log) => buildWasm("hub", log);
+
+/** Upload a wasm and create one contract from it, with constructor arguments. */
+async function create(deployer: Keypair, wasm: Buffer, args: xdr.ScVal[], what: string, log: Log) {
+  const wasmHash = createHash("sha256").update(wasm).digest();
+  const up = await hostOp(deployer, Operation.uploadContractWasm({ wasm }));
+  log(`uploaded ${what} wasm ${wasmHash.toString("hex").slice(0, 16)}… · stellar tx ${up.hash}`);
+  const created = await hostOp<string>(
+    deployer,
+    Operation.createCustomContract({ address: Address.fromString(deployer.publicKey()), wasmHash, salt: randomBytes(32), constructorArgs: args }),
+  );
+  return { id: String(created.result), wasmHash: wasmHash.toString("hex"), hash: created.hash, ledger: created.ledger };
 }
 
 export async function deployHub(owner: Keypair, wasm: Buffer, log: Log): Promise<string> {
   const { params, vault } = loadMandate();
-  const wasmHash = createHash("sha256").update(wasm).digest();
-  const up = await hostOp(owner, Operation.uploadContractWasm({ wasm }));
-  log(`uploaded hub wasm ${wasmHash.toString("hex").slice(0, 16)}… · stellar tx ${up.hash}`);
-  const created = await hostOp<string>(
+  const c = await create(
     owner,
-    Operation.createCustomContract({
-      address: Address.fromString(owner.publicKey()),
-      wasmHash,
-      salt: randomBytes(32),
-      constructorArgs: [
-        Address.fromString(owner.publicKey()).toScVal(),
-        Address.fromString(stellar.usdc).toScVal(),
-        Address.fromString(stellar.messageTransmitter).toScVal(),
-        Address.fromString(stellar.tokenMessengerMinter).toScVal(),
-        enc.band(vault),
-        enc.params(params),
-      ],
-    }),
+    wasm,
+    [
+      Address.fromString(owner.publicKey()).toScVal(),
+      Address.fromString(stellar.usdc).toScVal(),
+      Address.fromString(stellar.messageTransmitter).toScVal(),
+      Address.fromString(stellar.tokenMessengerMinter).toScVal(),
+      enc.band(vault),
+      enc.params(params),
+    ],
+    "hub",
+    log,
   );
-  const id = String(created.result);
   const d = loadDeployments();
-  d.hub = { contractId: id, wasmHash: wasmHash.toString("hex"), owner: owner.publicKey(), deployTx: created.hash, ledger: created.ledger, deployedAt: new Date().toISOString() };
+  // The hub is immutable: a new one starts a new perimeter. The old hub, its
+  // spokes, venues and evidence move to history (their transactions stay on chain).
+  if (d.hub) {
+    (d.history ??= []).push({ hub: d.hub, spokes: d.spokes, venues: d.venues, evidence: d.evidence, retiredAt: new Date().toISOString() });
+    d.evidence = {};
+  }
+  d.hub = { contractId: c.id, wasmHash: c.wasmHash, owner: owner.publicKey(), deployTx: c.hash, ledger: c.ledger, deployedAt: new Date().toISOString() };
   d.spokes = {};
+  d.venues = {};
   saveDeployments(d);
-  log(`hub ${id} · stellar tx ${created.hash}`);
-  return id;
+  log(`hub ${c.id} · stellar tx ${c.hash}`);
+  return c.id;
+}
+
+/**
+ * Deploy the MOCK venue for `name` (contracts/venue-mock) and fund the reserve
+ * that pays its interest with USDC bought on the testnet DEX. Its admin is the
+ * deployer, whose only power is to cut the rate (to show the hub's breaker).
+ */
+export async function deployVenue(deployer: Keypair, name: string, log: Log): Promise<string> {
+  const v = loadMandate().venue(name);
+  if (!v) throw new Error(`mandate.json has no venue ${name}`);
+  const c = await create(deployer, buildWasm("venue-mock", log), [sv.address(stellar.usdc), sv.address(deployer.publicKey()), sv.u32(v.aprBps)], "mock venue", log);
+  const d = loadDeployments();
+  (d.venues ??= {})[name] = { contractId: c.id, wasmHash: c.wasmHash, deployTx: c.hash, aprBps: v.aprBps, admin: deployer.publicKey() };
+  saveDeployments(d);
+  log(`venue ${name} ${c.id} (mock, ${v.aprBps / 100}% a year) · stellar tx ${c.hash}`);
+  if (v.reserve > 0n) {
+    const buy = await buyUsdc(deployer, plainUsdc(v.reserve), "100");
+    log(`bought ${plainUsdc(v.reserve)} USDC for the reserve · stellar tx ${buy.hash}`);
+    const pay = await invoke(deployer, stellar.usdc, "transfer", [sv.address(deployer.publicKey()), sv.address(c.id), sv.i128(v.reserve)]);
+    const e = loadDeployments();
+    e.venues![name].reserveTx = pay.hash;
+    saveDeployments(e);
+    log(`reserve of ${plainUsdc(v.reserve)} USDC paid in · stellar tx ${pay.hash}`);
+  }
+  return c.id;
+}
+
+export async function registerVenuePocket(owner: Signer, name: string, log: Log): Promise<void> {
+  const d = loadDeployments();
+  const v = d.venues![name];
+  const { band, route } = loadMandate().venue(name)!;
+  const r = await registerVenue(owner, name, v.contractId, band, route);
+  v.registerTx = r.hash;
+  saveDeployments(d);
+  log(`registered venue ${name} as pocket ${r.result} · stellar tx ${r.hash}`);
 }
 
 function spokeBytecode(): `0x${string}` {
@@ -149,7 +226,7 @@ export async function register(owner: Signer, name: string, log: Log): Promise<v
   log(`registered ${name} as pocket ${r.result} · stellar tx ${r.hash}`);
 }
 
-/** `npm run deploy -- [--fresh] [chain...]` (default: arc). */
+/** `npm run deploy -- [--fresh] [chain or venue...]` (default: arc). Venues are the names under `venues` in mandate.json. */
 export async function deploy(args: string[], log: Log = console.log): Promise<void> {
   const fresh = args.includes("--fresh");
   const chains = args.filter((a) => !a.startsWith("--"));
@@ -158,10 +235,17 @@ export async function deploy(args: string[], log: Log = console.log): Promise<vo
   d = loadDeployments();
   const hub = d.hub!.contractId;
   const owner = await ownerSigner();
+  const m = loadMandate();
   for (const name of chains.length ? chains : ["arc"]) {
-    if (!d.spokes[name]) await deploySpoke(name, hub, log);
-    d = loadDeployments();
-    if (!d.spokes[name].registerTx) await register(owner, name, log);
+    if (m.venue(name)) {
+      if (!d.venues?.[name]) await deployVenue(ownerKey(), name, log);
+      d = loadDeployments();
+      if (!d.venues![name].registerTx) await registerVenuePocket(owner, name, log);
+    } else {
+      if (!d.spokes[name]) await deploySpoke(name, hub, log);
+      d = loadDeployments();
+      if (!d.spokes[name].registerTx) await register(owner, name, log);
+    }
     d = loadDeployments();
   }
   const st = await state(hub);
@@ -173,7 +257,7 @@ export async function applyMandate(log: Log = console.log): Promise<void> {
   const owner = await ownerSigner();
   const m = loadMandate();
   const st = await state();
-  const bands = st.pockets.map((p) => (p.index === 0 ? m.vault : m.spoke(p.name).band));
+  const bands = st.pockets.map((p) => m.bandOf(p.name));
   const r = await setMandate(owner, m.params, bands);
   log(`mandate set · stellar tx ${r.hash}`);
 }
