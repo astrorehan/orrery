@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { CopyButton } from '../lumen/components/Copy.tsx'
-import { Code, External, Meaning } from '../components/Bits.tsx'
+import { Code, External, Meaning, Tx } from '../components/Bits.tsx'
 import { CODES, HISTORY, HUB, HUB_VERSION, REPO, SPOKES, VAULT, VENUES, stellarAccount, stellarTx, txUrl } from '../data/config.ts'
 import { LAWS } from '../data/codes.ts'
 import { dateUtc, duration, short } from '../data/format.ts'
-import { mandateProof, oldKeyProof, onHub, passkeyRun } from '../data/evidence.ts'
+import { mandateProof, oldKeyProof, onHub, passkeyRun, venueRun } from '../data/evidence.ts'
 import '../styles/docs.css'
 
 const SECTIONS = [
@@ -60,6 +60,7 @@ export function Docs({ section }: { section?: string }) {
   const mandate = mandateProof()
   const oldKey = oldKeyProof()
   const venue = VENUES[0]
+  const venueCover = venueRun()
 
   useEffect(() => {
     if (!section) return
@@ -164,7 +165,7 @@ export function Docs({ section }: { section?: string }) {
               <li><b>Spoke to spoke</b> is one logical move. The second hop leaves inside the same <code>settle_inbound</code> transaction that lands the first.</li>
               <li><b>Payouts.</b> The owner approves an obligation (payee, amount, due time). The vault’s band rises inside the lead window, which makes recalls into the vault lawful and drains out of it unlawful. At the due time anyone executes it; payouts to other chains use Circle’s Forwarding Service.</li>
               <li><b>Spokes</b> are Solidity contracts with no owner and no upgrade path. Changing one means deploying again.</li>
-              <li><b>Venues.</b> A yield venue is a contract on Stellar that the owner registers. A move between it and the vault settles in the same transaction, with no fee and no flight: the hub authorizes exactly one USDC transfer of exactly the amount. Any other route is refused (108). If the venue’s share rate falls below the hub’s mark, the breaker refuses new money into it (414); withdrawals still work, and <code>evacuate</code> withdraws everything.</li>
+              <li><b>Venues.</b> A yield venue is a contract on Stellar that the owner registers. A move between it and the vault settles in the same transaction, with no fee and no flight: the hub authorizes exactly one USDC transfer of exactly the amount. Any other route is refused (108). If the venue’s share rate falls below the hub’s mark, the breaker refuses new money into it (414); withdrawals still work, and <code>evacuate</code> withdraws everything.{venueCover?.move && <> On testnet a payout was covered this way: <Tx hash={venueCover.move.tx}>{venueCover.move.amount} USDC came back from {venueCover.move.from}</Tx>{venueCover.obligation?.payTx && <>, then the payout was <Tx hash={venueCover.obligation.payTx}>paid</Tx></>}.</>}</li>
             </ul>
             <p>State stays bounded: 16 pockets, 24 flights, 32 obligations, so a mover can never make a check more expensive. A law check costs 1.1–1.7 million CPU instructions on testnet, under 0.5% of a transaction’s limit.</p>
           </Section>
