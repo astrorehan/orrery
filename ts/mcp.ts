@@ -132,7 +132,8 @@ export const TOOLS: Tool[] = [
     name: "orrery_state",
     description:
       "Read the treasury: each pocket's balance, its band (the range the mandate wants), how far it is from the band, " +
-      "money in flight between chains, scheduled payouts, and D, the total weighted distance from the mandate. Read-only.",
+      "money in flight between chains, scheduled payouts, and D, the total weighted distance from the mandate. Pockets are " +
+      "the vault on Stellar, spokes on other chains, and yield venues on Stellar, which trade with the vault only. Read-only.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     run: async () => stateView(await state()),
   },
