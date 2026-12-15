@@ -15,11 +15,11 @@ Notes for AI agents, and for people, in two roles:
 | Part | Command | Notes |
 |---|---|---|
 | Hub tests | `cargo test -p orrery-hub` | 53 tests. The first build takes several minutes; after that, about a minute. |
-| Hub wasm | `stellar contract build --manifest-path contracts/hub/Cargo.toml` | Writes `target/wasm32v1-none/release/orrery_hub.wasm` (about 57 KB) |
+| Hub wasm | `stellar contract build --manifest-path contracts/hub/Cargo.toml` | Writes `target/wasm32v1-none/release/orrery_hub.wasm` (about 62 KB) |
 | Mock venue tests | `cargo test -p orrery-venue-mock` | 3 tests |
 | Spoke tests | `cd contracts/spoke && forge test` | 15 tests, including a 1,000-run fuzz. Needs no network and no git submodules. |
 | Spoke lint | `cd contracts/spoke && forge lint` | Expected: no findings |
-| TypeScript | `npm run typecheck && npm test` | Type checks, the codec, parity of the laws with Rust, and the MCP protocol |
+| TypeScript | `npm run typecheck && npm test` | Type checks, the codec, parity of the laws with Rust (venue rules included), the MCP protocol, the relayer's filter |
 
 Toolchain: Rust with the `wasm32v1-none` target, the `stellar` CLI (build
 and deploy only), Foundry, and Node 22.12+.
@@ -52,6 +52,8 @@ ts/mcp.ts                     MCP server (stdio): the mover loop as tools for an
 ts/injection.ts               the prompt-injection demo: an agent obeys demo/poisoned-memo.md through MCP
 ts/llm.ts                     the optional OpenAI-compatible LLM client (ORRERY_LLM_KEY)
 ts/passkey.ts                 the owner as a passkey smart account (Smart Account Kit), and ownerSigner()
+ts/venue.ts                   the yield venue's status, and a payout covered from it
+ts/ttl.ts                     extends the TTL of every ledger entry the treasury reads
 chains/*.json                 one file per chain; deployments.json says what is live
 ```
 

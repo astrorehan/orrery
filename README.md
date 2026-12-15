@@ -4,10 +4,15 @@
 
 Orrery is a multi-chain USDC treasury governed from Stellar. The money sits in
 a vault on Stellar, in a yield venue on Stellar, and in keyless spoke
-contracts on other chains, connected by Circle's CCTP. Moving money between them is a public function: anyone,
-including any AI agent, may call `move_funds`. The hub contract on Stellar
-accepts a move only if it obeys three laws, so a mover can only ever do what
-the owner wants: bring the treasury closer to the owner's targets.
+contracts on other chains, connected by Circle's CCTP. Moving money between
+them is a public function: anyone, including any AI agent, may call
+`move_funds`. The hub contract on Stellar accepts a move only if it obeys
+three laws, so a mover can only ever do what the owner wants: bring the
+treasury closer to the owner's targets.
+
+**Live:** [astrorehan.github.io/orrery](https://astrorehan.github.io/orrery/)
+shows the testnet treasury as it is now, read straight from the chains, and
+runs the challenge's attacks against it from your browser.
 
 ```
 npm run challenge
@@ -51,7 +56,8 @@ owner's allocation, and pays the mover for the improvement.
 ## The three laws
 
 1. **Perimeter.** Money only moves between registered pockets: the vault on
-   Stellar and spokes on other CCTP chains. Burn destinations come from the
+   Stellar, owner-approved yield venues on Stellar, and spokes on other CCTP
+   chains. Burn destinations come from the
    hub's registry, never from the caller. A spoke can only burn home to the
    hub. Money leaves the treasury only through an obligation the owner signed.
 2. **Conservation.** Every unit is at rest in a known pocket or in flight with
@@ -270,7 +276,7 @@ chain in [chains/](chains/). The testnet mandate (bands, routes, budgets) is
 | Circle's attester compromised | Forged commands can only send spoke money home | Spokes burn home only; payouts leave from the hub to owner-approved obligations |
 | The owner's passkey | Fake obligations | A passkey smart account, not a seed phrase; spending limits, timelocks and guardians are not done |
 | `report()` spam | The caller pays gas | Rate limits on the spoke and on `request_report` |
-| A yield venue loses money | What is in that venue | Owner-approved venues only; the breaker refuses deposits once the rate falls below the hub's mark (`414`); withdrawals and `evacuate` still work |
+| A yield venue loses money, or reports a wrong balance | What is in that venue | Owner-approved venues only; the hub authorizes each deposit's exact transfer; the breaker refuses deposits once the rate falls below the hub's mark (`414`); withdrawals and `evacuate` still work |
 | A venue used as a bridge | None | Only the vault trades with a venue (`108`) |
 
 ## What is real, what is mocked, what is not done
