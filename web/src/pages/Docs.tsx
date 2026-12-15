@@ -98,6 +98,7 @@ export function Docs({ section }: { section?: string }) {
           <Section id="overview" title="Overview">
             <p>Orrery is a USDC treasury spread over Stellar and {SPOKES.length} EVM chains, connected by Circle’s CCTP V2. The money sits in a vault inside a Soroban contract, the hub, in keyless spoke contracts on the other chains{venue && <>, and in a yield venue on Stellar that the owner approved{venue.mock && ' (a mock on testnet)'}</>}.</p>
             <p>Moving money between them is a public function. Anyone, including any AI agent, may call <code>move_funds</code>. The hub accepts a move only if it obeys three laws, so a mover can only ever do what the owner wants: bring the treasury closer to the owner’s targets. Movers earn a small tip for each move that lands on time.</p>
+            <p>Bots and AI agents rebalance fast, but they usually hold keys, and whoever steers them can send the money anywhere. Orrery does not try to make agents impossible to fool. It makes fooling them pointless: the key that moves the money cannot take it.</p>
             <p>Everything here runs on testnets. No real money is involved, and the contracts are not audited.</p>
           </Section>
 

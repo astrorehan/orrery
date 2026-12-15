@@ -142,6 +142,7 @@ export function Home({ reduced }: { reduced: boolean }) {
         <header className="section-head">
           <p className="eyebrow">For the owner</p>
           <h2 id="owner-title">Write the rules once. Keep the keys out of it.</h2>
+          <p>For a business with USDC on several chains: cash where payouts happen, idle cash earning, and no bot key that can empty it.</p>
         </header>
         <ul className="owner-list" data-count={owner.length}>
           {owner.map(({ icon: Icon, title, line, found, pocket, proof }) => (
