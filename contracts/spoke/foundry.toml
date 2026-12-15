@@ -1,0 +1,16 @@
+# OrrerySpoke: one Solidity contract, deployed unchanged on every EVM chain.
+# Tests need no libraries (no forge-std): see test/utils/Test.sol.
+[profile.default]
+src = "src"
+test = "test"
+out = "out"
+cache_path = "cache"
+solc_version = "0.8.28"
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 200
+offline = true
+bytecode_hash = "none"
+
+[fuzz]
+runs = 1000
