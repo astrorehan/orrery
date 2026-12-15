@@ -21,7 +21,7 @@ import {
   type HubState,
   type Quote,
 } from "./hub.ts";
-import { bestMove } from "./laws.ts";
+import { bestMove, moveLabel } from "./laws.ts";
 import { chat, llmConfig } from "./llm.ts";
 import { ContractError, ensureUsdcTrust } from "./stellar.ts";
 import type { Logger } from "./relayer.ts";
@@ -94,7 +94,7 @@ export class Pilot {
       return undefined;
     }
     this.open = undefined;
-    this.log(`pilot: moved ${usdc7(q.amount)} USDC ${from} → ${to} as flight #${r.result.id} · ${explain(st, c.from, c.to, q)} · stellar tx ${r.hash}`);
+    this.log(`pilot: moved ${usdc7(q.amount)} USDC ${from} → ${to} as ${moveLabel(st, c.from, c.to, r.result.id)} · ${explain(st, c.from, c.to, q)} · stellar tx ${r.hash}`);
     const why = await llmExplain(st, from, to, q);
     if (why) this.log(`pilot: ${why}`);
     return r.result.id;

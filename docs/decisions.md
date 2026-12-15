@@ -313,3 +313,46 @@ public endpoint. Any endpoint can be swapped in the chain file.
   `require_auth` on the old and the new owner, so the hub cannot be handed to
   an address that cannot sign, such as a typo.
 
+
+## The yield venue
+
+- **A mock on testnet, said plainly.** Blend's and DeFindex's testnet
+  deployments use their own test USDC, not Circle's, so they cannot hold
+  money that arrives through CCTP. The testnet venue is
+  [contracts/venue-mock](../contracts/venue-mock/src/lib.rs): a fixed 5% a
+  year, accrued linearly and paid from a reserve. Its admin can only cut the
+  rate, to show the breaker. The hub depends on four calls (`deposit`,
+  `withdraw`, `balance`, `rate`), which an adapter over a real lending market
+  would provide.
+- **Only the vault trades with a venue (`108`).** A venue is on Stellar, so a
+  move between it and the vault completes in the same transaction, with no
+  fee and no flight. Venue ↔ spoke would be a hidden two-leg move with a CCTP
+  leg the laws would have to price; refusing it keeps the venue from being
+  a bridge and keeps the ledger simple.
+- **The hub authorizes exactly one transfer.** Before calling `deposit`, the
+  hub calls `authorize_as_current_contract` for one `transfer(hub, venue,
+  amount)`. A venue that tries to pull a different amount, or to send the
+  money elsewhere, fails the authorization. The unit tests mock only the
+  mover's signature, so they check this path for real.
+- **The breaker is a high-water mark.** The hub records the venue's share
+  rate when it registers the venue and after every move, and only lets the
+  mark rise. A rate below the mark means the venue lost money: new deposits
+  are refused (`414`) while withdrawals, payouts and `evacuate` still work.
+  `state()` shows it as `impaired`, so the Pilot and the web app can see it
+  without calling the venue.
+- **A venue counts what the hub's shares are worth now.** `e` and `w` are
+  both the venue's `balance(hub)`. A venue that does not answer counts as
+  empty, so a broken venue can make the treasury look poorer, never richer.
+- **Its band starts above zero.** With `lo = 0` the venue never wants money:
+  once every pocket is inside its band, no move improves D, and the excess
+  stays wherever it landed first (on testnet, Arc). With `lo = 5` the Pilot
+  parks 5 USDC or more in the venue, and a payout ahead pulls money back from
+  it first, because that is the move with no fee and a 5-second SLA.
+- **A new hub.** The hub has no upgrade function, and each spoke stores the
+  hub's address, so a new pocket kind meant hub v2 with six new spokes.
+  Funding it did not need hub v1's money: the vault was filled with USDC
+  bought on the testnet DEX (about 9 XLM per USDC). Hub v1, its spokes and its
+  evidence stay in `deployments.json` under `history`.
+- **The greedy search tries the route cap.** Without it, a venue whose band
+  has more room than its cap was only ever offered dust moves. `bestMove` now
+  also tries every candidate amount clipped to what the caps let through.

@@ -3,8 +3,8 @@
 **Anyone can move it. No one can take it.**
 
 Orrery is a multi-chain USDC treasury governed from Stellar. The money sits in
-a vault on Stellar and in keyless spoke contracts on other chains, connected
-by Circle's CCTP. Moving money between them is a public function: anyone,
+a vault on Stellar, in a yield venue on Stellar, and in keyless spoke
+contracts on other chains, connected by Circle's CCTP. Moving money between them is a public function: anyone,
 including any AI agent, may call `move_funds`. The hub contract on Stellar
 accepts a move only if it obeys three laws, so a mover can only ever do what
 the owner wants: bring the treasury closer to the owner's targets.
@@ -59,7 +59,8 @@ Refusals carry codes grouped by law: 1xx Perimeter, 2xx Conservation,
  │                                   │  receipts, burns   │                              │
  └───────────────────────────────────┘                    └──────────────────────────────┘
         ▲ move_funds, quote_move, settle_inbound, execute_obligation, flag_overdue: anyone
-        │ approve_obligation, set_mandate, register_spoke, freeze, evacuate: owner only
+        │ approve_obligation, set_mandate, register_spoke, register_venue, freeze, evacuate: owner only
+        │ vault ⇄ yield venue on Stellar (same transaction, no fee)
    relayer (anyone) · Pilot (greedy agent) · console · challenge CLI
 ```
 
@@ -76,6 +77,13 @@ Refusals carry codes grouped by law: 1xx Perimeter, 2xx Conservation,
   vault lawful and drains out of it unlawful. At the due time anyone executes
   it; payouts to other chains use Circle's Forwarding Service, so Circle mints
   at the payee with no relayer.
+- **Venue** (vault ⇄ venue): money the vault and the spokes do not need
+  earns yield in an owner-approved venue on Stellar. A move into or out of it
+  completes in one transaction, with no fee, and only the vault trades with
+  a venue (`108`), so it cannot be used as a bridge. When a payout is ahead,
+  pulling money back from the venue is the fastest lawful move. A breaker
+  refuses new money into a venue whose share rate has fallen (`414`);
+  withdrawals still work. On testnet the venue is a mock (see below).
 
 The design, the experiments behind it and the bugs they found are in
 [docs/decisions.md](docs/decisions.md).
@@ -173,7 +181,7 @@ went through ([docs/progress.md](docs/progress.md#passkey-owner-15-december-1754
 ## Tests
 
 ```
-cargo test                      # hub: 46 tests, about 70 s (laws, ledger, codec, 24 random worlds, 10,000-action soak)
+cargo test                      # hub: 53 tests, about 80 s (laws, ledger, codec, venue, 24 random worlds, 10,000-action soak)
 cd contracts/spoke && forge test   # spoke: 15 tests including a 1,000-run fuzz
 npm run typecheck && npm test   # TypeScript: codec vectors, laws parity with Rust, MCP protocol, software passkey
 ```
@@ -199,17 +207,24 @@ npm run typecheck && npm test   # TypeScript: codec vectors, laws parity with Ru
   per rule and every error code at least once.
 - **Codec** ([codec.rs](contracts/hub/src/test/codec.rs)): two real messages
   from Circle's testnet attestation service, decoded and rebuilt byte for byte.
+- **Venue** ([venue_unit.rs](contracts/hub/src/test/venue_unit.rs)): the hub
+  against the real mock venue contract, with only the mover's signature
+  mocked, so the hub's own authorization of the USDC transfer is checked;
+  deposits, interest, withdrawals for a payout, the route cap, the breaker
+  after a loss, and `evacuate`.
 
 `ORRERY_WORLD_CASES` and `ORRERY_SOAK_RUNS` change the number of random worlds
 and soak runs.
 
 ## Deployments
 
-[deployments.json](deployments.json) lists the hub, each spoke, and the
-transactions of the testnet runs under `evidence`: `firstPush` (the Pilot and
-relayer, unattended), `e2e` (push, recall and a payout to Base Sepolia),
-`challenge` and `injection` (the last recorded runs), and `samples` (real
-CCTP messages the challenge replays). [docs/progress.md](docs/progress.md) has the same runs
+[deployments.json](deployments.json) lists the hub, each spoke, the venue,
+and the transactions of the testnet runs under `evidence`. The hub is
+immutable, so adding the venue meant a new hub with new spokes (hub v2, 15
+December). Hub v1 and its runs are kept under `history`: `firstPush` (the
+Pilot and relayer, unattended), `e2e` (push, recall and a payout to Base
+Sepolia), `challenge`, `injection` and `passkey`. `samples` holds real CCTP
+messages that the challenge replays. [docs/progress.md](docs/progress.md) has the same runs
 with explorer links, and the cost of each call measured on testnet. A law
 check costs 1.1–1.7 million CPU instructions, under 0.5% of a transaction's
 limit, and barely changes as spokes are added (measured with 2, 4 and 7
@@ -233,6 +248,8 @@ chain in [chains/](chains/). The testnet mandate (bands, routes, budgets) is
 | Circle's attester compromised | Forged commands can only send spoke money home | Spokes burn home only; payouts leave from the hub to owner-approved obligations |
 | The owner's passkey | Fake obligations | A passkey smart account, not a seed phrase; spending limits, timelocks and guardians are not done |
 | `report()` spam | The caller pays gas | Rate limits on the spoke and on `request_report` |
+| A yield venue loses money | What is in that venue | Owner-approved venues only; the breaker refuses deposits once the rate falls below the hub's mark (`414`); withdrawals and `evacuate` still work |
+| A venue used as a bridge | None | Only the vault trades with a venue (`108`) |
 
 ## What is real, what is mocked, what is not done
 
@@ -243,11 +260,16 @@ payouts (a payout to Base Sepolia was minted 11 s after it was executed), the
 OpenZeppelin smart account and WebAuthn verifier that own the hub, and the
 testnet DEX that the challenge buys USDC on.
 
-Mocked: only in tests, plus the authenticator. The world tests replace CCTP
-with a mock transmitter and model the spokes in Rust; the Foundry tests use
-mock CCTP contracts. The codec test checks that the mock writes the same
-bytes as Circle. The owner's passkey is a software authenticator, not a
-device.
+Mocked: the yield venue, the authenticator, and CCTP in tests. On testnet
+the venue is [contracts/venue-mock](contracts/venue-mock/src/lib.rs), which
+pays a fixed 5% a year from a reserve its deployer funded: Blend's and
+DeFindex's testnet deployments use their own USDC rather than Circle's, so
+they cannot hold this treasury's money. The hub talks to any contract with
+`deposit`, `withdraw`, `balance` and `rate`. The owner's passkey is a
+software authenticator, not a device. The world tests replace CCTP with a
+mock transmitter and model the spokes in Rust; the Foundry tests use mock
+CCTP contracts. The codec test checks that the mock writes the same bytes as
+Circle.
 
 Not done yet:
 - A spoke on Avalanche Fuji is configured (`chains/fuji.json`, CCTP settings
@@ -260,7 +282,7 @@ Not done yet:
   anything the hub has not checked.
 - The owner's passkey in a browser or on a phone: the scripts use a software
   authenticator. Spending limits and guardians on the owner's account.
-- A yield venue pocket.
+- A venue adapter for a real lending market (Blend on mainnet).
 - Mainnet. Nothing here has been audited.
 
 ## Repository
@@ -268,6 +290,8 @@ Not done yet:
 ```
 contracts/hub/        Soroban hub (Rust): laws.rs, ledger.rs, cctp.rs, lib.rs, tests in src/test/
 contracts/spoke/      Solidity spoke and Foundry tests (no external dependencies)
+contracts/venue-mock/ the MOCK yield venue used on testnet
+web/                  the web app: overview, live treasury, challenge in the browser, docs
 ts/                   relayer, Pilot, console, challenge, MCP server, injection demo, passkey owner, e2e, deploy (TypeScript, run with tsx)
 demo/                 the poisoned memo that `npm run injection` feeds to an agent
 chains/               one config file per chain

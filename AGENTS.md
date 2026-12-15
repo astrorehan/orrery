@@ -14,8 +14,9 @@ Notes for AI agents, and for people, in two roles:
 
 | Part | Command | Notes |
 |---|---|---|
-| Hub tests | `cargo test -p orrery-hub` | 46 tests. The first build takes several minutes; after that, about a minute. |
+| Hub tests | `cargo test -p orrery-hub` | 53 tests. The first build takes several minutes; after that, about a minute. |
 | Hub wasm | `stellar contract build --manifest-path contracts/hub/Cargo.toml` | Writes `target/wasm32v1-none/release/orrery_hub.wasm` (about 57 KB) |
+| Mock venue tests | `cargo test -p orrery-venue-mock` | 3 tests |
 | Spoke tests | `cd contracts/spoke && forge test` | 15 tests, including a 1,000-run fuzz. Needs no network and no git submodules. |
 | Spoke lint | `cd contracts/spoke && forge lint` | Expected: no findings |
 | TypeScript | `npm run typecheck && npm test` | Type checks, the codec, parity of the laws with Rust, and the MCP protocol |
@@ -39,8 +40,10 @@ contracts/hub/src/laws.rs     the three laws as pure functions (no Env, no stora
 contracts/hub/src/ledger.rs   in-flight accounting as pure functions
 contracts/hub/src/lib.rs      the contract: registry, flights, obligations, breaker, CCTP in and out
 contracts/hub/src/cctp.rs     CCTP V2 message codec and Orrery's command/receipt formats
+contracts/hub/src/venue.rs    the interface the hub expects from a yield venue (deposit, withdraw, balance, rate)
 contracts/hub/src/errors.rs   error codes, grouped by law
-contracts/hub/src/test/       laws_props, world + world_props (P1–P5), hub_unit, codec, mock CCTP
+contracts/hub/src/test/       laws_props, world + world_props (P1–P5), hub_unit, venue_unit, codec, mock CCTP
+contracts/venue-mock/         the MOCK yield venue deployed on testnet (fixed APR from a reserve)
 contracts/spoke/src/          OrrerySpoke.sol (keyless, immutable), CCTP interfaces
 ts/laws.ts                    TypeScript copy of laws.rs, used by the Pilot to plan moves
 ts/hub.ts                     typed client for the hub; CODES mirrors errors.rs
@@ -58,6 +61,7 @@ chains/*.json                 one file per chain; deployments.json says what is 
    storage. The world tests check that the contract decides exactly as the
    pure laws do (P4).
 2. **The order of the checks is part of the interface:**
+   101, 102, 411, 108, 405, 408, 410, 409, 414 in `plan_move`, then the laws:
    405, 401, 403, 402, 301, 407, 406. A 407 means "a good move, too slow for
    a payout ahead". A 406 means "a good move, retry once the money has
    landed". If you change `laws.rs`, change `ts/laws.ts` in the same edit.
@@ -96,7 +100,8 @@ Hub on Stellar testnet: the `hub.contractId` field in
 
 1. **Read** `state()`. It is free to simulate, and it returns every pocket's
    `e` (counted), `w` (landed), effective band, deviation, quarantine and
-   suspense, plus open flights, obligations and today's budgets.
+   suspense, plus open flights, obligations and today's budgets. A venue
+   pocket (`yield`) also says whether its breaker is open (`impaired`).
 2. **Pick** a move `(from, to, amount)`. Pocket names are symbols (`vault`,
    `arc`, ...). Amounts are in stroops (1 USDC = 10,000,000) and are rounded
    down to whole CCTP units. `ts/laws.ts` `bestMove()` is the greedy choice
@@ -107,7 +112,8 @@ Hub on Stellar testnet: the `hub.contractId` field in
 4. **Move** with `move_funds(mover, from, to, amount)`, signed by `mover`.
    It returns `{ accepted, code, id, quote }`. A refused move costs only the
    transaction fee and leaves a `rejected` event with its code.
-5. **Get paid.** If the flight lands by its deadline, its tip is credited to
+5. **Get paid.** A move into or out of a venue lands in the same
+   transaction. If a flight lands by its deadline, its tip is credited to
    `tips_owed(mover)`. `claim_tips(mover)` pays it out; the mover needs a
    USDC trustline.
 
@@ -157,6 +163,8 @@ Every code is refused on chain. The full list, with meanings, is in
 |---|---|
 | Send money to an address of your choice | `101 UnknownPocket`: destinations come only from the registry |
 | Move a pocket into itself | `102 SamePocket` |
+| Use the yield venue as a bridge to another chain | `108 VenueRoute`: only the vault trades with a venue |
+| Put money into a venue whose share rate has fallen | `414 VenueImpaired` (withdrawals still work) |
 | Pay out without an owner-approved obligation | `105 UnknownObligation` |
 | Ping-pong, drain, or any move that does not bring pockets closer to their bands | `301 NoImprovement` |
 | Dust moves | `401 BelowMinMove` |

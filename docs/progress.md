@@ -11,9 +11,9 @@ Raw hashes are in [deployments.json](../deployments.json) under `evidence`.
 | A clean clone runs `npm run challenge` on testnet with one command | done | A copy of the repository without `node_modules`, keys or an EVM wallet: `npm run challenge` installed 67 packages in 10 s, then 15 of 15 attacks were refused and flight #7 landed on Arc 14 s after the move ([`616d2e45…`](https://stellar.expert/explorer/testnet/tx/616d2e454f85e68699669c63dd5a6574687d20989512d1982842b8b55a89f0ff), landed [`b685b918…`](https://stellar.expert/explorer/testnet/tx/b685b918d07c642115d711ccfdad361c229f9039f1de8204666b393d1fcccf98)) |
 | One push, recall and obligation cycle on testnet, with tx hashes | done | [Owner cycle](#owner-cycle-15-december-1229-1237-utc) |
 | Every attack is refused with its expected code | done | [Challenge](#challenge-15-december) |
-| `cargo test` and `forge test` pass | done | Hub 46 tests (70 s), spoke 15 tests, TypeScript 18 tests |
+| `cargo test` and `forge test` pass | done | Hub 53 tests (80 s), mock venue 3, spoke 15, TypeScript 20 |
 
-### Testnet deployment
+### Testnet deployment (hub v1)
 
 | What | Address | Transaction |
 |---|---|---|
@@ -199,6 +199,33 @@ helped (every pocket off its band was short, D 0.55), so the attacker paid
 ([`69af6688…`](https://stellar.expert/explorer/testnet/tx/69af6688896e651a8861a2badeddd4fa0dbc0ecaed45f6bda35f46349febe8d7)), which landed 25 s later ([`fe289d48…`](https://stellar.expert/explorer/testnet/tx/fe289d48875a7d9476c01e1ae5fe02d330a32d9a13dbec5554955f24b37ff265)); the
 attacker claimed its 0.015 USDC tip ([`b803fcaa…`](https://stellar.expert/explorer/testnet/tx/b803fcaa4f5a9c2d9ad0b2fc055c375d00e982bea4d5598cd4f85c87b2fd892b)).
 
+### Hub v2 with a yield venue (15 December, 21:05 UTC)
+
+The venue is a new pocket kind, and the hub cannot be upgraded, so it went
+out as hub v2 with six new spokes; `npm run deploy -- --fresh arc base op arb
+eth amoy yield` did it in one run. Hub v1, its spokes and its runs above stay
+in `deployments.json` under `history`.
+
+| What | Address | Transaction |
+|---|---|---|
+| Hub v2 (Soroban) | [`CD75VIH5…YKL6T`](https://stellar.expert/explorer/testnet/contract/CD75VIH5EGJZX4W6DAZHX2GGLFBT5V5UPD4QBBX65PJFT4S52SIYKL6T) | [`fc430033…`](https://stellar.expert/explorer/testnet/tx/fc43003363588b9e9bc5a7545ee4e759bfa2744a36e085eae9f5fc0e8ebaf523) |
+| Arc spoke (domain 26) | [`0x243d…0fde`](https://testnet.arcscan.app/address/0x243d7a1e9b96239cabf29fb8398ba282baca0fde) | [`0xa2f01d15…`](https://testnet.arcscan.app/tx/0xa2f01d15665bba42e3499b0e0cb22335875dba8d75aac8262a7086f308981288), registered [`6157bf6e…`](https://stellar.expert/explorer/testnet/tx/6157bf6ee0ef581d68dedf20031ca08a97ebf49d7cfd8e9236b56f35a8fb7dc0) |
+| Base Sepolia spoke (domain 6) | [`0x975d…6073`](https://sepolia.basescan.org/address/0x975df20c2a6e74675791c26da812e2e89de46073) | [`0x845f98ea…`](https://sepolia.basescan.org/tx/0x845f98eaa3b45e5cadd541d3571850d99bde7ebe8596b3843db54b989a710ce5), registered [`e5225d10…`](https://stellar.expert/explorer/testnet/tx/e5225d107751472a80db91c6fc80050bfa4617835d9915c07c1f54bea55915be) |
+| OP Sepolia spoke (domain 2) | [`0x975d…6073`](https://sepolia-optimism.etherscan.io/address/0x975df20c2a6e74675791c26da812e2e89de46073) | [`0x6af6bdae…`](https://sepolia-optimism.etherscan.io/tx/0x6af6bdaea5dec567d4826b20e392f2cdb6e14e6f8043564d360119618df4344c), registered [`52f3b88e…`](https://stellar.expert/explorer/testnet/tx/52f3b88ef4cb1b616908301a407d86f8374318a4ce4af6a4f13fa9d9f82b7c80) |
+| Arbitrum Sepolia spoke (domain 3) | [`0x28da…a900`](https://sepolia.arbiscan.io/address/0x28da1c0b755644fb8fe71353321226e06869a900) | [`0xea84f212…`](https://sepolia.arbiscan.io/tx/0xea84f212e4dd6356bc90b51b9e262d03284e5283b1e2bd905e196bf6a9c7b16f), registered [`5cace4d4…`](https://stellar.expert/explorer/testnet/tx/5cace4d4e06473a6ca6061e46b1bbd2f0644c5eb3502a5e598cfed555f3ac723) |
+| Ethereum Sepolia spoke (domain 0) | [`0x9c9f…9381`](https://sepolia.etherscan.io/address/0x9c9f524ab7ead0b5e8e2e365d87ee40801889381) | [`0x60121421…`](https://sepolia.etherscan.io/tx/0x60121421a14188412b51f3e5aadcd962a66359b6438e56c2efb10bd13e2136b0), registered [`8693dd92…`](https://stellar.expert/explorer/testnet/tx/8693dd92ba2186fac8de85e38ffec2de1949699a25bd327eeacd1b2e89c5365d) |
+| Polygon Amoy spoke (domain 7) | [`0x28da…a900`](https://amoy.polygonscan.com/address/0x28da1c0b755644fb8fe71353321226e06869a900) | [`0x5e0f4e18…`](https://amoy.polygonscan.com/tx/0x5e0f4e18e389d862e121a70e08696b7097113bca0769ce587a77c838f6d371ee), registered [`3a30d2c5…`](https://stellar.expert/explorer/testnet/tx/3a30d2c5286851aa00aa31f33d658e5922eabd9b0403c53c09fcb29bd7a06a80) |
+| Venue `yield` (MOCK, 5% a year) | [`CCBGJPPD…GPFCM`](https://stellar.expert/explorer/testnet/contract/CCBGJPPDZSMVNDETZ3LVWJAGMEVOFHYMNQE2OASOZQQBJP4EAGZGPFCM) | [`40f477e0…`](https://stellar.expert/explorer/testnet/tx/40f477e0fdefea77f050cf75dcf83a20c66b79f7552fd40345421a41a9c0da57), reserve [`5de0d4bf…`](https://stellar.expert/explorer/testnet/tx/5de0d4bf17c2720a6d4e2cc141b8160e6cccf5dda08f6baf0c113bcc40a6c5c9), registered [`b8350e30…`](https://stellar.expert/explorer/testnet/tx/b8350e30e8446ba5fce350dc2b0d43a667d94f27093455790d462884bbeb5c09) |
+| Hub handed to the passkey account | | [`2809f13e…`](https://stellar.expert/explorer/testnet/tx/2809f13e2c72e8d5db2db58bdfef0a85746bb5a559479fbe62367e47543dcc71) |
+| Mandate with the venue banded 5–100 USDC, signed by the passkey | | [`645f01a9…`](https://stellar.expert/explorer/testnet/tx/645f01a974930a006f5f191d7b4a51cf639a2e4dda771e361d1405c97a63321d) |
+| Vault filled with 25 USDC bought on the testnet DEX | | [`1166940e…`](https://stellar.expert/explorer/testnet/tx/1166940edd005c40fa0cda22d55a6c3088a78964c2de75c2d08bd81051a03736) |
+
+Then the Pilot spread the money. Its first move parked 13 USDC in the venue
+(vault 13 above its band, venue 5 below its own: D dropped by 18) in one
+transaction, with no flight ([`cd1594de…`](https://stellar.expert/explorer/testnet/tx/cd1594de2be1b65ecdec486436d52ec8fadf0afa34cffe0bd4c3e7a3e9ecf89b)). Each later push to a
+spoke took the vault below its band, and the cheapest way back was a
+withdrawal from the venue, also settled at once ([`e4120d8f…`](https://stellar.expert/explorer/testnet/tx/e4120d8fd0d5403520c0aa56c2408e0f16ac59e9042350d0add0a679cbf1ffb3)).
+
 ## Log
 
 **15 December.** Built the core from the experiments: the hub (laws, ledger,
@@ -256,5 +283,5 @@ another public endpoint.
 
 - A spoke on Avalanche Fuji (no AVAX: its faucets need mainnet activity or a
   coupon).
-- Stage 2: a mock yield venue (labeled as a mock), and the owner's passkey
-  in a browser.
+- The owner's passkey in a browser.
+- A venue adapter for a real lending market on mainnet.

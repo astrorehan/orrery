@@ -76,7 +76,11 @@ export function inFlightThrough(pocket: number, flights: Flight[]): bigint {
 
 /** Moves into and out of a venue stay on Stellar, and only the vault trades with one. */
 const isVenue = (v: PocketView) => v.kind.tag === "Venue";
-const venueLeg = (p: PocketView, q: PocketView) => isVenue(p) || isVenue(q);
+export const venueLeg = (p: PocketView, q: PocketView) => isVenue(p) || isVenue(q);
+
+/** How a log line names an accepted move: venue moves settle at once, the others fly. */
+export const moveLabel = (st: HubState, from: number, to: number, id: bigint) =>
+  venueLeg(st.pockets[from], st.pockets[to]) ? `move #${id}, settled in the same transaction` : `flight #${id}`;
 
 export function routeFee(p: PocketView, q: PocketView): bigint {
   if (venueLeg(p, q)) return 0n;

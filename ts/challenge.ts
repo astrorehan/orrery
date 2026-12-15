@@ -27,7 +27,7 @@ import {
   tipsOwed,
   type HubState,
 } from "./hub.ts";
-import { bestMove, plan } from "./laws.ts";
+import { bestMove, moveLabel, plan } from "./laws.ts";
 import { Relayer } from "./relayer.ts";
 import { ContractError, TxFailed, buyUsdc, ensureUsdcTrust, events, freshKey, invoke, latestLedger, simulate, sv, usdcBalance } from "./stellar.ts";
 
@@ -254,7 +254,7 @@ export async function challenge(args: string[]): Promise<number> {
         landed = false;
       } else {
         const id = r.result.id;
-        say(`✓ accepted as flight #${id} · ${explorerTx("stellar", r.hash)}`);
+        say(`✓ accepted as ${moveLabel(st, c.from, c.to, id)} · ${explorerTx("stellar", r.hash)}`);
         trail = await follow(id, startLedger, attacker, st, c.from === 0 ? to : from);
         landed = Boolean(trail.landed);
       }
