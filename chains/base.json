@@ -1,0 +1,15 @@
+{
+  "name": "base",
+  "label": "Base Sepolia",
+  "kind": "evm",
+  "domain": 6,
+  "chainId": 84532,
+  "rpc": "https://base-sepolia-rpc.publicnode.com",
+  "explorer": "https://sepolia.basescan.org",
+  "usdc": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+  "tokenMessenger": "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA",
+  "messageTransmitter": "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275",
+  "gas": "ETH",
+  "slaSecs": 2400,
+  "note": "Slow rail: finalized messages wait for L1 finality (15-19 min measured)."
+}

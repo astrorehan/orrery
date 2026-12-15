@@ -1,0 +1,15 @@
+{
+  "name": "eth",
+  "label": "Ethereum Sepolia",
+  "kind": "evm",
+  "domain": 0,
+  "chainId": 11155111,
+  "rpc": "https://ethereum-sepolia-rpc.publicnode.com",
+  "explorer": "https://sepolia.etherscan.io",
+  "usdc": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+  "tokenMessenger": "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA",
+  "messageTransmitter": "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275",
+  "gas": "ETH",
+  "slaSecs": 2400,
+  "note": "Slow rail: about 13-19 min to finality."
+}

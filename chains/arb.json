@@ -1,0 +1,15 @@
+{
+  "name": "arb",
+  "label": "Arbitrum Sepolia",
+  "kind": "evm",
+  "domain": 3,
+  "chainId": 421614,
+  "rpc": "https://sepolia-rollup.arbitrum.io/rpc",
+  "explorer": "https://sepolia.arbiscan.io",
+  "usdc": "0x75faf114eafb1BDbe2F0316DF893fd58CE46AA4d",
+  "tokenMessenger": "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA",
+  "messageTransmitter": "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275",
+  "gas": "ETH",
+  "slaSecs": 2400,
+  "note": "Slow rail: finalized messages wait for L1 finality."
+}

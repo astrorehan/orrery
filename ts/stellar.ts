@@ -1,0 +1,346 @@
+// Stellar side: keys, Soroban calls, events, and the classic operations the
+// challenge needs (trustline, buying USDC on the testnet DEX).
+
+import fs from "node:fs";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import {
+  Account,
+  Address,
+  Asset,
+  BASE_FEE,
+  Contract,
+  Keypair,
+  Operation,
+  TransactionBuilder,
+  nativeToScVal,
+  rpc,
+  scValToNative,
+  xdr,
+} from "@stellar/stellar-sdk";
+import { STATE_DIR, ensureStateDir, stellar } from "./config.ts";
+
+export { Keypair, xdr };
+
+export const server = new rpc.Server(stellar.rpc);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// ----------------------------------------------------------------------
+// ScVal builders (contracttype structs are maps with sorted symbol keys,
+// enums are vectors that start with the variant name)
+// ----------------------------------------------------------------------
+
+export const sv = {
+  sym: (s: string) => xdr.ScVal.scvSymbol(s),
+  i128: (v: bigint | number) => nativeToScVal(BigInt(v), { type: "i128" }),
+  u64: (v: bigint | number) => nativeToScVal(BigInt(v), { type: "u64" }),
+  u32: (v: number) => xdr.ScVal.scvU32(v),
+  bool: (v: boolean) => xdr.ScVal.scvBool(v),
+  bytes: (b: Uint8Array) => xdr.ScVal.scvBytes(Buffer.from(b)),
+  address: (a: string) => Address.fromString(a).toScVal(),
+  struct: (fields: Record<string, xdr.ScVal>) =>
+    xdr.ScVal.scvMap(
+      Object.keys(fields)
+        .sort()
+        .map((k) => new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(k), val: fields[k] })),
+    ),
+  variant: (tag: string, ...values: xdr.ScVal[]) => xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(tag), ...values]),
+};
+
+export const native = (v: xdr.ScVal) => scValToNative(v);
+
+// ----------------------------------------------------------------------
+// Keys
+// ----------------------------------------------------------------------
+
+/** A stellar CLI identity (the owner is `dev` on this project's testnet). */
+export function cliIdentity(name: string): Keypair {
+  for (const args of [["keys", "secret", name], ["keys", "show", name]]) {
+    try {
+      const out = execFileSync("stellar", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+      if (out.startsWith("S")) return Keypair.fromSecret(out);
+    } catch {}
+  }
+  throw new Error(`no stellar CLI identity "${name}" (or set STELLAR_SECRET)`);
+}
+
+/** The owner key: STELLAR_SECRET, or the stellar CLI identity (default `dev`). */
+export function ownerKey(): Keypair {
+  if (process.env.STELLAR_SECRET) return Keypair.fromSecret(process.env.STELLAR_SECRET);
+  return cliIdentity(process.env.STELLAR_IDENTITY ?? "dev");
+}
+
+export async function friendbot(publicKey: string): Promise<void> {
+  const res = await fetch(`${stellar.friendbot}?addr=${encodeURIComponent(publicKey)}`);
+  if (!res.ok && !(await res.text()).includes("already funded")) throw new Error(`friendbot failed for ${publicKey}`);
+}
+
+export async function accountExists(publicKey: string): Promise<boolean> {
+  try {
+    await server.getAccount(publicKey);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A local throwaway testnet key (relayer, pilot), kept in .orrery/ (git
+ * ignored) and funded by friendbot on first use. It needs XLM only: moving
+ * treasury money or relaying messages gives it no power over the treasury.
+ */
+export async function localKey(name: string): Promise<Keypair> {
+  ensureStateDir();
+  const file = path.join(STATE_DIR, `${name}.key`);
+  let kp: Keypair;
+  if (fs.existsSync(file)) {
+    kp = Keypair.fromSecret(fs.readFileSync(file, "utf8").trim());
+  } else {
+    kp = Keypair.random();
+    fs.writeFileSync(file, kp.secret() + "\n", { mode: 0o600 });
+  }
+  if (!(await accountExists(kp.publicKey()))) await friendbot(kp.publicKey());
+  return kp;
+}
+
+/** A fresh account funded by friendbot (the challenge's attacker). */
+export async function freshKey(): Promise<Keypair> {
+  const kp = Keypair.random();
+  await friendbot(kp.publicKey());
+  return kp;
+}
+
+// ----------------------------------------------------------------------
+// Soroban calls
+// ----------------------------------------------------------------------
+
+/** A contract refused the call with its own error code (simulation or tx). */
+export class ContractError extends Error {
+  constructor(
+    readonly code: number,
+    readonly detail: string,
+  ) {
+    super(`contract error ${code}`);
+  }
+}
+
+export function contractCode(text: string): number | undefined {
+  const m = /Error\(Contract, #(\d+)\)/.exec(text);
+  return m ? Number(m[1]) : undefined;
+}
+
+/** A transaction that reached the ledger and failed there (its fee is spent, nothing else changed). */
+export class TxFailed extends Error {
+  constructor(
+    readonly hash: string,
+    /** `Error(Auth, invalid_action)`, `contract error 105`, or the result code. */
+    readonly reason: string,
+    readonly code?: number,
+    /** The address whose authorization was missing, for auth failures. */
+    readonly who?: string,
+  ) {
+    super(`transaction ${hash} failed: ${reason}${who ? ` (${who})` : ""}`);
+  }
+}
+
+/** Why a ledger transaction failed, from its diagnostic events. */
+function failure(hash: string, r: rpc.Api.GetFailedTransactionResponse): TxFailed {
+  const text = JSON.stringify(r.diagnosticEventsXdr ?? [], (_k, v) => (typeof v === "bigint" ? v.toString() : v));
+  const code = /"error":\{"contract":(\d+)\}/.exec(text)?.[1];
+  if (code) return new TxFailed(hash, `contract error ${code}`, Number(code));
+  const auth = /"error":\{"auth":"(\w+)"\}/.exec(text)?.[1];
+  if (auth) {
+    const who = /"error":\{"auth":"\w+"\}\}\],"data":\{"vec":\[\{"string":"[^"]*"\},\{"address":"(\w+)"/.exec(text)?.[1];
+    return new TxFailed(hash, `Error(Auth, ${auth})`, undefined, who);
+  }
+  return new TxFailed(hash, String((r.resultXdr as unknown as { result?: { type?: string } }).result?.type ?? "failed"));
+}
+
+export interface TxResult<T = unknown> {
+  hash: string;
+  ledger: number;
+  /** Ledger close time, unix seconds. */
+  closedAt: number;
+  result: T;
+  feeStroops: number;
+}
+
+function call(source: Account, contractId: string, method: string, args: xdr.ScVal[]) {
+  return new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: stellar.networkPassphrase })
+    .addOperation(new Contract(contractId).call(method, ...args))
+    .setTimeout(120)
+    .build();
+}
+
+function simulationFailure(sim: rpc.Api.SimulateTransactionErrorResponse): Error {
+  const code = contractCode(sim.error);
+  return code === undefined ? new Error(sim.error.split("\n")[0]) : new ContractError(code, sim.error);
+}
+
+/** Read-only call. `source` may be any existing account; nothing is signed. */
+export async function simulate<T = unknown>(contractId: string, method: string, args: xdr.ScVal[], source?: string): Promise<T> {
+  const account = new Account(source ?? READER, "0");
+  const sim = await server.simulateTransaction(call(account, contractId, method, args));
+  if (rpc.Api.isSimulationError(sim)) throw simulationFailure(sim);
+  const ret = (sim as rpc.Api.SimulateTransactionSuccessResponse).result?.retval;
+  return (ret ? scValToNative(ret) : undefined) as T;
+}
+
+/** Any funded testnet account works as the source of a simulation. */
+let READER = "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7";
+export function setReader(publicKey: string): void {
+  READER = publicKey;
+}
+
+/** Signed call, submitted and awaited. Throws ContractError if the contract refuses. */
+export async function invoke<T = unknown>(kp: Keypair, contractId: string, method: string, args: xdr.ScVal[]): Promise<TxResult<T>> {
+  return hostOp<T>(kp, new Contract(contractId).call(method, ...args));
+}
+
+/** Any Soroban host-function operation (call, upload, create), simulated, signed and awaited. */
+export async function hostOp<T = unknown>(kp: Keypair, op: xdr.Operation): Promise<TxResult<T>> {
+  const account = await server.getAccount(kp.publicKey());
+  const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: stellar.networkPassphrase }).addOperation(op).setTimeout(120).build();
+  const sim = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim)) throw simulationFailure(sim);
+  const prepared = rpc.assembleTransaction(tx, sim).build();
+  prepared.sign(kp);
+  const res = await submit(prepared);
+  const ret = res.returnValue;
+  return { ...res, result: (ret ? scValToNative(ret) : undefined) as T };
+}
+
+/** Classic operations (trustline, path payment), signed by `kp`. */
+export async function classic(kp: Keypair, ops: xdr.Operation[]): Promise<TxResult<undefined>> {
+  const account = await server.getAccount(kp.publicKey());
+  const b = new TransactionBuilder(account, { fee: "10000", networkPassphrase: stellar.networkPassphrase }).setTimeout(120);
+  for (const op of ops) b.addOperation(op);
+  const tx = b.build();
+  tx.sign(kp);
+  const res = await submit(tx);
+  return { ...res, result: undefined };
+}
+
+async function submit(tx: ReturnType<TransactionBuilder["build"]>) {
+  let sent = await server.sendTransaction(tx);
+  for (let i = 0; sent.status === "TRY_AGAIN_LATER" && i < 10; i++) {
+    await sleep(2000);
+    sent = await server.sendTransaction(tx);
+  }
+  if (sent.status === "ERROR") {
+    throw new Error(`transaction rejected: ${sent.errorResult?.result.type ?? "unknown"}`);
+  }
+  const hash = sent.hash;
+  for (let i = 0; i < 90; i++) {
+    const r = await server.getTransaction(hash);
+    if (r.status === rpc.Api.GetTransactionStatus.SUCCESS) {
+      return {
+        hash,
+        ledger: r.ledger,
+        closedAt: Number(r.createdAt),
+        returnValue: r.returnValue,
+        feeStroops: Number(r.resultXdr.feeCharged),
+      };
+    }
+    if (r.status === rpc.Api.GetTransactionStatus.FAILED) throw failure(hash, r);
+    await sleep(1000);
+  }
+  throw new Error(`transaction ${hash} not confirmed after 90 s`);
+}
+
+// ----------------------------------------------------------------------
+// Events
+// ----------------------------------------------------------------------
+
+export interface ChainEvent {
+  id: string;
+  ledger: number;
+  closedAt: string;
+  txHash: string;
+  contractId: string;
+  name: string;
+  topics: unknown[];
+  data: Record<string, unknown>;
+}
+
+/** Contract events from `startLedger` on (or after `cursor`). */
+export async function events(
+  contractIds: string[],
+  from: { startLedger: number } | { cursor: string },
+  limit = 200,
+): Promise<{ events: ChainEvent[]; cursor: string; latestLedger: number }> {
+  const req = {
+    filters: [{ type: "contract" as const, contractIds }],
+    limit,
+    ...("cursor" in from ? { cursor: from.cursor } : { startLedger: from.startLedger }),
+  };
+  const res = await server.getEvents(req as rpc.Api.GetEventsRequest);
+  const out: ChainEvent[] = res.events.map((e) => {
+    const topics = e.topic.map((t) => scValToNative(t));
+    const value = scValToNative(e.value);
+    return {
+      id: e.id,
+      ledger: e.ledger,
+      closedAt: e.ledgerClosedAt,
+      txHash: e.txHash,
+      contractId: e.contractId?.toString() ?? "",
+      name: String(topics[0] ?? ""),
+      topics: topics.slice(1),
+      data: value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : { value },
+    };
+  });
+  return { events: out, cursor: res.cursor, latestLedger: res.latestLedger };
+}
+
+export async function latestLedger(): Promise<number> {
+  return (await server.getLatestLedger()).sequence;
+}
+
+// ----------------------------------------------------------------------
+// USDC
+// ----------------------------------------------------------------------
+
+export const USDC = new Asset("USDC", stellar.usdcIssuer);
+
+export async function usdcBalance(address: string): Promise<bigint> {
+  try {
+    return BigInt(await simulate<bigint>(stellar.usdc, "balance", [sv.address(address)]));
+  } catch {
+    return 0n;
+  }
+}
+
+/** Add a USDC trustline unless the account has one (needed to receive tips). Returns the tx hash if one was sent. */
+export async function ensureUsdcTrust(kp: Keypair): Promise<string | undefined> {
+  const res = await fetch(`${stellar.horizon}/accounts/${kp.publicKey()}`);
+  if (res.ok) {
+    const account = (await res.json()) as { balances: { asset_code?: string; asset_issuer?: string }[] };
+    if (account.balances.some((b) => b.asset_code === "USDC" && b.asset_issuer === stellar.usdcIssuer)) return undefined;
+  }
+  return (await classic(kp, [Operation.changeTrust({ asset: USDC })])).hash;
+}
+
+/** Trust USDC and buy `amount` (7-decimal string, e.g. "1.5") with XLM on the testnet DEX. */
+export async function buyUsdc(kp: Keypair, amount: string, maxXlm = "200"): Promise<TxResult<undefined>> {
+  return classic(kp, [
+    Operation.changeTrust({ asset: USDC }),
+    Operation.pathPaymentStrictReceive({
+      sendAsset: Asset.native(),
+      sendMax: maxXlm,
+      destination: kp.publicKey(),
+      destAsset: USDC,
+      destAmount: amount,
+      path: [],
+    }),
+  ]);
+}
+
+/** The 32-byte CCTP address of a Soroban contract (its contract id hash). */
+export function contract32(contractId: string): `0x${string}` {
+  return `0x${Buffer.from(Address.fromString(contractId).toBuffer()).toString("hex")}`;
+}
+
+/** A Soroban contract id from its 32-byte CCTP address. */
+export function contractFrom32(word32: string): string {
+  return Address.contract(Buffer.from(word32.replace(/^0x/, ""), "hex")).toString();
+}

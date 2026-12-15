@@ -1,0 +1,317 @@
+// Typed access to the Orrery hub contract on Stellar.
+
+import { Keypair } from "@stellar/stellar-sdk";
+import { hubId } from "./config.ts";
+import { invoke, simulate, sv, type TxResult, xdr } from "./stellar.ts";
+
+export const U = 10_000_000n; // 1 USDC in stroops
+export const BPS = 10_000n;
+export const PPM = 1_000_000n;
+export const UNBOUNDED = -1n;
+export const VAULT = 0;
+
+export interface Band {
+  lo: bigint;
+  hi: bigint;
+  floor: bigint;
+  weight_bps: bigint;
+  lead_secs: bigint;
+  sla_secs: bigint;
+}
+
+export interface Params {
+  min_move: bigint;
+  epsilon: bigint;
+  kappa: bigint;
+  fee_budget: bigint;
+  tip_budget: bigint;
+  tip_rate_ppm: bigint;
+  tip_cap: bigint;
+}
+
+export interface Route {
+  max_fee_out: bigint;
+  max_fee_home: bigint;
+  cap: bigint;
+}
+
+export interface SpokeAddr {
+  domain: number;
+  address: Buffer;
+}
+
+export type PocketKind = { tag: "Vault" } | { tag: "Spoke"; spoke: SpokeAddr };
+export type Payee = { tag: "Stellar"; address: string } | { tag: "Cctp"; to: SpokeAddr };
+export type Stage = "Push" | "Recall" | "Hop1" | "Hop2";
+
+export interface Book {
+  pushed_min: bigint;
+  recalled: bigint;
+  seq: bigint;
+  bal: bigint;
+  in_min_total: bigint;
+  out_total: bigint;
+  last_report: bigint;
+}
+
+export interface PocketView {
+  index: number;
+  name: string;
+  kind: PocketKind;
+  band: Band;
+  route: Route;
+  e: bigint;
+  w: bigint;
+  owed: bigint;
+  lo_eff: bigint;
+  hi_eff: bigint;
+  dev: bigint;
+  suspense: bigint;
+  backlog: bigint;
+  quarantined: boolean;
+  book: Book;
+}
+
+export interface Flight {
+  id: bigint;
+  stage: Stage;
+  from: number;
+  to: number;
+  amount: bigint;
+  fee1: bigint;
+  fee2: bigint;
+  deadline: bigint;
+  mover: string;
+  tip: bigint;
+}
+
+export interface Obligation {
+  id: bigint;
+  payee: Payee;
+  amount: bigint;
+  max_fee: bigint;
+  due: bigint;
+}
+
+export interface HubState {
+  now: bigint;
+  d: bigint;
+  pockets: PocketView[];
+  flights: Flight[];
+  obligations: Obligation[];
+  params: Params;
+  budget: { day: bigint; fee_left: bigint; tip_left: bigint };
+  frozen: boolean;
+  tips_owed: bigint;
+  vault_balance: bigint;
+  owner: string;
+}
+
+export interface Quote {
+  amount: bigint;
+  fee: bigint;
+  credit: bigint;
+  gain: bigint;
+  required: bigint;
+  tip: bigint;
+  deadline: bigint;
+}
+
+export interface MoveResult {
+  accepted: boolean;
+  code: number;
+  id: bigint;
+  quote: Quote;
+}
+
+// ----------------------------------------------------------------------
+// Encoding
+// ----------------------------------------------------------------------
+
+export const enc = {
+  band: (b: Band) =>
+    sv.struct({
+      lo: sv.i128(b.lo),
+      hi: sv.i128(b.hi),
+      floor: sv.i128(b.floor),
+      weight_bps: sv.i128(b.weight_bps),
+      lead_secs: sv.u64(b.lead_secs),
+      sla_secs: sv.u64(b.sla_secs),
+    }),
+  params: (p: Params) =>
+    sv.struct({
+      min_move: sv.i128(p.min_move),
+      epsilon: sv.i128(p.epsilon),
+      kappa: sv.i128(p.kappa),
+      fee_budget: sv.i128(p.fee_budget),
+      tip_budget: sv.i128(p.tip_budget),
+      tip_rate_ppm: sv.i128(p.tip_rate_ppm),
+      tip_cap: sv.i128(p.tip_cap),
+    }),
+  route: (r: Route) => sv.struct({ max_fee_out: sv.i128(r.max_fee_out), max_fee_home: sv.i128(r.max_fee_home), cap: sv.i128(r.cap) }),
+  spoke: (s: SpokeAddr) => sv.struct({ domain: sv.u32(s.domain), address: sv.bytes(s.address) }),
+  payee: (p: Payee) => (p.tag === "Stellar" ? sv.variant("Stellar", sv.address(p.address)) : sv.variant("Cctp", enc.spoke(p.to))),
+};
+
+// ----------------------------------------------------------------------
+// Decoding (scValToNative output -> typed values)
+// ----------------------------------------------------------------------
+
+type Raw = Record<string, any>;
+
+const spokeAddr = (r: Raw): SpokeAddr => ({ domain: Number(r.domain), address: Buffer.from(r.address) });
+
+function kind(r: unknown[]): PocketKind {
+  return r[0] === "Vault" ? { tag: "Vault" } : { tag: "Spoke", spoke: spokeAddr(r[1] as Raw) };
+}
+
+export function payee(r: unknown[]): Payee {
+  return r[0] === "Stellar" ? { tag: "Stellar", address: String(r[1]) } : { tag: "Cctp", to: spokeAddr(r[1] as Raw) };
+}
+
+const big = (v: unknown) => BigInt(v as bigint);
+
+function band(r: Raw): Band {
+  return { lo: big(r.lo), hi: big(r.hi), floor: big(r.floor), weight_bps: big(r.weight_bps), lead_secs: big(r.lead_secs), sla_secs: big(r.sla_secs) };
+}
+
+function params(r: Raw): Params {
+  return {
+    min_move: big(r.min_move),
+    epsilon: big(r.epsilon),
+    kappa: big(r.kappa),
+    fee_budget: big(r.fee_budget),
+    tip_budget: big(r.tip_budget),
+    tip_rate_ppm: big(r.tip_rate_ppm),
+    tip_cap: big(r.tip_cap),
+  };
+}
+
+export function flight(r: Raw): Flight {
+  return {
+    id: big(r.id),
+    stage: (r.stage as unknown[])[0] as Stage,
+    from: Number(r.from),
+    to: Number(r.to),
+    amount: big(r.amount),
+    fee1: big(r.fee1),
+    fee2: big(r.fee2),
+    deadline: big(r.deadline),
+    mover: String(r.mover),
+    tip: big(r.tip),
+  };
+}
+
+export function quote(r: Raw): Quote {
+  return { amount: big(r.amount), fee: big(r.fee), credit: big(r.credit), gain: big(r.gain), required: big(r.required), tip: big(r.tip), deadline: big(r.deadline) };
+}
+
+export function decodeState(r: Raw): HubState {
+  return {
+    now: big(r.now),
+    d: big(r.d),
+    pockets: (r.pockets as Raw[]).map((p) => ({
+      index: Number(p.index),
+      name: String(p.pocket.name),
+      kind: kind(p.pocket.kind),
+      band: band(p.pocket.band),
+      route: { max_fee_out: big(p.pocket.route.max_fee_out), max_fee_home: big(p.pocket.route.max_fee_home), cap: big(p.pocket.route.cap) },
+      e: big(p.e),
+      w: big(p.w),
+      owed: big(p.owed),
+      lo_eff: big(p.lo_eff),
+      hi_eff: big(p.hi_eff),
+      dev: big(p.dev),
+      suspense: big(p.suspense),
+      backlog: big(p.backlog),
+      quarantined: Boolean(p.quarantined),
+      book: Object.fromEntries(Object.entries(p.book as Raw).map(([k, v]) => [k, big(v)])) as unknown as Book,
+    })),
+    flights: (r.flights as Raw[]).map(flight),
+    obligations: (r.obligations as Raw[]).map((o) => ({ id: big(o.id), payee: payee(o.payee), amount: big(o.amount), max_fee: big(o.max_fee), due: big(o.due) })),
+    params: params(r.params),
+    budget: { day: big(r.budget.day), fee_left: big(r.budget.fee_left), tip_left: big(r.budget.tip_left) },
+    frozen: Boolean(r.frozen),
+    tips_owed: big(r.tips_owed),
+    vault_balance: big(r.vault_balance),
+    owner: String(r.owner),
+  };
+}
+
+// ----------------------------------------------------------------------
+// Calls
+// ----------------------------------------------------------------------
+
+export async function state(id = hubId()): Promise<HubState> {
+  return decodeState(await simulate<Raw>(id, "state", []));
+}
+
+/** What `move_funds` would do, or throws ContractError with the law code. */
+export async function quoteMove(from: string, to: string, amount: bigint, id = hubId()): Promise<Quote> {
+  return quote(await simulate<Raw>(id, "quote_move", [sv.sym(from), sv.sym(to), sv.i128(amount)]));
+}
+
+export async function moveFunds(mover: Keypair, from: string, to: string, amount: bigint, id = hubId()): Promise<TxResult<MoveResult>> {
+  const r = await invoke<Raw>(mover, id, "move_funds", [sv.address(mover.publicKey()), sv.sym(from), sv.sym(to), sv.i128(amount)]);
+  const m = r.result;
+  return { ...r, result: { accepted: Boolean(m.accepted), code: Number(m.code), id: big(m.id), quote: quote(m.quote) } };
+}
+
+export const hubCall = (kp: Keypair, method: string, args: xdr.ScVal[], id = hubId()) => invoke(kp, id, method, args);
+
+export const settleInbound = (kp: Keypair, message: Uint8Array, attestation: Uint8Array) =>
+  hubCall(kp, "settle_inbound", [sv.bytes(message), sv.bytes(attestation)]);
+export const flagOverdue = (kp: Keypair, flightId: bigint) => hubCall(kp, "flag_overdue", [sv.u64(flightId)]);
+export const executeObligation = (kp: Keypair, obligationId: bigint) => hubCall(kp, "execute_obligation", [sv.u64(obligationId)]);
+export const requestReport = (kp: Keypair, pocket: string) => hubCall(kp, "request_report", [sv.sym(pocket)]);
+export const claimTips = (kp: Keypair) => hubCall(kp, "claim_tips", [sv.address(kp.publicKey())]);
+export const approveObligation = (owner: Keypair, p: Payee, amount: bigint, maxFee: bigint, due: bigint) =>
+  hubCall(owner, "approve_obligation", [enc.payee(p), sv.i128(amount), sv.i128(maxFee), sv.u64(due)]);
+export const setMandate = (owner: Keypair, p: Params, bands: Band[]) =>
+  hubCall(owner, "set_mandate", [enc.params(p), xdr.ScVal.scvVec(bands.map(enc.band))]);
+export const registerSpoke = (owner: Keypair, name: string, domain: number, address: Buffer, b: Band, r: Route) =>
+  hubCall(owner, "register_spoke", [sv.sym(name), sv.u32(domain), sv.bytes(address), enc.band(b), enc.route(r)]);
+
+export async function tipsOwed(mover: string, id = hubId()): Promise<bigint> {
+  return BigInt(await simulate<bigint>(id, "tips_owed", [sv.address(mover)]));
+}
+
+/** The law each code belongs to, and what it means (mirrors errors.rs). */
+export const CODES: Record<number, [law: string, name: string]> = {
+  101: ["Perimeter", "UnknownPocket"],
+  102: ["Perimeter", "SamePocket"],
+  103: ["Perimeter", "TooManyPockets"],
+  104: ["Perimeter", "DuplicatePocket"],
+  105: ["Perimeter", "UnknownObligation"],
+  106: ["Perimeter", "NotDue"],
+  107: ["Perimeter", "BadPayee"],
+  201: ["Conservation", "UnknownSender"],
+  202: ["Conservation", "BadMessage"],
+  203: ["Conservation", "UnknownFlight"],
+  204: ["Conservation", "NotOverdue"],
+  205: ["Conservation", "WrongRecipient"],
+  301: ["Convergence", "NoImprovement"],
+  401: ["Capacity", "BelowMinMove"],
+  402: ["Capacity", "BelowFloor"],
+  403: ["Capacity", "FeeOverBudget"],
+  404: ["Capacity", "TooManyObligations"],
+  405: ["Capacity", "BadAmount"],
+  406: ["Capacity", "NotLanded"],
+  407: ["Capacity", "TooSlow"],
+  408: ["Capacity", "Quarantined"],
+  409: ["Capacity", "RouteCapExceeded"],
+  410: ["Capacity", "TooManyFlights"],
+  411: ["Capacity", "Frozen"],
+  412: ["Capacity", "Unfunded"],
+  413: ["Capacity", "RateLimited"],
+  501: ["Mandate", "DonationRule"],
+  502: ["Mandate", "LeadTooShort"],
+  503: ["Mandate", "BadBand"],
+  504: ["Mandate", "BadParams"],
+  505: ["Mandate", "BadRoute"],
+};
+
+export function describe(code: number): string {
+  const c = CODES[code];
+  return c ? `${code} ${c[0]}: ${c[1]}` : `${code}`;
+}

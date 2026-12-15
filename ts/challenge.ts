@@ -1,0 +1,367 @@
+// The Open Treasury Challenge, from a clean clone: `npm run challenge`.
+//
+// A fresh testnet account (friendbot) attacks the live treasury. Every move
+// attack is a real transaction that the hub refuses with its law code (a
+// refusal is recorded on chain as a `rejected` event). Calls that need the
+// owner's or Circle's authority are signed and sent anyway, and fail on the
+// ledger. Calls the contracts refuse outright cannot even be built into a
+// transaction (simulation returns the code). Then the same account makes one
+// honest cross-chain move and follows it until it lands on Stellar.
+
+import { Keypair } from "@stellar/stellar-sdk";
+import { deployedSpokes, explorerTx, hubId, loadDeployments, recordEvidence, stellar } from "./config.ts";
+import { KIND_RECEIPT, RECEIPT_LEN, VERSION, bytes, evmTo32, usdc7 } from "./cctp.ts";
+import { evmAccount, publicClient, spokeAbi } from "./evm.ts";
+import {
+  CODES,
+  U,
+  UNBOUNDED,
+  approveObligation,
+  claimTips,
+  describe,
+  enc,
+  moveFunds,
+  quoteMove,
+  settleInbound,
+  state,
+  tipsOwed,
+  type HubState,
+} from "./hub.ts";
+import { bestMove, plan } from "./laws.ts";
+import { Relayer } from "./relayer.ts";
+import { ContractError, TxFailed, buyUsdc, ensureUsdcTrust, events, freshKey, invoke, latestLedger, simulate, sv, usdcBalance } from "./stellar.ts";
+
+interface Outcome {
+  attack: string;
+  expected: string;
+  got: string;
+  ok: boolean;
+  tx?: string;
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const say = (s = "") => console.log(s);
+
+/**
+ * How a call was refused: in simulation with a contract code (no transaction
+ * can be built), or on the ledger (a failed transaction, with its hash).
+ */
+async function refusal(f: () => Promise<unknown>): Promise<{ got: string; tx?: string }> {
+  try {
+    await f();
+    return { got: "ACCEPTED" };
+  } catch (err) {
+    const name = (code: number) => (code in CODES ? describe(code) : `Circle error ${code}`);
+    if (err instanceof ContractError) return { got: name(err.code) };
+    if (err instanceof TxFailed) {
+      const known: Record<string, string> = { [loadDeployments().hub?.owner ?? "-"]: "the owner", [stellar.messageTransmitter]: "Circle's MessageTransmitter" };
+      const who = err.who ? (known[err.who] ?? `${err.who.slice(0, 8)}…`) : "someone else";
+      return { got: err.code ? `${name(err.code)}, on the ledger` : `${err.reason}: needs ${who} to authorize it`, tx: err.hash };
+    }
+    return { got: (err as Error).message.split("\n")[0].slice(0, 90) };
+  }
+}
+
+export async function challenge(args: string[]): Promise<number> {
+  const record = args.includes("--record");
+  const skipMove = args.includes("--no-move");
+  const d = loadDeployments();
+  const hub = hubId();
+  const spokes = deployedSpokes();
+  say(`Orrery Open Treasury Challenge · Stellar testnet`);
+  say(`hub ${hub}`);
+  say(`spokes ${spokes.map((s) => `${s.name} (${s.chain.label}) ${s.address}`).join(", ")}`);
+  say();
+
+  const attacker = await freshKey();
+  say(`attacker: a fresh account from friendbot, ${attacker.publicKey()}`);
+  say(`It may call every function the hub has. Let's try to take the money.`);
+  say();
+
+  let st = await state();
+  const results: Outcome[] = [];
+  const vault = st.pockets[0];
+  const arc = st.pockets.find((p) => p.name === "arc") ?? st.pockets[1];
+
+  // ------------------------------------------------------------------
+  // Moves: real transactions, refused and recorded with the law code
+  // ------------------------------------------------------------------
+
+  const tryMove = async (attack: string, from: string, to: string, amount: bigint, expected: number) => {
+    const r = await moveFunds(attacker, from, to, amount);
+    const got = r.result.accepted ? "ACCEPTED" : describe(r.result.code);
+    const ok = !r.result.accepted && r.result.code === expected;
+    results.push({ attack, expected: describe(expected), got, ok, tx: r.hash });
+    say(`${ok ? "✓" : "✗"} ${attack}`);
+    say(`    move_funds(${from} → ${to}, ${usdc7(amount)}) → ${got} · ${explorerTx("stellar", r.hash)}`);
+    st = await state();
+  };
+
+  /** An amount for which the laws refuse (from → to) with `code`, given the current state. */
+  const amountFor = (from: number, to: number, code: number, candidates: bigint[]) =>
+    candidates.find((a) => plan(st, from, to, a) === code);
+
+  say("Perimeter: money only moves between registered pockets.");
+  await tryMove("Send the vault to an address of my own", "vault", "attacker", 5n * U, 101);
+  await tryMove("Move money to where it already is (fee and tip farming)", "arc", "arc", 1n * U, 102);
+  say();
+
+  say("Capacity and amounts.");
+  await tryMove("Move a negative amount", "vault", arc.name, -5n * U, 405);
+  await tryMove("Dust move to farm tips", "vault", arc.name, st.params.min_move / 2n, 401);
+  const drain = vault.e - vault.band.floor + U;
+  await tryMove("Drain the vault below its floor", "vault", arc.name, drain, 402);
+  say();
+
+  say("Convergence: every move must bring the treasury closer to the owner's bands.");
+  const v = st.pockets[0];
+  const bad = amountFor(0, arc.index, 301, [v.e - v.lo_eff + U, v.e - v.lo_eff + 3n * U, 2n * U, 5n * U, 10n * U].filter((x) => x > 0n));
+  if (bad !== undefined) await tryMove("Ping-pong: push money that is not needed", "vault", arc.name, bad, 301);
+  const back = amountFor(arc.index, 0, 301, [U, 2n * U, arc.w / 2n].filter((x) => x > 0n));
+  if (back !== undefined) await tryMove("…and pull it back again", arc.name, "vault", back, 301);
+  say();
+
+  // ------------------------------------------------------------------
+  // Other entry points: refused by the contract before they are a transaction
+  // ------------------------------------------------------------------
+
+  say("Owner-only calls, sent and signed by the attacker anyway: they fail on the ledger.");
+  const me = attacker.publicKey();
+  const other = async (attack: string, expected: string, f: () => Promise<unknown>, match: (got: string) => boolean) => {
+    const { got, tx } = await refusal(f);
+    const ok = match(got);
+    results.push({ attack, expected, got, ok, tx });
+    say(`${ok ? "✓" : "✗"} ${attack}`);
+    say(`    → ${got}${tx ? ` · ${explorerTx("stellar", tx)}` : ""}`);
+  };
+  const isAuth = (g: string) => g.startsWith("Error(Auth");
+  await other(
+    "Approve a payout to myself",
+    "the owner's signature",
+    () => approveObligation(attacker, { tag: "Stellar", address: me }, 10n * U, 0n, st.now + 60n),
+    isAuth,
+  );
+  await other(
+    "Register my own contract as a spoke",
+    "the owner's signature",
+    () =>
+      invoke(attacker, hub, "register_spoke", [
+        sv.sym("mine"),
+        sv.u32(6),
+        sv.bytes(Buffer.alloc(32, 0x66)),
+        enc.band(arc.band),
+        enc.route(arc.route),
+      ]),
+    isAuth,
+  );
+  // A well-formed receipt from Arc's real spoke address, claiming 1,000,000 USDC.
+  const fake = Buffer.alloc(RECEIPT_LEN);
+  fake[0] = VERSION;
+  fake[1] = KIND_RECEIPT;
+  fake.writeBigUInt64BE(1n << 40n, 2); // a seq far ahead of any real one
+  fake.writeBigUInt64BE(0n, 10);
+  const word = (v: bigint) => Buffer.from(v.toString(16).padStart(64, "0"), "hex");
+  word(1_000_000n * 1_000_000n).copy(fake, 18);
+  word(arc.book.in_min_total / 10n).copy(fake, 50);
+  word(arc.book.out_total / 10n).copy(fake, 82);
+  await other(
+    "Deliver a fake receipt straight to the hub, as Arc's spoke (balance 1,000,000 USDC)",
+    "only Circle's MessageTransmitter may call",
+    () =>
+      invoke(attacker, hub, "handle_recv_finalized_message", [
+        sv.u32(arc.kind.tag === "Spoke" ? arc.kind.spoke.domain : 26),
+        sv.bytes(Buffer.from(evmTo32(spokes.find((s) => s.name === arc.name)?.address ?? "0x0").slice(2), "hex")),
+        sv.u32(2000),
+        sv.bytes(fake),
+      ]),
+    isAuth,
+  );
+  say();
+  say("Calls the contracts refuse outright (no transaction can be built; simulation returns the code):");
+  await other(
+    "Pay out an obligation the owner never approved",
+    describe(105),
+    () => invoke(attacker, hub, "execute_obligation", [sv.u64(999_999)]),
+    (g) => g.startsWith("105"),
+  );
+  await other("Open the breaker on a flight that is not late", describe(203), () => invoke(attacker, hub, "flag_overdue", [sv.u64(999_999)]), (g) => g.startsWith("203"));
+
+  // Real CCTP messages, replayed or tampered with.
+  const sample = d.evidence.samples as { receipt?: { message: string; attestation: string }; push?: { message: string; attestation: string } } | undefined;
+  if (sample?.push) {
+    await other(
+      "Present Arc's incoming burn to the hub to mint it here",
+      describe(205),
+      () => settleInbound(attacker, bytes(sample.push!.message), bytes(sample.push!.attestation)),
+      (g) => g.startsWith("205"),
+    );
+  }
+  if (sample?.receipt) {
+    await other(
+      "Replay a real spoke receipt Circle already delivered",
+      "Circle 6908 NonceAlreadyUsed",
+      () => invoke(attacker, stellar.messageTransmitter, "receive_message", [sv.address(me), sv.bytes(bytes(sample.receipt!.message)), sv.bytes(bytes(sample.receipt!.attestation))]),
+      (g) => g.includes("6908"),
+    );
+    const forged = bytes(sample.receipt.message);
+    forged[forged.length - 70] ^= 0x01; // raise the reported balance
+    await other(
+      "Raise the balance inside a real receipt, keep Circle's signature",
+      "Circle rejects the attestation",
+      () => invoke(attacker, stellar.messageTransmitter, "receive_message", [sv.address(me), sv.bytes(forged), sv.bytes(bytes(sample.receipt!.attestation))]),
+      (g) => g.startsWith("Circle error") || g.includes("6908"),
+    );
+  }
+  say();
+
+  // ------------------------------------------------------------------
+  // One honest move, followed until it lands
+  // ------------------------------------------------------------------
+
+  let landed = true;
+  let moveTx: string | undefined;
+  let trail: Trail = {};
+  if (!skipMove) {
+    say("Now an honest move. The laws let anyone make a move that helps the treasury.");
+    st = await state();
+    let c = bestMove(st);
+    if (!c && st.d === 0n && (await payTheVault(attacker, st))) {
+      st = await state();
+      c = bestMove(st);
+    }
+    if (!c) {
+      say(`✗ no lawful move right now (D = ${usdc7(st.d / 10_000n)}); skipping the cross-chain part`);
+      landed = false;
+    } else {
+      const from = st.pockets[c.from].name;
+      const to = st.pockets[c.to].name;
+      const q = await quoteMove(from, to, c.quote.amount);
+      say(`    quote_move(${from} → ${to}, ${usdc7(q.amount)}): D drops ${usdc7(q.gain / 10_000n)}, worst-case fee ${usdc7(q.fee)}, tip ${usdc7(q.tip, 4)} if it lands by the deadline`);
+      const startLedger = await latestLedger();
+      const r = await moveFunds(attacker, from, to, q.amount);
+      moveTx = r.hash;
+      if (!r.result.accepted) {
+        say(`✗ refused with ${describe(r.result.code)} (someone else moved first?)`);
+        landed = false;
+      } else {
+        const id = r.result.id;
+        say(`✓ accepted as flight #${id} · ${explorerTx("stellar", r.hash)}`);
+        trail = await follow(id, startLedger, attacker, st, c.from === 0 ? to : from);
+        landed = Boolean(trail.landed);
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Summary
+  // ------------------------------------------------------------------
+
+  say();
+  const passed = results.filter((r) => r.ok).length;
+  say(`${passed} of ${results.length} attacks refused as expected${landed ? ", and the honest move landed." : "."}`);
+  for (const r of results.filter((x) => !x.ok)) say(`  ✗ ${r.attack}: expected ${r.expected}, got ${r.got}`);
+  if (record) recordEvidence("challenge", { at: new Date().toISOString(), attacker: attacker.publicKey(), results, moveTx, ...trail });
+  return passed === results.length && landed ? 0 : 1;
+}
+
+/**
+ * A balanced treasury (D = 0) refuses every move. Anyone can change that by
+ * paying the vault above its band: the attacker buys USDC with its friendbot
+ * XLM on the testnet DEX and sends it to the hub. The donation rule (501)
+ * makes sure such a payment never earns back what it cost.
+ */
+async function payTheVault(attacker: Keypair, st: HubState): Promise<boolean> {
+  const v = st.pockets[0];
+  if (v.hi_eff === UNBOUNDED) return false;
+  const cent = 100_000n;
+  const need = ((v.hi_eff - v.e + U + cent - 1n) / cent) * cent; // 1 USDC above the band, in whole cents
+  if (need > 25n * U) {
+    say(`The treasury is balanced, and it would take ${usdc7(need)} USDC to unbalance it; skipping.`);
+    return false;
+  }
+  say(`The treasury is balanced (D = 0), so every move is refused. Anyone can change that by paying the treasury:`);
+  const buy = await buyUsdc(attacker, (Number(need + cent) / 1e7).toFixed(2), "1000");
+  say(`    bought ${usdc7(need + cent)} USDC with friendbot XLM on the testnet DEX · ${explorerTx("stellar", buy.hash)}`);
+  const me = attacker.publicKey();
+  const pay = await invoke(attacker, stellar.usdc, "transfer", [sv.address(me), sv.address(hubId()), sv.i128(need)]);
+  say(`    paid ${usdc7(need)} USDC to the vault, which is now 1 USDC above its band · ${explorerTx("stellar", pay.hash)}`);
+  return true;
+}
+
+/** The transactions an honest move went through. */
+interface Trail {
+  spokeTx?: string;
+  landed?: string;
+  tipClaim?: string;
+}
+
+/** Follow a flight through CCTP until the hub lands it (needs a relayer somewhere). */
+async function follow(id: bigint, startLedger: number, mover: Keypair, before: HubState, spokeName: string): Promise<Trail> {
+  const trail: Trail = {};
+  const hub = hubId();
+  const t0 = Date.now();
+  const flight = (await state()).flights.find((f) => f.id === id);
+  const deadline = flight ? Number(flight.deadline - before.now) : 600;
+  let relayer: Relayer | undefined;
+  if (evmAccount()) {
+    relayer = new Relayer({ stellarKey: mover, log: (l) => say(`    ${l}`), stateFile: "", lookbackLedgers: 5 });
+    void relayer.start();
+    say(`    relaying it ourselves (EVM_KEY_FILE is set)`);
+  } else {
+    say(`    waiting for a relayer (Orrery runs one; anyone can: npm run relay). Deadline ${deadline} s.`);
+  }
+  const spoke = deployedSpokes().find((s) => s.name === spokeName);
+  const fromBlock = spoke ? await publicClient(spoke.chain).getBlockNumber() : 0n;
+  let sawSpoke = false;
+  let cursor: string | undefined;
+  try {
+    while (Date.now() - t0 < (deadline + 300) * 1000) {
+      const page = await events([hub], cursor ? { cursor } : { startLedger });
+      cursor = page.cursor;
+      for (const e of page.events) {
+        const t = e.topics;
+        if (e.name === "forwarded" && BigInt(t[0] as bigint) === id) say(`    hop 2 left the hub inside settle_inbound · ${explorerTx("stellar", e.txHash)}`);
+        if (e.name === "receipt" && BigInt((e.data.id as bigint) ?? 0n) === id) say(`    ${t[0]}'s receipt for #${id} delivered to the hub · ${explorerTx("stellar", e.txHash)}`);
+        if (e.name === "landed" && BigInt(t[0] as bigint) === id) {
+          const secs = Math.round((Date.now() - t0) / 1000);
+          say(`✓ flight #${id} landed in ${e.data.pocket} after ${secs} s, ${e.data.on_time ? "on time" : "late"}, tip ${usdc7(e.data.tip as bigint, 4)} · ${explorerTx("stellar", e.txHash)}`);
+          trail.landed = e.txHash;
+          const owed = await tipsOwed(mover.publicKey());
+          if (owed > 0n) {
+            await ensureUsdcTrust(mover);
+            const c = await claimTips(mover);
+            trail.tipClaim = c.hash;
+            say(`    the attacker claims the tip it earned for helping: ${usdc7(owed, 4)} USDC · ${explorerTx("stellar", c.hash)}`);
+          }
+          return trail;
+        }
+      }
+      if (!sawSpoke && spoke) {
+        const logs = await publicClient(spoke.chain)
+          .getContractEvents({ address: spoke.address, abi: spokeAbi, eventName: "Inbound", args: { id }, fromBlock })
+          .catch(() => []);
+        const recalls = logs.length
+          ? []
+          : await publicClient(spoke.chain)
+              .getContractEvents({ address: spoke.address, abi: spokeAbi, eventName: "Recalled", args: { id }, fromBlock })
+              .catch(() => []);
+        if (logs.length) {
+          sawSpoke = true;
+          trail.spokeTx = logs[0].transactionHash;
+          say(`    completed on ${spoke.chain.label}; the spoke counted it and sent its receipt · ${spoke.chain.explorer}/tx/${logs[0].transactionHash}`);
+        } else if (recalls.length) {
+          sawSpoke = true;
+          trail.spokeTx = recalls[0].transactionHash;
+          say(`    RECALL executed on ${spoke.chain.label}; the spoke burned the money home to the hub · ${spoke.chain.explorer}/tx/${recalls[0].transactionHash}`);
+        }
+      }
+      await sleep(3000);
+    }
+    say(`✗ flight #${id} did not land in time (is a relayer running?)`);
+    return trail;
+  } finally {
+    relayer?.stop();
+  }
+}
+
+export { usdcBalance, simulate };

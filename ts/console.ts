@@ -1,0 +1,167 @@
+// A minimal console: pockets, D, money in flight, obligations, and every hub
+// event, with rejections shown by law code. Plain black and white, no build
+// step. `npm run console -- --agents` also runs the relayer and the Pilot in
+// the same process and shows their logs.
+
+import http from "node:http";
+import { CODES, state } from "./hub.ts";
+import { deployedSpokes, hubId, loadDeployments, stellar } from "./config.ts";
+import { usdcBalance6 } from "./evm.ts";
+import { events, latestLedger, localKey, type ChainEvent } from "./stellar.ts";
+
+const feed: ChainEvent[] = [];
+const agentLog: string[] = [];
+let cursor: string | undefined;
+
+function json(v: unknown): string {
+  return JSON.stringify(v, (_, x) => (typeof x === "bigint" ? x.toString() : Buffer.isBuffer(x) ? x.toString("hex") : x));
+}
+
+async function pollEvents(): Promise<void> {
+  const hub = hubId();
+  for (;;) {
+    try {
+      const from = cursor ? { cursor } : { startLedger: Math.max(1, (await latestLedger()) - 2000) };
+      const page = await events([hub], from);
+      feed.push(...page.events);
+      if (feed.length > 400) feed.splice(0, feed.length - 400);
+      cursor = page.cursor;
+      if (page.events.length === 200) continue;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+}
+
+async function snapshot(): Promise<string> {
+  const st = await state();
+  const spokes = await Promise.all(
+    deployedSpokes().map(async (s) => ({
+      name: s.name,
+      label: s.chain.label,
+      domain: s.chain.domain,
+      address: s.address,
+      explorer: `${s.chain.explorer}/address/${s.address}`,
+      onChain6: await usdcBalance6(s.chain, s.address).catch(() => null),
+    })),
+  );
+  const d = loadDeployments();
+  return json({ hub: d.hub, hubExplorer: `${stellar.explorer}/contract/${hubId()}`, txExplorer: `${stellar.explorer}/tx/`, state: st, spokes, codes: CODES, events: feed.slice(-200), agents: agentLog.slice(-100) });
+}
+
+export async function serve(port: number, agents: boolean, graceSecs = 0): Promise<void> {
+  void pollEvents();
+  if (agents) {
+    const { Relayer } = await import("./relayer.ts");
+    const { Pilot } = await import("./pilot.ts");
+    const log = (l: string) => {
+      agentLog.push(`${new Date().toISOString().slice(11, 19)} ${l}`);
+      console.log(l);
+    };
+    void new Relayer({ stellarKey: await localKey("relayer"), log }).start();
+    void new Pilot(await localKey("pilot"), { log, graceSecs }).run(15_000);
+  }
+  http
+    .createServer(async (req, res) => {
+      try {
+        if (req.url === "/api") {
+          res.writeHead(200, { "content-type": "application/json" });
+          res.end(await snapshot());
+        } else {
+          res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+          res.end(PAGE);
+        }
+      } catch (err) {
+        res.writeHead(500, { "content-type": "text/plain" });
+        res.end((err as Error).message);
+      }
+    })
+    // Local only by default; HOST=0.0.0.0 to serve it to others (it is read-only).
+    .listen(port, process.env.HOST ?? "127.0.0.1", () => console.log(`console on http://localhost:${port}`));
+}
+
+const PAGE = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orrery console</title>
+<style>
+  body { font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #000; background: #fff; margin: 24px; }
+  h1 { font-size: 15px; margin: 0 0 4px; }
+  h2 { font-size: 13px; margin: 22px 0 6px; text-transform: uppercase; letter-spacing: .06em; }
+  table { border-collapse: collapse; }
+  td, th { padding: 2px 14px 2px 0; text-align: right; white-space: nowrap; }
+  td:first-child, th:first-child { text-align: left; }
+  th { font-weight: normal; border-bottom: 1px solid #000; }
+  .muted { color: #666; }
+  .bad { font-weight: bold; }
+  .log div { white-space: pre-wrap; }
+  a { color: #000; }
+  .bar { display: inline-block; height: 9px; border: 1px solid #000; vertical-align: middle; }
+</style>
+</head>
+<body>
+<h1>Orrery · treasury on Stellar testnet</h1>
+<div id="head" class="muted">loading…</div>
+<h2>Pockets</h2><table id="pockets"></table>
+<h2>In flight</h2><div id="flights"></div>
+<h2>Obligations</h2><div id="obligations"></div>
+<h2>Rejections (by law)</h2><div id="rejections" class="log"></div>
+<h2>Events</h2><div id="events" class="log"></div>
+<h2>Agents</h2><div id="agents" class="log muted"></div>
+<script>
+const U = 1e7;
+const usd = (v, d = 2) => (Number(v) / U).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: 7 });
+const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+function law(codes, c) { const x = codes[c]; return x ? c + " " + x[0] + " · " + x[1] : String(c); }
+function line(e, s, codes) {
+  const d = e.data, t = e.topics, tx = '<a href="' + s.txExplorer + e.txHash + '" target="_blank">' + e.txHash.slice(0, 8) + '</a>';
+  const at = e.closedAt.slice(11, 19);
+  switch (e.name) {
+    case "moved": return at + " moved   #" + d.id + " " + d.from + " → " + d.to + " " + usd(d.amount) + " USDC, gain " + usd(BigInt(d.gain) / 10000n) + ", tip " + usd(d.tip, 4) + " · " + tx;
+    case "rejected": return at + " REFUSED " + law(codes, t[1]) + " · " + d.from + " → " + d.to + " " + usd(d.amount) + " by " + String(t[0]).slice(0, 6) + "… · " + tx;
+    case "landed": return at + " landed  #" + t[0] + " in " + d.pocket + (d.on_time ? " on time, tip " + usd(d.tip, 4) : " LATE, no tip") + " · " + tx;
+    case "forwarded": return at + " hop 2   #" + t[0] + " → " + d.to + " " + usd(d.amount) + " · " + tx;
+    case "receipt": return at + " receipt " + t[0] + " seq " + d.seq + (d.id && d.id !== "0" ? " for #" + d.id : "") + ", balance " + usd(d.bal) + (d.fresh ? "" : " (stale, ignored)") + " · " + tx;
+    case "quarantined": return at + " BREAKER " + t[0] + " opened (" + d.reason + ", flight #" + d.flight + ") · " + tx;
+    case "inflow": return at + " inflow  " + usd(d.amount) + " USDC from domain " + d.source_domain + " · " + tx;
+    case "paid": return at + " paid    obligation #" + t[0] + " " + usd(d.amount) + " USDC · " + tx;
+    default: return at + " " + e.name + " " + esc(JSON.stringify(Object.assign({}, t, d))) + " · " + tx;
+  }
+}
+async function tick() {
+  let s;
+  try { s = await (await fetch("/api")).json(); } catch { return; }
+  const st = s.state;
+  const now = Number(st.now);
+  document.getElementById("head").innerHTML =
+    'hub <a href="' + s.hubExplorer + '" target="_blank">' + s.hub.contractId + '</a> · D = <b>' + usd(BigInt(st.d) / 10000n) + '</b> weighted USDC' +
+    (st.frozen ? ' · <span class="bad">FROZEN</span>' : '') + ' · ledger ' + new Date(now * 1000).toISOString().slice(11, 19) + ' UTC' +
+    ' · fees left ' + usd(st.budget.fee_left) + ' · tips left ' + usd(st.budget.tip_left);
+  const spoke = Object.fromEntries(s.spokes.map((x) => [x.name, x]));
+  let rows = '<tr><th>pocket</th><th>chain</th><th>e (counts for D)</th><th>w (landed)</th><th>band</th><th>dev</th><th>on chain</th><th></th></tr>';
+  for (const p of st.pockets) {
+    const name = p.pocket.name, sp = spoke[name];
+    const hi = BigInt(p.hi_eff) < 0n ? "∞" : usd(p.hi_eff);
+    const flags = [p.quarantined ? '<span class="bad">QUARANTINED</span>' : '', BigInt(p.suspense) > 0n ? 'suspense ' + usd(p.suspense) : '', BigInt(p.owed) > 0n ? 'owed ' + usd(p.owed) : ''].filter(Boolean).join(' · ');
+    rows += '<tr><td>' + name + '</td><td>' + (sp ? '<a href="' + sp.explorer + '" target="_blank">' + sp.label + '</a>' : 'Stellar') + '</td><td>' + usd(p.e) + '</td><td>' + usd(p.w) + '</td><td>[' + usd(p.lo_eff) + ', ' + hi + ']</td><td>' + usd(BigInt(p.dev) / 10000n) + '</td><td>' +
+      (sp && sp.onChain6 !== null ? usd(BigInt(sp.onChain6) * 10n) : name === 'vault' ? usd(st.vault_balance) : '') + '</td><td>' + flags + '</td></tr>';
+  }
+  document.getElementById("pockets").innerHTML = rows;
+  const name = (i) => st.pockets[i].pocket.name;
+  document.getElementById("flights").innerHTML = st.flights.length ? st.flights.map((f) => {
+    const left = Number(f.deadline) - now;
+    return '#' + f.id + ' ' + f.stage[0] + ' ' + name(f.from) + ' → ' + name(f.to) + ' ' + usd(f.amount) + ' USDC · ' + (left >= 0 ? left + ' s to deadline' : '<span class="bad">' + (-left) + ' s late</span>');
+  }).join('<br>') : '<span class="muted">nothing in flight</span>';
+  document.getElementById("obligations").innerHTML = st.obligations.length ? st.obligations.map((o) =>
+    '#' + o.id + ' ' + usd(o.amount) + ' USDC to ' + (o.payee[0] === 'Stellar' ? String(o.payee[1]).slice(0, 10) + '…' : 'domain ' + o.payee[1].domain) + ' · due in ' + (Number(o.due) - now) + ' s'
+  ).join('<br>') : '<span class="muted">none</span>';
+  const ev = s.events.slice().reverse();
+  document.getElementById("rejections").innerHTML = ev.filter((e) => e.name === "rejected").slice(0, 40).map((e) => '<div>' + line(e, s, s.codes) + '</div>').join('') || '<span class="muted">none yet</span>';
+  document.getElementById("events").innerHTML = ev.slice(0, 80).map((e) => '<div>' + line(e, s, s.codes) + '</div>').join('');
+  document.getElementById("agents").innerHTML = s.agents.slice().reverse().map((l) => '<div>' + esc(l) + '</div>').join('') || 'run with --agents to see the relayer and the Pilot here';
+}
+tick(); setInterval(tick, 3000);
+</script>
+</body>
+</html>`;

@@ -1,0 +1,115 @@
+// Orrery command line.
+//
+//   npm run challenge            attack the testnet treasury, then make one real move
+//   npm run state                print the hub's view
+//   npm run relay                carry CCTP messages both ways (EVM_KEY_FILE for EVM gas)
+//   npm run pilot                the greedy agent plus keeper duties (--grace <s>)
+//   npm run console              minimal web console on http://localhost:8787
+//   npm run e2e                  owner cycle: push, recall, payout (owner key needed)
+//   npm run deploy -- [chains]   deploy hub and spokes (owner key, EVM_KEY_FILE)
+
+import { usdc7 } from "./cctp.ts";
+import { deployedSpokes, loadDeployments } from "./config.ts";
+import { state, UNBOUNDED, type HubState } from "./hub.ts";
+
+export function printState(st: HubState, log = console.log): void {
+  const hi = (v: bigint) => (v === UNBOUNDED ? "∞" : usdc7(v));
+  log(`D = ${usdc7(st.d / 10_000n)} weighted USDC${st.frozen ? " · FROZEN" : ""} · ledger time ${new Date(Number(st.now) * 1000).toISOString()}`);
+  for (const p of st.pockets) {
+    const flags = [p.quarantined ? "QUARANTINED" : "", p.suspense > 0n ? `suspense ${usdc7(p.suspense)}` : "", p.owed > 0n ? `owed ${usdc7(p.owed)}` : ""].filter(Boolean).join(" · ");
+    log(
+      `  ${p.name.padEnd(6)} e ${usdc7(p.e).padStart(10)}  w ${usdc7(p.w).padStart(10)}  band [${usdc7(p.lo_eff)}, ${hi(p.hi_eff)}]  dev ${usdc7(p.dev / 10_000n)}${flags ? "  " + flags : ""}`,
+    );
+  }
+  for (const f of st.flights) {
+    const left = Number(f.deadline - st.now);
+    log(`  flight #${f.id} ${f.stage} ${st.pockets[f.from].name} → ${st.pockets[f.to].name} ${usdc7(f.amount)} USDC, ${left >= 0 ? `${left} s left` : `${-left} s LATE`}`);
+  }
+  for (const o of st.obligations) {
+    const to = o.payee.tag === "Stellar" ? o.payee.address.slice(0, 8) + "…" : `domain ${o.payee.to.domain}`;
+    log(`  obligation #${o.id} ${usdc7(o.amount)} USDC to ${to}, due in ${Number(o.due - st.now)} s`);
+  }
+  log(`  budgets today: fees ${usdc7(st.budget.fee_left)} · tips ${usdc7(st.budget.tip_left)} · tips owed ${usdc7(st.tips_owed, 4)}`);
+}
+
+/** A numeric flag: `--grace 120`. */
+function flag(args: string[], name: string, fallback: number): number {
+  const i = args.indexOf(name);
+  const v = i >= 0 ? Number(args[i + 1]) : NaN;
+  return Number.isFinite(v) ? v : fallback;
+}
+
+async function main(): Promise<void> {
+  const [cmd, ...args] = process.argv.slice(2);
+  switch (cmd) {
+    case "state": {
+      const d = loadDeployments();
+      console.log(`hub ${d.hub?.contractId} · spokes ${deployedSpokes().map((s) => `${s.name} ${s.address}`).join(", ")}`);
+      printState(await state());
+      break;
+    }
+    case "deploy": {
+      const { deploy } = await import("./deploy.ts");
+      await deploy(args);
+      break;
+    }
+    case "mandate": {
+      const { applyMandate } = await import("./deploy.ts");
+      await applyMandate();
+      break;
+    }
+    case "fund": {
+      // Owner tops up the vault: `npm run fund -- 25` (buys USDC with XLM on the testnet DEX if short).
+      const { ownerKey, usdcBalance, buyUsdc, invoke, sv } = await import("./stellar.ts");
+      const { usdc: toStroops } = await import("./deploy.ts");
+      const { stellar, hubId } = await import("./config.ts");
+      const owner = ownerKey();
+      const amount = toStroops(args[0] ?? "10");
+      const have = await usdcBalance(owner.publicKey());
+      if (have < amount) {
+        const buy = (Number(amount - have) / 1e7 + 0.5).toFixed(2);
+        const r = await buyUsdc(owner, buy, "2000");
+        console.log(`bought ${buy} USDC on the testnet DEX · stellar tx ${r.hash}`);
+      }
+      const r = await invoke(owner, stellar.usdc, "transfer", [sv.address(owner.publicKey()), sv.address(hubId()), sv.i128(amount)]);
+      console.log(`vault funded with ${usdc7(amount)} USDC · stellar tx ${r.hash}`);
+      break;
+    }
+    case "relay": {
+      const { Relayer } = await import("./relayer.ts");
+      const { localKey } = await import("./stellar.ts");
+      await new Relayer({ stellarKey: await localKey("relayer") }).start();
+      break;
+    }
+    case "pilot": {
+      const { Pilot } = await import("./pilot.ts");
+      const { localKey } = await import("./stellar.ts");
+      const interval = /^\d+$/.test(args[0] ?? "") ? Number(args[0]) : 10;
+      await new Pilot(await localKey("pilot"), { graceSecs: flag(args, "--grace", 0) }).run(interval * 1000);
+      break;
+    }
+    case "console": {
+      const { serve } = await import("./console.ts");
+      await serve(Number(process.env.PORT ?? 8787), args.includes("--agents"), flag(args, "--grace", 0));
+      break;
+    }
+    case "challenge": {
+      const { challenge } = await import("./challenge.ts");
+      process.exitCode = await challenge(args);
+      break;
+    }
+    case "e2e": {
+      const { e2e } = await import("./e2e.ts");
+      await e2e(args);
+      break;
+    }
+    default:
+      console.log("usage: tsx ts/cli.ts <challenge|state|relay|pilot|console|e2e|deploy|mandate>");
+      process.exitCode = 1;
+  }
+}
+
+main().catch((err) => {
+  console.error(err instanceof Error ? err.message : err);
+  process.exitCode = 1;
+});

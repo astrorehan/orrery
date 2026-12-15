@@ -1,0 +1,33 @@
+{
+  "name": "orrery",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A multi-chain USDC treasury governed from Stellar: anyone can move it, no one can take it.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "prechallenge": "node scripts/ensure-deps.mjs",
+    "challenge": "tsx ts/cli.ts challenge",
+    "state": "tsx ts/cli.ts state",
+    "relay": "tsx ts/cli.ts relay",
+    "pilot": "tsx ts/cli.ts pilot",
+    "console": "tsx ts/cli.ts console",
+    "e2e": "tsx ts/cli.ts e2e",
+    "deploy": "tsx ts/cli.ts deploy",
+    "fund": "tsx ts/cli.ts fund",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test ts/test/*.test.ts"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.5.0",
+    "viem": "2.58.13"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "tsx": "4.23.16",
+    "typescript": "7.0.2"
+  }
+}

@@ -1,0 +1,264 @@
+// The relayer: carries Orrery's CCTP messages in both directions, for every
+// deployed spoke. Event driven: hub events on Stellar and spoke logs on each
+// EVM chain name the transactions that sent messages; Circle's attestation
+// service (Iris) returns the messages; the relayer delivers each one to the
+// only function that can take it.
+//
+// It holds no power. Anyone can run it, several can run at once (a message
+// can only be delivered once), and a stopped relayer only delays money.
+
+import fs from "node:fs";
+import path from "node:path";
+import { type Hex } from "viem";
+import { type PrivateKeyAccount } from "viem/accounts";
+import { Keypair } from "@stellar/stellar-sdk";
+import { STATE_DIR, chainByDomain, deployedSpokes, ensureStateDir, hubId, stellar, type EvmChain } from "./config.ts";
+import { STELLAR_DOMAIN, evmTo32, isForwarded, parseBurn, parseCommand, parseHeader, parseReceipt, usdc6, bytes } from "./cctp.ts";
+import { evmAccount, nonceUsed, publicClient, spokeAbi, transmitterAbi, walletClient } from "./evm.ts";
+import { attested, type Attested } from "./iris.ts";
+import { settleInbound } from "./hub.ts";
+import { contract32, events, invoke, latestLedger, simulate, sv } from "./stellar.ts";
+
+/** Hub events whose transaction sent CCTP messages that need a relayer. */
+const SENDS = new Set(["moved", "forwarded", "report_requested", "evacuated"]);
+
+interface Job {
+  domain: number;
+  tx: string;
+  seen: number;
+  next: number;
+  tries: number;
+  why: string;
+}
+
+interface Saved {
+  stellarCursor?: string;
+  blocks: Record<string, string>;
+  jobs: Job[];
+  done: string[];
+}
+
+export type Logger = (line: string) => void;
+
+export interface RelayerOptions {
+  stellarKey: Keypair;
+  evm?: PrivateKeyAccount;
+  log?: Logger;
+  /** Where to start when there is no saved cursor: this many ledgers back. */
+  lookbackLedgers?: number;
+  /** Where cursors and pending jobs are kept; "" keeps them in memory only. */
+  stateFile?: string;
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const short = (h: string) => `${h.slice(0, 10)}…`;
+
+export class Relayer {
+  private readonly hub = hubId();
+  private readonly hub32 = contract32(this.hub);
+  private readonly spokes = deployedSpokes();
+  private readonly evm: PrivateKeyAccount | undefined;
+  private readonly log: Logger;
+  private readonly file: string;
+  private saved: Saved;
+  private running = false;
+  /** Delivered transactions, for callers that wait on one (the challenge). */
+  readonly delivered = new Map<string, string[]>();
+
+  constructor(private readonly opts: RelayerOptions) {
+    this.evm = opts.evm ?? evmAccount();
+    this.log = opts.log ?? ((l) => console.log(l));
+    ensureStateDir();
+    this.file = opts.stateFile ?? path.join(STATE_DIR, "relayer.json");
+    this.saved = { blocks: {}, jobs: [], done: [] };
+    try {
+      if (fs.existsSync(this.file)) this.saved = JSON.parse(fs.readFileSync(this.file, "utf8"));
+    } catch {}
+  }
+
+  private save(): void {
+    this.saved.done = this.saved.done.slice(-500);
+    if (this.file) fs.writeFileSync(this.file, JSON.stringify(this.saved, null, 2));
+  }
+
+  /** Ask the relayer to carry the messages of one transaction now. */
+  watch(domain: number, tx: string, why: string): void {
+    const key = `${domain}:${tx}`;
+    if (this.saved.done.includes(key) || this.saved.jobs.some((j) => j.domain === domain && j.tx === tx)) return;
+    this.saved.jobs.push({ domain, tx, seen: Date.now(), next: Date.now(), tries: 0, why });
+    this.save();
+  }
+
+  async start(): Promise<void> {
+    this.running = true;
+    if (!this.evm) this.log("relayer: no EVM_KEY_FILE, so messages to spoke chains wait for another relayer");
+    const loops = [this.stellarLoop(), this.jobLoop(), ...this.spokes.map((s) => this.evmLoop(s.name, s.chain, s.address))];
+    await Promise.all(loops);
+  }
+
+  stop(): void {
+    this.running = false;
+  }
+
+  // --------------------------------------------------------------------
+  // Sources
+  // --------------------------------------------------------------------
+
+  private async stellarLoop(): Promise<void> {
+    while (this.running) {
+      try {
+        const from = this.saved.stellarCursor
+          ? { cursor: this.saved.stellarCursor }
+          : { startLedger: Math.max(1, (await latestLedger()) - (this.opts.lookbackLedgers ?? 720)) };
+        const page = await events([this.hub], from);
+        for (const e of page.events) {
+          if (SENDS.has(e.name)) this.watch(STELLAR_DOMAIN, e.txHash, `hub ${e.name}`);
+        }
+        this.saved.stellarCursor = page.cursor;
+        this.save();
+        if (page.events.length === 200) continue;
+      } catch (err) {
+        this.log(`relayer: stellar events: ${(err as Error).message}`);
+      }
+      await sleep(3000);
+    }
+  }
+
+  private async evmLoop(name: string, chain: EvmChain, spoke: `0x${string}`): Promise<void> {
+    const client = publicClient(chain);
+    while (this.running) {
+      try {
+        // Stay a few blocks behind the head: public RPCs balance requests over
+        // nodes that may lag, and a lagging node returns no logs for blocks it
+        // has not seen yet, which would move the cursor past them.
+        const head = await client.getBlockNumber();
+        const latest = head > 5n ? head - 5n : head;
+        const saved = this.saved.blocks[name];
+        let from = saved ? BigInt(saved) + 1n : latest > 5000n ? latest - 5000n : 0n;
+        while (from <= latest) {
+          const to = from + 1999n < latest ? from + 1999n : latest;
+          const logs = await client.getLogs({ address: spoke, fromBlock: from, toBlock: to });
+          for (const l of logs) if (l.transactionHash) this.watch(chain.domain, l.transactionHash, `${name} spoke`);
+          this.saved.blocks[name] = to.toString();
+          from = to + 1n;
+        }
+        this.save();
+      } catch (err) {
+        this.log(`relayer: ${name} logs: ${(err as Error).message.split("\n")[0]}`);
+      }
+      await sleep(chain.slaSecs > 600 ? 15_000 : 4000);
+    }
+  }
+
+  // --------------------------------------------------------------------
+  // Delivery
+  // --------------------------------------------------------------------
+
+  private async jobLoop(): Promise<void> {
+    while (this.running) {
+      const now = Date.now();
+      for (const job of [...this.saved.jobs]) {
+        if (job.next > now) continue;
+        try {
+          const msgs = await attested(job.domain, job.tx);
+          if (!msgs) {
+            job.tries++;
+            job.next = Date.now() + Math.min(30_000, 2000 + job.tries * 1000);
+            continue;
+          }
+          const results: string[] = [];
+          for (const m of msgs) {
+            const r = await this.deliver(m);
+            if (r) results.push(r);
+          }
+          this.delivered.set(job.tx, results);
+          this.saved.jobs = this.saved.jobs.filter((j) => j !== job);
+          this.saved.done.push(`${job.domain}:${job.tx}`);
+        } catch (err) {
+          job.tries++;
+          job.next = Date.now() + Math.min(60_000, 5000 * job.tries);
+          this.log(`relayer: ${short(job.tx)} (${job.why}): ${(err as Error).message.split("\n")[0]}; retrying`);
+        }
+        this.save();
+      }
+      await sleep(1500);
+    }
+  }
+
+  /** Deliver one attested message. Returns the delivery tx hash, if any. */
+  private async deliver(m: Attested): Promise<string | undefined> {
+    const h = parseHeader(m.message);
+    if (h.sourceDomain === STELLAR_DOMAIN) return this.toSpoke(m);
+    if (h.destinationDomain === STELLAR_DOMAIN) return this.toHub(m);
+    return undefined;
+  }
+
+  private async toSpoke(m: Attested): Promise<string | undefined> {
+    const h = parseHeader(m.message);
+    const chain = chainByDomain(h.destinationDomain);
+    const spoke = this.spokes.find((s) => s.chain.domain === h.destinationDomain);
+    if (!chain || !spoke) return undefined;
+    const spoke32 = evmTo32(spoke.address);
+    const command = h.sender === this.hub32;
+    const burn = command ? undefined : parseBurn(m.message);
+    if (burn && (isForwarded(burn) || burn.mintRecipient !== spoke32)) return undefined; // payouts: Circle forwards them
+    if (await nonceUsed(chain, h.nonce as Hex)) return undefined;
+    if (!this.evm) {
+      this.log(`relayer: ${spoke.name} message ${short(h.nonce)} is attested; no EVM key to deliver it`);
+      return undefined;
+    }
+    const wallet = walletClient(chain, this.evm);
+    const args = [m.message, m.attestation] as const;
+    const hash = command
+      ? await wallet.writeContract({ address: chain.messageTransmitter, abi: transmitterAbi, functionName: "receiveMessage", args, chain: wallet.chain, account: this.evm })
+      : await wallet.writeContract({ address: spoke.address, abi: spokeAbi, functionName: "completeInbound", args, chain: wallet.chain, account: this.evm });
+    const receipt = await publicClient(chain).waitForTransactionReceipt({ hash, pollingInterval: 1000, timeout: 180_000 });
+    if (receipt.status !== "success") {
+      if (await nonceUsed(chain, h.nonce as Hex)) return undefined; // another relayer was first
+      throw new Error(`${chain.name} tx ${hash} reverted`);
+    }
+    const what = command ? describeCommand(h.body) : `push #${burn?.hookId} of ${usdc6(burn?.amount6 ?? 0n)} USDC completed`;
+    this.log(`relayer: ${spoke.name} ← ${what} · ${chain.name} tx ${hash}`);
+    return hash;
+  }
+
+  private async toHub(m: Attested): Promise<string | undefined> {
+    const h = parseHeader(m.message);
+    const used = await simulate<boolean>(stellar.messageTransmitter, "is_nonce_used", [sv.bytes(bytes(h.nonce))]);
+    if (used) return undefined;
+    const from = chainByDomain(h.sourceDomain)?.name ?? `domain ${h.sourceDomain}`;
+    const receipt = h.recipient === this.hub32 ? parseReceipt(h.body) : undefined;
+    if (receipt) {
+      const r = await invoke(this.opts.stellarKey, stellar.messageTransmitter, "receive_message", [
+        sv.address(this.opts.stellarKey.publicKey()),
+        sv.bytes(bytes(m.message)),
+        sv.bytes(bytes(m.attestation)),
+      ]);
+      const names = receipt.id ? `for flight #${receipt.id}` : "(report)";
+      this.log(`relayer: hub ← ${from} receipt seq ${receipt.seq} ${names}, balance ${usdc6(receipt.bal6)} USDC · stellar tx ${r.hash}`);
+      return r.hash;
+    }
+    const burn = parseBurn(m.message);
+    if (!burn || burn.mintRecipient !== this.hub32) return undefined;
+    const r = await settleInbound(this.opts.stellarKey, bytes(m.message), bytes(m.attestation));
+    this.log(`relayer: hub ← ${from} burn of ${usdc6(burn.amount6)} USDC${burn.hookId ? ` for flight #${burn.hookId}` : ""} settled · stellar tx ${r.hash}`);
+    return r.hash;
+  }
+}
+
+function describeCommand(body: Uint8Array): string {
+  const c = parseCommand(body);
+  if (!c) return "message";
+  if (c.kind === 1) return `RECALL #${c.id} of ${usdc6(c.amount6)} USDC executed`;
+  if (c.kind === 2) return "REPORT answered";
+  return `command ${c.kind}`;
+}
+
+/** Run until stopped (`npm run relay`). */
+export async function runRelayer(stellarKey: Keypair, log?: Logger): Promise<Relayer> {
+  const r = new Relayer({ stellarKey, log });
+  void r.start();
+  return r;
+}
+
+export { sleep };

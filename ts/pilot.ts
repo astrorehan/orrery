@@ -1,0 +1,205 @@
+// The Pilot: Orrery's own agent. It holds no special power: it calls the same
+// permissionless functions as anyone, and the hub's laws decide. It is a
+// deterministic greedy planner (laws.ts) whose every move is confirmed with
+// quote_move first. An LLM is optional and only writes explanations.
+
+import { Keypair } from "@stellar/stellar-sdk";
+import { deployedSpokes } from "./config.ts";
+import { usdc7 } from "./cctp.ts";
+import { usdcBalance6 } from "./evm.ts";
+import {
+  BPS,
+  claimTips,
+  describe,
+  executeObligation,
+  flagOverdue,
+  moveFunds,
+  quoteMove,
+  requestReport,
+  state,
+  tipsOwed,
+  type HubState,
+  type Quote,
+} from "./hub.ts";
+import { bestMove } from "./laws.ts";
+import { ContractError, ensureUsdcTrust } from "./stellar.ts";
+import type { Logger } from "./relayer.ts";
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** The rail a late flight is waiting on (ledger::late_rail). */
+const lateRail = (f: HubState["flights"][number]) => (f.stage === "Push" || f.stage === "Hop2" ? f.to : f.from);
+
+export interface PilotOptions {
+  log?: Logger;
+  /** Only keeper duties, no moves. */
+  keeperOnly?: boolean;
+  /**
+   * Seconds a lawful move must stay open before the Pilot takes it. Other
+   * movers get the first chance (and the tip); the Pilot is the mover of
+   * last resort. 0 moves at once.
+   */
+  graceSecs?: number;
+}
+
+export class Pilot {
+  private readonly log: Logger;
+  private lastReport = new Map<string, number>();
+  private open?: { key: string; since: number };
+  private trusted = false;
+
+  constructor(
+    readonly key: Keypair,
+    private readonly opts: PilotOptions = {},
+  ) {
+    this.log = opts.log ?? ((l) => console.log(l));
+  }
+
+  /** One round: keeper duties, then at most one move. Returns the move's flight id. */
+  async tick(): Promise<bigint | undefined> {
+    let st = await state();
+    await this.keep(st);
+    if (this.opts.keeperOnly) return undefined;
+    st = await state();
+    const c = bestMove(st);
+    if (!c) {
+      this.open = undefined;
+      return undefined;
+    }
+    const from = st.pockets[c.from].name;
+    const to = st.pockets[c.to].name;
+    const grace = this.opts.graceSecs ?? 0;
+    if (grace > 0) {
+      const key = `${from}>${to}`;
+      if (this.open?.key !== key) {
+        this.open = { key, since: Date.now() };
+        this.log(`pilot: ${from} → ${to} ${usdc7(c.quote.amount)} USDC is lawful; leaving it to other movers for ${grace} s`);
+        return undefined;
+      }
+      if (Date.now() - this.open.since < grace * 1000) return undefined;
+    }
+    // The contract has the last word: confirm before sending.
+    let q: Quote;
+    try {
+      q = await quoteMove(from, to, c.quote.amount);
+    } catch (err) {
+      const code = err instanceof ContractError ? describe(err.code) : (err as Error).message;
+      this.log(`pilot: planned ${from} → ${to} ${usdc7(c.quote.amount)} but quote_move says ${code}; waiting`);
+      return undefined;
+    }
+    const r = await moveFunds(this.key, from, to, q.amount);
+    if (!r.result.accepted) {
+      this.log(`pilot: ${from} → ${to} refused with ${describe(r.result.code)} (state changed since the quote)`);
+      return undefined;
+    }
+    this.open = undefined;
+    this.log(`pilot: moved ${usdc7(q.amount)} USDC ${from} → ${to} as flight #${r.result.id} · ${explain(st, c.from, c.to, q)} · stellar tx ${r.hash}`);
+    const why = await llmExplain(st, from, to, q);
+    if (why) this.log(`pilot: ${why}`);
+    return r.result.id;
+  }
+
+  /** Duties anyone may perform: flag late flights, pay due obligations, report deposits, claim tips. */
+  async keep(st: HubState): Promise<void> {
+    for (const f of st.flights) {
+      const rail = st.pockets[lateRail(f)];
+      if (st.now > f.deadline && !rail.quarantined) {
+        const r = await flagOverdue(this.key, f.id);
+        this.log(`pilot: flight #${f.id} is late, breaker opened on ${rail.name} · stellar tx ${r.hash}`);
+      }
+    }
+    for (const o of st.obligations) {
+      if (st.now < o.due) continue;
+      try {
+        const r = await executeObligation(this.key, o.id);
+        this.log(`pilot: paid obligation #${o.id}, ${usdc7(o.amount)} USDC · stellar tx ${r.hash}`);
+      } catch (err) {
+        if (!(err instanceof ContractError)) throw err;
+        this.log(`pilot: obligation #${o.id} is due but refused with ${describe(err.code)}`);
+      }
+    }
+    // A customer paid a spoke: ask it to report (the hub rate-limits this).
+    for (const s of deployedSpokes()) {
+      const p = st.pockets.find((x) => x.name === s.name);
+      if (!p || st.flights.some((f) => f.from === p.index || f.to === p.index)) continue;
+      const last = this.lastReport.get(s.name) ?? 0;
+      if (Date.now() - last < 120_000) continue;
+      const onChain = (await usdcBalance6(s.chain, s.address).catch(() => 0n)) * 10n;
+      if (onChain > p.book.bal) {
+        this.lastReport.set(s.name, Date.now());
+        try {
+          const r = await requestReport(this.key, s.name);
+          this.log(`pilot: ${s.name} holds ${usdc7(onChain - p.book.bal)} USDC the hub has not seen; report requested · stellar tx ${r.hash}`);
+        } catch (err) {
+          if (!(err instanceof ContractError)) throw err;
+        }
+      }
+    }
+    const owed = await tipsOwed(this.key.publicKey());
+    if (owed > 0n) {
+      if (!this.trusted) {
+        const tx = await ensureUsdcTrust(this.key);
+        if (tx) this.log(`pilot: added a USDC trustline to receive tips · stellar tx ${tx}`);
+        this.trusted = true;
+      }
+      const r = await claimTips(this.key);
+      this.log(`pilot: claimed ${usdc7(owed, 4)} USDC of tips · stellar tx ${r.hash}`);
+    }
+  }
+
+  async run(intervalMs = 10_000, stop = () => false): Promise<void> {
+    while (!stop()) {
+      try {
+        await this.tick();
+      } catch (err) {
+        this.log(`pilot: ${(err as Error).message.split("\n")[0]}`);
+      }
+      await sleep(intervalMs);
+    }
+  }
+}
+
+/** A plain-words reason for a move, from the numbers alone. */
+export function explain(st: HubState, from: number, to: number, q: Quote): string {
+  const p = st.pockets[from];
+  const r = st.pockets[to];
+  const gap = (v: typeof p) => {
+    if (v.e < v.lo_eff) return `${usdc7(v.lo_eff - v.e)} below its band`;
+    if (v.hi_eff >= 0n && v.e > v.hi_eff) return `${usdc7(v.e - v.hi_eff)} above its band`;
+    return "inside its band";
+  };
+  const owed = r.owed > 0n ? ` (a payout of ${usdc7(r.owed)} is inside its lead window)` : "";
+  return `${p.name} was ${gap(p)}, ${r.name} ${gap(r)}${owed}; D drops by ${usdc7(q.gain / BPS)} weighted USDC, fee ≤ ${usdc7(q.fee)}, tip ${usdc7(q.tip, 4)}`;
+}
+
+/**
+ * Optional: one sentence from an LLM (any OpenAI-compatible endpoint; the
+ * project uses Muse Ember 1.1). Without ORRERY_LLM_KEY nothing is called.
+ */
+export async function llmExplain(st: HubState, from: string, to: string, q: Quote): Promise<string | undefined> {
+  const key = process.env.ORRERY_LLM_KEY;
+  if (!key) return undefined;
+  const url = process.env.ORRERY_LLM_URL ?? "https://openrouter.ai/api/v1/chat/completions";
+  const model = process.env.ORRERY_LLM_MODEL ?? "meta/muse-ember-1.1";
+  const pockets = st.pockets.map((p) => `${p.name}: e=${usdc7(p.e)} band=[${usdc7(p.lo_eff)}, ${p.hi_eff < 0n ? "∞" : usdc7(p.hi_eff)}]`).join("; ");
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+      body: JSON.stringify({
+        model,
+        max_tokens: 80,
+        messages: [
+          { role: "system", content: "You explain treasury rebalancing moves in one plain sentence for a CFO. No hype." },
+          { role: "user", content: `Pockets: ${pockets}. Move: ${usdc7(q.amount)} USDC from ${from} to ${to}, worst-case fee ${usdc7(q.fee)}. Why is this a good move?` },
+        ],
+      }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) return undefined;
+    const body = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+    return body.choices?.[0]?.message?.content?.trim();
+  } catch {
+    return undefined;
+  }
+}

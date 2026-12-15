@@ -1,0 +1,15 @@
+{
+  "name": "fuji",
+  "label": "Avalanche Fuji",
+  "kind": "evm",
+  "domain": 1,
+  "chainId": 43113,
+  "rpc": "https://api.avax-test.network/ext/bc/C/rpc",
+  "explorer": "https://testnet.snowtrace.io",
+  "usdc": "0x5425890298aed601595a70AB815c96711a31Bc65",
+  "tokenMessenger": "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA",
+  "messageTransmitter": "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275",
+  "gas": "AVAX",
+  "slaSecs": 300,
+  "note": "Fast rail: single-slot finality."
+}

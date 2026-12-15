@@ -1,0 +1,22 @@
+{
+  "note": "Testnet demo mandate. Amounts in USDC; weights 1.0 = 10000 bps. Spoke SLAs come from chains/<name>.json. The vault band is narrow so that a challenge run can unbalance a balanced treasury with about 1 USDC.",
+  "params": {
+    "minMove": "0.1",
+    "epsilon": "0.01",
+    "kappa": 10,
+    "feeBudget": "5",
+    "tipBudget": "0.5",
+    "tipRatePpm": 10000,
+    "tipCap": "0.05"
+  },
+  "vault": { "lo": "10", "hi": "12", "floor": "2", "weightBps": 10000, "leadSecs": 10800 },
+  "spokes": {
+    "arc": { "lo": "3", "hi": "100", "floor": "0", "weightBps": 10000, "maxFeeOut": "0", "maxFeeHome": "0", "cap": "100" },
+    "base": { "lo": "1", "hi": "10", "floor": "0", "weightBps": 10000, "maxFeeOut": "0", "maxFeeHome": "0", "cap": "50" },
+    "eth": { "lo": "1", "hi": "10", "floor": "0", "weightBps": 10000, "maxFeeOut": "0", "maxFeeHome": "0", "cap": "50" },
+    "arb": { "lo": "1", "hi": "10", "floor": "0", "weightBps": 10000, "maxFeeOut": "0", "maxFeeHome": "0", "cap": "50" },
+    "op": { "lo": "1", "hi": "10", "floor": "0", "weightBps": 10000, "maxFeeOut": "0", "maxFeeHome": "0", "cap": "50" },
+    "fuji": { "lo": "1", "hi": "10", "floor": "0", "weightBps": 10000, "maxFeeOut": "0", "maxFeeHome": "0", "cap": "50" },
+    "amoy": { "lo": "1", "hi": "10", "floor": "0", "weightBps": 10000, "maxFeeOut": "0", "maxFeeHome": "0", "cap": "50" }
+  }
+}

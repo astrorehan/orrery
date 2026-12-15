@@ -1,0 +1,15 @@
+{
+  "name": "op",
+  "label": "OP Sepolia",
+  "kind": "evm",
+  "domain": 2,
+  "chainId": 11155420,
+  "rpc": "https://sepolia.optimism.io",
+  "explorer": "https://sepolia-optimism.etherscan.io",
+  "usdc": "0x5fd84259d66Cd46123540766Be93DFE6D43130D7",
+  "tokenMessenger": "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA",
+  "messageTransmitter": "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275",
+  "gas": "ETH",
+  "slaSecs": 2400,
+  "note": "Slow rail: finalized messages wait for L1 finality."
+}

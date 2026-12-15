@@ -1,0 +1,15 @@
+{
+  "name": "amoy",
+  "label": "Polygon Amoy",
+  "kind": "evm",
+  "domain": 7,
+  "chainId": 80002,
+  "rpc": "https://polygon-amoy-bor-rpc.publicnode.com",
+  "explorer": "https://amoy.polygonscan.com",
+  "usdc": "0x41E94Eb019C0762f9Bfcf9Fb1E58725BfB0e7582",
+  "tokenMessenger": "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA",
+  "messageTransmitter": "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275",
+  "gas": "POL",
+  "slaSecs": 1800,
+  "note": "Medium rail: a few minutes to finality."
+}
