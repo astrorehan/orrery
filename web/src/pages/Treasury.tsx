@@ -31,8 +31,10 @@ const KNOWN = new Map<string, string>(
  * of a `moved` event whose transaction the log reports as the Pilot's.
  */
 function pilotAccount(agents: string[] | null, events: ChainEvent[]): string | undefined {
-  const hashes = new Set((agents ?? []).flatMap(line => /pilot: moved .*stellar tx ([0-9a-f]{64})/.exec(line)?.[1] ?? []))
-  return hashes.size ? events.find(e => e.name === 'moved' && hashes.has(e.txHash))?.topics[0] as string | undefined : undefined
+  // The log holds only the lines since the agents last started, so a tip
+  // claim names the Pilot too: both events carry the mover first.
+  const hashes = new Set((agents ?? []).flatMap(line => /pilot: (?:moved|claimed) .*stellar tx ([0-9a-f]{64})/.exec(line)?.[1] ?? []))
+  return hashes.size ? events.find(e => (e.name === 'moved' || e.name === 'tip_claimed') && hashes.has(e.txHash))?.topics[0] as string | undefined : undefined
 }
 
 const FILTERS: { id: 'all' | Kind; name: string }[] = [
@@ -271,7 +273,7 @@ function Payouts({ state, offset }: { state?: HubState; offset: number }) {
         {list.map(o => (
           <li key={String(o.id)} className="lm-activity">
             <span className="lm-day">
-              <span className="row-title">{usdc(o.amount)} USDC to {o.payee.tag === 'Stellar' ? short(o.payee.address, 4, 4) : chainLabel(o.payee.domain)}</span>
+              <span className="row-title">{usdc(o.amount)} USDC to {o.payee.tag === 'Stellar' ? <span className="nowrap">{short(o.payee.address, 4, 4)}</span> : chainLabel(o.payee.domain)}</span>
               <small className="row-detail">Obligation {String(o.id)} · due {dateUtc(Number(o.due))}</small>
             </span>
             <span className="lm-total"><Countdown deadline={Number(o.due)} offset={offset} done="due: anyone can execute" /></span>
@@ -373,7 +375,7 @@ function Events({ events, history, since, readAt, pending, labels }: { events: R
                     <span className="event-icon" aria-hidden="true"><Icon size={16} /></span>
                     <span className="event-text">
                       <span className="row-title">{line.code ? <>Refused <Code code={line.code} /></> : line.title}</span>
-                      <small className="row-detail">{line.detail}{line.actor && <> · {labels.get(line.actor) ?? short(line.actor, 4, 4)}</>}</small>
+                      <small className="row-detail">{line.detail}{line.actor && <> · <span className="nowrap">{labels.get(line.actor) ?? short(line.actor, 4, 4)}</span></>}</small>
                     </span>
                     <span className="event-meta">
                       <time dateTime={e.closedAt} title={dateUtc(Date.parse(e.closedAt) / 1000)}>{ago(now - Date.parse(e.closedAt) / 1000)}</time>
