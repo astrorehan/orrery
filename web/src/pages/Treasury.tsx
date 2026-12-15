@@ -219,7 +219,7 @@ function Flights({ state, offset, events }: { state?: HubState; offset: number; 
                 <span className="lm-day">
                   <span className="row-title">{usdc(f.amount)} USDC · {pocketInfo(from?.name ?? '').short} → {pocketInfo(to?.name ?? '').short}</span>
                   <span className="lm-progress" aria-hidden="true"><i style={{ width: `${done * 100}%` }} /></span>
-                  <small className="row-detail">Flight {String(f.id)} · {f.stage} · tip {usdc(f.tip)} · by {short(f.mover, 4, 4)}</small>
+                  <small className="row-detail">Flight {String(f.id)} · {f.stage} · tip {usdc(f.tip)} · by <span className="nowrap">{short(f.mover, 4, 4)}</span></small>
                 </span>
                 <span className="lm-total" title="Time left before the deadline">
                   <Countdown deadline={Number(f.deadline)} offset={offset} done="late" />

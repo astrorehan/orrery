@@ -90,8 +90,9 @@ export function Orrery({ state, balances = {}, reduced, onSelect, label = 'The t
 
     const geometry = () => {
       const wide = width / Math.max(1, height) > 1.5
-      const reach = wide ? [0, 0.2, 0.315, 0.43] : [0, 0.215, 0.33, 0.44]
-      const tilt = wide ? 0.36 : 0.7
+      // On a square stage the inner ring opens wider, so its planets pass below the hub's tag.
+      const reach = wide ? [0, 0.2, 0.315, 0.43] : [0, 0.27, 0.36, 0.45]
+      const tilt = wide ? 0.36 : 0.72
       return { cx: width / 2, cy: height / 2, rx: (r: number) => width * reach[r], ry: (r: number) => width * reach[r] * tilt }
     }
     let g = geometry()

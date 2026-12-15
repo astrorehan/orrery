@@ -1,6 +1,7 @@
 /* Shared pieces in Lumen's language: glass panels, paper chips for law codes,
    outbound links, the copy button (from Lumen's gallery.css), section heads. */
 .mono { font-family: var(--mono); font-size: .92em; letter-spacing: 0; }
+.nowrap { white-space: nowrap; }
 .ext {
   display: inline-flex;
   align-items: center;

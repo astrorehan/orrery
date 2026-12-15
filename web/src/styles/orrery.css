@@ -134,8 +134,10 @@
 
 @media (max-width: 690px) {
   .orrery { aspect-ratio: 1; min-height: 0; }
+  .orrery-hub { width: 50px; }
+  .orrery-hub::after { inset: -7px; }
   .orrery-tag { font-size: 11px; padding: 4px 8px; gap: 4px; top: calc(100% + 7px); }
-  .orrery-hub .orrery-tag { font-size: 12px; top: calc(100% + 12px); }
+  .orrery-hub .orrery-tag { font-size: 12px; top: calc(100% + 10px); }
 }
 @media (max-width: 515px) {
   .orrery-body .orrery-tag span { display: none; }
