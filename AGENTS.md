@@ -1,0 +1,158 @@
+# AGENTS.md
+
+Notes for AI agents, and for people, in two roles:
+
+- **Working on this repository**: building, testing, and the rules a change
+  must keep.
+- **Moving the treasury**: Orrery's movers are meant to be agents. Any
+  Stellar account may call `move_funds`. No key, registration or permission
+  is needed, because the hub refuses every move that breaks a law.
+
+## Working on the code
+
+### Build and test
+
+| Part | Command | Notes |
+|---|---|---|
+| Hub tests | `cargo test -p orrery-hub` | 46 tests. The first build takes several minutes; after that, about a minute. |
+| Hub wasm | `stellar contract build --manifest-path contracts/hub/Cargo.toml` | Writes `target/wasm32v1-none/release/orrery_hub.wasm` (about 57 KB) |
+| Spoke tests | `cd contracts/spoke && forge test` | 15 tests, including a 1,000-run fuzz. Needs no network and no git submodules. |
+| Spoke lint | `cd contracts/spoke && forge lint` | Expected: no findings |
+| TypeScript | `npm run typecheck && npm test` | Type checks, the codec, and parity of the laws with Rust |
+
+Toolchain: Rust with the `wasm32v1-none` target, the `stellar` CLI (build
+and deploy only), Foundry, and Node 20+.
+
+On some machines `forge` on `PATH` is a different program, Atlassian Forge.
+In that case call `~/.foundry/bin/forge` directly, or set `FORGE` for
+`npm run deploy`. On a small machine, use `CARGO_INCREMENTAL=0` and
+`CARGO_BUILD_JOBS=2`; dev and test builds already have no debug info.
+
+Knobs for the random tests: `ORRERY_WORLD_CASES` sets the number of random
+worlds, `ORRERY_SOAK_RUNS` the number of 10,000-action soak runs. Below 5 soak
+runs, the soak skips its coverage asserts.
+
+### Map
+
+```
+contracts/hub/src/laws.rs     the three laws as pure functions (no Env, no storage)
+contracts/hub/src/ledger.rs   in-flight accounting as pure functions
+contracts/hub/src/lib.rs      the contract: registry, flights, obligations, breaker, CCTP in and out
+contracts/hub/src/cctp.rs     CCTP V2 message codec and Orrery's command/receipt formats
+contracts/hub/src/errors.rs   error codes, grouped by law
+contracts/hub/src/test/       laws_props, world + world_props (P1–P5), hub_unit, codec, mock CCTP
+contracts/spoke/src/          OrrerySpoke.sol (keyless, immutable), CCTP interfaces
+ts/laws.ts                    TypeScript copy of laws.rs, used by the Pilot to plan moves
+ts/hub.ts                     typed client for the hub; CODES mirrors errors.rs
+ts/relayer.ts, ts/pilot.ts    the two off-chain agents; neither holds power over the treasury
+chains/*.json                 one file per chain; deployments.json says what is live
+```
+
+### Rules a change must keep
+
+1. **The laws stay pure.** `laws.rs` and `ledger.rs` never touch `Env` or
+   storage. The world tests check that the contract decides exactly as the
+   pure laws do (P4).
+2. **The order of the checks is part of the interface:**
+   405, 401, 403, 402, 301, 407, 406. A 407 means "a good move, too slow for
+   a payout ahead". A 406 means "a good move, retry once the money has
+   landed". If you change `laws.rs`, change `ts/laws.ts` in the same edit.
+   `ts/test/laws.test.ts` checks the two against the same numbers.
+3. **A rejected move is a successful transaction.** It emits
+   `rejected(mover, code)` and changes nothing else. Do not turn a rejection
+   into a panic, because the refusal must stay visible on chain.
+4. **Destinations never come from the caller.** Mint recipients and
+   destination callers come from the registry. Every burn to the hub uses
+   `destination_caller = hub`, so it must pass `settle_inbound`.
+5. **State stays bounded:** 16 pockets, 24 flights, 32 obligations. A mover
+   must never be able to make a check more expensive.
+6. **Error codes are stable.** Add a new code inside its law's hundred and
+   to `CODES` in `ts/hub.ts`.
+7. **The spoke has no owner and no upgrade path.** Changing it means
+   deploying again. Spokes cannot be unregistered, so a new spoke also means
+   a new hub (`npm run deploy -- --fresh arc`).
+8. **After a hub change**, run the full `cargo test`. The soak and the world
+   properties are the tests that found real bugs; see
+   [docs/decisions.md](docs/decisions.md).
+9. **Secrets never enter the repository.** The owner is the stellar CLI
+   identity `dev` (or `STELLAR_SECRET`). The EVM key is read from the file
+   named by `EVM_KEY_FILE`. Throwaway keys live in `.orrery/`, which git
+   ignores.
+10. **English everywhere.** Code, comments and docs.
+
+## Moving the treasury
+
+Hub on Stellar testnet: the `hub.contractId` field in
+[deployments.json](deployments.json).
+
+### The loop
+
+1. **Read** `state()`. It is free to simulate, and it returns every pocket's
+   `e` (counted), `w` (landed), effective band, deviation, quarantine and
+   suspense, plus open flights, obligations and today's budgets.
+2. **Pick** a move `(from, to, amount)`. Pocket names are symbols (`vault`,
+   `arc`, ...). Amounts are in stroops (1 USDC = 10,000,000) and are rounded
+   down to whole CCTP units. `ts/laws.ts` `bestMove()` is the greedy choice
+   the Pilot uses.
+3. **Quote** with `quote_move(from, to, amount)`, also a free simulation. It
+   returns `{ amount, fee, credit, gain, required, tip, deadline }`, or the
+   code of the law that would refuse the move.
+4. **Move** with `move_funds(mover, from, to, amount)`, signed by `mover`.
+   It returns `{ accepted, code, id, quote }`. A refused move costs only the
+   transaction fee and leaves a `rejected` event with its code.
+5. **Get paid.** If the flight lands by its deadline, its tip is credited to
+   `tips_owed(mover)`. `claim_tips(mover)` pays it out; the mover needs a
+   USDC trustline.
+
+In TypeScript:
+
+```ts
+import { quoteMove, moveFunds, state } from "./ts/hub.ts";
+import { bestMove } from "./ts/laws.ts";
+
+const st = await state();
+const best = bestMove(st);                     // undefined when no lawful move exists
+if (best) {
+  const from = st.pockets[best.from].name, to = st.pockets[best.to].name;
+  const q = await quoteMove(from, to, best.quote.amount);   // throws ContractError with the law's code
+  const r = await moveFunds(myKeypair, from, to, q.amount);
+  console.log(r.result.accepted, r.result.code, r.hash);
+}
+```
+
+### Other public duties (no permission needed)
+
+| Call | When | Effect |
+|---|---|---|
+| `settle_inbound(message, attestation)` | A spoke burned home | Mints to the hub, lands the flight, sends a spoke-to-spoke second hop |
+| Stellar MessageTransmitter `receive_message` | A spoke sent a receipt | Delivers the receipt to the hub |
+| Spoke `completeInbound(message, attestation)` | The hub pushed to a spoke | Mints to the spoke and answers with a receipt |
+| EVM MessageTransmitter `receiveMessage` | The hub sent RECALL or REPORT | The spoke burns home, or reports |
+| `execute_obligation(id)` | The obligation is due and funded | Pays the payee; other chains through Circle's Forwarding Service |
+| `flag_overdue(id)` | A flight is past its deadline | Quarantines that rail (the circuit breaker) |
+| `request_report(pocket)` | A spoke's balance looks stale | Asks the spoke for a fresh receipt (at most once per 60 s) |
+
+`npm run relay` does the first four, and `npm run pilot` does moves and
+keeper duties. Both use throwaway friendbot accounts.
+
+### What a mover cannot do
+
+Every code is refused on chain. The full list, with meanings, is in
+[contracts/hub/src/errors.rs](contracts/hub/src/errors.rs).
+
+| You try to | Refused with |
+|---|---|
+| Send money to an address of your choice | `101 UnknownPocket`: destinations come only from the registry |
+| Move a pocket into itself | `102 SamePocket` |
+| Pay out without an owner-approved obligation | `105 UnknownObligation` |
+| Ping-pong, drain, or any move that does not bring pockets closer to their bands | `301 NoImprovement` |
+| Dust moves | `401 BelowMinMove` |
+| Empty a pocket below its floor | `402 BelowFloor` |
+| Burn the daily fee budget | `403 FeeOverBudget` |
+| Send money that would arrive after a payout it is counted for | `407 TooSlow` |
+| Use a quarantined rail | `408 Quarantined` |
+| Replay or forge a CCTP message | Circle's MessageTransmitter (nonce used, bad signature), then `201`/`205` in the hub |
+
+A compromised agent, or an agent talked into something by a prompt
+injection, is still just a mover: its worst case is a lawful move that is not
+optimal.

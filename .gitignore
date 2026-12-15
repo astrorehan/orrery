@@ -1,0 +1,14 @@
+# Build output
+target/
+contracts/spoke/out/
+contracts/spoke/cache/
+node_modules/
+
+# Local state: throwaway testnet keys, relayer cursors
+.orrery/
+
+# Secrets
+.env
+.env.*
+*.key
+*.pem

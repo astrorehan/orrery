@@ -1,0 +1,261 @@
+# Design decisions
+
+Each entry says what was decided and why. Entries marked **found by a test**
+changed the design after a property test or model check failed on the
+earlier version. The experiments these build on are in the hackathon
+workspace (`experiments/`); the numbers quoted come from there.
+
+## Architecture
+
+**The control plane is a Soroban contract; every other chain holds a keyless
+spoke.** The hub keeps the registry, the ledger and the laws. Spokes are
+immutable Solidity contracts with no owner: their only outbound path is a CCTP
+burn home to the hub. There is no admin key on any EVM chain to steal.
+
+**CCTP V2 is the only rail.** Burn destinations come from the hub's registry,
+never from a caller. Burns to the hub set `destination_caller = hub`, so only
+`settle_inbound` can mint them and every inbound dollar passes the ledger.
+Burns to a spoke set the spoke as both mint recipient and destination caller,
+so only the spoke can complete them and count them.
+
+**Receipts carry a snapshot, not an event log.** A receipt is
+`seq | id | balance | inMinTotal | outTotal`, read in one transaction on the
+spoke. The hub keeps the snapshot with the highest `seq` and derives money in
+flight from its own cumulative counters (`pushed_min`, `recalled`) minus the
+snapshot's. Anyone may relay, in any order; a "delete by id" design double
+counted when receipts arrived out of order (model checked in
+`experiments/ledger-model`).
+
+**Money in flight is valued at `amount - max_fee`** (both hops for a
+spoke-to-spoke move). Circle may charge the whole `max_fee`, so the hub's view
+never exceeds what will arrive. The spoke counts `inMinTotal` the same way,
+from the burn message, so the two sides agree exactly.
+
+**Two numbers per pocket: `e` for D and `w` for capacity.** `e` counts money
+on its way (so a mover is not tempted to send it twice); `w` is landed money.
+Without `w`, the laws could accept a RECALL of money that has not arrived
+(model checked, two steps). A good move that needs money still in flight is
+refused with `406 NotLanded`, which is checked last so it always means "retry
+once it lands".
+
+**A spoke-to-spoke move is one logical move.** The hub recalls from the source
+and sends the second hop inside the same `settle_inbound` transaction, to the
+destination it recorded. With a gap between the hops, money in transit sat in
+the vault where another move could spend it (model checked). If the
+destination's rail is quarantined while the first hop is in the air, the
+credit moves to the vault and the money stops there.
+
+**Late money stops counting (suspense).** Past its deadline, money in flight
+leaves `e` of its destination until it lands, and earns no tip. Without this,
+one stuck transfer hid a payout's shortfall for 3.5 hours in the stuck-rail
+simulation. Anyone may then call `flag_overdue`, which quarantines the late
+rail.
+
+**Payouts leave from the hub, through Circle's Forwarding Service.** A spoke
+has exactly one way out (home), so there is no `PAY` command. A payout to
+another chain is a burn with the forwarding hook and `destination_caller = 0`;
+Circle mints at the payee without a relayer. A Stellar payee gets a plain
+transfer.
+
+## The laws, as implemented
+
+**Rejected moves are successful transactions.** `move_funds` returns
+`MoveResult { accepted: false, code }` and emits `rejected(mover, code)`
+instead of failing. A failed transaction would roll back its events, and the
+point of the challenge is that every refusal is on chain, with its law code,
+in any explorer. A rejection changes no other state (checked after every
+rejected move in the world tests).
+
+**Error codes are grouped by law:** 1xx Perimeter, 2xx Conservation,
+3xx Convergence, 4xx Capacity and time, 5xx mandate validation. The order of
+the checks is part of the interface: 405, 401, 403, 402, 301, 407, 406. So
+407 always means "a good move, but too slow for a payout ahead", and 406
+always means "a good move, retry once the money has landed".
+
+**The laws are pure functions** (`laws.rs`, `ledger.rs`). No storage, no
+`Env`. They are property tested on their own, and the world tests check that
+the contract decides exactly as the pure laws do on the public state (P4).
+
+**Gain must be at least `max(epsilon, kappa * fee)`, in weighted stroops**
+(stroops times basis points), so every comparison is exact integer math.
+
+**Obligations shift the whole band of the vault** (`lo` and `hi` move up by
+what is owed inside the lead window). Raising only `lo` inverted the band and
+left payouts 83% funded in the convergence simulation. Overdue obligations
+keep counting until paid or cancelled, so nobody can drain money away from a
+late payout.
+
+**407 TooSlow.** A move into a pocket with a payout ahead must be able to
+arrive first: `now + SLA_from + SLA_to <= next due`. In the simulation, a
+mover choosing the slow rail while the Pilot was offline made 88 of 600
+payouts late; with 407, none.
+
+**The vault's lead time must exceed the slowest rail's SLA** (`502`), so a
+payout approved in time can always be funded through any route.
+
+**Suspense backlog (found by a test).** When a receipt is held back while a
+push to the same spoke is overdue, suspense can be smaller than the overdue
+money (it is clamped at what `e` can lose). The first version let a new credit
+to that pocket "absorb" nothing, so a move claimed a larger gain than the
+actual drop of D. The world property test found it while checking P3
+(`D_after == D_before - gain`, exactly). Now each pocket exposes
+`backlog = overdue - suspense`, a credit raises `e` by
+`credit - min(credit, backlog)`, and `check_move` uses that. Regression test:
+`a_held_back_receipt_cannot_inflate_a_moves_gain`.
+
+**The donation rule needs a factor of 2 (found by a test).** The design said
+`omega_max * (1/kappa + tip_rate) <= 1` makes donations unprofitable. A
+donation can lower D twice, though: once at the over-full pocket it landed in
+and once at the deficit it is moved to. The property test
+`a_donation_never_pays_for_itself` farms a donation with greedy moves and
+found parameters where a donation of 100 paid out 125 in fees and tips. The
+rule is now `2 * omega_max * (1/kappa + tip_rate) <= 1` (`501`), and the
+deterministic test `the_donation_rule_needs_its_factor_of_two` reproduces the
+125. The seed of the first counterexample is kept in
+`contracts/hub/proptest-regressions/`.
+
+## Hub details
+
+**Pockets are named by `Symbol`** (`vault`, `arc`, `base`, ...). Names make
+events and the console readable; indexes are an internal detail.
+
+**Tips are pulled, not pushed.** A move's tip is reserved from the daily tip
+budget when the move is accepted, credited to the mover only if the flight
+lands by its deadline, and paid by `claim_tips`. A mover that cannot receive
+USDC can never block a receipt. Reserved tips are not the vault's money: the
+vault's `e` excludes `tips_owed`.
+
+**Daily fee and tip budgets** reset at UTC day boundaries (ledger time). Every
+accepted move's worst-case fee must fit in what is left (`403`).
+
+**The circuit breaker is a bitmask** over pockets (at most 16), so checking a
+route costs one AND. Quarantine reasons are names in the event: `late`,
+`no_cmd` (a spoke burned home without a command), `amount` (a burn home for a
+different amount than commanded), `overclaim` (a receipt counts more than the
+hub ever sent or recalled). Only the owner closes a breaker.
+
+**Anomalies quarantine the spoke instead of failing.** A burn from a
+registered spoke that matches no flight, or matches with the wrong amount, is
+still minted and counted (the money is real and now in the vault), but the
+spoke's rail stops. Failing would leave a minted-but-unbooked burn, or let an
+anomaly block the relayer.
+
+**A burn from anyone else is an inflow** (event `inflow`): a customer paying
+the hub, or a donation. It needs no registration. `settle_inbound` refuses a
+burn that does not mint to the hub (`205`).
+
+**The receipt shortcut `all_in`.** When a snapshot's `inMinTotal` equals the
+hub's `pushed_min`, every push to that spoke has landed, even if their own
+receipts are still on the way. Otherwise a receipt lands only the flight it
+names.
+
+**Fast (unfinalized) messages are shown, never booked** (event
+`provisional`). A source chain could still reorg them. Commands to spokes are
+finalized only; the spoke reverts unfinalized commands.
+
+**Amounts are rounded down to whole CCTP units.** Stellar USDC has 7
+decimals and CCTP messages carry 6, so the 7th decimal stays with the sender.
+
+**Deadlines use the ledger timestamp in seconds.** That is what Soroban
+contracts can read; Stellar ledgers close every ~5 s, finer than any rail's
+SLA (Arc: seconds, Base: minutes).
+
+**Everything is bounded:** 16 pockets, 24 flights, 32 obligations, one
+`request_report` per spoke per 60 s. A mover cannot make a check cost more by
+creating state; only the owner creates obligations and pockets.
+
+**`evacuate` freezes moves and recalls every spoke's landed money** with
+the owner as mover and no tip. Receipts, settlements and payouts keep working
+while frozen.
+
+**`PocketView.book` is a plain `Book`**, all zero for the vault. An
+`Option<Book>` field inside a `contracttype` struct did not convert under the
+SDK's test utilities.
+
+## Spoke details
+
+**`inMinTotal` counts only the hub's burns**: source domain 27 and
+`messageSender == hub`. Any other burn to the spoke is a customer deposit; the
+hub learns about it from the next receipt's balance. A burn from the hub's
+address on another domain is someone else and counts as a deposit.
+
+**RECALL runs inside the transmitter's handler.** EVM MessageTransmitterV2
+allows a burn inside `receiveMessage` (verified on Arc), so one delivery is
+enough. The burn's mint recipient and destination caller are both the hub.
+
+**`report()` is open to anyone and rate limited** (`reportInterval`, 60 s on
+testnet). The hub has its own rate limit on `request_report`.
+
+**Checks, effects, then interactions.** `completeInbound` records
+`inMinTotal` and emits `Inbound` before it calls the MessageTransmitter;
+RECALL records `outTotal` and emits `Recalled` before it approves and burns.
+The return values of `approve` and `receiveMessage` are checked. `forge lint`
+reports nothing; its two remaining notes are suppressed with the reason in a
+comment. `Inbound` also carries `feeExecuted`, so anyone can see what Circle
+charged for a push.
+
+**Foundry tests use no forge-std.** A 40-line `Test` base and the cheatcode
+interface are enough, the build needs no git submodules or network, and the
+tests run offline.
+
+## Tooling
+
+**Dependencies are optimized in dev and test builds** (`opt-level = 2` for
+`package."*"`), the hub itself is not. The world tests make thousands of
+contract calls through soroban-env-host; this keeps `cargo test` quick while
+the hub still compiles fast.
+
+**TypeScript runs from source with tsx.** There is no build step, so
+`npm run challenge` works right after `npm install` (which it runs itself).
+viem talks to EVM chains and `@stellar/stellar-sdk` to Stellar; versions are
+pinned.
+
+## Operations and the challenge
+
+**Owner-only calls are refused on the ledger, not in simulation (found on
+testnet).** Soroban simulation records a missing authorization instead of
+failing, so `approve_obligation` signed by a stranger simulates fine and then
+fails on the ledger with `Error(Auth, InvalidAction)`. The first challenge run
+counted these as unexplained failures. The challenge now sends such calls on
+purpose and reads the reason, and the address whose authorization was
+missing, from the transaction's diagnostic events. A failed transaction in an
+explorer is better evidence than a simulation. The same holds for the hub's
+CCTP handlers: calling `handle_recv_finalized_message` directly needs the
+MessageTransmitter's authorization, which no account can give. The fake
+receipt in the challenge is well formed, so the refusal is about who called,
+not about a parsing error.
+
+**A balanced treasury refuses every move, so the challenge pays into it
+first.** When D = 0, the challenge's account buys about 1 USDC on the testnet
+DEX and pays it into the vault, putting the vault 1 USDC above its band. The
+donation rule (`501`) guarantees that the tip for moving that surplus is
+smaller than the payment. The testnet vault band is narrow (10 to 12 USDC) so
+that this costs about 1 USDC rather than the width of the band.
+
+**The Pilot is the mover of last resort.** With `--grace 180` it takes a
+lawful move only after the move has stayed open for 180 s, so outside movers
+(a judge running the challenge, for one) get the first chance and the tip.
+The treasury is still back in its bands within minutes. Keeper duties (late
+flights, due payouts, reports, tips) are not delayed.
+
+**Payouts reserve the whole forwarding fee.** The testnet obligation uses
+`max_fee = 0.1` USDC for Stellar to Base Sepolia, against an Iris quote of
+about 0.052, and Circle charged the full 0.1, as in the experiments. The
+hub's view of the vault already excluded it, so the payee received exactly
+the approved amount. The e2e records Circle's mint transaction on the
+destination chain (`forwardTxHash` from Iris).
+
+**The console listens on 127.0.0.1** unless `HOST` is set. It is read-only,
+but nothing needs it exposed by default.
+
+**Spoke gas can come from one funded chain.** Where faucets refuse (most now
+require mainnet activity), gas for OP Stack and Arbitrum testnets is bridged
+from Sepolia through their official contracts. The OptimismPortal address is
+read from the L2's own messenger (`L2CrossDomainMessenger.OTHER_MESSENGER`
+then `portal()` on L1), and the Arbitrum Inbox is checked through its bridge
+and the rollup's chain id, so no address is taken on trust.
+
+**Public RPCs are configured per chain and checked for log ranges.** The
+relayer scans spoke logs in 2,000-block chunks, 5 blocks behind the head.
+Base Sepolia's own endpoint allows 200, so `chains/base.json` uses another
+public endpoint. Any endpoint can be swapped in the chain file.

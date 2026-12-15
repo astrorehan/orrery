@@ -1,0 +1,27 @@
+# Hosted relayer, Pilot and console as a systemd user service.
+#
+#   cp ops/orrery-agents.service ~/.config/systemd/user/
+#   (edit WorkingDirectory and EVM_KEY_FILE if the checkout is elsewhere)
+#   loginctl enable-linger "$USER"        # keep user services running after logout and reboot
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now orrery-agents
+#   journalctl --user -u orrery-agents -f
+#
+# The relayer and the Pilot use throwaway friendbot keys kept in .orrery/.
+# EVM_KEY_FILE pays gas on the spoke chains; it holds no power over the treasury.
+
+[Unit]
+Description=Orrery relayer, Pilot and console (testnet)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=%h/orrery
+Environment=EVM_KEY_FILE=%h/.config/stellar-full-orbit/evm-testnet.key
+Environment=PORT=8787
+ExecStart=/usr/bin/node node_modules/.bin/tsx ts/cli.ts console --agents --grace 180
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

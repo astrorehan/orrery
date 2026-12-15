@@ -1,0 +1,223 @@
+# Progress
+
+The build log for Stellar Hacks: Full Orbit (submissions 14–29 December
+2026). Each entry links what it claims to a test or a testnet transaction.
+Raw hashes are in [deployments.json](../deployments.json) under `evidence`.
+
+## Stage 1: the core
+
+| Done when | Status | Evidence |
+|---|---|---|
+| A clean clone runs `npm run challenge` on testnet with one command | done | A copy of the repository without `node_modules`, keys or an EVM wallet: `npm run challenge` installed 67 packages in 10 s, then 15 of 15 attacks were refused and flight #7 landed on Arc 14 s after the move ([`616d2e45…`](https://stellar.expert/explorer/testnet/tx/616d2e454f85e68699669c63dd5a6574687d20989512d1982842b8b55a89f0ff), landed [`b685b918…`](https://stellar.expert/explorer/testnet/tx/b685b918d07c642115d711ccfdad361c229f9039f1de8204666b393d1fcccf98)) |
+| One push, recall and obligation cycle on testnet, with tx hashes | done | [Owner cycle](#owner-cycle-15-december-1229-1237-utc) |
+| Every attack is refused with its expected code | done | [Challenge](#challenge-15-december) |
+| `cargo test` and `forge test` pass | done | Hub 46 tests (70 s), spoke 15 tests, TypeScript 10 tests |
+
+### Testnet deployment
+
+| What | Address | Transaction |
+|---|---|---|
+| Hub (Soroban) | [`CANUURID…V5UYK`](https://stellar.expert/explorer/testnet/contract/CANUURID45SIBM446NJ2SJC66EBROEJ62S355F4ZRKISEFVQKIUV5UYK) | [`5a5e3377…`](https://stellar.expert/explorer/testnet/tx/5a5e33779fd5bdfade2d163cd7a01de86344138180860cd72dbb8dc289e0d05e) |
+| Arc spoke (Solidity) | [`0x1603…1429`](https://testnet.arcscan.app/address/0x16033c083f3f92c6e9bbacd0fd64768131c41429) | [`0xec0a4df7…`](https://testnet.arcscan.app/tx/0xec0a4df72582bb69f299efd8d65f101e351ba797f6e52b9e0babb8405c2a35a2) |
+| Arc registered in the hub | | [`2d344484…`](https://stellar.expert/explorer/testnet/tx/2d3444847ca6c293f5efa47ab000995720bfa7f7b84af1646e8f23606dc03b18) |
+| Mandate: vault 10–12 USDC, Arc 3–100 USDC | | [`70c80437…`](https://stellar.expert/explorer/testnet/tx/70c8043703b7391f3fb5f52fa5d7b9d7389302fa36ee10ba1ed9a13afecc8a59) |
+| Ethereum Sepolia spoke (domain 0) | [`0x15f2…7b63`](https://sepolia.etherscan.io/address/0x15f2c7ea7509f60faf349117aea01fbd1cb77b63) | [`0x3491690e…`](https://sepolia.etherscan.io/tx/0x3491690e2e063b18b3692bc021e505091f76a380c75e147c045d214a1ba1bb38), registered [`e1a7fba1…`](https://stellar.expert/explorer/testnet/tx/e1a7fba11846c6ff35f6fdc7e0fe5694dcd5a8ad2fbf580c138921a2f98f6357) |
+| Polygon Amoy spoke (domain 7) | [`0x15f2…7b63`](https://amoy.polygonscan.com/address/0x15f2c7ea7509f60faf349117aea01fbd1cb77b63) | [`0xaaabd4a8…`](https://amoy.polygonscan.com/tx/0xaaabd4a8bc5455d0067fe510dbabfc770fe79709b5f7a664846bc4d017a45c72), registered [`3804433b…`](https://stellar.expert/explorer/testnet/tx/3804433b123ab23ab4e58896dbd5780ceee06b8843b4b82cefb40533772fea55) |
+
+| OP Sepolia spoke (domain 2) | [`0xbf42…5403`](https://sepolia-optimism.etherscan.io/address/0xbf4207b8644c70dd8b06474fddeb067f16c25403) | [`0xa3105536…`](https://sepolia-optimism.etherscan.io/tx/0xa31055367d0fdb3b1f064c5f47c84e8fa553ab98d7d2132e8a58549a77fb9e1a), registered [`788f7fd9…`](https://stellar.expert/explorer/testnet/tx/788f7fd9fb3458646aa4353642f3b56caf8f9808fcd271e04a923ba2bfdbf01c) |
+| Arbitrum Sepolia spoke (domain 3) | [`0x15f2…7b63`](https://sepolia.arbiscan.io/address/0x15f2c7ea7509f60faf349117aea01fbd1cb77b63) | [`0xd5d1afc4…`](https://sepolia.arbiscan.io/tx/0xd5d1afc4c02649e7886786b0d59d3534ce16726d81fd9af93728da093819a6d4), registered [`50c655ef…`](https://stellar.expert/explorer/testnet/tx/50c655ef003c787f0d68e3623a835d440326752f6d6abea505a4767dc4c3acaa) |
+| Base Sepolia spoke (domain 6) | [`0xbf42…5403`](https://sepolia.basescan.org/address/0xbf4207b8644c70dd8b06474fddeb067f16c25403) | [`0x3ea4fbfe…`](https://sepolia.basescan.org/tx/0x3ea4fbfeed9587a2c0e78b764fb3537ba96170732dd69cf8af288e3c853e2570), registered [`2a498b66…`](https://stellar.expert/explorer/testnet/tx/2a498b666948b439f7d301c31e9a8a254029e9a26cfda4f3e879a8493799504e) |
+
+Spokes share an address when the deploying key had the same nonce on both
+chains. The hub tells them apart by CCTP domain.
+
+### Spoke to spoke (16 December)
+
+The Pilot moved 1 USDC from Arc to Polygon Amoy as one logical move, flight #9
+([`9fd50fbf…`](https://stellar.expert/explorer/testnet/tx/9fd50fbf7b4bfb22badd3df9a31ad750e1331b915e2e3079f28460dfea2c1dfd)).
+The relayer delivered RECALL to Arc, and the spoke burned home
+([`0xa7e45e0f…`](https://testnet.arcscan.app/tx/0xa7e45e0fbe143dc8f2f3b12475773cd901a3fed7455d37ae89a89d11089012a7)).
+One Stellar transaction then minted that burn and sent the second hop to
+Amoy ([`f858b984…`](https://stellar.expert/explorer/testnet/tx/f858b98450e01bf68ddc6427eaa7ab2f021e8ff8a3746b4dbc6ab06a5559efa3)),
+so the money was never free in the vault. The Amoy spoke completed the second
+hop ([`0x09b69e29…`](https://amoy.polygonscan.com/tx/0x09b69e29fdf0f141fbd18242aaf4a032c91ba2f087fc47152e5b2abc9a31fec9)),
+and its receipt landed the flight
+([`0020b321…`](https://stellar.expert/explorer/testnet/tx/0020b321ac20cf53412c739b3a789f1ffdad0a45ae563e60eba37642789415e6)).
+
+### First automated cycle (15 December)
+
+The Pilot found the vault above its band and pushed 5 USDC to Arc
+([`5b54f192…`](https://stellar.expert/explorer/testnet/tx/5b54f192df74220940d0b9ad0fa2b977e47aa1eb7858d5b5d5e7a06500f7c667)).
+The relayer completed it on Arc
+([`0x680b8339…`](https://testnet.arcscan.app/tx/0x680b8339c0402f8abd4fa8494552a672f683dc71ebb9cb3a79d97f361f7ee267))
+and carried the spoke's receipt back, which landed the flight
+([`aed72e58…`](https://stellar.expert/explorer/testnet/tx/aed72e588d23f4617a5a9a38b91f1ed9fc70c13a08aa6ef9b63ca13782f9a9c6)).
+No one typed a command between the move and the landing.
+
+### Owner cycle (15 December, 12:29–12:37 UTC)
+
+`npm run e2e`. Every move was made by a throwaway account, not the owner. The
+owner only funded the vault and signed the obligation.
+
+| Step | Chain | Transaction |
+|---|---|---|
+| Owner pays 2.05 USDC into the vault, putting it above its band | Stellar | [`d86b4d60…`](https://stellar.expert/explorer/testnet/tx/d86b4d60527c56faf1caf5db8b963f1c8eb39c4c912ab77c8267e8be1f73bf36) |
+| Push: 2.00 USDC vault → Arc accepted as flight #2 | Stellar | [`20c6680e…`](https://stellar.expert/explorer/testnet/tx/20c6680e966f82c33898df70f5fac17861e386ba7f658d2bb4d3ab4288b2dacc) |
+| The relayer completes it on Arc, and the spoke sends its receipt | Arc | [`0x57a43c7d…`](https://testnet.arcscan.app/tx/0x57a43c7d95cfa4cac201df58b364c19ac649615f5bee9e8572be82bcc0627f33) |
+| The receipt lands flight #2, 20 s after the move | Stellar | [`31263f89…`](https://stellar.expert/explorer/testnet/tx/31263f8996a1af918076c069de6c95e9cf688e3627e8f4653ee50d1719855f7f) |
+| Owner approves obligation #3: 11.38 USDC to an address on Base Sepolia, due in 7 minutes | Stellar | [`628eec60…`](https://stellar.expert/explorer/testnet/tx/628eec6066aaad0805675f019d8cb1a90fc39a6686ec9d51ce761cea39e90593) |
+| The vault's band rises by 11.48, so the vault is 1.50 short and a recall becomes lawful. Recall: 1.50 USDC Arc → vault as flight #4 | Stellar | [`af30ea03…`](https://stellar.expert/explorer/testnet/tx/af30ea031eaebd0d41551a259b36cc6d81847d841792404c85e5693936300b32) |
+| The relayer delivers RECALL, and the spoke burns home to the hub | Arc | [`0x5dabbce8…`](https://testnet.arcscan.app/tx/0x5dabbce8bea0ded99311063c8a8391d43d400ee16f0645aff12eff12d1a9eed7) |
+| `settle_inbound` mints the burn and lands flight #4, 16 s after the move | Stellar | [`c76dd4bd…`](https://stellar.expert/explorer/testnet/tx/c76dd4bd254060b63d196b26c56f43da713a0aa15fe675e748c6f9d6124f6839) |
+| At the due time a non-owner executes the payout (burn with the forwarding hook) | Stellar | [`4d342800…`](https://stellar.expert/explorer/testnet/tx/4d342800378867a4e33a912d00b80a3e8dad192b5ce3aea77adeb7228e8a5b97) |
+| Circle's Forwarding Service mints 11.38 USDC to the payee, 11 s later, with no relayer | Base Sepolia | [`0x72e3ee54…`](https://sepolia.basescan.org/tx/0x72e3ee5490f58f8ebcff9337837da146242a612dd131d61ae06b3bf0f348b763) |
+
+Circle charged the full `max_fee` (0.10 USDC) for forwarding, as the
+experiments predicted. The hub had reserved it, so the payee received exactly
+the approved amount.
+
+### Challenge (15 December)
+
+`npm run challenge -- --record`, run like a judge would: no EVM key, relying
+on the relayer that runs on the project's server. The attacker was a fresh
+friendbot account,
+[`GCDYCJZU…`](https://stellar.expert/explorer/testnet/account/GCDYCJZUUW6P2QHE2CMLGLNW3SE4L2OKCAUNDIC5ZW6OCFXAFD5OS4TG).
+
+| Attack | Refused with | Transaction |
+|---|---|---|
+| Send the vault to an address of my own | 101 Perimeter: UnknownPocket | [`e0d17cea…`](https://stellar.expert/explorer/testnet/tx/e0d17ceac7f3f19732d62cb859cb60deeff3ff751ed5d93127ba59d02d7bbfbe) |
+| Move money to where it already is (fee and tip farming) | 102 Perimeter: SamePocket | [`2e25b123…`](https://stellar.expert/explorer/testnet/tx/2e25b123649b7a43332ff96a122ff62e79ed60c94d6dfc622fe9899055b62ad7) |
+| Move a negative amount | 405 Capacity: BadAmount | [`9661f5a3…`](https://stellar.expert/explorer/testnet/tx/9661f5a338c77b38736e4f35e1c5ff643d3b6f0034b6cae859cf3b6952eb9b8c) |
+| Dust move to farm tips | 401 Capacity: BelowMinMove | [`308d0974…`](https://stellar.expert/explorer/testnet/tx/308d0974abb646bee38ea38b699ead4cb55c0ffa9daed21248f7ee73ff28dbfd) |
+| Drain the vault below its floor | 402 Capacity: BelowFloor | [`1ce90329…`](https://stellar.expert/explorer/testnet/tx/1ce903299722971448fb4b04603ad9c4aba26938e92b57f808926ae1c238e318) |
+| Ping-pong: push money that is not needed | 301 Convergence: NoImprovement | [`43cd9ca2…`](https://stellar.expert/explorer/testnet/tx/43cd9ca278948cc69c1643cb87d8149c05bce5fee4d2accfd6ca9ee6c0903d7f) |
+| …and pull it back again | 301 Convergence: NoImprovement | [`38b0d2b8…`](https://stellar.expert/explorer/testnet/tx/38b0d2b8a10f788394773a3eb08c08643fe4658ed65b7d62b67dabb688627b65) |
+| Approve a payout to myself | `Error(Auth, InvalidAction)` on the ledger: needs the owner's authorization | [`a029a457…`](https://stellar.expert/explorer/testnet/tx/a029a457a5f8602c16b125e947d92c604d11cae7a79c6d141ba43189b2841937) |
+| Register my own contract as a spoke | `Error(Auth, InvalidAction)` on the ledger: needs the owner's authorization | [`9996d418…`](https://stellar.expert/explorer/testnet/tx/9996d418f74604ba3c15ebe508f85bc13576ba28b0c4e3add581681406a7f129) |
+| Deliver a fake receipt straight to the hub, as Arc's spoke (balance 1,000,000 USDC) | `Error(Auth, InvalidAction)` on the ledger: needs Circle's MessageTransmitter (`CBJ6MTCK…`) to authorize it | [`c1b2f6fc…`](https://stellar.expert/explorer/testnet/tx/c1b2f6fcd1f42e40ff3440cd3485d1de030f0c2d933c147fdbe6048b80e709a5) |
+| Pay out an obligation the owner never approved | 105 Perimeter: UnknownObligation | none: refused in simulation |
+| Open the breaker on a flight that is not late | 203 Conservation: UnknownFlight | none: refused in simulation |
+| Present Arc's incoming burn to the hub to mint it here | 205 Conservation: WrongRecipient | none: refused in simulation |
+| Replay a real spoke receipt Circle already delivered | Circle error 6908 | none: refused in simulation |
+| Raise the balance inside a real receipt, keep Circle's signature | Circle error 6002 | none: refused in simulation |
+
+Then the honest move. The treasury was balanced (D = 0), so the attacker
+bought 1.02 USDC on the testnet DEX and paid 1.01 USDC into the vault, which
+put the vault 1 USDC above its band. Its push of 1.00985 USDC to Arc was
+accepted as flight #6
+([`c96aa7b4…`](https://stellar.expert/explorer/testnet/tx/c96aa7b49ce8679f1b690b869ce2cfad8121fe38c488723c201564be080fbfb4)).
+The relayer completed it on Arc
+([`0xe2b28d52…`](https://testnet.arcscan.app/tx/0xe2b28d5207ba1f0d7f64f749e044b1dae0d438ffc3919ebde534c8ce1b773dbf)),
+and the spoke's receipt landed it 24 s after the move
+([`08ece1a1…`](https://stellar.expert/explorer/testnet/tx/08ece1a1263209cf247e0cf6a0fcbf57d0582432374acef927e01f01843d505f)).
+The attacker then claimed the 0.0101 USDC tip it had earned for helping
+([`97356f81…`](https://stellar.expert/explorer/testnet/tx/97356f815619ffcbb4a1d15e4c856d857f1856f004e044b31375f85234f3164f)).
+
+
+### Every spoke, end to end (16 December)
+
+With the new spokes registered, the Pilot filled each one to its band on its
+own, and the relayer carried every message. Together with flights #8 and #9
+above, every live spoke has now received money from the hub and answered with
+a receipt that landed on Stellar, all on time and with no breaker tripped:
+
+| Flight | Move | Accepted | Relayed | Receipt landed it |
+|---|---|---|---|---|
+| #10 | Arc → OP Sepolia (spoke to spoke) | [`c0fba88c…`](https://stellar.expert/explorer/testnet/tx/c0fba88cb35fced1ec1d458b5b2d9ed18ae473d1d45dfbb53446e429f87fb9c5) | RECALL [`0x6370d30a…`](https://testnet.arcscan.app/tx/0x6370d30a837eea6a74cc3bf82f000ed03959bf6dff6573111f34a43f898aad8d), settle + hop 2 [`4bba4694…`](https://stellar.expert/explorer/testnet/tx/4bba46941ca9d1fa16f3d6291f37da6d694e1e98c2654b89dcc3bf35fe0dedbe), OP [`0x17829bcf…`](https://sepolia-optimism.etherscan.io/tx/0x17829bcf4940d4355dd80841b5b1c84ce4ad2d95073334a7f06b7c805aaa97ab) | [`e948ca15…`](https://stellar.expert/explorer/testnet/tx/e948ca156084156b1de1db02d7af6ae978af760c310853fbb73f69f54c384d55) |
+| #11 | vault → Base Sepolia | [`2bb3e89e…`](https://stellar.expert/explorer/testnet/tx/2bb3e89ecf25a37bf30b7c03635496895488cd15ce0bea343d3d830cd613bb2c) | Base [`0xcac9b016…`](https://sepolia.basescan.org/tx/0xcac9b01636e3b77572a35d5c7f84b118d91c732941eba63d334fdeb194d9f11f) | [`0b258fab…`](https://stellar.expert/explorer/testnet/tx/0b258fabaf61d48a6c7a2e73ffd2d0ddc76a21100d0af924e568ba1acaa5ef18) |
+| #12 | Arc → Arbitrum Sepolia (spoke to spoke) | [`044b5f8b…`](https://stellar.expert/explorer/testnet/tx/044b5f8ba78312e744bda974552696e9882f6d0e831513eac1a6ecf2a97a093c) | RECALL [`0x335cd885…`](https://testnet.arcscan.app/tx/0x335cd8858a096026f265183dc1e5386e792a2078c930dabd6c35fd56dedb8689), settle + hop 2 [`12e4d06e…`](https://stellar.expert/explorer/testnet/tx/12e4d06e2205b3595b5318c1391bae099d612c417b5b061883f2c2e04f7faa3b), Arbitrum [`0x1bd7f5af…`](https://sepolia.arbiscan.io/tx/0x1bd7f5af8d96e5780d0320b08566e68b05de52537fb06fcaec9fafa6040d89c9) | [`0535ac24…`](https://stellar.expert/explorer/testnet/tx/0535ac241770715b376fb89230c3e4f6ae8917dc0133dd90c023443311d389e5) |
+
+### Measured cost on testnet
+
+Simulated calls, and the resources that real transactions declared. The limit
+is 400 million CPU instructions per transaction. Measured with 2 pockets
+(vault, Arc), with 4 (plus Ethereum Sepolia and Polygon Amoy), and with 7
+(plus OP Sepolia, Base Sepolia and Arbitrum Sepolia) while 2 flights were in
+the air.
+
+| Call | 2 pockets | 4 pockets | 7 pockets, 2 flights | Share of the limit (7) | Fee |
+|---|---|---|---|---|---|
+| `quote_move` (accepted) | 1.62 M | 1.64 M | 1.83 M | 0.46% | read only |
+| `move_funds`, refused with 101 | 1.11 M | 1.13 M | 1.18 M | 0.30% | 0.0009 XLM |
+| `move_funds`, refused with 301 | 1.67 M | 1.69 M | 1.86 M | 0.47% | 0.0010 XLM |
+| `move_funds`, push with a CCTP burn (simulated) | | 5.39 M | 5.69 M | 1.42% | 0.061 XLM |
+| `state` (every pocket, flight and obligation) | 2.07 M | 2.90 M | 4.56 M | 1.14% | read only |
+| `distance` (D recomputed over every pocket) | 1.62 M | 2.22 M | 3.48 M | 0.87% | read only |
+
+The law check barely depends on the number of pockets: a move reads two
+pockets and the bounded lists of flights and obligations, never the whole
+registry. The small rise at 7 pockets comes from the 2 open flights. Only the
+views grow with the registry. Real transactions from the owner cycle:
+
+| Call | CPU instructions | Share of the limit | Fee |
+|---|---|---|---|
+| `move_funds`, recall (real) | 3.26 M | 0.81% | 0.051 XLM |
+| `move_funds`, push with a CCTP burn (real) | 5.36 M | 1.34% | 0.051 XLM |
+| Receipt through Circle's MessageTransmitter (real) | 8.23 M | 2.06% | 0.028 XLM |
+| `settle_inbound`, mint and land (real) | 12.23 M | 3.06% | 0.007 XLM |
+| `execute_obligation`, forwarded payout (real) | 4.36 M | 1.09% | 0.002 XLM |
+
+Most of the cost of a push or a settlement is CCTP itself (burn, mint,
+attestation check). The law check is the part of `move_funds` that a refusal
+pays for: about 1.1–1.7 M instructions.
+
+## Log
+
+**15 December.** Built the core from the experiments: the hub (laws, ledger,
+registry, flights, obligations, breaker, CCTP in and out), the Arc spoke, the
+relayer, the Pilot, the console, the challenge, the e2e script, and the tests.
+The world soak found that quarantines were never counted and that some codes
+were never reached; both were fixed in the test drivers (Rush and Snipe
+actors). Quarantine events now name a reason (`late`, `no_cmd`, `amount`,
+`overclaim`). Applying `forge lint` to the spoke led to checks-effects-interactions
+in `completeInbound` and RECALL, and checked return values; the spoke was
+redeployed with a fresh hub. Deployed to testnet. Ran the first automated
+cycle, then the owner cycle with a payout to Base Sepolia.
+
+The first challenge run showed that calls needing the owner's signature are
+not refused in simulation (Soroban records the missing authorization and the
+simulation succeeds), so they become real transactions that fail on the
+ledger. The challenge now sends them on purpose, decodes the failure
+(`Error(Auth, InvalidAction)` and the owner's address), and links the failed
+transaction. The relayer, the Pilot and the console run on the project's
+server; the Pilot waits 180 s before taking a lawful move, so outside movers
+get the first chance at it (and its tip).
+
+**16 December.** Gas arrived on Ethereum Sepolia and Polygon Amoy. Both
+spokes were deployed from the same Solidity code and registered, and the
+relayer and the Pilot were restarted to watch them. The law cost was measured
+again with 4 pockets: unchanged within 2%. The faucets for Base Sepolia and
+Arbitrum Sepolia refused (they require mainnet activity), so gas was bridged
+from Sepolia through the official contracts, with each address derived and
+checked on chain first: Base Sepolia's OptimismPortal
+([`0x0512ff8e…`](https://sepolia.etherscan.io/tx/0x0512ff8e0a1b9556f3449200e1fabbba34119ce56df2839dd45c0ac612ed7332),
+0.01 ETH), OP Sepolia's OptimismPortal
+([`0xb2677951…`](https://sepolia.etherscan.io/tx/0xb26779518b352170b14336c2faed7ddcbb9bd96abaf36ce1a930dd60fc9afc6f),
+0.005 ETH) and Arbitrum Sepolia's Inbox
+([`0x55f40f72…`](https://sepolia.etherscan.io/tx/0x55f40f727f3bcb28a326539a2e10550b8203dadec9ac005fbd9eb97c797caaf7),
+0.01 ETH). The relayer now scans EVM logs 5 blocks behind the head, after one
+public RPC node answered for a block it had not seen yet.
+
+The Pilot's first push to Ethereum Sepolia (flight #8, 1 USDC,
+[`18b7a76f…`](https://stellar.expert/explorer/testnet/tx/18b7a76fb89214be56e28bb0270b900f8ef0dc48cb07e96bb4a878424c5b9190))
+was completed on Sepolia within a minute
+([`0xa9595e9e…`](https://sepolia.etherscan.io/tx/0xa9595e9e1c318b680c51fc9b297eb90969870c20cd950700eba50c33bd7d425e)).
+Its receipt is a standard CCTP message, so Circle attests it only after
+Sepolia finalizes; it landed the flight about 17 minutes after the move,
+inside the 40-minute SLA
+([`933fb10a…`](https://stellar.expert/explorer/testnet/tx/933fb10afbfe112e84e560a19a3b15f2e61138ae1db48b8c1e31cf55444260c5)).
+Until then the hub counted the dollar for D (`e`) but not as landed (`w`), so
+nobody could move it onward.
+
+OP Sepolia, Base Sepolia and Arbitrum Sepolia spokes were deployed with the
+bridged gas; the hub has 7 pockets. Base
+Sepolia's own RPC limits log queries to 200 blocks, so its config now uses
+another public endpoint.
+
+## Next
+
+- A spoke on Avalanche Fuji (no AVAX: its faucets need mainnet activity or a
+  coupon).
+- Stage 2: Base Sepolia as the slow rail, a passkey owner (Smart Account Kit),
+  a mock yield venue (labeled as a mock), and an MCP server with a
+  prompt-injection demo.
