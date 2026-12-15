@@ -1,0 +1,64 @@
+// Numbers, addresses and times as the site shows them.
+
+import { BPS, U } from './model.ts'
+
+const formats = new Map<string, Intl.NumberFormat>()
+function number(min: number, max: number) {
+  const key = min + ':' + max
+  let format = formats.get(key)
+  if (!format) {
+    format = new Intl.NumberFormat('en-US', { minimumFractionDigits: min, maximumFractionDigits: max })
+    formats.set(key, format)
+  }
+  return format
+}
+
+/** Stroops (7 decimals) as USDC: `99450550n` → `9.95`. Small values keep 4 decimals. */
+export function usdc(stroops: bigint, digits?: number): string {
+  const value = Number(stroops) / Number(U)
+  const places = digits ?? (value !== 0 && Math.abs(value) < 0.1 ? 4 : 2)
+  return number(places, places).format(value)
+}
+
+/** Every decimal there is, without trailing zeros: `10098500n` → `1.00985`. */
+export function usdcExact(stroops: bigint): string {
+  return number(2, 7).format(Number(stroops) / Number(U))
+}
+
+/** D and gains are weighted stroops (stroops × basis points). */
+export const weighted = (value: bigint, digits?: number) => usdc(value / BPS, digits)
+
+/** A USDC balance with 6 decimals (EVM). */
+export const usdc6 = (units: bigint, digits?: number) => usdc(units * 10n, digits)
+
+export const short = (value: string, head = 4, tail = 4) =>
+  value.length <= head + tail + 1 ? value : value.slice(0, head) + '…' + value.slice(-tail)
+
+export const shortHash = (hash: string) => hash.startsWith('0x') ? hash.slice(0, 10) + '…' : hash.slice(0, 8) + '…'
+
+export function duration(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds))
+  if (s < 60) return s + ' s'
+  if (s < 3600) return Math.round(s / 60) + ' min'
+  if (s < 86_400) {
+    const h = Math.floor(s / 3600)
+    const m = Math.round((s % 3600) / 60)
+    return m ? `${h} h ${m} min` : `${h} h`
+  }
+  return Math.round(s / 86_400) + ' d'
+}
+
+export const ago = (seconds: number) => seconds < 5 ? 'just now' : duration(seconds) + ' ago'
+
+/** Countdown text: `2:05` under an hour, otherwise a duration. */
+export function countdown(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds))
+  if (s >= 3600) return duration(s)
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')
+}
+
+const utc = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
+const day = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' })
+
+export const clockUtc = (unixSeconds: number) => utc.format(unixSeconds * 1000) + ' UTC'
+export const dateUtc = (unixSeconds: number) => day.format(unixSeconds * 1000) + ', ' + clockUtc(unixSeconds)

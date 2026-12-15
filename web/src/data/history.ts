@@ -1,0 +1,161 @@
+// What the hub's events say, in the words the site uses: one line per event,
+// refusals per law, and who moved the treasury.
+
+import { chainLabel, lawCode, pocketInfo } from './config.ts'
+import { short, usdc, weighted } from './format.ts'
+import { big } from './model.ts'
+import type { ChainEvent } from './rpc.ts'
+
+export type Kind = 'move' | 'refusal' | 'payout' | 'system'
+
+export interface Line {
+  kind: Kind
+  title: string
+  detail: string
+  /** The account that acted, when the event names one. */
+  actor?: string
+  /** The pocket the event is about, for explorer links on its chain. */
+  pocket?: string
+  code?: number
+}
+
+const name = (value: unknown) => pocketInfo(String(value)).short
+const id = (e: ChainEvent) => String(e.topics[0] ?? '')
+
+function payee(value: unknown): string {
+  const [tag, body] = (value as [string, Record<string, unknown>]) ?? []
+  if (tag === 'Stellar') return short(String(body), 4, 4)
+  if (tag === 'Cctp') return chainLabel(Number(body?.domain))
+  return 'payee'
+}
+
+export function describe(e: ChainEvent): Line {
+  const d = e.data
+  switch (e.name) {
+    case 'moved':
+      return {
+        kind: 'move',
+        title: `Moved ${usdc(big(d.amount))} USDC, ${name(d.from)} → ${name(d.to)}`,
+        detail: `Flight ${d.id} · D down ${weighted(big(d.gain))} · tip ${usdc(big(d.tip))}`,
+        actor: String(e.topics[0]),
+      }
+    case 'rejected': {
+      const code = Number(e.topics[1])
+      return {
+        kind: 'refusal',
+        title: `Refused ${code} ${lawCode(code).name}`,
+        detail: `${usdc(big(d.amount))} USDC, ${name(d.from)} → ${name(d.to)}`,
+        actor: String(e.topics[0]),
+        code,
+      }
+    }
+    case 'landed':
+      return {
+        kind: 'move',
+        title: `Flight ${id(e)} landed in ${name(d.pocket)}`,
+        detail: d.on_time ? `On time · tip ${usdc(big(d.tip))}` : 'Late · no tip',
+        pocket: String(d.pocket),
+      }
+    case 'tip_claimed':
+      return { kind: 'move', title: `Tips paid: ${usdc(big(d.amount))} USDC`, detail: 'Claimed by the mover', actor: String(e.topics[0]) }
+    case 'redirected':
+      return { kind: 'move', title: `Flight ${d.id} arrived in the vault`, detail: `Meant for ${name(d.intended)} · ${usdc(big(d.received))} USDC` }
+    case 'inflow':
+      return { kind: 'move', title: `Inflow of ${usdc(big(d.amount))} USDC`, detail: `From ${chainLabel(Number(d.source_domain))}` }
+    case 'forwarded':
+      return { kind: 'move', title: `Flight ${id(e)} sent on to ${name(d.to)}`, detail: `Second hop · ${usdc(big(d.amount))} USDC`, pocket: String(d.to) }
+    case 'obligation':
+      return { kind: 'payout', title: `Payout ${id(e)} approved: ${usdc(big(d.amount))} USDC`, detail: `To ${payee(d.payee)} · signed by the owner` }
+    case 'paid':
+      return { kind: 'payout', title: `Payout ${id(e)} paid: ${usdc(big(d.amount))} USDC`, detail: `To ${payee(d.payee)}` }
+    case 'cancelled':
+      return { kind: 'payout', title: `Payout ${id(e)} cancelled`, detail: 'By the owner' }
+    case 'quarantined':
+      return { kind: 'refusal', title: `Breaker: ${name(e.topics[0])} quarantined`, detail: `Reason: ${String(d.reason).replace('_', ' ')}${big(d.flight) ? ` · flight ${d.flight}` : ''}`, pocket: String(e.topics[0]) }
+    case 'unquarantined':
+      return { kind: 'system', title: `${name(e.topics[0])} back in service`, detail: 'Quarantine lifted' }
+    case 'receipt':
+      return {
+        kind: 'system',
+        title: `Receipt from ${name(e.topics[0])}`,
+        detail: `Balance ${usdc(big(d.bal))} USDC · seq ${d.seq}${d.fresh ? '' : ' · already known'}`,
+        pocket: String(e.topics[0]),
+      }
+    case 'report_requested':
+      return { kind: 'system', title: `Report requested from ${name(e.topics[0])}`, detail: 'A fresh receipt is on its way' }
+    case 'mandate':
+      return { kind: 'system', title: 'Mandate set', detail: 'Bands, routes and budgets, signed by the owner' }
+    case 'pocket':
+      return { kind: 'system', title: `${name(e.topics[0])} registered`, detail: d.kind && (d.kind as unknown[])[0] === 'Spoke' ? `Spoke on ${chainLabel(Number(((d.kind as unknown[])[1] as Record<string, unknown>)?.domain))}` : 'The vault' }
+    case 'owner':
+      return { kind: 'system', title: 'Owner changed', detail: `Now ${short(String(d.owner), 4, 4)}` }
+    case 'frozen':
+      return { kind: 'system', title: d.frozen ? 'Hub frozen' : 'Hub unfrozen', detail: 'By the owner' }
+    case 'evacuated':
+      return { kind: 'system', title: `${name(e.topics[0])} evacuated`, detail: `${usdc(big(d.amount))} USDC sent home` }
+    case 'provisional':
+      return { kind: 'system', title: `${name(e.topics[0])} on provisional finality`, detail: `Finality ${d.finality}` }
+    default:
+      return { kind: 'system', title: e.name, detail: '' }
+  }
+}
+
+/** Refusals per law (1–5) and per code. */
+export function refusals(events: ChainEvent[]) {
+  const byLaw = new Map<number, number>()
+  for (const e of events) {
+    if (e.name !== 'rejected') continue
+    const law = Math.floor(Number(e.topics[1]) / 100)
+    byLaw.set(law, (byLaw.get(law) ?? 0) + 1)
+  }
+  return byLaw
+}
+
+export function landings(events: ChainEvent[]) {
+  let landed = 0
+  let onTime = 0
+  for (const e of events) {
+    if (e.name !== 'landed') continue
+    landed++
+    if (e.data.on_time) onTime++
+  }
+  return { landed, onTime }
+}
+
+export interface Mover {
+  address: string
+  moves: number
+  refused: number
+  landed: number
+  tips: bigint
+  gain: bigint
+}
+
+/** Everyone who moved (or tried to move) the treasury, most useful first. */
+export function movers(events: ChainEvent[]): Mover[] {
+  const rows = new Map<string, Mover>()
+  const flights = new Map<string, string>()
+  const row = (address: string) => {
+    let r = rows.get(address)
+    if (!r) rows.set(address, (r = { address, moves: 0, refused: 0, landed: 0, tips: 0n, gain: 0n }))
+    return r
+  }
+  for (const e of events) {
+    if (e.name === 'moved') {
+      const r = row(String(e.topics[0]))
+      r.moves++
+      r.gain += big(e.data.gain)
+      flights.set(String(e.data.id), r.address)
+    } else if (e.name === 'rejected') {
+      row(String(e.topics[0])).refused++
+    } else if (e.name === 'landed') {
+      const mover = flights.get(String(e.topics[0]))
+      if (mover && e.data.on_time) {
+        const r = row(mover)
+        r.landed++
+        r.tips += big(e.data.tip)
+      }
+    }
+  }
+  return [...rows.values()].sort((a, b) => (b.gain > a.gain ? 1 : b.gain < a.gain ? -1 : b.moves - a.moves || b.refused - a.refused))
+}

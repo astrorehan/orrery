@@ -1,0 +1,269 @@
+// Just enough Stellar XDR to read the hub from a browser: build a transaction
+// that calls one contract function (for simulateTransaction), and decode the
+// SCVal values that come back in results and events. The full SDK would add
+// hundreds of kilobytes and a Buffer polyfill for these few shapes.
+
+const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+const VERSION = { G: 6 << 3, C: 2 << 3, M: 12 << 3 } as const
+
+function crc16(bytes: Uint8Array): number {
+  let crc = 0
+  for (const byte of bytes) {
+    crc ^= byte << 8
+    for (let i = 0; i < 8; i++) crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff
+  }
+  return crc
+}
+
+function base32(bytes: Uint8Array): string {
+  let out = ''
+  let bits = 0
+  let value = 0
+  for (const byte of bytes) {
+    value = (value << 8) | byte
+    bits += 8
+    while (bits >= 5) {
+      out += ALPHABET[(value >>> (bits - 5)) & 31]
+      bits -= 5
+    }
+  }
+  if (bits > 0) out += ALPHABET[(value << (5 - bits)) & 31]
+  return out
+}
+
+function unbase32(text: string): Uint8Array {
+  const out: number[] = []
+  let bits = 0
+  let value = 0
+  for (const char of text) {
+    const index = ALPHABET.indexOf(char)
+    if (index < 0) throw new Error('invalid strkey')
+    value = (value << 5) | index
+    bits += 5
+    if (bits >= 8) {
+      out.push((value >>> (bits - 8)) & 0xff)
+      bits -= 8
+    }
+  }
+  return Uint8Array.from(out)
+}
+
+/** A G… account or C… contract address from its 32-byte key. */
+export function strkey(kind: keyof typeof VERSION, payload: Uint8Array): string {
+  const body = new Uint8Array(1 + payload.length)
+  body[0] = VERSION[kind]
+  body.set(payload, 1)
+  const crc = crc16(body)
+  const full = new Uint8Array(body.length + 2)
+  full.set(body)
+  full[body.length] = crc & 0xff
+  full[body.length + 1] = crc >> 8
+  return base32(full)
+}
+
+/** The 32-byte key inside a G… or C… address; throws on a bad checksum. */
+export function unstrkey(address: string): Uint8Array {
+  const raw = unbase32(address)
+  const body = raw.subarray(0, raw.length - 2)
+  const crc = crc16(body)
+  if (raw[raw.length - 2] !== (crc & 0xff) || raw[raw.length - 1] !== crc >> 8) throw new Error('bad strkey checksum')
+  return body.slice(1)
+}
+
+export const toHex = (bytes: Uint8Array) => Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
+
+export function toBase64(bytes: Uint8Array): string {
+  let text = ''
+  for (const byte of bytes) text += String.fromCharCode(byte)
+  return btoa(text)
+}
+
+export function fromBase64(text: string): Uint8Array {
+  const raw = atob(text)
+  const out = new Uint8Array(raw.length)
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i)
+  return out
+}
+
+// ----------------------------------------------------------------------
+// Writing
+// ----------------------------------------------------------------------
+
+class Writer {
+  private bytes: number[] = []
+  u32(value: number) {
+    this.bytes.push((value >>> 24) & 0xff, (value >>> 16) & 0xff, (value >>> 8) & 0xff, value & 0xff)
+    return this
+  }
+  u64(value: bigint) {
+    const v = BigInt.asUintN(64, value)
+    return this.u32(Number(v >> 32n)).u32(Number(v & 0xffffffffn))
+  }
+  fixed(data: Uint8Array) {
+    this.bytes.push(...data)
+    return this
+  }
+  opaque(data: Uint8Array) {
+    this.u32(data.length).fixed(data)
+    while (this.bytes.length % 4) this.bytes.push(0)
+    return this
+  }
+  string(text: string) {
+    return this.opaque(new TextEncoder().encode(text))
+  }
+  done() {
+    return Uint8Array.from(this.bytes)
+  }
+}
+
+/** Arguments for a contract call, in the few SCVal shapes the hub's public functions take. */
+export type Arg = { symbol: string } | { i128: bigint } | { u64: bigint } | { u32: number } | { address: string }
+
+function writeArg(w: Writer, arg: Arg) {
+  if ('symbol' in arg) w.u32(15).string(arg.symbol)
+  else if ('i128' in arg) w.u32(10).u64(arg.i128 >> 64n).u64(arg.i128)
+  else if ('u64' in arg) w.u32(5).u64(arg.u64)
+  else if ('u32' in arg) w.u32(3).u32(arg.u32)
+  else if (arg.address.startsWith('C')) w.u32(18).u32(1).fixed(unstrkey(arg.address))
+  else w.u32(18).u32(0).u32(0).fixed(unstrkey(arg.address))
+}
+
+/**
+ * An unsigned transaction envelope with one invokeHostFunction operation, for
+ * simulateTransaction. Nothing here is signed, so it can never be submitted.
+ */
+export function invocation(source: string, contract: string, fn: string, args: Arg[] = []): string {
+  const w = new Writer()
+  w.u32(2) // ENVELOPE_TYPE_TX
+  w.u32(0).fixed(unstrkey(source)) // MuxedAccount: KEY_TYPE_ED25519
+  w.u32(100) // fee
+  w.u64(1n) // sequence number (not checked by simulation)
+  w.u32(0) // PRECOND_NONE
+  w.u32(0) // MEMO_NONE
+  w.u32(1) // one operation
+  w.u32(0) // no operation source
+  w.u32(24) // INVOKE_HOST_FUNCTION
+  w.u32(0) // HOST_FUNCTION_TYPE_INVOKE_CONTRACT
+  w.u32(1).fixed(unstrkey(contract)) // SC_ADDRESS_TYPE_CONTRACT
+  w.string(fn)
+  w.u32(args.length)
+  for (const arg of args) writeArg(w, arg)
+  w.u32(0) // no authorization entries
+  w.u32(0) // transaction ext v0
+  w.u32(0) // no signatures
+  return toBase64(w.done())
+}
+
+// ----------------------------------------------------------------------
+// Reading
+// ----------------------------------------------------------------------
+
+export type Native = null | boolean | number | bigint | string | Uint8Array | Native[] | { [key: string]: Native }
+
+class Reader {
+  private at = 0
+  private bytes: Uint8Array
+  private view: DataView
+  constructor(bytes: Uint8Array) {
+    this.bytes = bytes
+    this.view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  }
+  u32() {
+    const value = this.view.getUint32(this.at)
+    this.at += 4
+    return value
+  }
+  i32() {
+    const value = this.view.getInt32(this.at)
+    this.at += 4
+    return value
+  }
+  u64() {
+    const value = this.view.getBigUint64(this.at)
+    this.at += 8
+    return value
+  }
+  i64() {
+    const value = this.view.getBigInt64(this.at)
+    this.at += 8
+    return value
+  }
+  fixed(length: number) {
+    const value = this.bytes.slice(this.at, this.at + length)
+    this.at += length
+    return value
+  }
+  opaque() {
+    const length = this.u32()
+    const value = this.fixed(length)
+    this.at += (4 - (length % 4)) % 4
+    return value
+  }
+  string() {
+    return new TextDecoder().decode(this.opaque())
+  }
+  address(): string {
+    const type = this.u32()
+    if (type === 0) {
+      this.u32() // PUBLIC_KEY_TYPE_ED25519
+      return strkey('G', this.fixed(32))
+    }
+    if (type === 1) return strkey('C', this.fixed(32))
+    if (type === 2) {
+      this.u64() // muxed id: shown as its base account
+      return strkey('G', this.fixed(32))
+    }
+    if (type === 3) this.u32() // claimable balance id type
+    return toHex(this.fixed(32))
+  }
+  value(): Native {
+    const type = this.u32()
+    switch (type) {
+      case 0: return this.u32() !== 0
+      case 1: return null
+      case 2: {
+        const kind = this.u32()
+        return { error: kind, code: this.u32() }
+      }
+      case 3: return this.u32()
+      case 4: return this.i32()
+      case 5: case 7: case 8: return this.u64()
+      case 6: return this.i64()
+      case 9: return (this.u64() << 64n) | this.u64()
+      case 10: {
+        const hi = this.i64()
+        return (hi << 64n) | this.u64()
+      }
+      case 11: return (this.u64() << 192n) | (this.u64() << 128n) | (this.u64() << 64n) | this.u64()
+      case 12: {
+        const hi = this.i64()
+        return (hi << 192n) | (this.u64() << 128n) | (this.u64() << 64n) | this.u64()
+      }
+      case 13: return this.opaque()
+      case 14: case 15: return this.string()
+      case 16: {
+        if (!this.u32()) return null
+        return Array.from({ length: this.u32() }, () => this.value())
+      }
+      case 17: {
+        if (!this.u32()) return null
+        const out: Record<string, Native> = {}
+        const length = this.u32()
+        for (let i = 0; i < length; i++) {
+          const key = this.value()
+          out[typeof key === 'string' ? key : String(key)] = this.value()
+        }
+        return out
+      }
+      case 18: return this.address()
+      case 20: return null
+      case 21: return this.i64()
+      default: throw new Error('unsupported SCVal type ' + type)
+    }
+  }
+}
+
+/** An SCVal from base64 XDR, as plain values: maps with symbol keys become objects. */
+export function scval(base64: string): Native {
+  return new Reader(fromBase64(base64)).value()
+}
