@@ -1,0 +1,140 @@
+/* From Lumen (UI Collection #001). */
+.lm-backdrop {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background-color: var(--lm-floor);
+}
+
+.lm-sky-studio {
+  background:
+    radial-gradient(ellipse 65% 69% at 50% -6%, #4ea0fa 0%, #2972e8ba 40%, #1649c100 78%),
+    radial-gradient(ellipse 34% 54% at 0 55%, #3773ec4d, transparent 85%),
+    linear-gradient(180deg, var(--lm-sapphire) 0%, #1341af 27%, #0f3084 54%, var(--lm-depth) 75%, var(--lm-floor) 98%);
+}
+.lm-sky-studio::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 50% 17% at 50% 70%, #4086f541, transparent 90%),
+    radial-gradient(ellipse 72% 72% at 50% 47%, transparent 46%, #060f421c 77%, #05123252);
+}
+
+.lm-sky-grid {
+  background:
+    radial-gradient(ellipse 41% 117% at 50% 75%, #1658d47a, transparent 80%),
+    linear-gradient(180deg, var(--lm-cobalt) 0%, #062784 50%, var(--lm-midnight));
+}
+.lm-sky-lateral {
+  background:
+    radial-gradient(ellipse 55% 60% at 99% 18%, #60c2faad, transparent 76%),
+    radial-gradient(ellipse 56% 95% at 50% 0, #206cf0aa, transparent),
+    linear-gradient(90deg, #09144c, #1b53c4 47%, #1e6cd6);
+}
+/* At the goal the light shifts up, leaving the floor in shadow. */
+.lm-sky-lateral::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background:
+    radial-gradient(ellipse 39% 48% at 98% 23%, #52baf9b8, transparent 88%),
+    radial-gradient(ellipse 65% 65% at 34% -4%, color-mix(in srgb, var(--lm-beam) 74%, transparent), transparent 83%),
+    radial-gradient(ellipse 28% 50% at 0 55%, #1659cf8c, transparent 90%),
+    linear-gradient(180deg, #104cd1, #082981 49%, #011350 75%, #00082a);
+  transition: opacity .88s var(--lm-travel);
+}
+.lm-page-adegan:has(.lm-goal-stage[data-reached="true"]) > .lm-sky-lateral::before {
+  opacity: 1;
+}
+.lm-sky-sky {
+  background:
+    radial-gradient(ellipse 46% 100% at 49% 95%, #2d99fc, transparent 100%),
+    radial-gradient(ellipse 35% 68% at 83% 22%, #559bf5a8, transparent 97%),
+    linear-gradient(180deg, #0b41d0, #5390ea 50%, var(--lm-ice));
+}
+.lm-beam {
+  position: absolute;
+  inset: -8%;
+  background:
+    radial-gradient(ellipse 48% 70% at 50% 33%, #8cd5ff24, transparent 80%),
+    linear-gradient(106deg, transparent 35%, #a9d7ff09 42%, transparent 45%),
+    linear-gradient(115deg, transparent 21%, #c1e7ff0a 25%, transparent 30%);
+  transform: translate3d(calc(var(--px, 0) * -1%), calc(var(--py, 0) * -1%), 0);
+  transition: transform .8s var(--lm-out);
+}
+.lm-sky-studio .lm-beam {
+  opacity: .64;
+  background:
+    radial-gradient(ellipse 46% 64% at 53% 33%, #92e3ff35, transparent 83%),
+    linear-gradient(106deg, transparent 32%, #a9d7ff10 41%, transparent 47%),
+    linear-gradient(115deg, transparent 21%, #c1e7ff0a 25%, transparent 32%),
+    linear-gradient(76deg, transparent 66%, #c9e7ff0b 72%, transparent 76%);
+}
+.lm-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url('../art/grain.webp');
+  opacity: .035;
+  mix-blend-mode: soft-light;
+}
+.lm-dust {
+  position: absolute;
+  inset: -1%;
+  transform: translate3d(calc(var(--px, 0) * 8px), calc(var(--py, 0) * 7px), 0);
+  transition: transform .9s var(--lm-out);
+}
+.lm-dust i {
+  position: absolute;
+  width: calc(.8px * var(--p));
+  aspect-ratio: 1;
+  background: #e4f6ff;
+  border-radius: 50%;
+  opacity: .38;
+  box-shadow: 0 0 9px #cfeaff;
+  animation: lm-drift 6s ease-in-out var(--delay) infinite alternate;
+}
+.lm-dust i:nth-child(5n) { filter: blur(1.4px); }
+.lm-dust i:nth-child(9n) { width: 7px; filter: blur(4px); }
+.lm-backdrop:not(.lm-sky-studio) .lm-dust { opacity: .28; }
+@keyframes lm-drift {
+  from { opacity: .1; transform: translateY(-5px); }
+  to { opacity: .65; transform: translateY(10px); }
+}
+
+.lm-guides {
+  position: absolute;
+  inset: 0;
+  color: #b9d9ff5e;
+  pointer-events: none;
+}
+.lm-guides::before, .lm-guides::after {
+  content: "";
+  position: absolute;
+  inset: 0 -100vw;
+  border-block: 1px dashed currentColor;
+  mask-image: linear-gradient(90deg, transparent 12%, #000 39% 61%, transparent 88%);
+}
+.lm-guides::after {
+  inset: -100vh 0;
+  border-block: none;
+  border-inline: 1px dashed currentColor;
+  mask-image: linear-gradient(transparent 24%, #000 42% 58%, transparent 76%);
+}
+.lm-guides > i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 12px;
+  height: 12px;
+  transform: translate(-50%,-50%);
+  background: linear-gradient(#fff, #fff) center / 1px 100% no-repeat,
+              linear-gradient(#fff, #fff) center / 100% 1px no-repeat;
+  filter: drop-shadow(0 0 4px #c4eaff);
+}
+.lm-guides > i:nth-child(even) { left: 100%; }
+.lm-guides > i:nth-child(n+3) { top: 100%; }

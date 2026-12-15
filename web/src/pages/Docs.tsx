@@ -1,0 +1,247 @@
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { CopyButton } from '../lumen/components/Copy.tsx'
+import { Code, External } from '../components/Bits.tsx'
+import { CODES, HUB, REPO, SPOKES, VAULT, stellarAccount, stellarTx, txUrl } from '../data/config.ts'
+import { LAWS } from '../data/codes.ts'
+import { duration, short } from '../data/format.ts'
+import { passkeyRun } from '../data/evidence.ts'
+import '../styles/docs.css'
+
+const SECTIONS = [
+  { id: 'overview', title: 'Overview' },
+  { id: 'laws', title: 'The three laws' },
+  { id: 'codes', title: 'Refusal codes' },
+  { id: 'agents', title: 'Move the treasury' },
+  { id: 'mcp', title: 'MCP server' },
+  { id: 'architecture', title: 'How it fits together' },
+  { id: 'owner', title: 'The owner' },
+  { id: 'deployments', title: 'Deployments' },
+  { id: 'api', title: 'Console API' },
+  { id: 'threats', title: 'Threat model' },
+  { id: 'status', title: 'Real, mocked, not done' },
+]
+
+const LOOP = `import { quoteMove, moveFunds, state } from "./ts/hub.ts";
+import { bestMove } from "./ts/laws.ts";
+
+const st = await state();
+const best = bestMove(st);   // undefined when no lawful move exists
+if (best) {
+  const from = st.pockets[best.from].name, to = st.pockets[best.to].name;
+  const q = await quoteMove(from, to, best.quote.amount);  // throws with the law's code
+  const r = await moveFunds(myKeypair, from, to, q.amount);
+  console.log(r.result.accepted, r.result.code, r.hash);
+}`
+
+const MCP = 'claude mcp add orrery -- /path/to/orrery/node_modules/.bin/tsx /path/to/orrery/ts/cli.ts mcp'
+
+function Block({ code, name }: { code: string; name: string }) {
+  return (
+    <div className="doc-code">
+      <pre tabIndex={0} aria-label={name}><code>{code}</code></pre>
+      <CopyButton value={code} name={name} />
+    </div>
+  )
+}
+
+function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <section id={`doc-${id}`} className="doc-section" aria-labelledby={`doc-${id}-title`}>
+      <h2 id={`doc-${id}-title`}><a href={`#/docs/${id}`}>{title}</a></h2>
+      {children}
+    </section>
+  )
+}
+
+export function Docs({ section }: { section?: string }) {
+  const [current, setCurrent] = useState(section ?? 'overview')
+  const lawGroups = useMemo(() => Object.entries(LAWS).map(([n, law]) => ({ law, codes: CODES.filter(c => Math.floor(c.code / 100) === Number(n)) })), [])
+  const passkey = passkeyRun()
+
+  useEffect(() => {
+    if (!section) return
+    document.getElementById(`doc-${section}`)?.scrollIntoView({ block: 'start' })
+    setCurrent(section)
+  }, [section])
+
+  // The nav follows the reader.
+  useEffect(() => {
+    const seen = new IntersectionObserver(entries => {
+      const top = entries.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0]
+      if (top) setCurrent(top.target.id.replace('doc-', ''))
+    }, { rootMargin: '-15% 0px -70% 0px' })
+    document.querySelectorAll('.doc-section').forEach(node => seen.observe(node))
+    return () => seen.disconnect()
+  }, [])
+
+  return (
+    <main id="main" className="page docs" tabIndex={-1}>
+      <header className="page-header">
+        <div>
+          <p className="eyebrow">Orrery<span>·</span>Stellar testnet</p>
+          <h1>Docs</h1>
+        </div>
+      </header>
+      <div className="docs-layout">
+        <nav className="docs-nav" aria-label="Sections">
+          <ul>
+            {SECTIONS.map(s => (
+              <li key={s.id}><a href={`#/docs/${s.id}`} aria-current={current === s.id ? 'location' : undefined}>{s.title}</a></li>
+            ))}
+          </ul>
+        </nav>
+        <article className="docs-body">
+          <Section id="overview" title="Overview">
+            <p>Orrery is a USDC treasury spread over Stellar and {SPOKES.length} EVM chains, connected by Circle’s CCTP V2. The money sits in a vault inside a Soroban contract, the hub, and in keyless spoke contracts on the other chains.</p>
+            <p>Moving money between them is a public function. Anyone, including any AI agent, may call <code>move_funds</code>. The hub accepts a move only if it obeys three laws, so a mover can only ever do what the owner wants: bring the treasury closer to the owner’s targets. Movers earn a small tip for each move that lands on time.</p>
+            <p>Everything here runs on testnets. No real money is involved, and the contracts are not audited.</p>
+          </Section>
+
+          <Section id="laws" title="The three laws">
+            <ol className="doc-laws">
+              <li><b>Perimeter.</b> Money only moves between registered pockets: the vault on Stellar and spokes on other CCTP chains. Burn destinations come from the hub’s registry, never from the caller. A spoke can only burn home to the hub. Money leaves the treasury only through an obligation the owner signed.</li>
+              <li><b>Conservation.</b> Every unit is at rest in a known pocket or in flight with an id and a deadline. Money in flight clears only through Circle attestations. Late money stops counting, and anyone can trip the breaker.</li>
+              <li><b>Convergence.</b> Each pocket has a target band. D is the weighted distance of all pockets from their bands. A move must lower D by at least <code>max(epsilon, kappa × fee)</code>. D cannot cycle, so funds cannot be ping-ponged, drained or drifted, and a mover’s tip is paid per unit of D it removed.</li>
+            </ol>
+            <p>A move is checked in a fixed order: 405, 401, 403, 402, 301, 407, 406. A refusal always names the first rule broken. A refused move is still a successful transaction: it emits <code>rejected(mover, code)</code> and changes nothing else, so every refusal stays visible on chain.</p>
+          </Section>
+
+          <Section id="codes" title="Refusal codes">
+            <p>Read from the hub’s source (<External href={`${REPO}/blob/main/contracts/hub/src/errors.rs`}>errors.rs</External>) when this site was built.</p>
+            {lawGroups.map(group => (
+              <div key={group.law} className="code-group">
+                <h3>{group.law}</h3>
+                <ul>
+                  {group.codes.map(c => (
+                    <li key={c.code}><Code code={c.code} /><span>{c.meaning}</span></li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </Section>
+
+          <Section id="agents" title="Move the treasury">
+            <p>Any Stellar account may call <code>move_funds</code>. No key, registration or permission is needed, because the hub refuses every move that breaks a law.</p>
+            <ol className="doc-steps">
+              <li><b>Read</b> <code>state()</code>. It is free to simulate and returns every pocket’s <code>e</code> (counted), <code>w</code> (landed), effective band, deviation, quarantine and suspense, plus open flights, obligations and today’s budgets.</li>
+              <li><b>Pick</b> a move <code>(from, to, amount)</code>. Pocket names are symbols (<code>vault</code>, <code>arc</code>, …). Amounts are in stroops (1 USDC = 10,000,000), rounded down to whole CCTP units.</li>
+              <li><b>Quote</b> with <code>quote_move(from, to, amount)</code>, also a free simulation. It returns the amount, fee, credit, gain, required gain, tip and deadline, or the code of the law that would refuse the move.</li>
+              <li><b>Move</b> with <code>move_funds(mover, from, to, amount)</code>, signed by the mover. A refused move costs only the transaction fee.</li>
+              <li><b>Get paid.</b> If the flight lands by its deadline, its tip is credited to <code>tips_owed(mover)</code>. <code>claim_tips(mover)</code> pays it out; the mover needs a USDC trustline.</li>
+            </ol>
+            <Block code={LOOP} name="TypeScript loop" />
+            <h3>Other public duties</h3>
+            <div className="doc-table" tabIndex={0} role="region" aria-label="Public duties">
+              <table className="table">
+                <thead><tr><th scope="col">Call</th><th scope="col">When</th><th scope="col">Effect</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row"><code>settle_inbound</code></th><td>A spoke burned home</td><td>Mints to the hub, lands the flight, sends a spoke-to-spoke second hop</td></tr>
+                  <tr><th scope="row"><code>receive_message</code> on Stellar</th><td>A spoke sent a receipt</td><td>Delivers the receipt to the hub</td></tr>
+                  <tr><th scope="row"><code>completeInbound</code> on a spoke</th><td>The hub pushed to a spoke</td><td>Mints to the spoke and answers with a receipt</td></tr>
+                  <tr><th scope="row"><code>receiveMessage</code> on EVM</th><td>The hub sent RECALL or REPORT</td><td>The spoke burns home, or reports</td></tr>
+                  <tr><th scope="row"><code>execute_obligation</code></th><td>A payout is due and funded</td><td>Pays the payee; other chains through Circle’s Forwarding Service</td></tr>
+                  <tr><th scope="row"><code>flag_overdue</code></th><td>A flight is past its deadline</td><td>Quarantines that rail: the circuit breaker</td></tr>
+                  <tr><th scope="row"><code>request_report</code></th><td>A spoke’s balance looks stale</td><td>Asks the spoke for a fresh receipt, at most once per 60 s</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p><code>npm run relay</code> does the first four, and <code>npm run pilot</code> does moves and keeper duties. Both use throwaway testnet accounts and hold no power over the treasury.</p>
+          </Section>
+
+          <Section id="mcp" title="MCP server">
+            <p><code>tsx ts/cli.ts mcp</code> serves the same loop on stdio as five tools: <code>orrery_state</code>, <code>orrery_best_move</code>, <code>orrery_quote_move</code>, <code>orrery_move_funds</code> and <code>orrery_claim_tips</code>, with amounts as decimal USDC strings. It checks argument types and nothing else: whether a move happens is the hub’s call. Moves are signed by <code>ORRERY_MOVER_SECRET</code>, or by a throwaway testnet key that friendbot funds on first use.</p>
+            <Block code={MCP} name="MCP command" />
+            <p>A compromised agent, or one talked into something by a prompt injection, is still just a mover: its worst case is a lawful move that is not optimal. <a className="inline" href="#/challenge/injection">See the recorded injection run.</a></p>
+          </Section>
+
+          <Section id="architecture" title="How it fits together">
+            <ul className="doc-list">
+              <li><b>Push</b>, vault to spoke. The hub burns with the spoke as mint recipient and destination caller, so only the spoke can complete it and count it. The spoke sends a receipt (sequence, flight id, balance, cumulative counters) back.</li>
+              <li><b>Recall</b>, spoke to vault. The hub sends a RECALL command; the spoke burns home with the hub as mint recipient and destination caller, so the money passes <code>settle_inbound</code> and the ledger sees every dollar.</li>
+              <li><b>Spoke to spoke</b> is one logical move. The second hop leaves inside the same <code>settle_inbound</code> transaction that lands the first.</li>
+              <li><b>Payouts.</b> The owner approves an obligation (payee, amount, due time). The vault’s band rises inside the lead window, which makes recalls into the vault lawful and drains out of it unlawful. At the due time anyone executes it; payouts to other chains use Circle’s Forwarding Service.</li>
+              <li><b>Spokes</b> are Solidity contracts with no owner and no upgrade path. Changing one means deploying again.</li>
+            </ul>
+            <p>State stays bounded: 16 pockets, 24 flights, 32 obligations, so a mover can never make a check more expensive. A law check costs 1.1–1.7 million CPU instructions on testnet, under 0.5% of a transaction’s limit.</p>
+          </Section>
+
+          <Section id="owner" title="The owner">
+            <p>The testnet hub’s owner is a passkey: an OpenZeppelin smart account, deployed with Smart Account Kit, whose only signer is a WebAuthn (secp256r1) credential. Every owner call (the mandate, spoke registration, payouts) carries a WebAuthn signature that the account checks on chain. For the project’s scripts a software authenticator stands in for a device.</p>
+            <p>Only the owner can call <code>set_mandate</code> (bands, routes, budgets), <code>register_spoke</code>, <code>approve_obligation</code>, <code>freeze</code> and <code>evacuate</code>. <code>transfer_ownership</code> needs both the old and the new owner to sign.</p>
+            {passkey && (
+              <dl className="facts doc-facts">
+                <div><dt>Owner account</dt><dd><External href={stellarAccount(passkey.account)} className="mono">{short(passkey.account, 6, 6)}</External></dd></div>
+                {passkey.transferTx && <div><dt>Handed over</dt><dd><External href={stellarTx(passkey.transferTx)} className="mono">{short(passkey.transferTx, 6, 4)}</External></dd></div>}
+                {passkey.mandateTx && <div><dt>Mandate signed by the passkey</dt><dd><External href={stellarTx(passkey.mandateTx)} className="mono">{short(passkey.mandateTx, 6, 4)}</External></dd></div>}
+                {passkey.oldKeyRefusedTx && <div><dt>Old owner key refused</dt><dd><External href={stellarTx(passkey.oldKeyRefusedTx)} className="mono">{short(passkey.oldKeyRefusedTx, 6, 4)}</External></dd></div>}
+              </dl>
+            )}
+          </Section>
+
+          <Section id="deployments" title="Deployments">
+            <p>From <External href={`${REPO}/blob/main/deployments.json`}>deployments.json</External>. All on testnets.</p>
+            <div className="doc-table" tabIndex={0} role="region" aria-label="Deployments">
+              <table className="table">
+                <thead><tr><th scope="col">Pocket</th><th scope="col">Chain</th><th scope="col">Domain</th><th scope="col">Contract</th><th scope="col">Settles within</th><th scope="col">Deployed</th></tr></thead>
+                <tbody>
+                  <tr>
+                    <th scope="row">{VAULT.name}</th><td>Stellar testnet</td><td className="num">{VAULT.domain}</td>
+                    <td><External href={stellarAccount(HUB.contractId)} className="mono">{short(HUB.contractId, 5, 4)}</External></td><td>—</td>
+                    <td>{HUB.deployTx ? <External href={stellarTx(HUB.deployTx)} className="mono">{short(HUB.deployTx, 5, 4)}</External> : '—'}</td>
+                  </tr>
+                  {SPOKES.map(s => (
+                    <tr key={s.name}>
+                      <th scope="row">{s.name}</th><td>{s.label}</td><td className="num">{s.domain}</td>
+                      <td><External href={`${s.explorer}/address/${s.address}`} className="mono">{short(s.address, 6, 4)}</External></td>
+                      <td className="num">{duration(s.sla)}</td>
+                      <td>{s.deployTx ? <External href={txUrl(s.deployTx, s.name)} className="mono">{short(s.deployTx, 6, 4)}</External> : '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Section>
+
+          <Section id="api" title="Console API">
+            <p><code>npm run console</code> serves this site and a read-only JSON API on port 8787. Any origin may read it.</p>
+            <ul className="doc-list">
+              <li><code>GET /api</code>: <code>hub</code>, <code>hubExplorer</code>, <code>txExplorer</code>, <code>state</code> (the hub’s view), <code>spokes</code> (each with its on-chain USDC balance, 6 decimals), <code>codes</code>, <code>events</code> (the latest 200) and <code>agents</code> (the relayer and Pilot log). Big integers are decimal strings. Cached for 2.5 s.</li>
+              <li><code>GET /api/deployments</code>: deployments.json.</li>
+              <li><code>/plain</code>: the console’s plain page.</li>
+            </ul>
+            <p>Without a console, this site reads Stellar testnet RPC and each spoke chain’s RPC straight from the browser.</p>
+          </Section>
+
+          <Section id="threats" title="Threat model">
+            <div className="doc-table" tabIndex={0} role="region" aria-label="Threat model">
+              <table className="table wrap">
+                <thead><tr><th scope="col">Threat</th><th scope="col">Worst case</th><th scope="col">Defense</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">A malicious mover (anyone)</th><td>A move that helps, but not optimally</td><td>Laws 1–3, <code>min_move</code>, daily fee budget</td></tr>
+                  <tr><th scope="row">An agent’s key or prompt is compromised</th><td>Same as above</td><td>The key carries no extra power; the chain refuses with the law’s code</td></tr>
+                  <tr><th scope="row">Fake or replayed receipts</th><td>None</td><td>Only Circle’s MessageTransmitter can deliver; source domain and sender must be a registered spoke; nonces are single use</td></tr>
+                  <tr><th scope="row">Receipts out of order or held back</th><td>None</td><td>Cumulative counters and highest sequence; money in flight valued at <code>amount − max_fee</code>; backlog rule</td></tr>
+                  <tr><th scope="row">Moving money that has not landed</th><td>None</td><td>Capacity uses landed money (406)</td></tr>
+                  <tr><th scope="row">Covering a payout with money that arrives late</th><td>None</td><td>407 TooSlow; late money leaves the count (suspense)</td></tr>
+                  <tr><th scope="row">Grabbing money in transit between spokes</th><td>None</td><td>The second hop leaves in the same transaction</td></tr>
+                  <tr><th scope="row">Donating to farm fees and tips</th><td>The donor loses</td><td>The mandate must satisfy <code>2 × ω<sub>max</sub> × (1/κ + tip rate) ≤ 1</code>, or it is refused (501)</td></tr>
+                  <tr><th scope="row">A stuck bridge</th><td>Delay</td><td>Deadlines, suspense, the breaker (<code>flag_overdue</code>), <code>evacuate</code></td></tr>
+                  <tr><th scope="row">Circle’s attester compromised</th><td>Forged commands can only send spoke money home</td><td>Spokes burn home only; payouts leave from the hub to owner-approved obligations</td></tr>
+                  <tr><th scope="row">The owner’s passkey</th><td>Fake obligations</td><td>A passkey smart account, not a seed phrase; spending limits, timelocks and guardians are not done</td></tr>
+                  <tr><th scope="row"><code>report()</code> spam</th><td>The caller pays gas</td><td>Rate limits on the spoke and on <code>request_report</code></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </Section>
+
+          <Section id="status" title="Real, mocked, not done">
+            <p><b>Real, on testnet:</b> the hub on Stellar; spokes on {SPOKES.map(s => s.label).join(', ')}; Circle’s CCTP V2 contracts and attestation service (sandbox); Circle’s Forwarding Service for payouts; the OpenZeppelin smart account and WebAuthn verifier that own the hub; the testnet DEX the challenge buys USDC on.</p>
+            <p><b>Mocked:</b> only in tests, plus the authenticator. The contract tests replace CCTP with mock contracts. The owner’s passkey is a software authenticator, not a device.</p>
+            <p><b>Not done:</b> a spoke on Avalanche Fuji is configured but not deployed. The LLM parts (the Pilot’s explanations, the injection demo’s model mode) have not been run with an LLM key yet; nothing depends on them, because the LLM never decides anything the hub has not checked. Spending limits, timelocks and guardians for the owner are not done. No audit.</p>
+            <p>Source and full write-ups: <External href={REPO}>GitHub</External>.</p>
+          </Section>
+        </article>
+      </div>
+    </main>
+  )
+}

@@ -1,0 +1,319 @@
+import { useEffect, useMemo, useState } from 'react'
+import { ArrowLeftRight, Ban, Banknote, Check, Radio } from 'lucide-react'
+import { Chip } from '../lumen/components/Glass.tsx'
+import { Orrery } from '../components/Orrery.tsx'
+import { Account, Code, Countdown, Tx } from '../components/Bits.tsx'
+import { BandBar, PocketWindow, bandText, standingText } from '../components/Pocket.tsx'
+import { useRoute } from '../components/Shell.tsx'
+import { HUB, chainLabel, lawCode, pocketInfo, stellarAccount } from '../data/config.ts'
+import { ago, clockUtc, dateUtc, duration, short, usdc, usdc6, weighted } from '../data/format.ts'
+import { describe, movers, type Kind } from '../data/history.ts'
+import { bestMove } from '../data/laws.ts'
+import { counted, standing, type HubState, type Quote } from '../data/model.ts'
+import { ContractError } from '../data/rpc.ts'
+import { askHub, useTreasury } from '../data/store.ts'
+import { challengeRun, injectionRun, passkeyRun } from '../data/evidence.ts'
+import '../lumen/styles/activity.css'
+import '../styles/treasury.css'
+
+const KNOWN = new Map<string, string>([
+  ...(challengeRun()?.attacker ? [[challengeRun()!.attacker, 'Challenge run'] as [string, string]] : []),
+  ...(injectionRun()?.mover ? [[injectionRun()!.mover, 'Injection demo'] as [string, string]] : []),
+  ...(passkeyRun()?.previousOwner ? [[passkeyRun()!.previousOwner!, 'Owner key, before the passkey'] as [string, string]] : []),
+])
+
+const FILTERS: { id: 'all' | Kind; name: string }[] = [
+  { id: 'all', name: 'All' },
+  { id: 'move', name: 'Moves' },
+  { id: 'refusal', name: 'Refusals' },
+  { id: 'payout', name: 'Payouts' },
+]
+const ICONS = { move: ArrowLeftRight, refusal: Ban, payout: Banknote, system: Radio }
+const PAGE = 12
+
+export function Treasury({ reduced }: { reduced: boolean }) {
+  const route = useRoute()
+  const selected = route[1] ? decodeURIComponent(route[1]) : null
+  const { state, balances, events, history, since, offset, readAt, agents, source } = useTreasury()
+  const open = (name: string) => { window.location.hash = '#/treasury/' + encodeURIComponent(name) }
+  const close = () => { window.location.hash = '#/treasury' }
+
+  return (
+    <main id="main" className="page treasury" tabIndex={-1}>
+      <header className="page-header">
+        <div>
+          <p className="eyebrow">Stellar testnet<span>·</span><a href={stellarAccount(HUB.contractId)} target="_blank" rel="noreferrer">{short(HUB.contractId, 4, 4)}</a></p>
+          <h1>Treasury</h1>
+        </div>
+        {state && <p className="read-at">Ledger time {clockUtc(Number(state.now))}<span>{source === 'console' ? 'via the Orrery console' : 'read from testnet RPC'}</span></p>}
+      </header>
+
+      <Summary state={state} />
+
+      <section className="panel stage-panel" aria-label="Pockets in orbit">
+        <Orrery state={state} balances={balances} reduced={reduced} onSelect={open} />
+      </section>
+
+      <section className="panel" aria-labelledby="pockets-title">
+        <div className="panel-head">
+          <h2 id="pockets-title">Pockets</h2>
+          <p className="band-key" aria-hidden="true"><i className="key-band" />Band<i className="key-floor" />Floor</p>
+        </div>
+        <Pockets state={state} balances={balances} onOpen={open} />
+      </section>
+
+      <div className="split">
+        <Flights state={state} offset={offset} />
+        <NextMove state={state} />
+      </div>
+
+      <Payouts state={state} offset={offset} />
+
+      <Events events={events} history={history} since={since} readAt={readAt} />
+
+      <Movers events={events} history={history} />
+
+      {agents && agents.length > 0 && (
+        <section className="panel" aria-labelledby="agents-title">
+          <div className="panel-head"><h2 id="agents-title">Agents <small>relayer and Pilot on the project server</small></h2></div>
+          <pre className="agent-log" tabIndex={0}>{agents.slice(-40).join('\n')}</pre>
+        </section>
+      )}
+
+      {selected && (
+        <PocketWindow pockets={state?.pockets ?? []} name={selected} balance={balances[selected]}
+          now={state ? Number(state.now) : Date.now() / 1000} onClose={close} onPick={open} />
+      )}
+    </main>
+  )
+}
+
+function Summary({ state }: { state?: HubState }) {
+  if (!state) return <section className="summary" aria-busy="true"><div className="target lm-rim"><span className="target-label">Distance from target</span><strong className="target-value">—</strong></div></section>
+  const off = state.pockets.filter(p => standing(p).kind !== 'in').length
+  const total = counted(state)
+  const p = state.params
+  return (
+    <section className="summary" aria-label="Summary">
+      <div className="target lm-rim">
+        <span className="target-label">Distance from target, D</span>
+        <strong className="target-value num">{weighted(state.d)}</strong>
+        {state.d === 0n
+          ? <Chip tone="positive"><Check size={14} aria-hidden="true" />Every pocket in band</Chip>
+          : <Chip tone="paper">{off} of {state.pockets.length} pockets off band</Chip>}
+      </div>
+      <dl className="kpis">
+        <div><dt>Counted</dt><dd className="num">{usdc(total)}<small>USDC</small></dd></div>
+        <div><dt>In flight</dt><dd className="num">{state.flights.length}<small>{state.flights.length === 1 ? 'move' : 'moves'}</small></dd></div>
+        <div><dt>Fee budget today</dt><dd className="num">{usdc(state.budget.fee_left)}<small>of {usdc(p.fee_budget)}</small></dd></div>
+        <div><dt>Tip budget today</dt><dd className="num">{usdc(state.budget.tip_left)}<small>of {usdc(p.tip_budget)}</small></dd></div>
+      </dl>
+      {state.frozen && <p className="frozen">The owner has frozen the hub: moves are refused with code 411.</p>}
+    </section>
+  )
+}
+
+function Pockets({ state, balances, onOpen }: { state?: HubState; balances: Record<string, bigint | null>; onOpen: (name: string) => void }) {
+  if (!state) return <p className="empty">Reading the hub…</p>
+  return (
+    <ul className="pockets">
+      <li className="pockets-head" aria-hidden="true"><span>Pocket</span><span>Band, USDC</span><span>Counted</span><span>On chain</span><span /></li>
+      {state.pockets.map(p => {
+        const info = pocketInfo(p.name)
+        const s = standing(p)
+        const chain = balances[p.name]
+        return (
+          <li key={p.name}>
+            <button type="button" className="pocket-row" onClick={() => onOpen(p.name)}
+              aria-label={`${info.label}: ${usdc(p.e)} USDC counted, band ${bandText(p)}, ${standingText(p)}`}>
+              <span className="pocket-name"><b>{info.short}</b><small>{p.kind.tag === 'Vault' ? 'Vault, in the hub' : `CCTP domain ${p.kind.domain}`}</small></span>
+              <span className="pocket-band"><BandBar pocket={p} /><small className="num">{bandText(p)}</small></span>
+              <span className="pocket-amount num">{usdc(p.e)}</span>
+              <span className="pocket-chain num" title="USDC the spoke holds on its own chain">{p.kind.tag === 'Spoke' ? (chain === undefined ? '…' : chain === null ? '—' : usdc6(chain)) : usdc(state.vault_balance)}</span>
+              <span className={`pocket-state lm-chip ${s.kind === 'in' && !p.quarantined ? 'lm-chip-positive' : 'lm-chip-paper'}`}>{standingText(p)}</span>
+            </button>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+function Flights({ state, offset }: { state?: HubState; offset: number }) {
+  const flights = state?.flights ?? []
+  return (
+    <section className="panel" aria-labelledby="flights-title">
+      <div className="panel-head"><h2 id="flights-title">In flight</h2></div>
+      {!state ? <p className="empty">Reading the hub…</p> : !flights.length ? <p className="empty">Nothing in flight. Money is at rest in its pockets.</p> : (
+        <ul className="rows">
+          {flights.map(f => {
+            const from = state.pockets[f.from]
+            const to = state.pockets[f.to]
+            const span = Number((from?.band.sla_secs ?? 0n) + (to?.band.sla_secs ?? 0n))
+            const left = Number(f.deadline) - (Date.now() / 1000 + offset)
+            const done = span > 0 ? Math.min(1, Math.max(0, 1 - left / span)) : 0
+            return (
+              <li key={String(f.id)} className="lm-activity flight">
+                <span className="lm-day">
+                  <span className="row-title">{usdc(f.amount)} USDC · {pocketInfo(from?.name ?? '').short} → {pocketInfo(to?.name ?? '').short}</span>
+                  <span className="lm-progress" aria-hidden="true"><i style={{ width: `${done * 100}%` }} /></span>
+                  <small className="row-detail">Flight {String(f.id)} · {f.stage} · tip {usdc(f.tip)} · by {short(f.mover, 4, 4)}</small>
+                </span>
+                <span className="lm-total" title="Time left before the deadline">
+                  <Countdown deadline={Number(f.deadline)} offset={offset} done="late" />
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function Payouts({ state, offset }: { state?: HubState; offset: number }) {
+  const list = state?.obligations ?? []
+  if (!state || !list.length) return null
+  return (
+    <section className="panel" aria-labelledby="payouts-title">
+      <div className="panel-head"><h2 id="payouts-title">Payouts ahead <small>approved by the owner</small></h2></div>
+      <ul className="rows">
+        {list.map(o => (
+          <li key={String(o.id)} className="lm-activity">
+            <span className="lm-day">
+              <span className="row-title">{usdc(o.amount)} USDC to {o.payee.tag === 'Stellar' ? short(o.payee.address, 4, 4) : chainLabel(o.payee.domain)}</span>
+              <small className="row-detail">Obligation {String(o.id)} · due {dateUtc(Number(o.due))}</small>
+            </span>
+            <span className="lm-total"><Countdown deadline={Number(o.due)} offset={offset} done="due: anyone can execute" /></span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+type Suggestion = { from: string; to: string; quote: Quote } | { none: string } | { error: string }
+
+function NextMove({ state }: { state?: HubState }) {
+  const [answer, setAnswer] = useState<Suggestion | null>(null)
+  const key = state ? [state.d, state.flights.length, state.budget.fee_left, ...state.pockets.map(p => `${p.e}:${p.w}`)].join('|') : ''
+  useEffect(() => {
+    if (!state) return
+    const best = bestMove(state)
+    if (!best) {
+      setAnswer({ none: state.d === 0n ? 'Every pocket is in its band, so any move would raise D. The hub would refuse it with 301.' : 'No move gains more than it costs right now, or the money it needs is still in flight.' })
+      return
+    }
+    const from = state.pockets[best.from].name
+    const to = state.pockets[best.to].name
+    const controller = new AbortController()
+    askHub(from, to, best.quote.amount, controller.signal)
+      .then(result => setAnswer(result instanceof ContractError
+        ? { none: `The hub refused the best candidate with ${result.code} ${lawCode(result.code).name}.` }
+        : { from, to, quote: result }))
+      .catch(() => { if (!controller.signal.aborted) setAnswer({ error: 'Could not reach testnet to confirm it.' }) })
+    return () => controller.abort()
+    // The key holds everything bestMove reads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+
+  return (
+    <section className="panel next-move" aria-labelledby="next-title" aria-live="polite">
+      <div className="panel-head"><h2 id="next-title">Next lawful move</h2></div>
+      {!answer ? <p className="empty">Asking the hub…</p>
+        : 'error' in answer ? <p className="empty">{answer.error}</p>
+        : 'none' in answer ? <p className="empty">{answer.none}</p>
+        : (
+          <>
+            <p className="move-line"><b>{pocketInfo(answer.from).short}</b><ArrowLeftRight size={16} aria-hidden="true" /><b>{pocketInfo(answer.to).short}</b><span className="num">{usdc(answer.quote.amount)} USDC</span></p>
+            <dl className="facts compact">
+              <div><dt>D falls by</dt><dd className="num">{weighted(answer.quote.gain)}</dd></div>
+              <div><dt>Fee</dt><dd className="num">{usdc(answer.quote.fee)}</dd></div>
+              <div><dt>Tip</dt><dd className="num">{usdc(answer.quote.tip)}</dd></div>
+              <div><dt>Lands within</dt><dd className="num">{duration(Number(answer.quote.deadline) - Number(state?.now ?? 0n))}</dd></div>
+            </dl>
+            <p className="fine">Confirmed by <code>quote_move</code> just now. Any account can send it with <code>move_funds</code>.</p>
+          </>
+        )}
+    </section>
+  )
+}
+
+function Events({ events, history, since, readAt }: { events: ReturnType<typeof useTreasury>['events']; history: boolean; since?: number; readAt?: number }) {
+  const [filter, setFilter] = useState<'all' | Kind>('all')
+  const [shown, setShown] = useState(PAGE)
+  const lines = useMemo(() => events.map(e => ({ e, line: describe(e) })).reverse(), [events])
+  const visible = filter === 'all' ? lines : lines.filter(item => item.line.kind === filter)
+  const first = events[0]
+  const now = (readAt ?? Date.now()) / 1000
+  return (
+    <section className="panel" aria-labelledby="events-title">
+      <div className="panel-head">
+        <h2 id="events-title">Events{first && <small>{events.length} since {dateUtc(Date.parse(first.closedAt) / 1000).split(',')[0]}{since !== undefined && since > HUB.ledger ? ', the RPC’s 7-day window' : ''}</small>}</h2>
+        <div className="lm-filter" role="group" aria-label="Show">
+          {FILTERS.map(f => (
+            <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => { setFilter(f.id); setShown(PAGE) }}>{f.name}</button>
+          ))}
+        </div>
+      </div>
+      {!history && !events.length ? <p className="empty">Reading the hub’s events from Stellar RPC…</p>
+        : !visible.length ? <p className="empty">None yet.</p> : (
+          <>
+            <ul className="rows events">
+              {visible.slice(0, shown).map(({ e, line }) => {
+                const Icon = ICONS[line.kind]
+                return (
+                  <li key={e.id} className="event" data-kind={line.kind}>
+                    <span className="event-icon" aria-hidden="true"><Icon size={16} /></span>
+                    <span className="event-text">
+                      <span className="row-title">{line.code ? <>Refused <Code code={line.code} /></> : line.title}</span>
+                      <small className="row-detail">{line.detail}{line.actor && <> · {KNOWN.get(line.actor) ?? short(line.actor, 4, 4)}</>}</small>
+                    </span>
+                    <span className="event-meta">
+                      <time dateTime={e.closedAt} title={dateUtc(Date.parse(e.closedAt) / 1000)}>{ago(now - Date.parse(e.closedAt) / 1000)}</time>
+                      <Tx hash={e.txHash} />
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+            {visible.length > shown && (
+              <button type="button" className="glass-button lm-rim show-more" onClick={() => setShown(shown + PAGE * 2)}>
+                Show more <small className="muted">{visible.length - shown} left</small>
+              </button>
+            )}
+          </>
+        )}
+    </section>
+  )
+}
+
+function Movers({ events, history }: { events: ReturnType<typeof useTreasury>['events']; history: boolean }) {
+  const rows = useMemo(() => movers(events), [events])
+  if (!history || !rows.length) return null
+  return (
+    <section className="panel" aria-labelledby="movers-title">
+      <div className="panel-head"><h2 id="movers-title">Movers <small>anyone who moved the treasury, or tried</small></h2></div>
+      <div className="table-wrap" tabIndex={0} role="region" aria-labelledby="movers-title">
+        <table className="table">
+          <thead>
+            <tr><th scope="col">Account</th><th scope="col">Moves</th><th scope="col">Landed on time</th><th scope="col">D removed</th><th scope="col">Tips earned</th><th scope="col">Refused</th></tr>
+          </thead>
+          <tbody>
+            {rows.map(r => (
+              <tr key={r.address}>
+                <th scope="row"><Account address={r.address} />{KNOWN.has(r.address) && <small className="muted"> {KNOWN.get(r.address)}</small>}</th>
+                <td className="num">{r.moves}</td>
+                <td className="num">{r.landed}</td>
+                <td className="num">{weighted(r.gain)}</td>
+                <td className="num">{usdc(r.tips)}</td>
+                <td className="num">{r.refused}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="fine">Tips come out of the daily tip budget, paid per unit of D removed, and only when the money lands on time. <a className="inline" href="#/docs/agents">How to move it</a></p>
+    </section>
+  )
+}

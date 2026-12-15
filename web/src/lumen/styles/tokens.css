@@ -1,0 +1,86 @@
+/* From Lumen (UI Collection #001). */
+/* Lumen #001 — scope tokens so other collections can use their own palette. */
+.lumen {
+  --lm-font: "Inter Variable", Inter, system-ui, sans-serif;
+  --lm-display: clamp(64px, min(7.4vw, 11svh), 124px);
+  --lm-label: 14px;
+  --lm-weight: 555;
+  --lm-tracking: -.059em;
+  font-family: var(--lm-font);
+  font-optical-sizing: none;
+  --lm-floor: #091334;
+  --lm-midnight: #020b35;
+  --lm-depth: #0c1d53;
+  --lm-cobalt: #0b44ce;
+  --lm-sapphire: #194fd3;
+  --lm-beam: #4290ee;
+  --lm-ice: #8dcffb;
+  --lm-mist: #e7eefa;
+  --lm-paper: #fdfdfd;
+  --lm-ink: #09132a;
+  --lm-accent: #206bea;
+  --lm-indigo: #5266ea;
+  --lm-aqua: #35aaf6;
+  --lm-positive: #37da79;
+  --lm-text: #fff;
+  --lm-secondary: #cee1ff;
+
+  --lm-frost: blur(18px) saturate(136%);
+  --lm-pocket-blur: blur(10px) saturate(122%);
+  --lm-glass: linear-gradient(145deg, #ffffff29, #cce4ff14 72%, #ffffff1c);
+  --lm-pocket: linear-gradient(164deg, #c2dfff99 0%, #71adffa6 42%, #387ff1ee 70%, #1d63deed 100%);
+  --lm-solid: linear-gradient(155deg, #fff 16%, #e8f2ff 70%, #b9d5fb);
+  --lm-button: linear-gradient(107deg, #6cafff 0%, #216fee 90%);
+  --lm-rim: linear-gradient(153deg, #ffffffed, #ffffff4d 41%, #cce6ff54 78%, #ffffff9c);
+  --lm-border: 1px solid #ffffff47;
+  --lm-glow: 0 0 24px #77bdff73, 0 0 60px #528dff40;
+  --lm-highlight: inset 0 1px 0 #ffffff4d, inset 0 0 10px #cbeaff26;
+  --lm-shadow: 0 12px 32px #00154935, 0 2px 5px #04154312;
+  --lm-lift: 0 24px 52px -20px #020e3a91, 0 4px 12px #06144140;
+  --lm-round-sm: 12px;
+  --lm-round: 20px;
+  --lm-round-lg: 28px;
+  --lm-pill: 999px;
+  --lm-gutter: clamp(20px, 4.2vw, 84px);
+  --lm-space: 8px;
+
+  --lm-out: cubic-bezier(.18, .78, .2, 1);
+  --lm-travel: cubic-bezier(.65, 0, .2, 1);
+  --lm-pop: cubic-bezier(.22, 1.28, .36, 1);
+  --lm-fast: 180ms;
+  --lm-move: 440ms;
+  --lm-enter: 720ms;
+  --lm-stagger: 120ms;
+  color: var(--lm-text);
+  letter-spacing: -.025em;
+}
+
+.lm-rim::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: var(--lm-rim);
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+
+@keyframes lm-rise {
+  from { opacity: 0; transform: translateY(18px) scale(.975); filter: blur(5px); }
+  to { opacity: 1; transform: none; filter: blur(0); }
+}
+@keyframes lm-focus {
+  from { opacity: 0; transform: translateY(12%); filter: blur(6px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+@keyframes lm-reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes lm-dot {
+  0% { transform: scale(.25); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}

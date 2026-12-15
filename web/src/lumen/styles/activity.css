@@ -1,0 +1,32 @@
+/* From Lumen (UI Collection #001). */
+.lm-activity {
+  --orb: 2.45em;
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  padding: .78em 1em;
+  gap: .9em;
+  background: var(--lm-glass);
+  box-shadow: inset 0 1px 3px #dcf0ff30, 0 8px 21px #0d266f26;
+  backdrop-filter: blur(10px);
+  border-radius: 1em;
+  font-weight: 520;
+  text-align: left;
+  transition: box-shadow var(--lm-move), background var(--lm-move);
+}
+.lm-activity[aria-pressed="true"], .lm-activity:hover {
+  background: linear-gradient(153deg, #cfe4ff3b, #f2faff21);
+  box-shadow: inset 0 2px 5px #dcf0ff2e, 0 12px 23px #091f6d45;
+}
+.lm-day { flex: 1; display: grid; gap: .5em; }
+.lm-progress {
+  border-radius: var(--lm-pill);
+  height: .33em;
+  width: 88%;
+  background: #ffffff38;
+  overflow: hidden;
+}
+.lm-progress i { display: block; border-radius: inherit; height: 100%; background: #dbedffbf; }
+.lm-total { display: flex; align-items: center; gap: .55em; font-variant-numeric: tabular-nums; }
+.lm-total svg { width: 1.1em; height: 1.1em; opacity: .82; }

@@ -1,0 +1,143 @@
+/* Shared pieces in Lumen's language: glass panels, paper chips for law codes,
+   outbound links, the copy button (from Lumen's gallery.css), section heads. */
+.mono { font-family: var(--mono); font-size: .92em; letter-spacing: 0; }
+.ext {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border-radius: 6px;
+  text-decoration: underline;
+  text-decoration-color: #cfe6ff4d;
+  text-underline-offset: 3px;
+  transition: color var(--lm-fast), text-decoration-color var(--lm-fast);
+}
+.ext svg { opacity: .7; }
+.ext:hover { color: #fff; text-decoration-color: #fff; }
+
+.code {
+  display: inline-flex;
+  align-items: center;
+  gap: .5em;
+  padding: .3em .85em .3em .3em;
+  border-radius: var(--lm-pill);
+  background: #e9f3ff;
+  box-shadow: inset 0 0 0 1px #122e5914, 0 3px 8px #06184a29;
+  color: #123d84;
+  font-size: 13px;
+  font-weight: 520;
+  line-height: 1.2;
+  letter-spacing: -.015em;
+  white-space: nowrap;
+}
+.code b {
+  padding: .18em .55em;
+  border-radius: var(--lm-pill);
+  background: linear-gradient(145deg, #71bcff, #2579ee 84%);
+  color: #fff;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  box-shadow: inset 0 1px 2px #ffffff6e;
+}
+.code.plain { background: #c8e5ff1f; color: #dcecff; box-shadow: inset 0 0 0 1px #ffffff2e; }
+.code.plain b { background: #ffffff26; box-shadow: none; }
+
+.glass-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  height: 48px;
+  padding-inline: 24px;
+  border-radius: var(--lm-pill);
+  background: #e5f1ff1f;
+  box-shadow: inset 0 0 12px #cbeaff1c, 0 6px 19px #06154a1f;
+  backdrop-filter: blur(12px);
+  font-size: 15px;
+  font-weight: 540;
+  transition: background var(--lm-fast), box-shadow var(--lm-fast), transform var(--lm-fast);
+}
+.glass-button::before { opacity: .7; }
+@media (hover: hover) {
+  .glass-button:hover { background: #c9e5ff3b; box-shadow: var(--lm-highlight), 0 0 20px #89c9ff45; }
+}
+.glass-button:active { transform: scale(.97); }
+
+.lm-copy {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 38px;
+  min-width: 38px;
+  border: 1px solid #ffffff30;
+  background: #d5edff0d;
+  border-radius: var(--lm-pill);
+  position: relative;
+  gap: 7px;
+  flex: none;
+  transition: background var(--lm-fast);
+}
+.lm-copy:hover { background: #fff2; }
+.lm-copy.with-text { padding-inline: 14px; font-size: 13px; }
+.lm-copy span:not(:empty) {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: 0;
+  display: block;
+  background: #fff;
+  color: #113a88;
+  font-size: 13px;
+  font-family: var(--lm-font);
+  padding: 8px 12px;
+  z-index: 5;
+  border-radius: var(--lm-round-sm);
+  font-weight: 530;
+  white-space: nowrap;
+  box-shadow: var(--lm-shadow);
+  animation: lm-focus .25s var(--lm-out);
+}
+
+.section-head { margin-bottom: clamp(22px, 3vw, 34px); max-width: 760px; }
+.section-head h2 {
+  font-size: clamp(28px, 3.3vw, 44px);
+  line-height: 1.06;
+  letter-spacing: -.055em;
+  font-weight: 540;
+  text-shadow: 0 0 24px #8dd3ff40;
+  text-wrap: balance;
+}
+.section-head > p:not(.eyebrow) { margin-top: 14px; color: #cfe2ff; font-size: 16px; line-height: 1.5; max-width: 620px; }
+.more {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 15px;
+  font-weight: 540;
+  border-radius: 8px;
+  color: #e6f2ff;
+  transition: gap var(--lm-fast) var(--lm-out), color var(--lm-fast);
+}
+.more:hover { gap: 10px; color: #fff; }
+
+.panel {
+  position: relative;
+  border-radius: var(--lm-round-lg);
+  background: linear-gradient(150deg, #dcedff1c, #c8e6ff0a 60%, #dcedff12), #0a2a7a2e;
+  box-shadow: var(--lm-highlight), var(--lm-shadow);
+  backdrop-filter: blur(14px) saturate(125%);
+  padding: clamp(18px, 2.2vw, 28px);
+}
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.panel-head h2 { font-size: 19px; font-weight: 540; letter-spacing: -.035em; }
+.panel-head h2 small { margin-left: 8px; font-size: 14px; font-weight: 480; color: #b9d3f5; letter-spacing: -.01em; }
+.empty { color: #b9d3f5; font-size: 14px; padding: 6px 2px; }
+
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: #b9d3f5; }

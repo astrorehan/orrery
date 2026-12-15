@@ -1,0 +1,118 @@
+// A pocket's band as a bar, and everything the hub knows about one pocket.
+
+import type { CSSProperties } from 'react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { GlassWindow, IconButton } from '../lumen/components/Glass.tsx'
+import { HUB, pocketInfo, stellarAccount, stellarTx, txUrl } from '../data/config.ts'
+import { ago, duration, short, usdc, usdc6, weighted } from '../data/format.ts'
+import { UNBOUNDED, standing, type Pocket } from '../data/model.ts'
+import { External } from './Bits.tsx'
+
+/**
+ * Position on the bar, 0–1: below the band takes the first 30%, the band the
+ * next 40%, and anything above it the rest, so every band reads the same.
+ */
+export function bandPosition(p: Pocket, value: bigint): number {
+  const v = Number(value)
+  const lo = Number(p.lo_eff)
+  const open = p.hi_eff === UNBOUNDED
+  const hi = open ? Infinity : Number(p.hi_eff)
+  if (v <= lo) return lo > 0 ? Math.max(0, (v / lo) * 0.3) : 0.3
+  if (open) return 0.3 + 0.7 * (1 - Math.exp(-(v - lo) / Math.max(lo, 1)))
+  if (v <= hi) return 0.3 + (0.4 * (v - lo)) / Math.max(1, hi - lo)
+  return Math.min(1, 0.7 + 0.3 * (1 - Math.exp(-(v - hi) / Math.max(hi - lo, hi * 0.25, 1))))
+}
+
+export function BandBar({ pocket }: { pocket: Pocket }) {
+  const s = standing(pocket)
+  const open = pocket.hi_eff === UNBOUNDED
+  const at = bandPosition(pocket, pocket.e)
+  const floor = pocket.band.floor > 0n ? bandPosition(pocket, pocket.band.floor) : undefined
+  return (
+    <span className="band" data-standing={s.kind} aria-hidden="true"
+      style={{ '--at': at, '--hi': open ? 1 : 0.7 } as CSSProperties}>
+      <i className="band-range" />
+      {floor !== undefined && <i className="band-floor" style={{ '--floor': floor } as CSSProperties} />}
+      <i className="band-mark" />
+    </span>
+  )
+}
+
+export const bandText = (p: Pocket) =>
+  `${usdc(p.lo_eff)}–${p.hi_eff === UNBOUNDED ? 'no limit' : usdc(p.hi_eff)}`
+
+export function standingText(p: Pocket) {
+  if (p.quarantined) return 'Quarantined'
+  const s = standing(p)
+  return s.kind === 'in' ? 'In band' : s.kind === 'short' ? `${usdc(s.by)} short` : `${usdc(s.by)} over`
+}
+
+export function PocketWindow({ pockets, name, balance, now, onClose, onPick }: {
+  pockets: Pocket[]
+  name: string
+  balance?: bigint | null
+  now: number
+  onClose: () => void
+  onPick: (name: string) => void
+}) {
+  const index = pockets.findIndex(p => p.name === name)
+  const p = pockets[index]
+  const info = pocketInfo(name)
+  if (!p) {
+    return (
+      <GlassWindow title={info.label} onClose={onClose} className="pocket-window">
+        <p className="empty">{pockets.length ? `The hub has no pocket called “${name}”.` : 'Reading the hub…'}</p>
+      </GlassWindow>
+    )
+  }
+  const spoke = p.kind.tag === 'Spoke'
+  const s = standing(p)
+  const prev = pockets[(index - 1 + pockets.length) % pockets.length]
+  const next = pockets[(index + 1) % pockets.length]
+  const lastReport = Number(p.book.last_report)
+  const rows: [string, string][] = [
+    ['Counted', `${usdc(p.e)} USDC`],
+    ['Landed', `${usdc(p.w)} USDC`],
+    ...(spoke && balance !== undefined && balance !== null ? [['On chain', `${usdc6(balance)} USDC`] as [string, string]] : []),
+    ['Band', `${bandText(p)} USDC`],
+    ['Floor', `${usdc(p.band.floor)} USDC`],
+    ['Weight', `${Number(p.band.weight_bps) / 100}%`],
+    ...(spoke ? [
+      ['Settles within', duration(Number(p.band.sla_secs))] as [string, string],
+      ['Cap in flight', `${usdc(p.route.cap)} USDC`] as [string, string],
+      ['Max fee out / home', `${usdc(p.route.max_fee_out)} / ${usdc(p.route.max_fee_home)}`] as [string, string],
+      ['Receipts', p.book.seq > 0n ? `#${p.book.seq}${lastReport ? `, ${ago(now - lastReport)}` : ''}` : 'None yet'] as [string, string],
+    ] : []),
+    ...(p.owed > 0n ? [['Owed soon', `${usdc(p.owed)} USDC`] as [string, string]] : []),
+    ...(p.suspense > 0n ? [['Suspense', `${usdc(p.suspense)} USDC`] as [string, string]] : []),
+    ...(p.backlog > 0n ? [['Backlog', `${usdc(p.backlog)} USDC`] as [string, string]] : []),
+  ]
+
+  return (
+    <GlassWindow title={info.label} onClose={onClose} className="pocket-window">
+      <div className="pocket-hero" data-standing={p.quarantined ? 'quarantined' : s.kind}>
+        <strong className="num">{usdc(p.e)}</strong>
+        <span>USDC</span>
+        <span className={`lm-chip ${s.kind === 'in' && !p.quarantined ? 'lm-chip-positive' : 'lm-chip-paper'}`}>{standingText(p)}</span>
+      </div>
+      <BandBar pocket={p} />
+      <p className="band-scale" aria-hidden="true"><span>0</span><span>{usdc(p.lo_eff)}</span><span>{p.hi_eff === UNBOUNDED ? '' : usdc(p.hi_eff)}</span><span /></p>
+      {p.dev > 0n && <p className="pocket-note">Off its band by {usdc(p.dev)} USDC, adding {weighted(p.dev * p.band.weight_bps)} to D.</p>}
+      <dl className="facts">
+        {rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="num">{v}</dd></div>)}
+      </dl>
+      <p className="pocket-links">
+        {spoke
+          ? <External href={`${info.explorer}/address/${info.address}`}>Spoke {short(info.address, 6, 4)}</External>
+          : <External href={stellarAccount(HUB.contractId)}>Hub {short(HUB.contractId, 4, 4)}</External>}
+        {info.deployTx && <External href={spoke ? txUrl(info.deployTx, name) : stellarTx(info.deployTx)}>Deployed</External>}
+        {info.registerTx && <External href={stellarTx(info.registerTx)}>Registered</External>}
+      </p>
+      <nav className="lm-window-nav" aria-label="Other pockets">
+        <IconButton label={`Previous: ${pocketInfo(prev.name).label}`} onClick={() => onPick(prev.name)}><ChevronLeft size={19} /></IconButton>
+        <span>{index + 1} / {pockets.length}</span>
+        <IconButton label={`Next: ${pocketInfo(next.name).label}`} onClick={() => onPick(next.name)}><ChevronRight size={19} /></IconButton>
+      </nav>
+    </GlassWindow>
+  )
+}

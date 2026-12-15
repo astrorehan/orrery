@@ -1,0 +1,142 @@
+/* From Lumen (UI Collection #001). */
+.lm-glass {
+  position: relative;
+  border-radius: var(--lm-round);
+  background: var(--lm-glass);
+  backdrop-filter: var(--lm-frost);
+  box-shadow: var(--lm-highlight), var(--lm-shadow);
+}
+.lm-chip, .lm-orb, .lm-icon-button, .lm-slide {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border-radius: var(--lm-pill);
+  white-space: nowrap;
+  user-select: none;
+}
+.lm-chip {
+  padding: .48em 1em;
+  gap: .45em;
+  font-weight: 500;
+  font-size: 13px;
+  line-height: 1.16;
+  letter-spacing: -.017em;
+  box-shadow: var(--lm-highlight);
+}
+.lm-chip svg { width: 1.07em; height: 1.07em; }
+.lm-chip-glass, .lm-orb-glass {
+  background: var(--lm-glass);
+  border: var(--lm-border);
+  color: var(--lm-text);
+}
+.lm-chip-paper {
+  background: linear-gradient(#fff, #f1f5fb);
+  box-shadow: inset 0 0 0 1px #ffffffd9, 0 .3em .65em #17377329;
+  color: var(--lm-ink);
+}
+.lm-chip-tint {
+  background: #e9f3ff;
+  box-shadow: inset 0 0 0 1px #122e5914;
+  color: #104f9f;
+}
+.lm-chip-positive {
+  background: color-mix(in srgb, var(--lm-positive) 18%, white);
+  color: #0a6341;
+  box-shadow: inset 0 0 0 1px #95edb9;
+}
+.lm-orb {
+  width: var(--orb, 40px);
+  aspect-ratio: 1;
+  box-shadow: inset 0 1px 4px #ffffff6e, 0 3px 8px #17377325;
+}
+.lm-orb svg { width: 52%; height: 52%; }
+.lm-orb-paper { background: linear-gradient(#fff, #eff6ff); color: var(--lm-accent); }
+.lm-orb-accent {
+  color: #fff;
+  background: linear-gradient(145deg, #71bcff 0%, #2579ee 84%);
+  border: 1px solid #ffffffa1;
+  box-shadow: var(--lm-highlight), var(--lm-glow);
+}
+.lm-icon-button {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  box-shadow: inset 0 0 12px #cbeaff14, 0 5px 16px #06154a14;
+  background: #e5f1ff1a;
+  color: #fff;
+  transition: background var(--lm-fast), box-shadow var(--lm-fast), transform var(--lm-fast);
+}
+.lm-icon-button::before { opacity: .72; }
+.lm-icon-button:disabled { opacity: .42; }
+@media (hover: hover) {
+  .lm-icon-button:hover:not(:disabled) {
+    background: #c9e5ff3b;
+    box-shadow: var(--lm-highlight), 0 0 20px #89c9ff45;
+    transform: translateY(-2px);
+  }
+}
+.lm-icon-button:active:not(:disabled) { transform: scale(.94); }
+.lm-slide {
+  --size: 48px;
+  position: relative;
+  height: var(--size);
+  min-width: calc(3 * var(--size));
+  padding: 0 25px 0 calc(var(--size) + 8px);
+  background: var(--lm-button);
+  box-shadow: var(--lm-highlight), 0 6px 19px #06154a25;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 540;
+  gap: 12px;
+  transition: box-shadow var(--lm-fast), transform var(--lm-fast);
+}
+.lm-slide:active { transform: scale(.97); }
+.lm-slide:disabled { opacity: .45; }
+.lm-slide:hover:not(:disabled) { box-shadow: var(--lm-highlight), var(--lm-glow); }
+.lm-slide-arrow {
+  position: absolute;
+  left: 7px;
+  top: 7px;
+  height: calc(var(--size) - 14px);
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  background: #fff;
+  color: #155dd4;
+  border-radius: 50%;
+  transition: left 350ms var(--lm-travel), box-shadow var(--lm-fast);
+}
+.lm-slide-arrow svg { height: 55%; width: 55%; stroke-width: 2.15; }
+.lm-slide-label { transition: opacity .16s, filter .18s; }
+.lm-slide.is-sliding .lm-slide-arrow {
+  left: calc(100% - var(--size) + 7px);
+  box-shadow: 0 0 16px 3px #fff9;
+}
+.lm-slide.is-sliding .lm-slide-label { opacity: 0; filter: blur(5px); }
+.lm-window {
+  color: #fff;
+  width: min(92vw, 620px);
+  max-width: none;
+  max-height: 90dvh;
+  border: none;
+  border-radius: var(--lm-round-lg);
+  background: linear-gradient(155deg, #689fefba, #173c99bd 58%, #13317ee8);
+  backdrop-filter: var(--lm-frost);
+  box-shadow: var(--lm-highlight), 0 28px 130px #01072880;
+  padding: 0;
+  overscroll-behavior: contain;
+}
+.lm-window[open] { animation: lm-rise var(--lm-move) var(--lm-out); }
+.lm-window::backdrop { background: #05143580; backdrop-filter: blur(10px); }
+.lm-window-inner { padding: 16px; }
+.lm-window-inner > header, .lm-window-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+.lm-window-inner > header { padding-left: 6px; margin-bottom: 15px; }
+.lm-window h2 { font-size: 19px; font-weight: 530; letter-spacing: -.035em; }
+.lm-window .lm-icon-button { height: 40px; width: 40px; }
+.lm-window-nav { padding-top: 16px; font-size: 14px; font-variant-numeric: tabular-nums; }

@@ -1,0 +1,123 @@
+/* The orrery (Orrery.tsx): a lit hub, tilted rings, glass planets with paper
+   capsules. Built from Lumen's orb, chip and glow tokens. */
+.orrery {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2.3;
+  min-height: 300px;
+  max-height: 560px;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.orrery::before {
+  content: "";
+  position: absolute;
+  inset: 12% 26%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #6ab4ff38, #3f86f414 62%, transparent);
+  pointer-events: none;
+}
+.orrery-rings {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.orrery-rings ellipse { fill: none; stroke: #d8ecff3b; stroke-width: 1; }
+.orrery-rings ellipse.dashed { stroke: #d8ecff57; stroke-dasharray: 2 7; stroke-linecap: round; }
+.orrery-flight path {
+  fill: none;
+  stroke: #e4f3ff;
+  stroke-opacity: .7;
+  stroke-width: 1.6;
+  stroke-dasharray: 1 6;
+  stroke-linecap: round;
+}
+.orrery-flight circle { fill: #fff; filter: drop-shadow(0 0 5px #a4d8ff) drop-shadow(0 0 12px #5aa7ff); }
+
+.orrery-hub, .orrery-body {
+  position: absolute;
+  border-radius: 50%;
+  -webkit-tap-highlight-color: transparent;
+}
+.orrery-hub {
+  left: 50%;
+  top: 50%;
+  width: clamp(58px, 7.2vw, 92px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  background: radial-gradient(circle at 37% 31%, #fff 0 20%, #e1f2ff 42%, #99d0ff 70%, #5aa2f6);
+  box-shadow: inset 0 0 0 1px #ffffffc4, inset -6px -8px 18px #3d8cf06b, 0 0 30px #a8dbffb8, 0 0 82px #5aa5ff8c, 0 0 170px #3c87f757;
+  transition: box-shadow var(--lm-move) var(--lm-out);
+}
+.orrery-hub::after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+  border: 1px solid #e0f1ff59;
+  pointer-events: none;
+}
+.orrery-body {
+  left: 0;
+  top: 0;
+  width: var(--size, 20px);
+  aspect-ratio: 1;
+  opacity: calc(.6 + var(--depth, 1) * .4);
+  background: radial-gradient(circle at 35% 30%, #f4fbff 0 9%, #a7d8ff 34%, #3f8ef0 72%, #1e5fd8);
+  box-shadow: inset 0 0 0 1px #ffffffa8, inset -3px -4px 8px #123d9e59, 0 0 18px #6cb6ff73;
+  transition: opacity var(--lm-fast), box-shadow var(--lm-fast), width var(--lm-move) var(--lm-out);
+  will-change: transform;
+}
+.orrery-body::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+/* Below its band: a dashed ring marks the gap. Above it: a brighter halo. */
+.orrery-body[data-standing="short"]::after { border: 1.5px dashed #e6f4ffcc; }
+.orrery-body[data-standing="over"] { box-shadow: inset 0 0 0 1px #ffffffa8, 0 0 0 5px #bfe2ff33, 0 0 26px #a8dbffcc; }
+.orrery-body[data-quarantined] { filter: grayscale(1); opacity: .55; }
+.orrery-body[data-quarantined]::after { border: 1.5px solid #ffffff99; }
+
+.orrery-tag {
+  position: absolute;
+  top: calc(100% + 9px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 5px 10px 5px 9px;
+  border-radius: var(--lm-pill);
+  background: linear-gradient(#fff, #f1f5fb);
+  box-shadow: inset 0 0 0 1px #ffffffd9, 0 4px 10px #0b2a6b3d;
+  color: #4a5d82;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -.01em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition: box-shadow var(--lm-fast), transform var(--lm-fast) var(--lm-out);
+}
+.orrery-tag b { color: var(--lm-ink); font-weight: 600; letter-spacing: -.02em; }
+.orrery-hub .orrery-tag { top: calc(100% + 15px); font-size: 13px; padding: 6px 12px 6px 11px; }
+@media (hover: hover) {
+  .orrery-body:hover, .orrery-hub:hover { z-index: 5 !important; }
+  .orrery-body:hover { opacity: 1; box-shadow: inset 0 0 0 1px #fff, 0 0 0 5px #d6edff3d, 0 0 26px #8fcbffcc; }
+  .orrery-hub:hover { box-shadow: inset 0 0 0 1px #fff, inset -6px -8px 18px #3d8cf06b, 0 0 36px #c4e6ffd9, 0 0 96px #6cb0ffa6, 0 0 190px #3c87f766; }
+  :is(.orrery-body, .orrery-hub):hover .orrery-tag { box-shadow: inset 0 0 0 1px #fff, 0 6px 16px #0b2a6b59; }
+}
+:is(.orrery-body, .orrery-hub):focus-visible { outline: 2px solid #fff; outline-offset: 5px; z-index: 5 !important; opacity: 1; }
+
+@media (max-width: 690px) {
+  .orrery { aspect-ratio: 1.08; min-height: 0; }
+  .orrery-tag { font-size: 11px; padding: 4px 8px; gap: 4px; top: calc(100% + 7px); }
+  .orrery-hub .orrery-tag { font-size: 12px; top: calc(100% + 12px); }
+}
