@@ -75,6 +75,9 @@
   transition: transform var(--lm-move) var(--lm-out), box-shadow var(--lm-move), background var(--lm-move);
 }
 .law .lm-orb { font-size: 18px; font-weight: 600; }
+.law .stretch::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.law .stretch:focus-visible { outline: none; }
+.law:has(.stretch:focus-visible) { outline: 3px solid #fff; outline-offset: 5px; }
 .law h3 { font-size: 24px; font-weight: 540; letter-spacing: -.045em; }
 .law p { margin-top: 8px; font-size: 15px; line-height: 1.5; color: #d3e5ff; }
 .law-meta { display: flex; align-items: center; gap: 10px; font-size: 13px; color: #b9d3f5; }

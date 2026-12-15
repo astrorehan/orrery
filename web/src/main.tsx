@@ -1,4 +1,4 @@
-import { lazy, StrictMode, Suspense, useEffect, useSyncExternalStore } from 'react'
+import { lazy, StrictMode, Suspense, useEffect, useRef, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
 import './lumen/styles/tokens.css'
 import './lumen/styles/backdrop.css'
@@ -42,8 +42,14 @@ function App() {
     document.title = known && page ? `${titles[page]} · Orrery` : known ? 'Orrery · Anyone can move it. No one can take it.' : 'Not found · Orrery'
   }, [page, known])
 
-  // A new page starts at the top. Sections inside a page scroll themselves.
-  useEffect(() => { window.scrollTo(0, 0) }, [page])
+  // A new page starts at the top, and focus moves to it so screen readers
+  // announce it. The first load keeps the browser's own starting point.
+  const first = useRef(true)
+  useEffect(() => {
+    window.scrollTo(0, 0)
+    if (first.current) { first.current = false; return }
+    document.getElementById('main')?.focus({ preventScroll: true })
+  }, [page])
 
   // Fetch the other pages once the first one is idle, so navigation is instant.
   useEffect(() => {

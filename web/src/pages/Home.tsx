@@ -104,17 +104,17 @@ export function Home({ reduced }: { reduced: boolean }) {
         <ol className="law-list">
           {LAWS.map(item => (
             <li key={item.law}>
-              <a className="law lm-rim" href={`#/docs/laws`}>
+              <div className="law lm-rim">
                 <Orb tone="paper">{item.law}</Orb>
                 <span className="law-text">
-                  <h3>{item.name}</h3>
+                  <h3><a className="stretch" href="#/docs/laws">{item.name}</a></h3>
                   <p>{item.line}</p>
                 </span>
                 <span className="law-meta">
                   <Chip tone="glass">{item.law}xx</Chip>
-                  {history && <small>{byLaw.get(item.law) ?? 0} refused</small>}
+                  {history && <small>{byLaw.get(item.law) ?? 0} refused on chain</small>}
                 </span>
-              </a>
+              </div>
             </li>
           ))}
         </ol>

@@ -33,7 +33,7 @@ function layoutBodies(names: string[]): Body[] {
     const start = [0, 0.3, 1.15, 0.12][ring] * Math.PI
     members.forEach((name, i) => bodies.push({ name, short: pocketInfo(name).short, ring, start: start + (i * 2 * Math.PI) / members.length }))
   }
-  return bodies
+  return bodies.sort((a, b) => names.indexOf(a.name) - names.indexOf(b.name))
 }
 
 /** Planet size in px from the counted balance: area grows with the money. */
