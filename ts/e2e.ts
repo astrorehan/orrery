@@ -51,8 +51,9 @@ async function ownerFunds(owner: Keypair, amount: bigint): Promise<string> {
 /** Move the best lawful move and wait until it lands. Returns the stage txs. */
 async function moveAndLand(mover: Keypair, relayer: Relayer, label: string, want: (st: HubState, from: number, to: number) => boolean) {
   const st = await state();
-  const c = bestMove(st);
-  if (!c || !want(st, c.from, c.to)) throw new Error(`${label}: expected a lawful move, the planner found ${c ? `${st.pockets[c.from].name} → ${st.pockets[c.to].name}` : "none"}`);
+  // The best move of the kind this step shows (a venue may offer a better one).
+  const c = bestMove(st, (from, to) => want(st, from, to));
+  if (!c) throw new Error(`${label}: expected a lawful move, the planner found none`);
   const from = st.pockets[c.from].name;
   const to = st.pockets[c.to].name;
   const start = await latestLedger();

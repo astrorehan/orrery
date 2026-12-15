@@ -133,14 +133,15 @@ export interface Candidate {
 }
 
 /**
- * The greedy policy: for every ordered pair, try the amounts that close a gap
- * exactly, and keep the accepted move with the largest gain. Deterministic.
+ * The greedy policy: for every ordered pair (that `allow` lets through), try
+ * the amounts that close a gap exactly, and keep the accepted move with the
+ * largest gain. Deterministic.
  */
-export function bestMove(st: HubState): Candidate | undefined {
+export function bestMove(st: HubState, allow: (from: number, to: number) => boolean = () => true): Candidate | undefined {
   let best: Candidate | undefined;
   for (const p of st.pockets) {
     for (const q of st.pockets) {
-      if (p.index === q.index) continue;
+      if (p.index === q.index || !allow(p.index, q.index)) continue;
       const fee = routeFee(p, q);
       const surplus = p.hi_eff === UNBOUNDED ? 0n : p.e - p.hi_eff;
       const spare = p.w - p.band.floor;
