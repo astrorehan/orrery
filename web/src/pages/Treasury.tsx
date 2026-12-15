@@ -12,15 +12,19 @@ import { bestMove } from '../data/laws.ts'
 import { counted, standing, type HubState, type Pocket, type Quote } from '../data/model.ts'
 import { ContractError } from '../data/rpc.ts'
 import { askHub, useTreasury } from '../data/store.ts'
-import { challengeRun, injectionRun, passkeyRun } from '../data/evidence.ts'
+import { challengeRun, injectionRun, passkeyRun, venueRun } from '../data/evidence.ts'
 import '../lumen/styles/activity.css'
 import '../styles/treasury.css'
 
-const KNOWN = new Map<string, string>([
-  ...(challengeRun()?.attacker ? [[challengeRun()!.attacker, 'Challenge run'] as [string, string]] : []),
-  ...(injectionRun()?.mover ? [[injectionRun()!.mover, 'Injection demo'] as [string, string]] : []),
-  ...(passkeyRun()?.previousOwner ? [[passkeyRun()!.previousOwner!, 'Owner key, before the passkey'] as [string, string]] : []),
-])
+/** Accounts the recorded runs name, so the lists can say who they are. */
+const KNOWN = new Map<string, string>(
+  ([
+    [challengeRun()?.attacker, 'Challenge run'],
+    [injectionRun()?.mover, 'Injection demo'],
+    [venueRun()?.move?.mover, 'Venue payout run'],
+    [passkeyRun()?.previousOwner, 'Owner key, before the passkey'],
+  ] as [string | undefined, string][]).filter((entry): entry is [string, string] => !!entry[0]),
+)
 
 const FILTERS: { id: 'all' | Kind; name: string }[] = [
   { id: 'all', name: 'All' },
