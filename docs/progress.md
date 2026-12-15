@@ -8,7 +8,7 @@ Raw hashes are in [deployments.json](../deployments.json) under `evidence`.
 
 | Done when | Status | Evidence |
 |---|---|---|
-| A clean clone runs `npm run challenge` on testnet with one command | done | A copy of the repository without `node_modules`, keys or an EVM wallet: `npm run challenge` installed 67 packages in 10 s, then 15 of 15 attacks were refused and flight #7 landed on Arc 14 s after the move ([`616d2e45…`](https://stellar.expert/explorer/testnet/tx/616d2e454f85e68699669c63dd5a6574687d20989512d1982842b8b55a89f0ff), landed [`b685b918…`](https://stellar.expert/explorer/testnet/tx/b685b918d07c642115d711ccfdad361c229f9039f1de8204666b393d1fcccf98)) |
+| A clean clone runs `npm run challenge` on testnet with one command | done | A fresh `git clone` of the public repository, with no keys or EVM wallet, on hub v2 (15 December, 21:44 UTC): `npm run challenge` installed 70 packages in 10 s, then 17 of 17 attacks were refused and flight #15 landed on Arc 17 s after the move ([`6f128ce3…`](https://stellar.expert/explorer/testnet/tx/6f128ce3d49c4f46efe9cf7dd2d03e6fb5233ef7367bd2e46ae4ab0a5b4e6061), landed [`98bb7aaa…`](https://stellar.expert/explorer/testnet/tx/98bb7aaa969a2a2b135ea3cf997cc8ef23eeec2087a3288601b7490f5f59e4d4)). On hub v1 a copy without `node_modules` did the same with 15 attacks |
 | One push, recall and obligation cycle on testnet, with tx hashes | done | [Owner cycle](#owner-cycle-15-december-1229-1237-utc) |
 | Every attack is refused with its expected code | done | [Challenge](#challenge-15-december) |
 | `cargo test` and `forge test` pass | done | Hub 53 tests (80 s), mock venue 3, spoke 15, TypeScript 20 |
