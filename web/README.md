@@ -22,10 +22,14 @@ npm test           # XDR, law codes and laws parity
 - **Events**: Soroban RPC `getEvents`, from the hub's deploy ledger, or the
   oldest ledger the RPC still keeps (about 7 days).
 - **Spoke balances**: `balanceOf` on each spoke chain's public RPC.
-- **Challenge**: `quote_move`, `execute_obligation` and `flag_overdue`
-  simulated against the live hub. Nothing is signed or sent.
-- **Build time**: `deployments.json` (addresses and recorded runs),
-  `chains/*.json` and the law codes in `contracts/hub/src/errors.rs`.
+- **Challenge**: `quote_move`, `execute_obligation`, `flag_overdue` and
+  `register_venue` simulated against the live hub, the last with enforced
+  auth so a missing owner signature fails as it would on chain. Nothing is
+  signed or sent.
+- **Build time**: `deployments.json` (addresses, venues and recorded runs;
+  runs not yet recorded on the current hub come from `history`, labelled with
+  the hub they ran on), `chains/*.json` and the law codes in
+  `contracts/hub/src/errors.rs`.
 
 ## GitHub Pages
 
