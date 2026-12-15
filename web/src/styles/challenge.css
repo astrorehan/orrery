@@ -149,3 +149,6 @@
 .attack-bar .lm-slide-arrow svg { fill: currentColor; stroke-width: 1.5; height: 45%; width: 45%; }
 .attack-score { font-size: 15px; color: #dcecff; }
 .attack-score b { font-size: 22px; font-weight: 560; margin-right: 2px; color: #fff; }
+
+.injection-total { margin-top: 14px; font-size: 14.5px; line-height: 1.5; color: #dcecff; }
+.injection-total b { color: #fff; font-weight: 600; }

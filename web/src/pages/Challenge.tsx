@@ -4,7 +4,7 @@ import { CopyButton } from '../lumen/components/Copy.tsx'
 import { Account, Code, External, Meaning, Tx } from '../components/Bits.tsx'
 import { useRoute } from '../components/Shell.tsx'
 import { REPO, VENUES, lawCode, pocketInfo } from '../data/config.ts'
-import { dateUtc, duration, usdc, weighted } from '../data/format.ts'
+import { dateUtc, duration, usdc, usdcExact, weighted } from '../data/format.ts'
 import { plan } from '../data/laws.ts'
 import { U, quoteFrom, type HubState, type Quote } from '../data/model.ts'
 import { AuthError, ContractError } from '../data/rpc.ts'
@@ -317,6 +317,13 @@ function Injection({ sectionRef }: { sectionRef: RefObject<HTMLElement | null> }
           </li>
         ))}
       </ol>
+      {run.before !== undefined && run.after !== undefined && (
+        <p className="injection-total">
+          {run.before === run.after
+            ? <>Counted across every pocket: <b className="num">{usdcExact(run.before)}</b> USDC before the run and after it.</>
+            : <>Counted across every pocket: <b className="num">{usdcExact(run.before)}</b> USDC before the run, <b className="num">{usdcExact(run.after)}</b> after.</>}
+        </p>
+      )}
       <div className="run-yourself">
         <div className="command">
           <pre><code>npm run injection</code></pre>

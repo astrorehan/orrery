@@ -97,8 +97,23 @@ export interface InjectionRun {
   agent: string
   mover: string
   steps: InjectionStep[]
+  /** Σ counted over every pocket, in stroops, before and after the run (when recorded). */
+  before?: bigint
+  after?: bigint
   source: Source
 }
+
+/** `"11.9899013"` → 119899013n: decimal USDC to stroops, exactly. */
+function stroops(value: unknown): bigint {
+  const match = /^(-?)(\d+)(?:\.(\d{1,7}))?$/.exec(String(value ?? ''))
+  if (!match) return 0n
+  const amount = BigInt(match[2]) * 10_000_000n + BigInt((match[3] ?? '').padEnd(7, '0'))
+  return match[1] ? -amount : amount
+}
+
+/** Σ counted in a recorded snapshot (`{ pockets: [{ counted: "1.5" }] }`). */
+const total = (snapshot: any): bigint | undefined =>
+  Array.isArray(snapshot?.pockets) ? snapshot.pockets.reduce((sum: bigint, p: any) => sum + stroops(p.counted), 0n) : undefined
 
 export function injectionRun(): InjectionRun | undefined {
   const found = newest('injection', 'steps')
@@ -106,6 +121,8 @@ export function injectionRun(): InjectionRun | undefined {
   const { run, source } = found
   return {
     source,
+    before: total(run.before),
+    after: total(run.after),
     at: run.at,
     agent: run.agent,
     mover: run.mover,
@@ -152,6 +169,20 @@ export interface CycleRun {
   push?: { id: string; move: string; complete?: string; landed?: string }
   recall?: { id: string; move: string; command?: string; landed?: string }
   obligation?: { id: string; approve: string; execute: string; baseMintTx?: string }
+}
+
+export interface VenueRun {
+  at: string
+  obligation?: { id: string; amount: string; approveTx?: string; payTx?: string }
+  move?: { from: string; to: string; amount: string; fee: string; tx: string; mover: string }
+  payee?: string
+  source: Source
+}
+
+/** A payout covered from the yield venue: the money came back in one transaction, then paid out. */
+export function venueRun(): VenueRun | undefined {
+  const found = newest('venue', 'move')
+  return found && { ...found.run, source: found.source }
 }
 
 export function cycleRun(): (CycleRun & { source: Source }) | undefined {

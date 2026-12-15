@@ -9,7 +9,7 @@ import { HUB, HUB_VERSION, SPOKES, VENUES, stellarAccount } from '../data/config
 import { duration, weighted } from '../data/format.ts'
 import { landings, lastMove, refusals } from '../data/history.ts'
 import { useTreasury } from '../data/store.ts'
-import { challengeRun, injectionRun, mandateProof, oldKeyProof, onHub, payoutProof, type Proof } from '../data/evidence.ts'
+import { challengeRun, injectionRun, mandateProof, oldKeyProof, onHub, payoutProof, venueRun, type Proof } from '../data/evidence.ts'
 import '../styles/home.css'
 
 const LAWS = [
@@ -72,13 +72,17 @@ export function Home({ reduced }: { reduced: boolean }) {
     { icon: SlidersHorizontal, title: 'Set bands, not trades', line: 'The owner signs a mandate: a target band for each pocket and the daily budgets. Movers do the rest.', found: mandateProof(), proof: 'Mandate' },
     { icon: CalendarClock, title: 'Payouts land before they are due', line: 'An approved payout raises the vault’s band ahead of time, and money that would arrive late is refused (407).', found: payoutProof(), pocket: 'base', proof: 'Paid on Base' },
     { icon: FingerprintPattern, title: 'A passkey, not a seed phrase', line: 'The hub’s owner is a WebAuthn smart account. After the handover, the old owner key was refused on chain.', found: oldKeyProof(), proof: 'Old key refused' },
-    ...VENUES.slice(0, 1).map(venue => ({
-      icon: Sprout,
-      title: 'Idle cash earns, behind a breaker',
-      line: `Money the vault does not need can earn in a venue the owner approved${venue.mock ? ' (a mock on testnet)' : ''}. If its rate falls, deposits stop (414).`,
-      found: venue.registerTx ? { tx: venue.registerTx, source: { version: HUB_VERSION, current: true, hub: HUB.contractId } } : undefined,
-      proof: 'Venue registered',
-    })),
+    ...VENUES.slice(0, 1).map(venue => {
+      const run = venueRun()
+      return {
+        icon: Sprout,
+        title: 'Idle cash earns, behind a breaker',
+        line: `Spare money earns in a venue the owner approved${venue.mock ? ' (a mock on testnet)' : ''}. If its rate falls, deposits stop (414). Before a payout, it comes back in one transaction.`,
+        found: run?.move ? { tx: run.move.tx, source: run.source }
+          : venue.registerTx ? { tx: venue.registerTx, source: { version: HUB_VERSION, current: true, hub: HUB.contractId } } : undefined,
+        proof: run?.move ? 'Brought back for a payout' : 'Venue registered',
+      }
+    }),
   ]
   return (
     <main id="main" className="home" tabIndex={-1}>
