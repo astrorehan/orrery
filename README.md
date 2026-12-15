@@ -27,6 +27,27 @@ Last recorded run, on hub v2 with the yield venue: 17 of 17 attacks refused
 as expected, and the honest move (1.01 USDC from Stellar to Arc) landed 27 s
 after it was made. Transactions are in [docs/progress.md](docs/progress.md).
 
+## Why
+
+A company that holds USDC on several chains (paid on Base or Arc, paying out
+through anchors on Stellar, say) wants three things at once: cash where and
+when payouts happen, idle cash earning yield, and no key that can empty the
+treasury. Today it gets two. Manual operations are safe but slow, and leave a
+just-in-case buffer idle on every chain. Bots and AI agents are fast, but
+they hold keys, and whoever can steer them can send the money anywhere: the
+Freysa agent handed over its whole 13.19 ETH prize pool to a persuasive
+message (November 2024), and in May 2026 an instruction hidden in a post and
+echoed by Grok made Bankr's wallet automation send about US$155,000–174,000
+of tokens. No key was stolen in either case.
+
+Orrery does not try to make agents impossible to fool. It makes fooling them
+pointless. The contract judges each move by its result, so the key that moves
+the money is worth nothing to a thief: it is the trade-only API key of a
+centralized exchange, on chain and across chains. The closest relative,
+Morpho's Public Allocator, lets anyone reallocate a vault's liquidity within
+caps and charges them a fee. Orrery requires every move to improve the
+owner's allocation, and pays the mover for the improvement.
+
 ## The three laws
 
 1. **Perimeter.** Money only moves between registered pockets: the vault on
