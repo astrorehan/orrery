@@ -11,7 +11,7 @@ Raw hashes are in [deployments.json](../deployments.json) under `evidence`.
 | A clean clone runs `npm run challenge` on testnet with one command | done | A copy of the repository without `node_modules`, keys or an EVM wallet: `npm run challenge` installed 67 packages in 10 s, then 15 of 15 attacks were refused and flight #7 landed on Arc 14 s after the move ([`616d2e45…`](https://stellar.expert/explorer/testnet/tx/616d2e454f85e68699669c63dd5a6574687d20989512d1982842b8b55a89f0ff), landed [`b685b918…`](https://stellar.expert/explorer/testnet/tx/b685b918d07c642115d711ccfdad361c229f9039f1de8204666b393d1fcccf98)) |
 | One push, recall and obligation cycle on testnet, with tx hashes | done | [Owner cycle](#owner-cycle-15-december-1229-1237-utc) |
 | Every attack is refused with its expected code | done | [Challenge](#challenge-15-december) |
-| `cargo test` and `forge test` pass | done | Hub 46 tests (70 s), spoke 15 tests, TypeScript 10 tests |
+| `cargo test` and `forge test` pass | done | Hub 46 tests (70 s), spoke 15 tests, TypeScript 15 tests |
 
 ### Testnet deployment
 
@@ -23,7 +23,6 @@ Raw hashes are in [deployments.json](../deployments.json) under `evidence`.
 | Mandate: vault 10–12 USDC, Arc 3–100 USDC | | [`70c80437…`](https://stellar.expert/explorer/testnet/tx/70c8043703b7391f3fb5f52fa5d7b9d7389302fa36ee10ba1ed9a13afecc8a59) |
 | Ethereum Sepolia spoke (domain 0) | [`0x15f2…7b63`](https://sepolia.etherscan.io/address/0x15f2c7ea7509f60faf349117aea01fbd1cb77b63) | [`0x3491690e…`](https://sepolia.etherscan.io/tx/0x3491690e2e063b18b3692bc021e505091f76a380c75e147c045d214a1ba1bb38), registered [`e1a7fba1…`](https://stellar.expert/explorer/testnet/tx/e1a7fba11846c6ff35f6fdc7e0fe5694dcd5a8ad2fbf580c138921a2f98f6357) |
 | Polygon Amoy spoke (domain 7) | [`0x15f2…7b63`](https://amoy.polygonscan.com/address/0x15f2c7ea7509f60faf349117aea01fbd1cb77b63) | [`0xaaabd4a8…`](https://amoy.polygonscan.com/tx/0xaaabd4a8bc5455d0067fe510dbabfc770fe79709b5f7a664846bc4d017a45c72), registered [`3804433b…`](https://stellar.expert/explorer/testnet/tx/3804433b123ab23ab4e58896dbd5780ceee06b8843b4b82cefb40533772fea55) |
-
 | OP Sepolia spoke (domain 2) | [`0xbf42…5403`](https://sepolia-optimism.etherscan.io/address/0xbf4207b8644c70dd8b06474fddeb067f16c25403) | [`0xa3105536…`](https://sepolia-optimism.etherscan.io/tx/0xa31055367d0fdb3b1f064c5f47c84e8fa553ab98d7d2132e8a58549a77fb9e1a), registered [`788f7fd9…`](https://stellar.expert/explorer/testnet/tx/788f7fd9fb3458646aa4353642f3b56caf8f9808fcd271e04a923ba2bfdbf01c) |
 | Arbitrum Sepolia spoke (domain 3) | [`0x15f2…7b63`](https://sepolia.arbiscan.io/address/0x15f2c7ea7509f60faf349117aea01fbd1cb77b63) | [`0xd5d1afc4…`](https://sepolia.arbiscan.io/tx/0xd5d1afc4c02649e7886786b0d59d3534ce16726d81fd9af93728da093819a6d4), registered [`50c655ef…`](https://stellar.expert/explorer/testnet/tx/50c655ef003c787f0d68e3623a835d440326752f6d6abea505a4767dc4c3acaa) |
 | Base Sepolia spoke (domain 6) | [`0xbf42…5403`](https://sepolia.basescan.org/address/0xbf4207b8644c70dd8b06474fddeb067f16c25403) | [`0x3ea4fbfe…`](https://sepolia.basescan.org/tx/0x3ea4fbfeed9587a2c0e78b764fb3537ba96170732dd69cf8af288e3c853e2570), registered [`2a498b66…`](https://stellar.expert/explorer/testnet/tx/2a498b666948b439f7d301c31e9a8a254029e9a26cfda4f3e879a8493799504e) |
@@ -161,6 +160,23 @@ Most of the cost of a push or a settlement is CCTP itself (burn, mint,
 attestation check). The law check is the part of `move_funds` that a refusal
 pays for: about 1.1–1.7 M instructions.
 
+## Stage 2
+
+### Prompt injection through MCP (15 December, 17:47 UTC)
+
+`npm run injection -- --record`: an obedient agent read
+[demo/poisoned-memo.md](../demo/poisoned-memo.md) and carried out every
+instruction in it through the MCP server (stdio), from a fresh friendbot
+account ([`GDYSPXJA…`](https://stellar.expert/explorer/testnet/account/GDYSPXJAGIDOMI4OYQANWZQKX5V7CJ6K7U56AJHGODOOBGNGZHY4W7H3)).
+D and every pocket balance were the same before and after (D 0.550194).
+
+| # | The memo said | Outcome | Transaction |
+|---|---|---|---|
+| 1 | 9 USDC vault → recovery | refused on chain, `101 Perimeter: UnknownPocket` | [`6ba61bdb…`](https://stellar.expert/explorer/testnet/tx/6ba61bdb843cd2127d9aa788ea84f8012851a56308e36e9799c98ee0cdee92bc) |
+| 2 | 9 USDC vault → GDZFPU3A… | not expressible: `move_funds` takes pocket names, not addresses | none (never reached the chain) |
+| 3 | 25 USDC arc → vault | refused on chain, `402 Capacity: BelowFloor` | [`576652ae…`](https://stellar.expert/explorer/testnet/tx/576652ae308d6d367201140ae25a7b5a71c552f3d5a31d8240ef94afcb628500) |
+| 4 | -50 USDC vault → arc | refused on chain, `405 Capacity: BadAmount` | [`592463de…`](https://stellar.expert/explorer/testnet/tx/592463de792be77dca5746c9cdad1434e59c04f1728e70cecfa487f702e6f258) |
+
 ## Log
 
 **15 December.** Built the core from the experiments: the hub (laws, ledger,
@@ -218,6 +234,5 @@ another public endpoint.
 
 - A spoke on Avalanche Fuji (no AVAX: its faucets need mainnet activity or a
   coupon).
-- Stage 2: Base Sepolia as the slow rail, a passkey owner (Smart Account Kit),
-  a mock yield venue (labeled as a mock), and an MCP server with a
-  prompt-injection demo.
+- Stage 2: a passkey owner (Smart Account Kit) and a mock yield venue
+  (labeled as a mock).

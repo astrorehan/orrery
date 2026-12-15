@@ -138,6 +138,22 @@ export function usdc7(stroops: bigint | number, digits = 2): string {
   return v.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: Math.max(digits, 7) });
 }
 
+/** A decimal USDC string ("12.5", "-3") to stroops. Throws on anything else. */
+export function parseUsdc(text: string): bigint {
+  const m = /^(-?)(\d+)(?:\.(\d{1,7}))?$/.exec(text.trim());
+  if (!m) throw new Error(`not a USDC amount: ${JSON.stringify(text)}`);
+  const v = BigInt(m[2]) * 10_000_000n + BigInt((m[3] ?? "").padEnd(7, "0"));
+  return m[1] ? -v : v;
+}
+
+/** Stroops to an exact decimal string with no grouping ("9.945055"), for machines. */
+export function plainUsdc(stroops: bigint): string {
+  const sign = stroops < 0n ? "-" : "";
+  const v = stroops < 0n ? -stroops : stroops;
+  const frac = (v % 10_000_000n).toString().padStart(7, "0").replace(/0+$/, "");
+  return `${sign}${v / 10_000_000n}${frac ? "." + frac : ""}`;
+}
+
 /** CCTP units (6 decimals) to a USDC string. */
 export function usdc6(units: bigint | number, digits = 2): string {
   return usdc7(BigInt(units) * 10n, digits);

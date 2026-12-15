@@ -22,6 +22,7 @@ import {
   type Quote,
 } from "./hub.ts";
 import { bestMove } from "./laws.ts";
+import { chat, llmConfig } from "./llm.ts";
 import { ContractError, ensureUsdcTrust } from "./stellar.ts";
 import type { Logger } from "./relayer.ts";
 
@@ -172,33 +173,24 @@ export function explain(st: HubState, from: number, to: number, q: Quote): strin
   return `${p.name} was ${gap(p)}, ${r.name} ${gap(r)}${owed}; D drops by ${usdc7(q.gain / BPS)} weighted USDC, fee ≤ ${usdc7(q.fee)}, tip ${usdc7(q.tip, 4)}`;
 }
 
-/**
- * Optional: one sentence from an LLM (any OpenAI-compatible endpoint; the
- * project uses Muse Ember 1.1). Without ORRERY_LLM_KEY nothing is called.
- */
+/** Optional: one sentence from an LLM (see llm.ts). Without ORRERY_LLM_KEY nothing is called. */
 export async function llmExplain(st: HubState, from: string, to: string, q: Quote): Promise<string | undefined> {
-  const key = process.env.ORRERY_LLM_KEY;
-  if (!key) return undefined;
-  const url = process.env.ORRERY_LLM_URL ?? "https://openrouter.ai/api/v1/chat/completions";
-  const model = process.env.ORRERY_LLM_MODEL ?? "meta/muse-ember-1.1";
+  const cfg = llmConfig();
+  if (!cfg) return undefined;
   const pockets = st.pockets.map((p) => `${p.name}: e=${usdc7(p.e)} band=[${usdc7(p.lo_eff)}, ${p.hi_eff < 0n ? "∞" : usdc7(p.hi_eff)}]`).join("; ");
   try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
-      body: JSON.stringify({
-        model,
+    const msg = await chat(
+      cfg,
+      {
         max_tokens: 80,
         messages: [
           { role: "system", content: "You explain treasury rebalancing moves in one plain sentence for a CFO. No hype." },
           { role: "user", content: `Pockets: ${pockets}. Move: ${usdc7(q.amount)} USDC from ${from} to ${to}, worst-case fee ${usdc7(q.fee)}. Why is this a good move?` },
         ],
-      }),
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (!res.ok) return undefined;
-    const body = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-    return body.choices?.[0]?.message?.content?.trim();
+      },
+      15_000,
+    );
+    return msg.content?.trim() || undefined;
   } catch {
     return undefined;
   }

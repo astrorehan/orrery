@@ -7,6 +7,8 @@
 //   npm run console              minimal web console on http://localhost:8787
 //   npm run e2e                  owner cycle: push, recall, payout (owner key needed)
 //   npm run deploy -- [chains]   deploy hub and spokes (owner key, EVM_KEY_FILE)
+//   npm run injection            an agent obeys a poisoned memo through MCP; the hub refuses
+//   tsx ts/cli.ts mcp            the MCP server on stdio (for Claude, IDEs, agents)
 
 import { usdc7 } from "./cctp.ts";
 import { deployedSpokes, loadDeployments } from "./config.ts";
@@ -98,13 +100,23 @@ async function main(): Promise<void> {
       process.exitCode = await challenge(args);
       break;
     }
+    case "mcp": {
+      const { serveMcp } = await import("./mcp.ts");
+      await serveMcp();
+      break;
+    }
+    case "injection": {
+      const { injection } = await import("./injection.ts");
+      process.exitCode = await injection(args);
+      break;
+    }
     case "e2e": {
       const { e2e } = await import("./e2e.ts");
       await e2e(args);
       break;
     }
     default:
-      console.log("usage: tsx ts/cli.ts <challenge|state|relay|pilot|console|e2e|deploy|mandate>");
+      console.log("usage: tsx ts/cli.ts <challenge|injection|mcp|state|relay|pilot|console|e2e|deploy|mandate|fund>");
       process.exitCode = 1;
   }
 }

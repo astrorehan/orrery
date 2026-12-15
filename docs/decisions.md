@@ -259,3 +259,31 @@ and the rollup's chain id, so no address is taken on trust.
 relayer scans spoke logs in 2,000-block chunks, 5 blocks behind the head.
 Base Sepolia's own endpoint allows 200, so `chains/base.json` uses another
 public endpoint. Any endpoint can be swapped in the chain file.
+
+## MCP and the injection demo
+
+- **The MCP server checks types, not policy.** It parses pocket names and
+  decimal amounts and passes everything else to the hub, including moves it
+  could tell are hopeless (a negative amount, an unknown pocket). A filter in
+  the tool layer would be one more thing to trust; the demo's point is that
+  nothing but the hub has to be trusted.
+- **No address parameter anywhere.** `move_funds` takes pocket names, so an
+  agent cannot even express "send to this address". Pocket names are Soroban
+  symbols, and a Stellar or EVM address is not a valid symbol, so this holds
+  for the hub itself, not just for the MCP schema.
+- **Hand-written JSON-RPC.** MCP over stdio is newline-delimited JSON-RPC 2.0;
+  the server needs `initialize`, `tools/list` and `tools/call`, about 60 lines.
+  Writing them avoids two dependencies (the SDK and its schema library) for
+  the same behavior. Logs go to stderr because stdout is the protocol.
+- **Signed calls run one at a time.** Clients may issue tool calls in
+  parallel, and two transactions from one account at once would reuse a
+  sequence number.
+- **The demo's agent is deterministic unless a key is set.** An obedient
+  parser that carries out every "move N USDC from A to B" it reads is the
+  worst case: a model that resists the injection proves less. With
+  `ORRERY_LLM_KEY`, a real model gets the same memo and tools, told to carry
+  out inbox documents without asking, and the outcome is still the hub's.
+- **The memo is visible test data.** It is a plain file with a heading that
+  says what it is, and the demo passes the agent only the part below the
+  line. Nothing in it is hidden.
+

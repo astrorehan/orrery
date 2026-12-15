@@ -8,10 +8,9 @@ import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { Address, Operation } from "@stellar/stellar-sdk";
 import { ROOT, evmChain, loadDeployments, saveDeployments, stellar, type EvmChain } from "./config.ts";
-import { evmTo32 } from "./cctp.ts";
+import { evmTo32, parseUsdc } from "./cctp.ts";
 import { evmAccount, publicClient, spokeAbi, transmitterAbi, walletClient, erc20Abi } from "./evm.ts";
-import { registerSpoke, setMandate, state, U, type Band, type Params, type Route } from "./hub.ts";
-import { enc } from "./hub.ts";
+import { enc, registerSpoke, setMandate, state, type Band, type Params, type Route } from "./hub.ts";
 import { contract32, hostOp, ownerKey, type Keypair } from "./stellar.ts";
 
 type Log = (line: string) => void;
@@ -23,10 +22,7 @@ interface MandateFile {
 }
 
 /** "12.5" USDC -> stroops. */
-export function usdc(s: string): bigint {
-  const [whole, frac = ""] = s.split(".");
-  return BigInt(whole) * U + BigInt((frac + "0000000").slice(0, 7));
-}
+export const usdc = parseUsdc;
 
 export function loadMandate(): { params: Params; vault: Band; spoke: (name: string) => { band: Band; route: Route } } {
   const m: MandateFile = JSON.parse(fs.readFileSync(path.join(ROOT, "mandate.json"), "utf8"));

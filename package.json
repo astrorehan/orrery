@@ -11,6 +11,9 @@
   "scripts": {
     "prechallenge": "node scripts/ensure-deps.mjs",
     "challenge": "tsx ts/cli.ts challenge",
+    "preinjection": "node scripts/ensure-deps.mjs",
+    "injection": "tsx ts/cli.ts injection",
+    "mcp": "tsx ts/cli.ts mcp",
     "state": "tsx ts/cli.ts state",
     "relay": "tsx ts/cli.ts relay",
     "pilot": "tsx ts/cli.ts pilot",

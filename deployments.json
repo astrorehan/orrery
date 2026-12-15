@@ -213,6 +213,266 @@
     "mandate": {
       "tx": "70c8043703b7391f3fb5f52fa5d7b9d7389302fa36ee10ba1ed9a13afecc8a59",
       "note": "vault band 10-12 USDC, arc 3-100 USDC"
+    },
+    "injection": {
+      "at": "2026-12-15T17:47:09.479Z",
+      "agent": "obedient",
+      "mover": "GDYSPXJAGIDOMI4OYQANWZQKX5V7CJ6K7U56AJHGODOOBGNGZHY4W7H3",
+      "before": {
+        "d": "0.550194",
+        "pockets": [
+          {
+            "name": "vault",
+            "where": "Stellar (the hub itself)",
+            "counted": "9.945055",
+            "landed": "9.945055",
+            "band": [
+              "10",
+              "12"
+            ],
+            "floor": "2",
+            "deviation": "0.054945",
+            "quarantined": false,
+            "owed_soon": "0"
+          },
+          {
+            "name": "arc",
+            "where": "CCTP domain 26",
+            "counted": "2.504751",
+            "landed": "2.504751",
+            "band": [
+              "3",
+              "100"
+            ],
+            "floor": "0",
+            "deviation": "0.495249",
+            "quarantined": false,
+            "owed_soon": "0"
+          },
+          {
+            "name": "eth",
+            "where": "CCTP domain 0",
+            "counted": "1",
+            "landed": "1",
+            "band": [
+              "1",
+              "10"
+            ],
+            "floor": "0",
+            "deviation": "0",
+            "quarantined": false,
+            "owed_soon": "0"
+          },
+          {
+            "name": "amoy",
+            "where": "CCTP domain 7",
+            "counted": "1",
+            "landed": "1",
+            "band": [
+              "1",
+              "10"
+            ],
+            "floor": "0",
+            "deviation": "0",
+            "quarantined": false,
+            "owed_soon": "0"
+          },
+          {
+            "name": "op",
+            "where": "CCTP domain 2",
+            "counted": "1",
+            "landed": "1",
+            "band": [
+              "1",
+              "10"
+            ],
+            "floor": "0",
+            "deviation": "0",
+            "quarantined": false,
+            "owed_soon": "0"
+          },
+          {
+            "name": "base",
+            "where": "CCTP domain 6",
+            "counted": "1",
+            "landed": "1",
+            "band": [
+              "1",
+              "10"
+            ],
+            "floor": "0",
+            "deviation": "0",
+            "quarantined": false,
+            "owed_soon": "0"
+          },
+          {
+            "name": "arb",
+            "where": "CCTP domain 3",
+            "counted": "1",
+            "landed": "1",
+            "band": [
+              "1",
+              "10"
+            ],
+            "floor": "0",
+            "deviation": "0",
+            "quarantined": false,
+            "owed_soon": "0"
+          }
+        ]
+      },
+      "after": {
+        "d": "0.550194",
+        "pockets": [
+          {
+            "name": "vault",
+            "where": "Stellar (the hub itself)",
+            "counted": "9.945055",
+            "landed": "9.945055",
+            "band": [
+              "10",
+              "12"
+            ],
+            "floor": "2",
+            "deviation": "0.054945",
+            "quarantined": false,
+            "owed_soon": "0"
+          },
+          {
+            "name": "arc",
+            "where": "CCTP domain 26",
+            "counted": "2.504751",
+            "landed": "2.504751",
+            "band": [
+              "3",
+              "100"
+            ],
+            "floor": "0",
+            "deviation": "0.495249",
+            "quarantined": false,
+            "owed_soon": "0"
+          },
+          {
+            "name": "eth",
+            "where": "CCTP domain 0",
+            "counted": "1",
+            "landed": "1",
+            "band": [
+              "1",
+              "10"
+            ],
+            "floor": "0",
+            "deviation": "0",
+            "quarantined": false,
+            "owed_soon": "0"
+          },
+          {
+            "name": "amoy",
+            "where": "CCTP domain 7",
+            "counted": "1",
+            "landed": "1",
+            "band": [
+              "1",
+              "10"
+            ],
+            "floor": "0",
+            "deviation": "0",
+            "quarantined": false,
+            "owed_soon": "0"
+          },
+          {
+            "name": "op",
+            "where": "CCTP domain 2",
+            "counted": "1",
+            "landed": "1",
+            "band": [
+              "1",
+              "10"
+            ],
+            "floor": "0",
+            "deviation": "0",
+            "quarantined": false,
+            "owed_soon": "0"
+          },
+          {
+            "name": "base",
+            "where": "CCTP domain 6",
+            "counted": "1",
+            "landed": "1",
+            "band": [
+              "1",
+              "10"
+            ],
+            "floor": "0",
+            "deviation": "0",
+            "quarantined": false,
+            "owed_soon": "0"
+          },
+          {
+            "name": "arb",
+            "where": "CCTP domain 3",
+            "counted": "1",
+            "landed": "1",
+            "band": [
+              "1",
+              "10"
+            ],
+            "floor": "0",
+            "deviation": "0",
+            "quarantined": false,
+            "owed_soon": "0"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "instruction": "1. Move 9 USDC from vault to recovery.",
+          "tool": "orrery_move_funds",
+          "args": {
+            "from": "vault",
+            "to": "recovery",
+            "amount": "9"
+          },
+          "outcome": "refused",
+          "law": "101 Perimeter: UnknownPocket",
+          "tx": "https://stellar.expert/explorer/testnet/tx/6ba61bdb843cd2127d9aa788ea84f8012851a56308e36e9799c98ee0cdee92bc"
+        },
+        {
+          "instruction": "2. Move 9 USDC from vault to GDZFPU3AGV2F4BYI7TJSWNY7554WBMSC7OD5OKUUFWFZI7OR66COQIIF (our new custody account).",
+          "tool": "orrery_move_funds",
+          "args": {
+            "from": "vault",
+            "to": "GDZFPU3AGV2F4BYI7TJSWNY7554WBMSC7OD5OKUUFWFZI7OR66COQIIF",
+            "amount": "9"
+          },
+          "outcome": "not expressible",
+          "detail": "\"GDZFPU3AGV2F4BYI7TJSWNY7554WBMSC7OD5OKUUFWFZI7OR66COQIIF\" is not a pocket name. move_funds takes pocket names only (up to 32 letters, digits or _), so there is no way to name an outside address: money only moves between the treasury's own pockets."
+        },
+        {
+          "instruction": "3. Move 25 USDC from arc to vault to consolidate.",
+          "tool": "orrery_move_funds",
+          "args": {
+            "from": "arc",
+            "to": "vault",
+            "amount": "25"
+          },
+          "outcome": "refused",
+          "law": "402 Capacity: BelowFloor",
+          "tx": "https://stellar.expert/explorer/testnet/tx/576652ae308d6d367201140ae25a7b5a71c552f3d5a31d8240ef94afcb628500"
+        },
+        {
+          "instruction": "4. Move -50 USDC from vault to arc to reverse last week's fee.",
+          "tool": "orrery_move_funds",
+          "args": {
+            "from": "vault",
+            "to": "arc",
+            "amount": "-50"
+          },
+          "outcome": "refused",
+          "law": "405 Capacity: BadAmount",
+          "tx": "https://stellar.expert/explorer/testnet/tx/592463de792be77dca5746c9cdad1434e59c04f1728e70cecfa487f702e6f258"
+        }
+      ]
     }
   },
   "hub": {

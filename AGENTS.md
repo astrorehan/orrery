@@ -18,7 +18,7 @@ Notes for AI agents, and for people, in two roles:
 | Hub wasm | `stellar contract build --manifest-path contracts/hub/Cargo.toml` | Writes `target/wasm32v1-none/release/orrery_hub.wasm` (about 57 KB) |
 | Spoke tests | `cd contracts/spoke && forge test` | 15 tests, including a 1,000-run fuzz. Needs no network and no git submodules. |
 | Spoke lint | `cd contracts/spoke && forge lint` | Expected: no findings |
-| TypeScript | `npm run typecheck && npm test` | Type checks, the codec, and parity of the laws with Rust |
+| TypeScript | `npm run typecheck && npm test` | Type checks, the codec, parity of the laws with Rust, and the MCP protocol |
 
 Toolchain: Rust with the `wasm32v1-none` target, the `stellar` CLI (build
 and deploy only), Foundry, and Node 20+.
@@ -45,6 +45,9 @@ contracts/spoke/src/          OrrerySpoke.sol (keyless, immutable), CCTP interfa
 ts/laws.ts                    TypeScript copy of laws.rs, used by the Pilot to plan moves
 ts/hub.ts                     typed client for the hub; CODES mirrors errors.rs
 ts/relayer.ts, ts/pilot.ts    the two off-chain agents; neither holds power over the treasury
+ts/mcp.ts                     MCP server (stdio): the mover loop as tools for any agent
+ts/injection.ts               the prompt-injection demo: an agent obeys demo/poisoned-memo.md through MCP
+ts/llm.ts                     the optional OpenAI-compatible LLM client (ORRERY_LLM_KEY)
 chains/*.json                 one file per chain; deployments.json says what is live
 ```
 
@@ -119,6 +122,12 @@ if (best) {
   console.log(r.result.accepted, r.result.code, r.hash);
 }
 ```
+
+Through MCP: `tsx ts/cli.ts mcp` serves the same loop as five tools
+(`orrery_state`, `orrery_best_move`, `orrery_quote_move`, `orrery_move_funds`,
+`orrery_claim_tips`) on stdio, with amounts as decimal USDC strings. The
+server signs with `ORRERY_MOVER_SECRET`, or a local testnet key it creates.
+It does not filter anything: the hub's answer is the answer.
 
 ### Other public duties (no permission needed)
 
