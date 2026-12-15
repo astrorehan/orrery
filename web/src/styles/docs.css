@@ -81,9 +81,9 @@
 .missing p { font-size: 17px; color: #cfe2ff; }
 
 @media (max-width: 900px) {
-  .docs-layout { grid-template-columns: 1fr; }
+  .docs-layout { grid-template-columns: minmax(0, 1fr); }
   .docs-nav { position: static; }
   .docs-nav ul { display: flex; flex-wrap: wrap; gap: 6px; }
   .docs-nav a { padding: 8px 13px; font-size: 13px; border: var(--lm-border); background: #c8e5ff14; }
-  .code-group li { grid-template-columns: 1fr; }
+  .code-group li { grid-template-columns: minmax(0, 1fr); }
 }

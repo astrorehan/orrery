@@ -121,7 +121,7 @@ export function Docs({ section }: { section?: string }) {
           </Section>
 
           <Section id="agents" title="Move the treasury">
-            <p>Any Stellar account may call <code>move_funds</code>. No key, registration or permission is needed, because the hub refuses every move that breaks a law.</p>
+            <p>Any Stellar account may call <code>move_funds</code>. No API key, registration or permission is needed, because the hub refuses every move that breaks a law.</p>
             <ol className="doc-steps">
               <li><b>Read</b> <code>state()</code>. It is free to simulate and returns every pocket’s <code>e</code> (counted), <code>w</code> (landed), effective band, deviation, quarantine and suspense, plus open flights, obligations and today’s budgets.</li>
               <li><b>Pick</b> a move <code>(from, to, amount)</code>. Pocket names are symbols (<code>vault</code>, <code>arc</code>, …). Amounts are in stroops (1 USDC = 10,000,000), rounded down to whole CCTP units.</li>

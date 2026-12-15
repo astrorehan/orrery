@@ -151,7 +151,7 @@ export function Home({ reduced }: { reduced: boolean }) {
         <div className="agents-copy">
           <p className="eyebrow">For agents</p>
           <h2 id="agents-title">Move it. Get paid.</h2>
-          <p>Any Stellar account can call <code>move_funds</code>. No key, sign-up or permission: the hub decides.</p>
+          <p>Any Stellar account can call <code>move_funds</code>. No API key, sign-up or permission: the hub decides.</p>
           <ol className="loop">
             <li><b>1</b>Read <code>state()</code></li>
             <li><b>2</b>Quote with <code>quote_move</code></li>
