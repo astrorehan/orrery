@@ -5,7 +5,7 @@ import { Orrery } from '../components/Orrery.tsx'
 import { Account, Code, Countdown, Tx } from '../components/Bits.tsx'
 import { BandBar, PocketWindow, bandText, standingText } from '../components/Pocket.tsx'
 import { useRoute } from '../components/Shell.tsx'
-import { HUB, chainLabel, lawCode, pocketInfo, stellarAccount } from '../data/config.ts'
+import { HUB, chainLabel, infoFor, lawCode, pocketInfo, stellarAccount } from '../data/config.ts'
 import { ago, clockUtc, dateUtc, duration, short, usdc, usdc6, weighted } from '../data/format.ts'
 import { describe, lastMove, movers, settledAtOnce, type Kind } from '../data/history.ts'
 import { bestMove } from '../data/laws.ts'
@@ -133,7 +133,7 @@ function kindText(p: Pocket): string {
     case 'Vault': return 'Vault, in the hub'
     case 'Spoke': return `CCTP domain ${p.kind.domain}`
     case 'Venue': {
-      const info = pocketInfo(p.name)
+      const info = infoFor(p.name, p.kind)
       return `${info.mock ? 'Mock venue' : 'Venue'}${info.aprBps !== undefined ? `, ${info.aprBps / 100}% APR` : ''}`
     }
     default: return p.kind.name
@@ -161,7 +161,7 @@ function Pockets({ state, balances, onOpen }: { state?: HubState; balances: Reco
     <ul className="pockets">
       <li className="pockets-head" aria-hidden="true"><span>Pocket</span><span>Band, USDC</span><span>Counted</span><span>On chain</span><span /></li>
       {state.pockets.map(p => {
-        const info = pocketInfo(p.name)
+        const info = infoFor(p.name, p.kind)
         const s = standing(p)
         const chain = balances[p.name]
         return (

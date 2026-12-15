@@ -5,6 +5,7 @@
 import deployments from '../../../deployments.json'
 import errorsSource from '../../../contracts/hub/src/errors.rs?raw'
 import { parseCodes, type LawCode } from './codes.ts'
+import type { PocketKind } from './model.ts'
 
 interface ChainFile {
   name: string
@@ -132,6 +133,22 @@ const byDomain = new Map(chains.map(chain => [chain.domain, chain]))
 
 export function pocketInfo(name: string): PocketInfo {
   return byName.get(name) ?? { name, label: name, short: name, kind: 'evm', domain: -1, explorer: '', address: '', sla: 0 }
+}
+
+/** A pocket's facts, from its live kind when this build does not know it (a venue registered later). */
+export function infoFor(name: string, kind?: PocketKind): PocketInfo {
+  const info = pocketInfo(name)
+  if (kind?.tag !== 'Venue' || info.kind === 'venue') return info
+  return {
+    ...info,
+    label: `${title(name)} venue${MOCK_VENUES ? ' (mock)' : ''}`,
+    short: title(name),
+    kind: 'venue',
+    domain: stellar.domain,
+    explorer: stellar.explorer,
+    address: kind.address,
+    mock: MOCK_VENUES,
+  }
 }
 
 export const chainLabel = (domain: number) => byDomain.get(domain)?.label ?? `CCTP domain ${domain}`

@@ -3,7 +3,7 @@
 import type { CSSProperties } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { GlassWindow, IconButton } from '../lumen/components/Glass.tsx'
-import { HUB, pocketInfo, stellarAccount, stellarTx, txUrl } from '../data/config.ts'
+import { HUB, infoFor, pocketInfo, stellarAccount, stellarTx, txUrl } from '../data/config.ts'
 import { ago, duration, short, usdc, usdc6, weighted } from '../data/format.ts'
 import { UNBOUNDED, standing, type Pocket } from '../data/model.ts'
 import { External } from './Bits.tsx'
@@ -58,7 +58,7 @@ export function PocketWindow({ pockets, name, balance, now, onClose, onPick }: {
 }) {
   const index = pockets.findIndex(p => p.name === name)
   const p = pockets[index]
-  const info = pocketInfo(name)
+  const info = infoFor(name, pockets[index]?.kind)
   if (!p) {
     return (
       <GlassWindow title={info.label} onClose={onClose} className="pocket-window">

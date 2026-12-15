@@ -4,14 +4,14 @@
 // React renders the scene when the data changes, never per frame.
 
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
-import { SPOKES, VAULT, VENUES, pocketInfo } from '../data/config.ts'
+import { SPOKES, VAULT, VENUES, infoFor, type PocketInfo } from '../data/config.ts'
 import { usdc, usdc6 } from '../data/format.ts'
 import { U, standing, type Flight, type HubState, type Pocket } from '../data/model.ts'
 import '../styles/orrery.css'
 
 interface Body {
   name: string
-  short: string
+  info: PocketInfo
   ring: number
   start: number
 }
@@ -21,28 +21,27 @@ const SPEED = [0, (2 * Math.PI) / 270, (2 * Math.PI) / 420, (2 * Math.PI) / 660]
 
 const ringFor = (sla: number) => (sla <= 600 ? 1 : sla <= 1800 ? 2 : 3)
 
-function layoutBodies(names: string[]): Body[] {
-  const rings = new Map<number, string[]>()
-  for (const name of names) {
-    const info = pocketInfo(name)
+function layoutBodies(infos: PocketInfo[]): Body[] {
+  const rings = new Map<number, PocketInfo[]>()
+  for (const info of infos) {
     const ring = info.kind === 'venue' ? 1 : ringFor(info.sla)
-    rings.set(ring, [...(rings.get(ring) ?? []), name])
+    rings.set(ring, [...(rings.get(ring) ?? []), info])
   }
   const bodies: Body[] = []
   for (const [ring, members] of rings) {
     // Each ring starts at its own angle so the rings never line up.
     const start = [0, 0.3, 1.15, 0.12][ring] * Math.PI
-    members.forEach((name, i) => bodies.push({ name, short: pocketInfo(name).short, ring, start: start + (i * 2 * Math.PI) / members.length }))
+    members.forEach((info, i) => bodies.push({ name: info.name, info, ring, start: start + (i * 2 * Math.PI) / members.length }))
   }
-  return bodies.sort((a, b) => names.indexOf(a.name) - names.indexOf(b.name))
+  return bodies.sort((a, b) => infos.indexOf(a.info) - infos.indexOf(b.info))
 }
 
 /** Planet size in px from the counted balance: area grows with the money. */
 const sizeFor = (p?: Pocket) => (p ? Math.min(46, Math.max(16, 12 + 9 * Math.sqrt(Number(p.e) / Number(U)))) : 20)
 
 /** The planet's name for assistive tech: its visible tag first, then the rest. */
-function describe(p: Pocket | undefined, name: string, onChain?: bigint | null) {
-  const info = pocketInfo(name)
+function describe(p: Pocket | undefined, info: PocketInfo, onChain?: bigint | null) {
+  const name = info.name
   const tag = `${name === VAULT.name ? 'Stellar' : info.short}${info.mock ? ' Mock' : ''}`
   if (!p) return `${tag}, ${info.label}`
   const s = standing(p)
@@ -69,13 +68,13 @@ export function Orrery({ state, balances = {}, reduced, onSelect, label = 'The t
   const held = useRef(false)
   const live = useRef<{ flights: Flight[]; names: string[] }>({ flights: [], names: [] })
 
-  const names = useMemo(() => {
-    const bodies = state?.pockets.filter(p => p.kind.tag !== 'Vault').map(p => p.name)
-    return bodies?.length ? bodies : [...SPOKES, ...VENUES].map(s => s.name)
+  const infos = useMemo(() => {
+    const live = state?.pockets.filter(p => p.kind.tag !== 'Vault').map(p => infoFor(p.name, p.kind))
+    return live?.length ? live : [...SPOKES, ...VENUES]
   }, [state])
-  const nameKey = names.join(',')
+  const nameKey = infos.map(info => `${info.name}:${info.kind}`).join(',')
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const bodies = useMemo(() => layoutBodies(names), [nameKey])
+  const bodies = useMemo(() => layoutBodies(infos), [nameKey])
   const pockets = useMemo(() => new Map(state?.pockets.map(p => [p.name, p]) ?? []), [state])
   const flights = state?.flights ?? []
   live.current = { flights, names: state?.pockets.map(p => p.name) ?? [] }
@@ -198,19 +197,19 @@ export function Orrery({ state, balances = {}, reduced, onSelect, label = 'The t
         })}
       </svg>
       <button type="button" className="orrery-hub" data-standing={vault ? standing(vault).kind : undefined}
-        aria-label={describe(vault, VAULT.name)} onClick={() => onSelect(VAULT.name)}>
+        aria-label={describe(vault, VAULT)} onClick={() => onSelect(VAULT.name)}>
         <span className="orrery-tag" aria-hidden="true"><b>Stellar</b> <span>{vault ? usdc(vault.e) : '—'}</span></span>
       </button>
       {bodies.map(body => {
         const p = pockets.get(body.name)
-        const info = pocketInfo(body.name)
+        const info = body.info
         return (
           <button type="button" key={body.name} className="orrery-body" data-kind={info.kind}
             data-standing={p ? standing(p).kind : undefined} data-quarantined={p?.quarantined || p?.impaired || undefined}
             style={{ '--size': sizeFor(p) + 'px' } as CSSProperties}
             ref={node => { if (node) bodyRefs.current.set(body.name, node); else bodyRefs.current.delete(body.name) }}
-            aria-label={describe(p, body.name, balances[body.name])} onClick={() => onSelect(body.name)}>
-            <span className="orrery-tag" aria-hidden="true"><b>{body.short}</b>{info.mock && <> <i>Mock</i></>} <span>{p ? usdc(p.e) : '—'}</span></span>
+            aria-label={describe(p, info, balances[body.name])} onClick={() => onSelect(body.name)}>
+            <span className="orrery-tag" aria-hidden="true"><b>{info.short}</b>{info.mock && <> <i>Mock</i></>} <span>{p ? usdc(p.e) : '—'}</span></span>
           </button>
         )
       })}
