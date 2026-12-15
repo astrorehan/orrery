@@ -226,6 +226,20 @@ transaction, with no flight ([`cd1594de…`](https://stellar.expert/explorer/tes
 spoke took the vault below its band, and the cheapest way back was a
 withdrawal from the venue, also settled at once ([`e4120d8f…`](https://stellar.expert/explorer/testnet/tx/e4120d8fd0d5403520c0aa56c2408e0f16ac59e9042350d0add0a679cbf1ffb3)).
 
+Every push reached its spoke, and every spoke's receipt landed it on
+Stellar before its deadline (OP Sepolia's with 8 minutes to spare: Circle's
+sandbox took 31 minutes to attest it). The Pilot made every move and the
+relayer carried every message, unattended:
+
+| Flight | Push | Accepted | Minted by the spoke | Receipt landed it |
+|---|---|---|---|---|
+| #2 | 3.00 USDC vault → Arc | [`0d9f0b1c…`](https://stellar.expert/explorer/testnet/tx/0d9f0b1ced9bea280953506cc8c56b47106a0373648d117952929331fbed263b) | [`0x8b11866b…`](https://testnet.arcscan.app/tx/0x8b11866b535fdd3f740eaf528d3920960c64856c8ad5e0cbcb17298552761442) | [`04452a83…`](https://stellar.expert/explorer/testnet/tx/04452a83bf0391d195bdcfc74328c9e22794d39220c9fbad214266a2d999ba26) |
+| #5 | 1.00 USDC vault → Base Sepolia | [`028ae195…`](https://stellar.expert/explorer/testnet/tx/028ae195f64b608bbebeba9c98c15a856770dd7701f250382634fe457dca1b53) | [`0xfc642fc6…`](https://sepolia.basescan.org/tx/0xfc642fc62e41596533ad9fab27c4ef31a18644524fd787f278f0757307cfe131) | [`8f12c16a…`](https://stellar.expert/explorer/testnet/tx/8f12c16aecca1c1f2d6ad7868fa48b1570bacd6d074e0617802f0f087a65a612) |
+| #6 | 1.00 USDC vault → OP Sepolia | [`95d02216…`](https://stellar.expert/explorer/testnet/tx/95d02216b567922d1135d135f2a197d0f6c519a126e8817267b4e2d753a5c27d) | [`0xbc705a8d…`](https://sepolia-optimism.etherscan.io/tx/0xbc705a8d241dd1232c90e0dea463e2e730bc1cfbe39c69b5c0392a5f5598b56e) | [`9c4b6a78…`](https://stellar.expert/explorer/testnet/tx/9c4b6a7866b0f70d72829698863d177b4805ab6fb37729dd511bc6575019b3f2) |
+| #7 | 2.00 USDC vault → Arbitrum Sepolia | [`97873495…`](https://stellar.expert/explorer/testnet/tx/97873495a627f0e97520ab3be5e824b5b08b978f5ecbdc63524e6f3452e01767) | [`0x8c18c197…`](https://sepolia.arbiscan.io/tx/0x8c18c19765254a0d2f2e5a46c6993a9fc67049ce07deae1f93c190a8b2653590) | [`3a065617…`](https://stellar.expert/explorer/testnet/tx/3a0656177bca583c774ed474d5d2c337ac25ee17a30427e8a1187d6a77b2e650) |
+| #8 | 1.00 USDC vault → Ethereum Sepolia | [`b7dceff4…`](https://stellar.expert/explorer/testnet/tx/b7dceff44b70ecfd65c3b3a8bf848b75ae7935aa989af1ee04ceb34ad7a6b300) | [`0x091e0954…`](https://sepolia.etherscan.io/tx/0x091e0954a3a294967e1f3e383ca068b5bee00b7bbbd501f969f1ef95d9ab531a) | [`aaea3006…`](https://stellar.expert/explorer/testnet/tx/aaea3006ab3abec95b083cfdf25b40087a839c3f7e28b3b7163658ef96713d8e) |
+| #9 | 1.00 USDC vault → Polygon Amoy | [`96efec06…`](https://stellar.expert/explorer/testnet/tx/96efec062261527747b182638aa33a25bccf43d330fae4e68192bc58e86d048f) | [`0x20443c8c…`](https://amoy.polygonscan.com/tx/0x20443c8c98f8d9666305736a5726ca9d6732c470731aaac022c193abd8b20b0a) | [`2fa79cd7…`](https://stellar.expert/explorer/testnet/tx/2fa79cd7214e1c101b71be3908522289e62d47470b9b73a11b5f515328fa6331) |
+
 ### A payout covered from the venue (15 December, 21:30 UTC)
 
 `npm run venue -- payout 3 --record`. The owner's passkey approved a 3 USDC
