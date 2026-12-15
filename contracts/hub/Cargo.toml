@@ -1,0 +1,20 @@
+[package]
+name = "orrery-hub"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT"
+description = "Orrery hub: a multi-chain USDC treasury on Stellar whose move function is open to anyone and gated by three laws"
+
+[lib]
+crate-type = ["lib", "cdylib"]
+doctest = false
+
+[dependencies]
+# `hazmat-address` gives Address <-> 32-byte payload conversion, which CCTP needs
+# (mint recipients and senders are 32-byte values on every chain).
+soroban-sdk = { workspace = true, features = ["hazmat-address"] }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils", "hazmat-address"] }
+proptest = { version = "1", default-features = false, features = ["std"] }

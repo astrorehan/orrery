@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 8c6fede6398136fd0bcd7925eaa622c8ef1d1db61159b22b5eb5d4d83f190627 # shrinks to (params, toy, fee) = (Params { min_move: 1000000, epsilon: 1000000, kappa: 3, fee_budget: 42535295865117307932921825928971026431, tip_budget: 42535295865117307932921825928971026431, tip_rate_ppm: 372686, tip_cap: 42535295865117307932921825928971026431 }, Toy { bands: [Band { lo: 4130000000, hi: 4130000000, floor: 0, weight_bps: 7442, lead_secs: 0, sla_secs: 60 }, Band { lo: 3230000000, hi: 3230000000, floor: 0, weight_bps: 10333, lead_secs: 0, sla_secs: 60 }], bal: [4460000000, 0] }, 1000000), to = 5, x = 15
