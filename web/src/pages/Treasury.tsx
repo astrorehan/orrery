@@ -314,6 +314,13 @@ function Events({ events, history, since, readAt }: { events: ReturnType<typeof 
     return events.map(e => ({ e, line: describe(e, atOnce) })).reverse()
   }, [events])
   const visible = filter === 'all' ? lines : lines.filter(item => item.line.kind === filter)
+  // Events that arrive while the page is open rise in, once. (Idempotent, so safe in render.)
+  const known = useRef<Set<string> | null>(null)
+  const arrived = useRef(new Set<string>())
+  if (history) {
+    if (!known.current) known.current = new Set(events.map(e => e.id))
+    else for (const e of events) if (!known.current.has(e.id)) { known.current.add(e.id); arrived.current.add(e.id) }
+  }
   const first = events[0]
   const now = (readAt ?? Date.now()) / 1000
   return (
@@ -333,7 +340,7 @@ function Events({ events, history, since, readAt }: { events: ReturnType<typeof 
               {visible.slice(0, shown).map(({ e, line }) => {
                 const Icon = ICONS[line.kind]
                 return (
-                  <li key={e.id} className="event" data-kind={line.kind}>
+                  <li key={e.id} className="event" data-kind={line.kind} data-fresh={arrived.current.has(e.id) || undefined}>
                     <span className="event-icon" aria-hidden="true"><Icon size={16} /></span>
                     <span className="event-text">
                       <span className="row-title">{line.code ? <>Refused <Code code={line.code} /></> : line.title}</span>
