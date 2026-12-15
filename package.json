@@ -14,6 +14,7 @@
     "preinjection": "node scripts/ensure-deps.mjs",
     "injection": "tsx ts/cli.ts injection",
     "venue": "tsx ts/cli.ts venue",
+    "ttl": "tsx ts/cli.ts ttl",
     "mcp": "tsx ts/cli.ts mcp",
     "passkey": "tsx ts/cli.ts passkey",
     "state": "tsx ts/cli.ts state",

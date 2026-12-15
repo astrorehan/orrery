@@ -12,6 +12,7 @@ import {
   Contract,
   Keypair,
   Operation,
+  SorobanDataBuilder,
   TransactionBuilder,
   nativeToScVal,
   rpc,
@@ -264,6 +265,22 @@ export async function hostOp<T = unknown>(kp: Keypair, op: xdr.Operation): Promi
   const res = await submit(prepared);
   const ret = res.returnValue;
   return { ...res, result: (ret ? scValToNative(ret) : undefined) as T };
+}
+
+/**
+ * Extend the TTL of ledger entries to `extendTo` ledgers from now. Anyone may
+ * pay for this, and no contract code runs.
+ */
+export async function extendTtl(kp: Keypair, keys: xdr.LedgerKey[], extendTo: number): Promise<TxResult<undefined>> {
+  const account = await server.getAccount(kp.publicKey());
+  const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: stellar.networkPassphrase })
+    .setSorobanData(new SorobanDataBuilder().setReadOnly(keys).build())
+    .addOperation(Operation.extendFootprintTtl({ extendTo }))
+    .setTimeout(120)
+    .build();
+  const prepared = await server.prepareTransaction(tx);
+  prepared.sign(kp);
+  return { ...(await submit(prepared)), result: undefined };
 }
 
 /** Classic operations (trustline, path payment), signed by `kp`. */

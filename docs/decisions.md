@@ -260,6 +260,15 @@ relayer scans spoke logs in 2,000-block chunks, 5 blocks behind the head.
 Base Sepolia's own endpoint allows 200, so `chains/base.json` uses another
 public endpoint. Any endpoint can be swapped in the chain file.
 
+- **Ledger entries are kept alive on purpose.** Soroban archives an entry
+  whose TTL runs out. The hub extends what it writes to 30 days, but a
+  pocket's record is written only when the mandate changes, so a quiet
+  treasury would lose its pockets to the archive a month after the last
+  mandate. `npm run ttl -- 150` extends every entry the hub, the venue and
+  the owner's account read (28 entries, one transaction, no contract code
+  runs). It ran on hub v2 on 15 December, so the testnet treasury stays
+  readable until May 2027.
+
 ## MCP and the injection demo
 
 - **The MCP server checks types, not policy.** It parses pocket names and
