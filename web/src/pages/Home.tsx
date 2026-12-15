@@ -71,7 +71,7 @@ export function Home({ reduced }: { reduced: boolean }) {
     <main id="main" className="home" tabIndex={-1}>
       <section className="hero" aria-labelledby="hero-title">
         <p className="lm-edition">Live on Stellar testnet</p>
-        <h1 id="hero-title">Anyone can move it.<br />No one can take it.</h1>
+        <h1 id="hero-title"><span>Anyone can move it.</span> <span>No one can take it.</span></h1>
         <p className="hero-lead">USDC on Stellar and {SPOKES.length} EVM chains, rebalanced by anyone for a tip. A Soroban hub refuses every move that breaks its laws.</p>
         <div className="hero-actions">
           <SlideButton onActivate={() => go('#/challenge')}>Try to steal it</SlideButton>

@@ -295,7 +295,7 @@ function Movers({ events, history }: { events: ReturnType<typeof useTreasury>['e
     <section className="panel" aria-labelledby="movers-title">
       <div className="panel-head"><h2 id="movers-title">Movers <small>anyone who moved the treasury, or tried</small></h2></div>
       <div className="table-wrap" tabIndex={0} role="region" aria-labelledby="movers-title">
-        <table className="table">
+        <table className="table movers-table">
           <thead>
             <tr><th scope="col">Account</th><th scope="col">Moves</th><th scope="col">Landed on time</th><th scope="col">D removed</th><th scope="col">Tips earned</th><th scope="col">Refused</th></tr>
           </thead>

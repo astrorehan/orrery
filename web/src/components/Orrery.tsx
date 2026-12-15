@@ -90,7 +90,7 @@ export function Orrery({ state, balances = {}, reduced, onSelect, label = 'The t
     const geometry = () => {
       const wide = width / Math.max(1, height) > 1.5
       const reach = wide ? [0, 0.2, 0.315, 0.43] : [0, 0.215, 0.33, 0.44]
-      const tilt = wide ? 0.36 : 0.6
+      const tilt = wide ? 0.36 : 0.7
       return { cx: width / 2, cy: height / 2, rx: (r: number) => width * reach[r], ry: (r: number) => width * reach[r] * tilt }
     }
     let g = geometry()
@@ -195,7 +195,7 @@ export function Orrery({ state, balances = {}, reduced, onSelect, label = 'The t
       </svg>
       <button type="button" className="orrery-hub" data-standing={vault ? standing(vault).kind : undefined}
         aria-label={describe(vault, VAULT.name)} onClick={() => onSelect(VAULT.name)}>
-        <span className="orrery-tag" aria-hidden="true"><b>Stellar</b>{vault ? usdc(vault.e) : '—'}</span>
+        <span className="orrery-tag" aria-hidden="true"><b>Stellar</b><span>{vault ? usdc(vault.e) : '—'}</span></span>
       </button>
       {bodies.map(body => {
         const p = pockets.get(body.name)
@@ -205,7 +205,7 @@ export function Orrery({ state, balances = {}, reduced, onSelect, label = 'The t
             style={{ '--size': sizeFor(p) + 'px' } as CSSProperties}
             ref={node => { if (node) bodyRefs.current.set(body.name, node); else bodyRefs.current.delete(body.name) }}
             aria-label={describe(p, body.name, balances[body.name])} onClick={() => onSelect(body.name)}>
-            <span className="orrery-tag" aria-hidden="true"><b>{body.short}</b>{p ? usdc(p.e) : '—'}</span>
+            <span className="orrery-tag" aria-hidden="true"><b>{body.short}</b><span>{p ? usdc(p.e) : '—'}</span></span>
           </button>
         )
       })}

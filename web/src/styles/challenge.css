@@ -1,5 +1,5 @@
 /* Challenge: each attack is a glass row that expands into the hub's answer. */
-.challenge { display: grid; gap: 16px; }
+.challenge { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .challenge > .page-header { margin-bottom: 22px; }
 .header-note { max-width: 360px; font-size: 14px; line-height: 1.5; color: #c5dcff; text-align: right; text-wrap: pretty; }
 
@@ -132,7 +132,7 @@
   .attack-list { grid-template-columns: 1fr; }
   .custom-form { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .custom-form .ask { grid-column: 1 / -1; justify-self: start; }
-  .steps li { grid-template-columns: 1fr; }
+  .steps li { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
   .steps .step-answer { justify-self: start; }
   .header-note { text-align: left; }
 }
@@ -142,4 +142,6 @@
   .custom-form label:nth-child(3) { grid-column: 1 / -1; }
   .recorded-list li { grid-template-columns: 1fr; gap: 8px; }
   .recorded-tx { justify-self: start; }
+  .chain { flex-direction: column; gap: 8px; }
+  .chain li + li::before { display: none; }
 }

@@ -54,7 +54,7 @@ export interface PocketInfo {
   registerTx?: string
 }
 
-const shortLabel = (label: string) => label.replace(/ (testnet|Sepolia)$/i, '')
+const shortLabel = (label: string) => label.replace(/ (testnet|Sepolia|Amoy)$/i, '')
 
 export const VAULT: PocketInfo = {
   name: 'vault',
