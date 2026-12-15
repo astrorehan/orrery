@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeftRight, Ban, Banknote, Check, Radio } from 'lucide-react'
+import { ArrowLeftRight, ArrowRight, Ban, Banknote, Check, Radio } from 'lucide-react'
 import { Chip } from '../lumen/components/Glass.tsx'
 import { Orrery } from '../components/Orrery.tsx'
 import { Account, Code, Countdown, Tx } from '../components/Bits.tsx'
@@ -256,6 +256,10 @@ function Payouts({ state, offset }: { state?: HubState; offset: number }) {
 
 type Suggestion = { from: string; to: string; quote: Quote } | { none: string } | { error: string }
 
+/** Moves into or out of a venue settle in the transaction that makes them. */
+const atOnce = (st: HubState | undefined, from: string, to: string) =>
+  !!st?.pockets.some(p => (p.name === from || p.name === to) && p.kind.tag === 'Venue')
+
 function NextMove({ state }: { state?: HubState }) {
   const [answer, setAnswer] = useState<Suggestion | null>(null)
   const key = state ? [state.d, state.flights.length, state.budget.fee_left, ...state.pockets.map(p => `${p.e}:${p.w}`)].join('|') : ''
@@ -287,12 +291,14 @@ function NextMove({ state }: { state?: HubState }) {
         : 'none' in answer ? <p className="empty">{answer.none}</p>
         : (
           <>
-            <p className="move-line"><b>{pocketInfo(answer.from).short}</b><ArrowLeftRight size={16} aria-hidden="true" /><b>{pocketInfo(answer.to).short}</b><span className="num">{usdc(answer.quote.amount)} USDC</span></p>
+            <p className="move-line"><b>{pocketInfo(answer.from).short}</b><ArrowRight size={16} aria-hidden="true" /><span className="sr-only">to</span><b>{pocketInfo(answer.to).short}</b><span className="num">{usdc(answer.quote.amount)} USDC</span></p>
             <dl className="facts compact">
               <div><dt>D falls by</dt><dd className="num">{weighted(answer.quote.gain)}</dd></div>
               <div><dt>Fee</dt><dd className="num">{usdc(answer.quote.fee)}</dd></div>
               <div><dt>Tip</dt><dd className="num">{usdc(answer.quote.tip)}</dd></div>
-              <div><dt>Lands within</dt><dd className="num">{duration(Number(answer.quote.deadline) - Number(state?.now ?? 0n))}</dd></div>
+              {atOnce(state, answer.from, answer.to)
+                ? <div><dt>Settles</dt><dd>At once</dd></div>
+                : <div><dt>Lands within</dt><dd className="num">{duration(Number(answer.quote.deadline) - Number(state?.now ?? 0n))}</dd></div>}
             </dl>
             <p className="fine">Confirmed by <code>quote_move</code> just now. Any account can send it with <code>move_funds</code>.</p>
           </>

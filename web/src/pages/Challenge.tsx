@@ -188,6 +188,8 @@ function CustomMove({ state }: { state?: HubState }) {
   const [amount, setAmount] = useState('1')
   const [verdict, setVerdict] = useState<Verdict | null>(null)
   const [asked, setAsked] = useState('')
+  // Moves into or out of a venue settle in the transaction that makes them.
+  const [atOnce, setAtOnce] = useState(false)
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
@@ -195,6 +197,7 @@ function CustomMove({ state }: { state?: HubState }) {
     if (!Number.isFinite(value)) return
     const stroops = BigInt(Math.round(value * 1e7))
     setAsked(`quote_move(${from || '""'}, ${to || '""'}, ${amount} USDC)`)
+    setAtOnce(!!state?.pockets.some(p => (p.name === from || p.name === to) && p.kind.tag === 'Venue'))
     setVerdict({ state: 'running' })
     try {
       const result = await askHub(from, to, stroops)
@@ -237,7 +240,9 @@ function CustomMove({ state }: { state?: HubState }) {
               <div><dt>Credit</dt><dd className="num">{usdc(verdict.quote.credit)}</dd></div>
               <div><dt>D falls by</dt><dd className="num">{weighted(verdict.quote.gain)}</dd></div>
               <div><dt>Tip</dt><dd className="num">{usdc(verdict.quote.tip)}</dd></div>
-              <div><dt>Lands within</dt><dd className="num">{state ? duration(Number(verdict.quote.deadline - state.now)) : '—'}</dd></div>
+              {atOnce
+                ? <div><dt>Settles</dt><dd>At once</dd></div>
+                : <div><dt>Lands within</dt><dd className="num">{state ? duration(Number(verdict.quote.deadline - state.now)) : '—'}</dd></div>}
             </dl>
           </div>
         )}
