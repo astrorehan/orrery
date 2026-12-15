@@ -134,7 +134,7 @@ export function Docs({ section }: { section?: string }) {
             </ol>
             <Block code={LOOP} name="TypeScript loop" />
             <h3>Other public duties</h3>
-            <div className="doc-table" tabIndex={0} role="region" aria-label="Public duties">
+            <div className="doc-table" tabIndex={0} role="region" aria-label="Public duties table">
               <table className="table">
                 <thead><tr><th scope="col">Call</th><th scope="col">When</th><th scope="col">Effect</th></tr></thead>
                 <tbody>
@@ -184,7 +184,7 @@ export function Docs({ section }: { section?: string }) {
 
           <Section id="deployments" title="Deployments">
             <p>From <External href={`${REPO}/blob/main/deployments.json`}>deployments.json</External>. All on testnets.</p>
-            <div className="doc-table" tabIndex={0} role="region" aria-label="Deployments">
+            <div className="doc-table" tabIndex={0} role="region" aria-label="Deployments table">
               <table className="table">
                 <thead><tr><th scope="col">Pocket</th><th scope="col">Chain</th><th scope="col">Domain</th><th scope="col">Contract</th><th scope="col">Settles within</th><th scope="col">Deployed</th></tr></thead>
                 <tbody>
@@ -230,7 +230,7 @@ export function Docs({ section }: { section?: string }) {
           </Section>
 
           <Section id="threats" title="Threat model">
-            <div className="doc-table" tabIndex={0} role="region" aria-label="Threat model">
+            <div className="doc-table" tabIndex={0} role="region" aria-label="Threat model table">
               <table className="table wrap">
                 <thead><tr><th scope="col">Threat</th><th scope="col">Worst case</th><th scope="col">Defense</th></tr></thead>
                 <tbody>

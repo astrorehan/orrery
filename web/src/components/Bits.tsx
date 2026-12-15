@@ -8,7 +8,7 @@ import { countdown, short, shortHash } from '../data/format.ts'
 
 export function External({ href, children, className = '', label }: { href: string; children: ReactNode; className?: string; label?: string }) {
   return (
-    <a href={href} target="_blank" rel="noreferrer" className={`ext ${className}`} aria-label={label} title={label}>
+    <a href={href} target="_blank" rel="noreferrer" className={`ext ${className}`} title={label}>
       {children}<ArrowUpRight size={14} aria-hidden="true" />
     </a>
   )

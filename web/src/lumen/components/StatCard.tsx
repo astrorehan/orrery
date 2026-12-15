@@ -25,8 +25,7 @@ export function StatCard({ metric, order = 0, onInspect }: StatCardProps) {
   const { title, label, value, unit, link, icon: Icon, actionIcon: Action, color } = metric
   return (
     <button type="button" className={`lm-stat lm-stat-${color}`}
-      style={{ '--order': order } as CSSProperties} onClick={onInspect}
-      aria-label={`${title}, ${value} ${unit}, ${link}`}>
+      style={{ '--order': order } as CSSProperties} onClick={onInspect}>
       <span className="lm-stat-inner">
         <span className="lm-stat-ghost" aria-hidden="true">{value}</span>
         <span className="lm-stat-heading">

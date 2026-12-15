@@ -40,13 +40,15 @@ function layoutBodies(names: string[]): Body[] {
 /** Planet size in px from the counted balance: area grows with the money. */
 const sizeFor = (p?: Pocket) => (p ? Math.min(46, Math.max(16, 12 + 9 * Math.sqrt(Number(p.e) / Number(U)))) : 20)
 
+/** The planet's name for assistive tech: its visible tag first, then the rest. */
 function describe(p: Pocket | undefined, name: string, onChain?: bigint | null) {
   const info = pocketInfo(name)
-  if (!p) return info.label
+  const tag = `${name === VAULT.name ? 'Stellar' : info.short}${info.mock ? ' Mock' : ''}`
+  if (!p) return `${tag}, ${info.label}`
   const s = standing(p)
   const where = s.kind === 'in' ? 'within its band' : s.kind === 'short' ? `${usdc(s.by)} below its band` : `${usdc(s.by)} above its band`
   const chain = onChain === undefined || onChain === null ? '' : `, ${usdc6(onChain)} USDC on chain`
-  return `${info.label}: ${usdc(p.e)} USDC counted, ${where}${chain}${p.quarantined ? ', quarantined' : ''}${p.impaired ? ', impaired' : ''}`
+  return `${tag} ${usdc(p.e)} USDC counted, ${where}${chain}${p.quarantined ? ', quarantined' : ''}${p.impaired ? ', impaired' : ''}. ${info.label}`
 }
 
 interface OrreryProps {
@@ -197,7 +199,7 @@ export function Orrery({ state, balances = {}, reduced, onSelect, label = 'The t
       </svg>
       <button type="button" className="orrery-hub" data-standing={vault ? standing(vault).kind : undefined}
         aria-label={describe(vault, VAULT.name)} onClick={() => onSelect(VAULT.name)}>
-        <span className="orrery-tag" aria-hidden="true"><b>Stellar</b><span>{vault ? usdc(vault.e) : '—'}</span></span>
+        <span className="orrery-tag" aria-hidden="true"><b>Stellar</b> <span>{vault ? usdc(vault.e) : '—'}</span></span>
       </button>
       {bodies.map(body => {
         const p = pockets.get(body.name)
@@ -208,7 +210,7 @@ export function Orrery({ state, balances = {}, reduced, onSelect, label = 'The t
             style={{ '--size': sizeFor(p) + 'px' } as CSSProperties}
             ref={node => { if (node) bodyRefs.current.set(body.name, node); else bodyRefs.current.delete(body.name) }}
             aria-label={describe(p, body.name, balances[body.name])} onClick={() => onSelect(body.name)}>
-            <span className="orrery-tag" aria-hidden="true"><b>{body.short}</b>{info.mock && <i>Mock</i>}<span>{p ? usdc(p.e) : '—'}</span></span>
+            <span className="orrery-tag" aria-hidden="true"><b>{body.short}</b>{info.mock && <> <i>Mock</i></>} <span>{p ? usdc(p.e) : '—'}</span></span>
           </button>
         )
       })}

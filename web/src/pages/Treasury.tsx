@@ -166,12 +166,11 @@ function Pockets({ state, balances, onOpen }: { state?: HubState; balances: Reco
         const chain = balances[p.name]
         return (
           <li key={p.name}>
-            <button type="button" className="pocket-row" onClick={() => onOpen(p.name)}
-              aria-label={`${info.label}: ${usdc(p.e)} USDC counted, band ${bandText(p)}, ${standingText(p)}`}>
+            <button type="button" className="pocket-row" onClick={() => onOpen(p.name)}>
               <span className="pocket-name"><b>{info.short}</b><small>{kindText(p)}</small></span>
-              <span className="pocket-band"><BandBar pocket={p} /><small className="num">{bandText(p)}</small></span>
-              <span className="pocket-amount num">{usdc(p.e)}</span>
-              <span className="pocket-chain num" title={onChainTitle(p)}>{onChain(p, chain, state.vault_balance)}</span>
+              <span className="pocket-band"><BandBar pocket={p} /><small className="num"><span className="sr-only">band </span>{bandText(p)}</small></span>
+              <span className="pocket-amount num"><span className="sr-only">counted </span>{usdc(p.e)}</span>
+              <span className="pocket-chain num" title={onChainTitle(p)}><span className="sr-only">on chain </span>{onChain(p, chain, state.vault_balance)}</span>
               <span className={`pocket-state lm-chip ${s.kind === 'in' && !p.quarantined && !p.impaired ? 'lm-chip-positive' : 'lm-chip-paper'}`}>{standingText(p)}</span>
             </button>
           </li>
@@ -365,7 +364,7 @@ function Movers({ events, history }: { events: ReturnType<typeof useTreasury>['e
   return (
     <section className="panel" aria-labelledby="movers-title">
       <div className="panel-head"><h2 id="movers-title">Movers <small>anyone who moved the treasury, or tried</small></h2></div>
-      <div className="table-wrap" tabIndex={0} role="region" aria-labelledby="movers-title">
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="Movers table">
         <table className="table movers-table">
           <thead>
             <tr><th scope="col">Account</th><th scope="col">Moves</th><th scope="col">Landed on time</th><th scope="col">D removed</th><th scope="col">Tips earned</th><th scope="col">Refused</th></tr>
