@@ -1,9 +1,34 @@
-// The recorded testnet runs in deployments.json (`evidence`), typed. Every
-// field is optional: the site shows what the file has and skips the rest.
+// The recorded testnet runs in deployments.json, typed. A run comes from the
+// current hub's `evidence` when it has been recorded there, otherwise from the
+// newest retired hub in `history`, and says which hub it ran on. Every field
+// is optional: the site shows what the file has and skips the rest.
 
-import { DEPLOYMENTS } from './config.ts'
+import { DEPLOYMENTS, HISTORY, HUB, HUB_VERSION } from './config.ts'
 
-const evidence = DEPLOYMENTS.evidence as Record<string, any>
+/** The hub a run was recorded on. */
+export interface Source {
+  version: number
+  current: boolean
+  hub: string
+  retiredAt?: string
+}
+
+type Found = { run: any; source: Source }
+
+/** The newest run recorded under `key` (that has `field`, when given). */
+function newest(key: string, field?: string): Found | undefined {
+  const has = (run: any) => run && (field === undefined || run[field] !== undefined)
+  const current = (DEPLOYMENTS.evidence as Record<string, any>)[key]
+  if (has(current)) return { run: current, source: { version: HUB_VERSION, current: true, hub: HUB.contractId } }
+  for (let i = HISTORY.length - 1; i >= 0; i--) {
+    const run = HISTORY[i].evidence?.[key]
+    if (has(run)) return { run, source: { version: i + 1, current: false, hub: HISTORY[i].hub.contractId, retiredAt: HISTORY[i].retiredAt } }
+  }
+  return undefined
+}
+
+/** `" · hub v1"` for a run recorded on a retired hub, `""` for this hub's. */
+export const onHub = (source?: Source, sep = ' · ') => (source && !source.current ? `${sep}hub v${source.version}` : '')
 
 /** `"101 Perimeter: UnknownPocket"` → 101; anything else → undefined. */
 const codeOf = (text?: string) => {
@@ -33,11 +58,13 @@ export interface ChallengeRun {
   spokeTx?: string
   landed?: string
   tipClaim?: string
+  source: Source
 }
 
 export function challengeRun(): ChallengeRun | undefined {
-  const run = evidence.challenge
-  if (!run?.results) return undefined
+  const found = newest('challenge', 'results')
+  if (!found) return undefined
+  const { run, source } = found
   const results: Attack[] = run.results.map((r: Record<string, any>) => ({
     attack: String(r.attack), expected: String(r.expected), got: String(r.got), ok: Boolean(r.ok), code: codeOf(r.got), tx: hashOf(r.tx),
   }))
@@ -51,6 +78,7 @@ export function challengeRun(): ChallengeRun | undefined {
     spokeTx: run.spokeTx,
     landed: run.landed,
     tipClaim: run.tipClaim,
+    source,
   }
 }
 
@@ -69,12 +97,15 @@ export interface InjectionRun {
   agent: string
   mover: string
   steps: InjectionStep[]
+  source: Source
 }
 
 export function injectionRun(): InjectionRun | undefined {
-  const run = evidence.injection
-  if (!run?.steps) return undefined
+  const found = newest('injection', 'steps')
+  if (!found) return undefined
+  const { run, source } = found
   return {
+    source,
     at: run.at,
     agent: run.agent,
     mover: run.mover,
@@ -95,7 +126,26 @@ export interface PasskeyRun {
   oldKeyRefusedTx?: string
 }
 
-export const passkeyRun = (): PasskeyRun | undefined => evidence.passkey
+/** The current hub's handover to the passkey. */
+export function passkeyRun(): (PasskeyRun & { source: Source }) | undefined {
+  const found = newest('passkey', 'account')
+  return found && { ...found.run, source: found.source }
+}
+
+/** One transaction that proves a step, and the hub it ran on. */
+export interface Proof { tx: string; source: Source }
+
+const proof = (key: string, field: string, pick = (run: any) => run[field]): Proof | undefined => {
+  const found = newest(key, field)
+  return found && typeof pick(found.run) === 'string' ? { tx: pick(found.run), source: found.source } : undefined
+}
+
+/** A mandate signed by the passkey owner. */
+export const mandateProof = () => proof('passkey', 'mandateTx') ?? proof('mandate', 'tx')
+/** The old owner key, refused after the handover. */
+export const oldKeyProof = () => proof('passkey', 'oldKeyRefusedTx')
+/** A payout to Base, minted by Circle's Forwarding Service. */
+export const payoutProof = () => proof('e2e', 'obligation', run => run.obligation?.baseMintTx)
 
 export interface CycleRun {
   at: string
@@ -104,6 +154,7 @@ export interface CycleRun {
   obligation?: { id: string; approve: string; execute: string; baseMintTx?: string }
 }
 
-export const cycleRun = (): CycleRun | undefined => evidence.e2e
-
-export const firstPush = (): Record<string, string> | undefined => evidence.firstPush
+export function cycleRun(): (CycleRun & { source: Source }) | undefined {
+  const found = newest('e2e')
+  return found && { ...found.run, source: found.source }
+}

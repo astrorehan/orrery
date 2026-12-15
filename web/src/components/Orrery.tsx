@@ -1,10 +1,10 @@
 // The treasury as an orrery: the Stellar hub at the centre, each spoke on an
-// orbit set by its rail's SLA (faster rails orbit closer), money in flight
-// drawn between them. One animation loop moves everything through refs, so
+// orbit set by its rail's SLA (faster rails orbit closer), venues on the
+// inner orbit (they settle at once), money in flight drawn between them. One animation loop moves everything through refs, so
 // React renders the scene when the data changes, never per frame.
 
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
-import { SPOKES, VAULT, pocketInfo } from '../data/config.ts'
+import { SPOKES, VAULT, VENUES, pocketInfo } from '../data/config.ts'
 import { usdc, usdc6 } from '../data/format.ts'
 import { U, standing, type Flight, type HubState, type Pocket } from '../data/model.ts'
 import '../styles/orrery.css'
@@ -24,7 +24,8 @@ const ringFor = (sla: number) => (sla <= 600 ? 1 : sla <= 1800 ? 2 : 3)
 function layoutBodies(names: string[]): Body[] {
   const rings = new Map<number, string[]>()
   for (const name of names) {
-    const ring = ringFor(pocketInfo(name).sla)
+    const info = pocketInfo(name)
+    const ring = info.kind === 'venue' ? 1 : ringFor(info.sla)
     rings.set(ring, [...(rings.get(ring) ?? []), name])
   }
   const bodies: Body[] = []
@@ -45,7 +46,7 @@ function describe(p: Pocket | undefined, name: string, onChain?: bigint | null) 
   const s = standing(p)
   const where = s.kind === 'in' ? 'within its band' : s.kind === 'short' ? `${usdc(s.by)} below its band` : `${usdc(s.by)} above its band`
   const chain = onChain === undefined || onChain === null ? '' : `, ${usdc6(onChain)} USDC on chain`
-  return `${info.label}: ${usdc(p.e)} USDC counted, ${where}${chain}${p.quarantined ? ', quarantined' : ''}`
+  return `${info.label}: ${usdc(p.e)} USDC counted, ${where}${chain}${p.quarantined ? ', quarantined' : ''}${p.impaired ? ', impaired' : ''}`
 }
 
 interface OrreryProps {
@@ -67,8 +68,8 @@ export function Orrery({ state, balances = {}, reduced, onSelect, label = 'The t
   const live = useRef<{ flights: Flight[]; names: string[] }>({ flights: [], names: [] })
 
   const names = useMemo(() => {
-    const spokes = state?.pockets.filter(p => p.kind.tag === 'Spoke').map(p => p.name)
-    return spokes?.length ? spokes : SPOKES.map(s => s.name)
+    const bodies = state?.pockets.filter(p => p.kind.tag !== 'Vault').map(p => p.name)
+    return bodies?.length ? bodies : [...SPOKES, ...VENUES].map(s => s.name)
   }, [state])
   const nameKey = names.join(',')
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -199,13 +200,14 @@ export function Orrery({ state, balances = {}, reduced, onSelect, label = 'The t
       </button>
       {bodies.map(body => {
         const p = pockets.get(body.name)
+        const info = pocketInfo(body.name)
         return (
-          <button type="button" key={body.name} className="orrery-body"
-            data-standing={p ? standing(p).kind : undefined} data-quarantined={p?.quarantined || undefined}
+          <button type="button" key={body.name} className="orrery-body" data-kind={info.kind}
+            data-standing={p ? standing(p).kind : undefined} data-quarantined={p?.quarantined || p?.impaired || undefined}
             style={{ '--size': sizeFor(p) + 'px' } as CSSProperties}
             ref={node => { if (node) bodyRefs.current.set(body.name, node); else bodyRefs.current.delete(body.name) }}
             aria-label={describe(p, body.name, balances[body.name])} onClick={() => onSelect(body.name)}>
-            <span className="orrery-tag" aria-hidden="true"><b>{body.short}</b><span>{p ? usdc(p.e) : '—'}</span></span>
+            <span className="orrery-tag" aria-hidden="true"><b>{body.short}</b>{info.mock && <i>Mock</i>}<span>{p ? usdc(p.e) : '—'}</span></span>
           </button>
         )
       })}

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { CopyButton } from '../lumen/components/Copy.tsx'
 import { Code, External, Meaning } from '../components/Bits.tsx'
-import { CODES, HUB, REPO, SPOKES, VAULT, stellarAccount, stellarTx, txUrl } from '../data/config.ts'
+import { CODES, HISTORY, HUB, HUB_VERSION, REPO, SPOKES, VAULT, VENUES, stellarAccount, stellarTx, txUrl } from '../data/config.ts'
 import { LAWS } from '../data/codes.ts'
-import { duration, short } from '../data/format.ts'
-import { passkeyRun } from '../data/evidence.ts'
+import { dateUtc, duration, short } from '../data/format.ts'
+import { mandateProof, oldKeyProof, onHub, passkeyRun } from '../data/evidence.ts'
 import '../styles/docs.css'
 
 const SECTIONS = [
@@ -57,6 +57,9 @@ export function Docs({ section }: { section?: string }) {
   const [current, setCurrent] = useState(section ?? 'overview')
   const lawGroups = useMemo(() => Object.entries(LAWS).map(([n, law]) => ({ law, codes: CODES.filter(c => Math.floor(c.code / 100) === Number(n)) })), [])
   const passkey = passkeyRun()
+  const mandate = mandateProof()
+  const oldKey = oldKeyProof()
+  const venue = VENUES[0]
 
   useEffect(() => {
     if (!section) return
@@ -92,18 +95,18 @@ export function Docs({ section }: { section?: string }) {
         </nav>
         <article className="docs-body">
           <Section id="overview" title="Overview">
-            <p>Orrery is a USDC treasury spread over Stellar and {SPOKES.length} EVM chains, connected by Circle’s CCTP V2. The money sits in a vault inside a Soroban contract, the hub, and in keyless spoke contracts on the other chains.</p>
+            <p>Orrery is a USDC treasury spread over Stellar and {SPOKES.length} EVM chains, connected by Circle’s CCTP V2. The money sits in a vault inside a Soroban contract, the hub, in keyless spoke contracts on the other chains{venue && <>, and in a yield venue on Stellar that the owner approved{venue.mock && ' (a mock on testnet)'}</>}.</p>
             <p>Moving money between them is a public function. Anyone, including any AI agent, may call <code>move_funds</code>. The hub accepts a move only if it obeys three laws, so a mover can only ever do what the owner wants: bring the treasury closer to the owner’s targets. Movers earn a small tip for each move that lands on time.</p>
             <p>Everything here runs on testnets. No real money is involved, and the contracts are not audited.</p>
           </Section>
 
           <Section id="laws" title="The three laws">
             <ol className="doc-laws">
-              <li><b>Perimeter.</b> Money only moves between registered pockets: the vault on Stellar and spokes on other CCTP chains. Burn destinations come from the hub’s registry, never from the caller. A spoke can only burn home to the hub. Money leaves the treasury only through an obligation the owner signed.</li>
+              <li><b>Perimeter.</b> Money only moves between registered pockets: the vault on Stellar, spokes on other CCTP chains, and yield venues on Stellar, which trade only with the vault. Burn destinations come from the hub’s registry, never from the caller. A spoke can only burn home to the hub. Money leaves the treasury only through an obligation the owner signed.</li>
               <li><b>Conservation.</b> Every unit is at rest in a known pocket or in flight with an id and a deadline. Money in flight clears only through Circle attestations. Late money stops counting, and anyone can trip the breaker.</li>
               <li><b>Convergence.</b> Each pocket has a target band. D is the weighted distance of all pockets from their bands. A move must lower D by at least <code>max(epsilon, kappa × fee)</code>. D cannot cycle, so funds cannot be ping-ponged, drained or drifted, and a mover’s tip is paid per unit of D it removed.</li>
             </ol>
-            <p>A move is checked in a fixed order: 405, 401, 403, 402, 301, 407, 406. A refusal always names the first rule broken. A refused move is still a successful transaction: it emits <code>rejected(mover, code)</code> and changes nothing else, so every refusal stays visible on chain.</p>
+            <p>A move is checked in a fixed order. First the route: 101, 102, 411, 108, 405, 408, 410, 409, 414. Then the move itself: 405, 401, 403, 402, 301, 407, 406. A refusal always names the first rule broken. A refused move is still a successful transaction: it emits <code>rejected(mover, code)</code> and changes nothing else, so every refusal stays visible on chain.</p>
           </Section>
 
           <Section id="codes" title="Refusal codes">
@@ -161,19 +164,20 @@ export function Docs({ section }: { section?: string }) {
               <li><b>Spoke to spoke</b> is one logical move. The second hop leaves inside the same <code>settle_inbound</code> transaction that lands the first.</li>
               <li><b>Payouts.</b> The owner approves an obligation (payee, amount, due time). The vault’s band rises inside the lead window, which makes recalls into the vault lawful and drains out of it unlawful. At the due time anyone executes it; payouts to other chains use Circle’s Forwarding Service.</li>
               <li><b>Spokes</b> are Solidity contracts with no owner and no upgrade path. Changing one means deploying again.</li>
+              <li><b>Venues.</b> A yield venue is a contract on Stellar that the owner registers. A move between it and the vault settles in the same transaction, with no fee and no flight: the hub authorizes exactly one USDC transfer of exactly the amount. Any other route is refused (108). If the venue’s share rate falls below the hub’s mark, the breaker refuses new money into it (414); withdrawals still work, and <code>evacuate</code> withdraws everything.</li>
             </ul>
             <p>State stays bounded: 16 pockets, 24 flights, 32 obligations, so a mover can never make a check more expensive. A law check costs 1.1–1.7 million CPU instructions on testnet, under 0.5% of a transaction’s limit.</p>
           </Section>
 
           <Section id="owner" title="The owner">
             <p>The testnet hub’s owner is a passkey: an OpenZeppelin smart account, deployed with Smart Account Kit, whose only signer is a WebAuthn (secp256r1) credential. Every owner call (the mandate, spoke registration, payouts) carries a WebAuthn signature that the account checks on chain. For the project’s scripts a software authenticator stands in for a device.</p>
-            <p>Only the owner can call <code>set_mandate</code> (bands, routes, budgets), <code>register_spoke</code>, <code>approve_obligation</code>, <code>freeze</code> and <code>evacuate</code>. <code>transfer_ownership</code> needs both the old and the new owner to sign.</p>
+            <p>Only the owner can call <code>set_mandate</code> (bands and budgets), <code>set_route</code>, <code>register_spoke</code>, <code>register_venue</code>, <code>approve_obligation</code>, <code>cancel_obligation</code>, <code>unquarantine</code>, <code>freeze</code> and <code>evacuate</code>. <code>transfer_ownership</code> needs both the old and the new owner to sign.</p>
             {passkey && (
               <dl className="facts doc-facts">
                 <div><dt>Owner account</dt><dd><External href={stellarAccount(passkey.account)} className="mono">{short(passkey.account, 6, 6)}</External></dd></div>
-                {passkey.transferTx && <div><dt>Handed over</dt><dd><External href={stellarTx(passkey.transferTx)} className="mono">{short(passkey.transferTx, 6, 4)}</External></dd></div>}
-                {passkey.mandateTx && <div><dt>Mandate signed by the passkey</dt><dd><External href={stellarTx(passkey.mandateTx)} className="mono">{short(passkey.mandateTx, 6, 4)}</External></dd></div>}
-                {passkey.oldKeyRefusedTx && <div><dt>Old owner key refused</dt><dd><External href={stellarTx(passkey.oldKeyRefusedTx)} className="mono">{short(passkey.oldKeyRefusedTx, 6, 4)}</External></dd></div>}
+                {passkey.transferTx && <div><dt>Handed over{onHub(passkey.source, ', ')}</dt><dd><External href={stellarTx(passkey.transferTx)} className="mono">{short(passkey.transferTx, 6, 4)}</External></dd></div>}
+                {mandate && <div><dt>Mandate signed by the passkey{onHub(mandate.source, ', ')}</dt><dd><External href={stellarTx(mandate.tx)} className="mono">{short(mandate.tx, 6, 4)}</External></dd></div>}
+                {oldKey && <div><dt>Old owner key refused{onHub(oldKey.source, ', ')}</dt><dd><External href={stellarTx(oldKey.tx)} className="mono">{short(oldKey.tx, 6, 4)}</External></dd></div>}
               </dl>
             )}
           </Section>
@@ -197,15 +201,28 @@ export function Docs({ section }: { section?: string }) {
                       <td>{s.deployTx ? <External href={txUrl(s.deployTx, s.name)} className="mono">{short(s.deployTx, 6, 4)}</External> : '—'}</td>
                     </tr>
                   ))}
+                  {VENUES.map(v => (
+                    <tr key={v.name}>
+                      <th scope="row">{v.name}</th><td>Stellar testnet, {v.mock ? 'mock venue' : 'venue'}</td><td className="num">{v.domain}</td>
+                      <td><External href={stellarAccount(v.address)} className="mono">{short(v.address, 5, 4)}</External></td>
+                      <td>Same transaction</td>
+                      <td>{v.deployTx ? <External href={stellarTx(v.deployTx)} className="mono">{short(v.deployTx, 5, 4)}</External> : '—'}</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
+            {HISTORY.length > 0 && (
+              <p>This is hub v{HUB_VERSION}, deployed {dateUtc(Date.parse(HUB.deployedAt) / 1000)}. {HISTORY.map((h, i) => (
+                <span key={h.hub.contractId}>Hub v{i + 1} (<External href={stellarAccount(h.hub.contractId)} className="mono">{short(h.hub.contractId, 5, 4)}</External>) was retired{h.retiredAt ? ` ${dateUtc(Date.parse(h.retiredAt) / 1000)}` : ''}; its spokes and recorded runs stay in the file’s <code>history</code>. </span>
+              ))}</p>
+            )}
           </Section>
 
           <Section id="api" title="Console API">
             <p><code>npm run console</code> serves this site and a read-only JSON API on port 8787. Any origin may read it.</p>
             <ul className="doc-list">
-              <li><code>GET /api</code>: <code>hub</code>, <code>hubExplorer</code>, <code>txExplorer</code>, <code>state</code> (the hub’s view), <code>spokes</code> (each with its on-chain USDC balance, 6 decimals), <code>codes</code>, <code>events</code> (the latest 200) and <code>agents</code> (the relayer and Pilot log). Big integers are decimal strings. Cached for 2.5 s.</li>
+              <li><code>GET /api</code>: <code>hub</code>, <code>hubExplorer</code>, <code>contractExplorer</code>, <code>txExplorer</code>, <code>state</code> (the hub’s view), <code>spokes</code> (each with its on-chain USDC balance, 6 decimals), <code>codes</code>, <code>events</code> (the latest 200) and <code>agents</code> (the relayer and Pilot log). Big integers are decimal strings. Cached for 2.5 s.</li>
               <li><code>GET /api/deployments</code>: deployments.json.</li>
               <li><code>/plain</code>: the console’s plain page.</li>
             </ul>
@@ -225,6 +242,8 @@ export function Docs({ section }: { section?: string }) {
                   <tr><th scope="row">Covering a payout with money that arrives late</th><td>None</td><td>407 TooSlow; late money leaves the count (suspense)</td></tr>
                   <tr><th scope="row">Grabbing money in transit between spokes</th><td>None</td><td>The second hop leaves in the same transaction</td></tr>
                   <tr><th scope="row">Donating to farm fees and tips</th><td>The donor loses</td><td>The mandate must satisfy <code>2 × ω<sub>max</sub> × (1/κ + tip rate) ≤ 1</code>, or it is refused (501)</td></tr>
+                  <tr><th scope="row">Using a venue as a bridge</th><td>None</td><td>Only the vault trades with a venue (108)</td></tr>
+                  <tr><th scope="row">A venue loses money</th><td>Loss of what sits in that venue</td><td>Only the owner registers venues; its band and cap limit what goes in; the breaker refuses new money once the share rate falls (414); <code>evacuate</code></td></tr>
                   <tr><th scope="row">A stuck bridge</th><td>Delay</td><td>Deadlines, suspense, the breaker (<code>flag_overdue</code>), <code>evacuate</code></td></tr>
                   <tr><th scope="row">Circle’s attester compromised</th><td>Forged commands can only send spoke money home</td><td>Spokes burn home only; payouts leave from the hub to owner-approved obligations</td></tr>
                   <tr><th scope="row">The owner’s passkey</th><td>Fake obligations</td><td>A passkey smart account, not a seed phrase; spending limits, timelocks and guardians are not done</td></tr>
@@ -236,7 +255,7 @@ export function Docs({ section }: { section?: string }) {
 
           <Section id="status" title="Real, mocked, not done">
             <p><b>Real, on testnet:</b> the hub on Stellar; spokes on {SPOKES.map(s => s.label).join(', ')}; Circle’s CCTP V2 contracts and attestation service (sandbox); Circle’s Forwarding Service for payouts; the OpenZeppelin smart account and WebAuthn verifier that own the hub; the testnet DEX the challenge buys USDC on.</p>
-            <p><b>Mocked:</b> only in tests, plus the authenticator. The contract tests replace CCTP with mock contracts. The owner’s passkey is a software authenticator, not a device.</p>
+            <p><b>Mocked:</b> {venue?.mock && <>the yield venue, a contract that pays a fixed {venue.aprBps !== undefined ? `${venue.aprBps / 100}% APR` : 'rate'} from a reserve and whose admin can only cut the rate, to show the breaker. </>}The contract tests replace CCTP with mock contracts. The owner’s passkey is a software authenticator, not a device.</p>
             <p><b>Not done:</b> a spoke on Avalanche Fuji is configured but not deployed. The LLM parts (the Pilot’s explanations, the injection demo’s model mode) have not been run with an LLM key yet; nothing depends on them, because the LLM never decides anything the hub has not checked. Spending limits, timelocks and guardians for the owner are not done. No audit.</p>
             <p>Source and full write-ups: <External href={REPO}>GitHub</External>.</p>
           </Section>

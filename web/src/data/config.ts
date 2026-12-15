@@ -25,15 +25,30 @@ const chains = Object.values(chainFiles)
 
 export const stellar = chains.find(chain => chain.kind === 'stellar')!
 
+export interface HubDeployment { contractId: string; owner: string; deployTx?: string; ledger: number; deployedAt: string; wasmHash?: string }
+export interface SpokeDeployment { domain: number; address: string; deployTx: string; registerTx?: string; block?: number }
+/** A yield venue on Stellar; on testnet, the mock in contracts/venue-mock. */
+export interface VenueDeployment { contractId: string; aprBps: number; deployTx?: string; reserveTx?: string; registerTx?: string; admin?: string; wasmHash?: string }
+/** An earlier hub, retired with its spokes and the runs recorded on it. */
+export interface RetiredHub { hub: HubDeployment; spokes: Record<string, SpokeDeployment>; evidence?: Record<string, unknown>; retiredAt?: string }
+
 export interface Deployments {
   network: string
-  hub?: { contractId: string; owner: string; deployTx?: string; ledger: number; deployedAt: string; wasmHash?: string }
-  spokes: Record<string, { domain: number; address: string; deployTx: string; registerTx?: string; block?: number }>
+  hub?: HubDeployment
+  spokes: Record<string, SpokeDeployment>
+  venues?: Record<string, VenueDeployment>
   evidence: Record<string, unknown>
+  /** Earlier hubs, oldest first. */
+  history?: RetiredHub[]
 }
 
 export const DEPLOYMENTS = deployments as unknown as Deployments
 export const HUB = DEPLOYMENTS.hub!
+export const HISTORY: RetiredHub[] = DEPLOYMENTS.history ?? []
+/** The hub's version: 1 for the first hub, one more for every retired one. */
+export const HUB_VERSION = HISTORY.length + 1
+/** On testnet every venue is the mock in contracts/venue-mock. */
+export const MOCK_VENUES = DEPLOYMENTS.network === 'testnet'
 export const REPO = 'https://github.com/astrorehan/orrery'
 export const RPC = stellar.rpc
 export const HORIZON = stellar.horizon ?? 'https://horizon-testnet.stellar.org'
@@ -42,7 +57,7 @@ export interface PocketInfo {
   name: string
   label: string
   short: string
-  kind: 'stellar' | 'evm'
+  kind: 'stellar' | 'evm' | 'venue'
   domain: number
   explorer: string
   address: string
@@ -52,6 +67,10 @@ export interface PocketInfo {
   usdc?: string
   deployTx?: string
   registerTx?: string
+  /** Venues: the interest rate, and whether it is the testnet mock. */
+  aprBps?: number
+  mock?: boolean
+  reserveTx?: string
 }
 
 const shortLabel = (label: string) => label.replace(/ (testnet|Sepolia|Amoy)$/i, '')
@@ -89,7 +108,26 @@ export const SPOKES: PocketInfo[] = Object.entries(DEPLOYMENTS.spokes).flatMap((
   }]
 })
 
-const byName = new Map([VAULT, ...SPOKES].map(info => [info.name, info]))
+const title = (name: string) => name.charAt(0).toUpperCase() + name.slice(1)
+
+/** Every registered yield venue: contracts on Stellar that only the vault trades with. */
+export const VENUES: PocketInfo[] = Object.entries(DEPLOYMENTS.venues ?? {}).map(([name, venue]) => ({
+  name,
+  label: `${title(name)} venue${MOCK_VENUES ? ' (mock)' : ''}`,
+  short: title(name),
+  kind: 'venue' as const,
+  domain: stellar.domain,
+  explorer: stellar.explorer,
+  address: venue.contractId,
+  sla: 0,
+  aprBps: venue.aprBps,
+  mock: MOCK_VENUES,
+  deployTx: venue.deployTx,
+  registerTx: venue.registerTx,
+  reserveTx: venue.reserveTx,
+}))
+
+const byName = new Map([VAULT, ...SPOKES, ...VENUES].map(info => [info.name, info]))
 const byDomain = new Map(chains.map(chain => [chain.domain, chain]))
 
 export function pocketInfo(name: string): PocketInfo {

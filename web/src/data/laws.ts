@@ -69,7 +69,12 @@ function inFlightThrough(pocket: number, flights: Flight[]): bigint {
   return sum
 }
 
+/** Moves into and out of a venue stay on Stellar, and only the vault trades with one. */
+const isVenue = (v: Pocket) => v.kind.tag === 'Venue'
+const venueLeg = (p: Pocket, q: Pocket) => isVenue(p) || isVenue(q)
+
 function routeFee(p: Pocket, q: Pocket): bigint {
+  if (venueLeg(p, q)) return 0n
   if (p.kind.tag === 'Vault') return q.route.max_fee_out
   if (q.kind.tag === 'Vault') return p.route.max_fee_home
   return p.route.max_fee_home + q.route.max_fee_out
@@ -87,14 +92,17 @@ export function plan(st: HubState, from: number, to: number, amount: bigint): Qu
   if (st.frozen) return 411
   const p = st.pockets[from]
   const q = st.pockets[to]
+  const venue = venueLeg(p, q)
+  if (venue && p.index !== VAULT_INDEX && q.index !== VAULT_INDEX) return 108
   const fee = routeFee(p, q)
   const a = wholeUnits(amount)
   if (a <= 0n) return 405
   if (p.quarantined || q.quarantined) return 408
-  if (st.flights.length >= MAX_FLIGHTS) return 410
+  if (!venue && st.flights.length >= MAX_FLIGHTS) return 410
   for (const v of [p, q]) {
     if (v.index !== VAULT_INDEX && inFlightThrough(v.index, st.flights) + a > v.route.cap) return 409
   }
+  if (q.impaired) return 414
   const credit = a - fee
   const v = checkMove(st.params, st.budget.fee_left, st.now, side(st, p), side(st, q), credit, fee)
   if (typeof v === 'number') return v
@@ -129,9 +137,12 @@ export function bestMove(st: HubState): Candidate | undefined {
       const spare = p.w - p.band.floor
       const deficit = q.lo_eff - q.e
       const room = q.hi_eff === UNBOUNDED ? 1n << 100n : q.hi_eff - q.e
+      // The most the route caps let through now (moves into and out of venues are capped too).
+      let capped = 1n << 100n
+      for (const v of [p, q]) if (v.index !== VAULT_INDEX) capped = min(capped, v.route.cap - inFlightThrough(v.index, st.flights))
       const amounts: bigint[] = []
       for (const credit of [deficit, room, surplus, spare - fee, min(deficit, spare - fee), min(surplus, room), st.params.min_move]) {
-        if (credit > 0n) amounts.push(credit + fee + q.backlog, credit + fee)
+        if (credit > 0n) amounts.push(min(credit + fee + q.backlog, capped), min(credit + fee, capped))
       }
       for (const raw of amounts) {
         const a = wholeUnits(max(min(raw, max(spare, 0n)), 0n))

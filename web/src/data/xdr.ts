@@ -117,13 +117,22 @@ class Writer {
 }
 
 /** Arguments for a contract call, in the few SCVal shapes the hub's public functions take. */
-export type Arg = { symbol: string } | { i128: bigint } | { u64: bigint } | { u32: number } | { address: string }
+export type Arg = { symbol: string } | { i128: bigint } | { u64: bigint } | { u32: number } | { address: string } | { map: [string, Arg][] }
 
 function writeArg(w: Writer, arg: Arg) {
   if ('symbol' in arg) w.u32(15).string(arg.symbol)
   else if ('i128' in arg) w.u32(10).u64(arg.i128 >> 64n).u64(arg.i128)
   else if ('u64' in arg) w.u32(5).u64(arg.u64)
   else if ('u32' in arg) w.u32(3).u32(arg.u32)
+  else if ('map' in arg) {
+    // A contract struct: a map keyed by field name, in sorted order.
+    const fields = [...arg.map].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    w.u32(17).u32(1).u32(fields.length)
+    for (const [key, value] of fields) {
+      w.u32(15).string(key)
+      writeArg(w, value)
+    }
+  }
   else if (arg.address.startsWith('C')) w.u32(18).u32(1).fixed(unstrkey(arg.address))
   else w.u32(18).u32(0).u32(0).fixed(unstrkey(arg.address))
 }

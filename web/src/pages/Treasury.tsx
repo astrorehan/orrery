@@ -7,9 +7,9 @@ import { BandBar, PocketWindow, bandText, standingText } from '../components/Poc
 import { useRoute } from '../components/Shell.tsx'
 import { HUB, chainLabel, lawCode, pocketInfo, stellarAccount } from '../data/config.ts'
 import { ago, clockUtc, dateUtc, duration, short, usdc, usdc6, weighted } from '../data/format.ts'
-import { describe, lastMove, movers, type Kind } from '../data/history.ts'
+import { describe, lastMove, movers, settledAtOnce, type Kind } from '../data/history.ts'
 import { bestMove } from '../data/laws.ts'
-import { counted, standing, type HubState, type Quote } from '../data/model.ts'
+import { counted, standing, type HubState, type Pocket, type Quote } from '../data/model.ts'
 import { ContractError } from '../data/rpc.ts'
 import { askHub, useTreasury } from '../data/store.ts'
 import { challengeRun, injectionRun, passkeyRun } from '../data/evidence.ts'
@@ -127,6 +127,34 @@ function Summary({ state }: { state?: HubState }) {
   )
 }
 
+/** What a pocket is, under its name. */
+function kindText(p: Pocket): string {
+  switch (p.kind.tag) {
+    case 'Vault': return 'Vault, in the hub'
+    case 'Spoke': return `CCTP domain ${p.kind.domain}`
+    case 'Venue': {
+      const info = pocketInfo(p.name)
+      return `${info.mock ? 'Mock venue' : 'Venue'}${info.aprBps !== undefined ? `, ${info.aprBps / 100}% APR` : ''}`
+    }
+    default: return p.kind.name
+  }
+}
+
+/** USDC the pocket's own contract holds: the vault's balance, a spoke's on its chain, a venue's own count. */
+function onChain(p: Pocket, chain: bigint | null | undefined, vault: bigint): string {
+  switch (p.kind.tag) {
+    case 'Vault': return usdc(vault)
+    case 'Spoke': return chain === undefined ? '…' : chain === null ? '—' : usdc6(chain)
+    case 'Venue': return usdc(p.w)
+    default: return '—'
+  }
+}
+
+const onChainTitle = (p: Pocket) =>
+  p.kind.tag === 'Spoke' ? 'USDC the spoke holds on its own chain'
+    : p.kind.tag === 'Venue' ? 'What the venue says the hub’s shares are worth'
+    : 'USDC the hub contract holds'
+
 function Pockets({ state, balances, onOpen }: { state?: HubState; balances: Record<string, bigint | null>; onOpen: (name: string) => void }) {
   if (!state) return <p className="empty">Reading the hub…</p>
   return (
@@ -140,11 +168,11 @@ function Pockets({ state, balances, onOpen }: { state?: HubState; balances: Reco
           <li key={p.name}>
             <button type="button" className="pocket-row" onClick={() => onOpen(p.name)}
               aria-label={`${info.label}: ${usdc(p.e)} USDC counted, band ${bandText(p)}, ${standingText(p)}`}>
-              <span className="pocket-name"><b>{info.short}</b><small>{p.kind.tag === 'Vault' ? 'Vault, in the hub' : `CCTP domain ${p.kind.domain}`}</small></span>
+              <span className="pocket-name"><b>{info.short}</b><small>{kindText(p)}</small></span>
               <span className="pocket-band"><BandBar pocket={p} /><small className="num">{bandText(p)}</small></span>
               <span className="pocket-amount num">{usdc(p.e)}</span>
-              <span className="pocket-chain num" title="USDC the spoke holds on its own chain">{p.kind.tag === 'Spoke' ? (chain === undefined ? '…' : chain === null ? '—' : usdc6(chain)) : usdc(state.vault_balance)}</span>
-              <span className={`pocket-state lm-chip ${s.kind === 'in' && !p.quarantined ? 'lm-chip-positive' : 'lm-chip-paper'}`}>{standingText(p)}</span>
+              <span className="pocket-chain num" title={onChainTitle(p)}>{onChain(p, chain, state.vault_balance)}</span>
+              <span className={`pocket-state lm-chip ${s.kind === 'in' && !p.quarantined && !p.impaired ? 'lm-chip-positive' : 'lm-chip-paper'}`}>{standingText(p)}</span>
             </button>
           </li>
         )
@@ -166,10 +194,14 @@ function Flights({ state, offset, events }: { state?: HubState; offset: number; 
             <div className="last-move">
               <p className="row-title">Last move: {usdc(last.amount)} USDC, {pocketInfo(last.from).short} → {pocketInfo(last.to).short}</p>
               <p className="row-detail">
-                {last.landedAt !== undefined
-                  ? <>Landed {last.onTime ? 'on time' : 'late'}, {duration(last.landedAt - last.movedAt)} after it was sent · tip {usdc(last.tip)} · </>
-                  : <>Sent {dateUtc(last.movedAt)} · </>}
-                <Tx hash={last.moveTx}>sent</Tx>{last.landTx && <> · <Tx hash={last.landTx}>landed</Tx></>}
+                {last.atOnce
+                  ? <>Settled in the transaction that sent it · tip {usdc(last.tip)} · <Tx hash={last.moveTx}>transaction</Tx></>
+                  : <>
+                    {last.landedAt !== undefined
+                      ? <>Landed {last.onTime ? 'on time' : 'late'}, {duration(last.landedAt - last.movedAt)} after it was sent · tip {usdc(last.tip)} · </>
+                      : <>Sent {dateUtc(last.movedAt)} · </>}
+                    <Tx hash={last.moveTx}>sent</Tx>{last.landTx && <> · <Tx hash={last.landTx}>landed</Tx></>}
+                  </>}
               </p>
             </div>
           )}
@@ -272,7 +304,10 @@ function NextMove({ state }: { state?: HubState }) {
 function Events({ events, history, since, readAt }: { events: ReturnType<typeof useTreasury>['events']; history: boolean; since?: number; readAt?: number }) {
   const [filter, setFilter] = useState<'all' | Kind>('all')
   const [shown, setShown] = useState(PAGE)
-  const lines = useMemo(() => events.map(e => ({ e, line: describe(e) })).reverse(), [events])
+  const lines = useMemo(() => {
+    const atOnce = settledAtOnce(events)
+    return events.map(e => ({ e, line: describe(e, atOnce) })).reverse()
+  }, [events])
   const visible = filter === 'all' ? lines : lines.filter(item => item.line.kind === filter)
   const first = events[0]
   const now = (readAt ?? Date.now()) / 1000

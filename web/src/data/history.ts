@@ -1,7 +1,7 @@
 // What the hub's events say, in the words the site uses: one line per event,
 // refusals per law, and who moved the treasury.
 
-import { chainLabel, lawCode, pocketInfo } from './config.ts'
+import { MOCK_VENUES, chainLabel, lawCode, pocketInfo } from './config.ts'
 import { short, usdc, weighted } from './format.ts'
 import { big } from './model.ts'
 import type { ChainEvent } from './rpc.ts'
@@ -29,14 +29,36 @@ function payee(value: unknown): string {
   return 'payee'
 }
 
-export function describe(e: ChainEvent): Line {
+/**
+ * Moves that landed in the transaction that made them: moves into and out of
+ * a venue settle at once, with no flight.
+ */
+export function settledAtOnce(events: ChainEvent[]): Set<string> {
+  const sent = new Map<string, string>()
+  const ids = new Set<string>()
+  for (const e of events) {
+    if (e.name === 'moved') sent.set(String(e.data.id), e.txHash)
+    else if (e.name === 'landed' && sent.get(id(e)) === e.txHash) ids.add(id(e))
+  }
+  return ids
+}
+
+function registered(kind: unknown): string {
+  const [tag, body] = (kind as [string, unknown]) ?? []
+  if (tag === 'Vault') return 'The vault'
+  if (tag === 'Spoke') return `Spoke on ${chainLabel(Number((body as Record<string, unknown>)?.domain))}`
+  if (tag === 'Venue') return `Yield venue on Stellar${MOCK_VENUES ? ' (mock)' : ''}`
+  return String(tag ?? 'Pocket')
+}
+
+export function describe(e: ChainEvent, atOnce?: Set<string>): Line {
   const d = e.data
   switch (e.name) {
     case 'moved':
       return {
         kind: 'move',
         title: `Moved ${usdc(big(d.amount))} USDC, ${name(d.from)} → ${name(d.to)}`,
-        detail: `Flight ${d.id} · D down ${weighted(big(d.gain))} · tip ${usdc(big(d.tip))}`,
+        detail: `${atOnce?.has(String(d.id)) ? `Move ${d.id}, settled at once` : `Flight ${d.id}`} · D down ${weighted(big(d.gain))} · tip ${usdc(big(d.tip))}`,
         actor: String(e.topics[0]),
       }
     case 'rejected': {
@@ -52,7 +74,7 @@ export function describe(e: ChainEvent): Line {
     case 'landed':
       return {
         kind: 'move',
-        title: `Flight ${id(e)} landed in ${name(d.pocket)}`,
+        title: `${atOnce?.has(id(e)) ? 'Move' : 'Flight'} ${id(e)} landed in ${name(d.pocket)}`,
         detail: d.on_time ? `On time · tip ${usdc(big(d.tip))}` : 'Late · no tip',
         pocket: String(d.pocket),
       }
@@ -86,7 +108,7 @@ export function describe(e: ChainEvent): Line {
     case 'mandate':
       return { kind: 'system', title: 'Mandate set', detail: 'Bands, routes and budgets, signed by the owner' }
     case 'pocket':
-      return { kind: 'system', title: `${name(e.topics[0])} registered`, detail: d.kind && (d.kind as unknown[])[0] === 'Spoke' ? `Spoke on ${chainLabel(Number(((d.kind as unknown[])[1] as Record<string, unknown>)?.domain))}` : 'The vault' }
+      return { kind: 'system', title: `${name(e.topics[0])} registered`, detail: registered(d.kind) }
     case 'owner':
       return { kind: 'system', title: 'Owner changed', detail: `Now ${short(String(d.owner), 4, 4)}` }
     case 'frozen':
@@ -171,6 +193,8 @@ export interface LastMove {
   landedAt?: number
   landTx?: string
   onTime?: boolean
+  /** Landed in the transaction that sent it (a venue move). */
+  atOnce: boolean
 }
 
 /** The latest accepted move, and when (and whether on time) it landed. */
@@ -191,6 +215,7 @@ export function lastMove(events: ChainEvent[]): LastMove | undefined {
       landedAt: landed ? Date.parse(landed.closedAt) / 1000 : undefined,
       landTx: landed?.txHash,
       onTime: landed ? Boolean(landed.data.on_time) : undefined,
+      atOnce: landed?.txHash === e.txHash,
     }
   }
   return undefined

@@ -28,6 +28,9 @@ export class ContractError extends Error {
   }
 }
 
+/** The host refused a call that needs a signature nobody gave (Error(Auth, …)). */
+export class AuthError extends Error {}
+
 interface Simulation {
   results?: { xdr: string }[]
   error?: string
@@ -35,11 +38,15 @@ interface Simulation {
 }
 
 /** Calls a contract function in simulation: free, unsigned, never submitted. */
-export async function simulate(rpc: string, source: string, contract: string, fn: string, args: Arg[] = [], signal?: AbortSignal): Promise<Native> {
-  const result = await jsonRpc<Simulation>(rpc, 'simulateTransaction', { transaction: invocation(source, contract, fn, args) }, signal)
+export async function simulate(rpc: string, source: string, contract: string, fn: string, args: Arg[] = [], signal?: AbortSignal, enforceAuth = false): Promise<Native> {
+  // `enforce` checks signatures as the ledger would, instead of recording the
+  // ones a real transaction would need: a call that needs the owner fails.
+  const params = { transaction: invocation(source, contract, fn, args), ...(enforceAuth ? { authMode: 'enforce' } : {}) }
+  const result = await jsonRpc<Simulation>(rpc, 'simulateTransaction', params, signal)
   if (result.error) {
     const code = /Error\(Contract, #(\d+)\)/.exec(result.error)?.[1]
     if (code) throw new ContractError(Number(code), result.error)
+    if (/Error\(Auth,/.test(result.error)) throw new AuthError(result.error.split('\n')[0])
     throw new Error(result.error.split('\n')[0])
   }
   const value = result.results?.[0]?.xdr

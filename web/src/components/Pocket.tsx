@@ -43,6 +43,7 @@ export const bandText = (p: Pocket) =>
 
 export function standingText(p: Pocket) {
   if (p.quarantined) return 'Quarantined'
+  if (p.impaired) return 'Impaired'
   const s = standing(p)
   return s.kind === 'in' ? 'In band' : s.kind === 'short' ? `${usdc(s.by)} short` : `${usdc(s.by)} over`
 }
@@ -66,6 +67,7 @@ export function PocketWindow({ pockets, name, balance, now, onClose, onPick }: {
     )
   }
   const spoke = p.kind.tag === 'Spoke'
+  const venue = p.kind.tag === 'Venue'
   const s = standing(p)
   const prev = pockets[(index - 1 + pockets.length) % pockets.length]
   const next = pockets[(index + 1) % pockets.length]
@@ -83,6 +85,13 @@ export function PocketWindow({ pockets, name, balance, now, onClose, onPick }: {
       ['Max fee out / home', `${usdc(p.route.max_fee_out)} / ${usdc(p.route.max_fee_home)}`] as [string, string],
       ['Receipts', p.book.seq > 0n ? `#${p.book.seq}${lastReport ? `, ${ago(now - lastReport)}` : ''}` : 'None yet'] as [string, string],
     ] : []),
+    ...(venue ? [
+      ['Interest', info.aprBps !== undefined ? `${info.aprBps / 100}% APR${info.mock ? ', mock' : ''}` : 'From the venue'] as [string, string],
+      ['Settles', 'In the same transaction'] as [string, string],
+      ['Trades with', 'The vault only'] as [string, string],
+      ['Cap per move', `${usdc(p.route.cap)} USDC`] as [string, string],
+      ['Breaker', p.impaired ? 'Tripped: deposits refused' : 'Clear'] as [string, string],
+    ] : []),
     ...(p.owed > 0n ? [['Owed soon', `${usdc(p.owed)} USDC`] as [string, string]] : []),
     ...(p.suspense > 0n ? [['Suspense', `${usdc(p.suspense)} USDC`] as [string, string]] : []),
     ...(p.backlog > 0n ? [['Backlog', `${usdc(p.backlog)} USDC`] as [string, string]] : []),
@@ -93,19 +102,24 @@ export function PocketWindow({ pockets, name, balance, now, onClose, onPick }: {
       <div className="pocket-hero" data-standing={p.quarantined ? 'quarantined' : s.kind}>
         <strong className="num">{usdc(p.e)}</strong>
         <span>USDC</span>
-        <span className={`lm-chip ${s.kind === 'in' && !p.quarantined ? 'lm-chip-positive' : 'lm-chip-paper'}`}>{standingText(p)}</span>
+        <span className={`lm-chip ${s.kind === 'in' && !p.quarantined && !p.impaired ? 'lm-chip-positive' : 'lm-chip-paper'}`}>{standingText(p)}</span>
       </div>
       <BandBar pocket={p} />
       <p className="band-scale" aria-hidden="true"><span>0</span><span>{usdc(p.lo_eff)}</span><span>{p.hi_eff === UNBOUNDED ? '' : usdc(p.hi_eff)}</span><span /></p>
       {p.dev > 0n && <p className="pocket-note">Off its band by {usdc(p.dev)} USDC, adding {weighted(p.dev * p.band.weight_bps)} to D.</p>}
+      {p.impaired && <p className="pocket-note">The venue’s share rate fell below the hub’s mark. New money into it is refused (414); withdrawals still work.</p>}
+      {venue && info.mock && <p className="pocket-note">A mock for testnet: it pays a fixed rate from a reserve. Its admin can only cut the rate, which trips the breaker.</p>}
       <dl className="facts">
         {rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="num">{v}</dd></div>)}
       </dl>
       <p className="pocket-links">
         {spoke
           ? <External href={`${info.explorer}/address/${info.address}`}>Spoke {short(info.address, 6, 4)}</External>
-          : <External href={stellarAccount(HUB.contractId)}>Hub {short(HUB.contractId, 4, 4)}</External>}
+          : p.kind.tag === 'Venue'
+            ? <External href={stellarAccount(p.kind.address)}>Venue {short(p.kind.address, 4, 4)}</External>
+            : <External href={stellarAccount(HUB.contractId)}>Hub {short(HUB.contractId, 4, 4)}</External>}
         {info.deployTx && <External href={spoke ? txUrl(info.deployTx, name) : stellarTx(info.deployTx)}>Deployed</External>}
+        {info.reserveTx && <External href={stellarTx(info.reserveTx)}>Reserve funded</External>}
         {info.registerTx && <External href={stellarTx(info.registerTx)}>Registered</External>}
       </p>
       <nav className="lm-window-nav" aria-label="Other pockets">

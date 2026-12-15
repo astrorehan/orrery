@@ -17,7 +17,16 @@ export interface Route { max_fee_out: bigint; max_fee_home: bigint; cap: bigint 
 export interface Book { pushed_min: bigint; recalled: bigint; seq: bigint; bal: bigint; in_min_total: bigint; out_total: bigint; last_report: bigint }
 export interface Params { min_move: bigint; epsilon: bigint; kappa: bigint; fee_budget: bigint; tip_budget: bigint; tip_rate_ppm: bigint; tip_cap: bigint }
 
-export type PocketKind = { tag: 'Vault' } | { tag: 'Spoke'; domain: number; address: string }
+/**
+ * Where a pocket's money sits. A venue is an owner-approved yield contract on
+ * Stellar (on testnet, a mock). A kind this site does not know yet decodes as
+ * `Other`, so a newer hub never breaks the page.
+ */
+export type PocketKind =
+  | { tag: 'Vault' }
+  | { tag: 'Spoke'; domain: number; address: string }
+  | { tag: 'Venue'; address: string }
+  | { tag: 'Other'; name: string }
 export type Payee = { tag: 'Stellar'; address: string } | { tag: 'Cctp'; domain: number; address: string }
 
 export interface Pocket {
@@ -35,6 +44,8 @@ export interface Pocket {
   suspense: bigint
   backlog: bigint
   quarantined: boolean
+  /** A venue whose share rate fell below the hub's mark: new money into it is refused (414). */
+  impaired: boolean
   book: Book
 }
 
@@ -112,7 +123,8 @@ function pocket(r: Raw, kind: PocketKind, inner: Raw): Pocket {
     suspense: big(r.suspense),
     backlog: big(r.backlog),
     quarantined: Boolean(r.quarantined),
-    book: book(r.book),
+    impaired: Boolean(r.impaired),
+    book: book(r.book ?? {}),
   }
 }
 
@@ -142,9 +154,12 @@ function common(r: Raw, pockets: Pocket[], flights: Flight[], obligations: Oblig
 /** From SCVal values (`state()` simulated in the browser). */
 export function fromNative(value: Native): HubState {
   const r = value as Raw
-  const kind = (k: Native[]): PocketKind => k[0] === 'Vault'
-    ? { tag: 'Vault' }
-    : { tag: 'Spoke', domain: Number((k[1] as Raw).domain), address: hex((k[1] as Raw).address) }
+  const kind = (k: Native[]): PocketKind => {
+    if (k[0] === 'Vault') return { tag: 'Vault' }
+    if (k[0] === 'Spoke') return { tag: 'Spoke', domain: Number((k[1] as Raw).domain), address: hex((k[1] as Raw).address) }
+    if (k[0] === 'Venue') return { tag: 'Venue', address: String(k[1]) }
+    return { tag: 'Other', name: String(k[0]) }
+  }
   const payee = (p: Native[]): Payee => p[0] === 'Stellar'
     ? { tag: 'Stellar', address: String(p[1]) }
     : { tag: 'Cctp', domain: Number((p[1] as Raw).domain), address: hex((p[1] as Raw).address) }
@@ -158,9 +173,12 @@ export function fromNative(value: Native): HubState {
 
 /** From the console's /api `state` (ts/hub.ts decodeState, serialized). */
 export function fromConsole(r: Raw): HubState {
-  const kind = (k: Raw): PocketKind => k.tag === 'Vault'
-    ? { tag: 'Vault' }
-    : { tag: 'Spoke', domain: Number(k.spoke.domain), address: String(k.spoke.address) }
+  const kind = (k: Raw): PocketKind => {
+    if (k.tag === 'Vault') return { tag: 'Vault' }
+    if (k.tag === 'Spoke') return { tag: 'Spoke', domain: Number(k.spoke.domain), address: String(k.spoke.address) }
+    if (k.tag === 'Venue') return { tag: 'Venue', address: String(k.venue) }
+    return { tag: 'Other', name: String(k.tag) }
+  }
   const payee = (p: Raw): Payee => p.tag === 'Stellar'
     ? { tag: 'Stellar', address: String(p.address) }
     : { tag: 'Cctp', domain: Number(p.to.domain), address: String(p.to.address) }

@@ -7,7 +7,7 @@
 import { useSyncExternalStore } from 'react'
 import { DATA_MODE, HUB, RPC, SPOKES } from './config.ts'
 import { fromConsole, fromNative, quoteFrom, type HubState, type Quote } from './model.ts'
-import { ContractError, erc20Balance, events as eventPage, oldestLedger, simulate, type ChainEvent } from './rpc.ts'
+import { AuthError, ContractError, erc20Balance, events as eventPage, oldestLedger, simulate, type ChainEvent } from './rpc.ts'
 import type { Arg, Native } from './xdr.ts'
 
 export type Source = 'console' | 'chain'
@@ -47,7 +47,7 @@ const sleep = (ms: number, signal: AbortSignal) => new Promise<void>(resolve => 
 })
 
 /** Simulations need a source account, not a funded one: the all-zero account belongs to no one. */
-const READER = 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF'
+export const READER = 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF'
 
 async function readConsole(signal: AbortSignal): Promise<boolean> {
   const response = await fetch('api', { signal, cache: 'no-store' })
@@ -205,12 +205,12 @@ export async function askHub(from: string, to: string, amount: bigint, signal?: 
   }
 }
 
-/** Any public hub function, simulated. */
-export async function simulateHub(fn: string, args: Arg[], signal?: AbortSignal): Promise<Native | ContractError> {
+/** Any hub function, simulated from an account with no rights; `enforceAuth` checks signatures. */
+export async function simulateHub(fn: string, args: Arg[], enforceAuth = false, signal?: AbortSignal): Promise<Native | ContractError | AuthError> {
   try {
-    return await simulate(RPC, READER, HUB.contractId, fn, args, signal)
+    return await simulate(RPC, READER, HUB.contractId, fn, args, signal, enforceAuth)
   } catch (error) {
-    if (error instanceof ContractError) return error
+    if (error instanceof ContractError || error instanceof AuthError) return error
     throw error
   }
 }

@@ -21,12 +21,12 @@ test('the checks run in the same order as ts/laws.ts (and so the contract)', () 
 })
 
 const band = (lo: number, hi: number, floor = 0) => ({ lo: BigInt(lo) * U, hi: hi < 0 ? UNBOUNDED : BigInt(hi) * U, floor: BigInt(floor) * U, weight_bps: 10_000n, lead_secs: 0n, sla_secs: 300n })
-function pocket(index: number, name: string, e: number, b: ReturnType<typeof band>): Pocket {
+function pocket(index: number, name: string, e: number, b: ReturnType<typeof band>, kind?: Pocket['kind']): Pocket {
   const value = BigInt(Math.round(e * 1e7))
   return {
-    index, name, kind: index === 0 ? { tag: 'Vault' } : { tag: 'Spoke', domain: index, address: '0x' },
-    band: b, route: { max_fee_out: 0n, max_fee_home: 0n, cap: 100n * U },
-    e: value, w: value, owed: 0n, lo_eff: b.lo, hi_eff: b.hi, dev: 0n, suspense: 0n, backlog: 0n, quarantined: false,
+    index, name, kind: kind ?? (index === 0 ? { tag: 'Vault' } : { tag: 'Spoke', domain: index, address: '0x' }),
+    band: b, route: { max_fee_out: U / 100n, max_fee_home: U / 100n, cap: 100n * U },
+    e: value, w: value, owed: 0n, lo_eff: b.lo, hi_eff: b.hi, dev: 0n, suspense: 0n, backlog: 0n, quarantined: false, impaired: false,
     book: { pushed_min: 0n, recalled: 0n, seq: 0n, bal: 0n, in_min_total: 0n, out_total: 0n, last_report: 0n },
   }
 }
@@ -42,7 +42,7 @@ test('a balanced treasury has no lawful move', () => {
   assert.equal(plan(st, 0, 1, U), 301)
   assert.equal(plan(st, 0, 0, U), 102)
   assert.equal(plan(st, 0, 1, -U), 405)
-  assert.equal(plan(st, 0, 1, U / 100n), 401)
+  assert.equal(plan(st, 0, 1, U / 50n), 401)
   assert.equal(plan(st, 0, 1, 10n * U), 402)
 })
 
@@ -52,5 +52,25 @@ test('a short pocket gets the move that closes its gap', () => {
   assert.ok(best)
   assert.equal(best.from, 0)
   assert.equal(best.to, 1)
-  assert.equal(best.quote.amount, U)
+  assert.equal(best.quote.amount, U + U / 100n)
+})
+
+test('a venue trades only with the vault, for no fee, and its breaker stops deposits', () => {
+  const venue = { tag: 'Venue', address: 'C' } as const
+  const st = world([pocket(0, 'vault', 12, band(10, 12, 2)), pocket(1, 'arc', 3, band(3, 100)), pocket(2, 'yield', 0, band(5, 100), venue)])
+  assert.equal(plan(st, 2, 1, U), 108)
+  assert.equal(plan(st, 1, 2, U), 108)
+  const deposit = plan(st, 0, 2, U)
+  assert.ok(typeof deposit !== 'number')
+  assert.equal(deposit.fee, 0n)
+  st.pockets[2].impaired = true
+  assert.equal(plan(st, 0, 2, U), 414)
+  st.pockets[2] = { ...st.pockets[2], e: 10n * U, w: 10n * U, impaired: true }
+  st.pockets[0] = { ...st.pockets[0], e: 9n * U, w: 9n * U }
+  assert.ok(typeof plan(st, 2, 0, U) !== 'number', 'withdrawals still work')
+})
+
+test('an unknown pocket kind still plans like a spoke', () => {
+  const st = world([pocket(0, 'vault', 12, band(10, 12, 2)), pocket(1, 'next', 2, band(3, 100), { tag: 'Other', name: 'Next' })])
+  assert.ok(bestMove(st))
 })
