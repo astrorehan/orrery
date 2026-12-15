@@ -9,6 +9,7 @@
 //   npm run deploy -- [chains]   deploy hub and spokes (owner key, EVM_KEY_FILE)
 //   npm run injection            an agent obeys a poisoned memo through MCP; the hub refuses
 //   tsx ts/cli.ts mcp            the MCP server on stdio (for Claude, IDEs, agents)
+//   npm run passkey -- create    a passkey smart account (Smart Account Kit); `adopt` makes it the owner
 
 import { usdc7 } from "./cctp.ts";
 import { deployedSpokes, loadDeployments } from "./config.ts";
@@ -110,13 +111,18 @@ async function main(): Promise<void> {
       process.exitCode = await injection(args);
       break;
     }
+    case "passkey": {
+      const { passkey } = await import("./passkey.ts");
+      await passkey(args);
+      break;
+    }
     case "e2e": {
       const { e2e } = await import("./e2e.ts");
       await e2e(args);
       break;
     }
     default:
-      console.log("usage: tsx ts/cli.ts <challenge|injection|mcp|state|relay|pilot|console|e2e|deploy|mandate|fund>");
+      console.log("usage: tsx ts/cli.ts <challenge|injection|mcp|passkey|state|relay|pilot|console|e2e|deploy|mandate|fund>");
       process.exitCode = 1;
   }
 }

@@ -2,7 +2,7 @@
 
 import { Keypair } from "@stellar/stellar-sdk";
 import { hubId } from "./config.ts";
-import { invoke, simulate, sv, type TxResult, xdr } from "./stellar.ts";
+import { invoke, simulate, sv, type Signer, type TxResult, xdr } from "./stellar.ts";
 
 export const U = 10_000_000n; // 1 USDC in stroops
 export const BPS = 10_000n;
@@ -257,7 +257,7 @@ export async function moveFunds(mover: Keypair, from: string, to: string, amount
   return { ...r, result: { accepted: Boolean(m.accepted), code: Number(m.code), id: big(m.id), quote: quote(m.quote) } };
 }
 
-export const hubCall = (kp: Keypair, method: string, args: xdr.ScVal[], id = hubId()) => invoke(kp, id, method, args);
+export const hubCall = (signer: Signer, method: string, args: xdr.ScVal[], id = hubId()) => invoke(signer, id, method, args);
 
 export const settleInbound = (kp: Keypair, message: Uint8Array, attestation: Uint8Array) =>
   hubCall(kp, "settle_inbound", [sv.bytes(message), sv.bytes(attestation)]);
@@ -265,12 +265,14 @@ export const flagOverdue = (kp: Keypair, flightId: bigint) => hubCall(kp, "flag_
 export const executeObligation = (kp: Keypair, obligationId: bigint) => hubCall(kp, "execute_obligation", [sv.u64(obligationId)]);
 export const requestReport = (kp: Keypair, pocket: string) => hubCall(kp, "request_report", [sv.sym(pocket)]);
 export const claimTips = (kp: Keypair) => hubCall(kp, "claim_tips", [sv.address(kp.publicKey())]);
-export const approveObligation = (owner: Keypair, p: Payee, amount: bigint, maxFee: bigint, due: bigint) =>
+export const approveObligation = (owner: Signer, p: Payee, amount: bigint, maxFee: bigint, due: bigint) =>
   hubCall(owner, "approve_obligation", [enc.payee(p), sv.i128(amount), sv.i128(maxFee), sv.u64(due)]);
-export const setMandate = (owner: Keypair, p: Params, bands: Band[]) =>
+export const setMandate = (owner: Signer, p: Params, bands: Band[]) =>
   hubCall(owner, "set_mandate", [enc.params(p), xdr.ScVal.scvVec(bands.map(enc.band))]);
-export const registerSpoke = (owner: Keypair, name: string, domain: number, address: Buffer, b: Band, r: Route) =>
+export const registerSpoke = (owner: Signer, name: string, domain: number, address: Buffer, b: Band, r: Route) =>
   hubCall(owner, "register_spoke", [sv.sym(name), sv.u32(domain), sv.bytes(address), enc.band(b), enc.route(r)]);
+/** Both the current and the new owner must authorize the handover. */
+export const transferOwnership = (signers: Signer, newOwner: string) => hubCall(signers, "transfer_ownership", [sv.address(newOwner)]);
 
 export async function tipsOwed(mover: string, id = hubId()): Promise<bigint> {
   return BigInt(await simulate<bigint>(id, "tips_owed", [sv.address(mover)]));

@@ -11,7 +11,8 @@ import { ROOT, evmChain, loadDeployments, saveDeployments, stellar, type EvmChai
 import { evmTo32, parseUsdc } from "./cctp.ts";
 import { evmAccount, publicClient, spokeAbi, transmitterAbi, walletClient, erc20Abi } from "./evm.ts";
 import { enc, registerSpoke, setMandate, state, type Band, type Params, type Route } from "./hub.ts";
-import { contract32, hostOp, ownerKey, type Keypair } from "./stellar.ts";
+import { ownerSigner } from "./passkey.ts";
+import { contract32, hostOp, ownerKey, type Keypair, type Signer } from "./stellar.ts";
 
 type Log = (line: string) => void;
 
@@ -138,7 +139,7 @@ export async function deploySpoke(name: string, hub: string, log: Log, reportInt
   return address;
 }
 
-export async function register(owner: Keypair, name: string, log: Log): Promise<void> {
+export async function register(owner: Signer, name: string, log: Log): Promise<void> {
   const d = loadDeployments();
   const s = d.spokes[name];
   const { band, route } = loadMandate().spoke(name);
@@ -152,11 +153,11 @@ export async function register(owner: Keypair, name: string, log: Log): Promise<
 export async function deploy(args: string[], log: Log = console.log): Promise<void> {
   const fresh = args.includes("--fresh");
   const chains = args.filter((a) => !a.startsWith("--"));
-  const owner = ownerKey();
   let d = loadDeployments();
-  if (fresh || !d.hub) await deployHub(owner, buildHub(log), log);
+  if (fresh || !d.hub) await deployHub(ownerKey(), buildHub(log), log);
   d = loadDeployments();
   const hub = d.hub!.contractId;
+  const owner = await ownerSigner();
   for (const name of chains.length ? chains : ["arc"]) {
     if (!d.spokes[name]) await deploySpoke(name, hub, log);
     d = loadDeployments();
@@ -167,9 +168,9 @@ export async function deploy(args: string[], log: Log = console.log): Promise<vo
   log(`hub has ${st.pockets.length} pockets: ${st.pockets.map((p) => p.name).join(", ")}`);
 }
 
-/** Re-apply mandate.json (owner only). */
+/** Re-apply mandate.json (owner only: the owner key, or the passkey once it owns the hub). */
 export async function applyMandate(log: Log = console.log): Promise<void> {
-  const owner = ownerKey();
+  const owner = await ownerSigner();
   const m = loadMandate();
   const st = await state();
   const bands = st.pockets.map((p) => (p.index === 0 ? m.vault : m.spoke(p.name).band));

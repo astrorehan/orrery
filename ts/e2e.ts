@@ -14,6 +14,7 @@ import { evmTo32, usdc7 } from "./cctp.ts";
 import { evmAccount, publicClient, usdcBalance6 } from "./evm.ts";
 import { U, approveObligation, executeObligation, moveFunds, state, type HubState } from "./hub.ts";
 import { attested, waitAttested } from "./iris.ts";
+import { ownerSigner } from "./passkey.ts";
 import { bestMove } from "./laws.ts";
 import { Relayer } from "./relayer.ts";
 import { buyUsdc, events, invoke, latestLedger, localKey, ownerKey, sv, usdcBalance } from "./stellar.ts";
@@ -109,7 +110,7 @@ export async function e2e(_args: string[]): Promise<void> {
     const amount = ((vault.e - vault.band.lo + 15n * (U / 10n) - maxFee) / 10n) * 10n;
     const due = st.now + BigInt(arc.chain.slaSecs) + 120n;
     const payee = { tag: "Cctp" as const, to: { domain: base.domain, address: Buffer.from(evmTo32(evm.address).slice(2), "hex") } };
-    const ap = await approveObligation(owner, payee, amount, maxFee, due);
+    const ap = await approveObligation(await ownerSigner(), payee, amount, maxFee, due);
     const obligationId = BigInt(ap.result as bigint);
     say(`obligation #${obligationId}: ${usdc7(amount)} USDC to ${evm.address} on Base Sepolia, due in ${Number(due - st.now)} s · ${explorerTx("stellar", ap.hash)}`);
     st = await state();

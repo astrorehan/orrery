@@ -287,3 +287,29 @@ public endpoint. Any endpoint can be swapped in the chain file.
   says what it is, and the demo passes the agent only the part below the
   line. Nothing in it is hidden.
 
+## The owner's passkey
+
+- **Smart Account Kit, not a hand-built account.** The owner is the
+  OpenZeppelin smart account the kit deploys (stellar-accounts v0.8.0) with
+  the already deployed WebAuthn verifier, so the on-chain checks are code
+  other teams use and the audit notes apply to it, not something written for
+  a hackathon.
+- **A software authenticator for the scripts.** The kit accepts a custom
+  WebAuthn implementation. Ours keeps a P-256 key in `.orrery/passkey.json`
+  and answers registration and assertion requests with the same bytes a
+  platform authenticator returns (authenticatorData with user-present and
+  user-verified flags, clientDataJSON, a DER signature). The chain verifies
+  the same things it would for Face ID, and the flow runs without a person.
+- **The kit's credential store is a file.** On connect, the kit re-verifies
+  the account's birth (creation transaction, WASM hash, constructor) from
+  the chain against the stored record. In memory, that record dies with the
+  process, and the fallback is a third-party indexer; a file keeps it local.
+- **One signing path for every owner call.** `ownerSigner()` returns the
+  owner key while the hub belongs to it (a fresh hub) and the passkey's
+  signers after the handover. Calls that a smart account must authorize go
+  through a second simulation after signing, because a WebAuthn signature
+  changes the transaction's resources.
+- **The handover needs both signatures.** `transfer_ownership` calls
+  `require_auth` on the old and the new owner, so the hub cannot be handed to
+  an address that cannot sign, such as a typo.
+

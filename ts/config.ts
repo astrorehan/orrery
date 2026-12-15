@@ -27,6 +27,8 @@ export interface StellarChain {
   messageTransmitter: string;
   cctpForwarder: string;
   iris: string;
+  /** Where the owner's passkey account comes from (Smart Account Kit). */
+  smartAccount: { accountWasmHash: string; webauthnVerifier: string };
 }
 
 export interface EvmChain {

@@ -13,18 +13,20 @@ the owner wants: bring the treasury closer to the owner's targets.
 npm run challenge
 ```
 
-That command (Node 20+; no wallet, no keys) attacks the live testnet treasury
+That command (Node 22+; no wallet, no keys) attacks the live testnet treasury
 from a fresh friendbot account. Moves that break a law are real transactions
 that the hub refuses with the law's code. Calls that need the owner's or
 Circle's authority are sent anyway and fail on the ledger. The rest cannot
 even be built into a transaction. Then the same account makes one honest
-cross-chain move and follows it until it lands. If the treasury is already
-balanced, every move is refused, so the account first buys about 1 USDC on
-the testnet DEX and pays it into the vault.
+cross-chain move and follows it until it lands. When no move would help
+(the treasury is balanced, or every pocket off its band is short), every
+move is refused, so the account first buys a few USDC on the testnet DEX and
+pays them into the vault.
 
-Last recorded run: 15 of 15 attacks refused as expected, and the honest move
-(1.01 USDC from Stellar to Arc) landed 24 s after it was made. Transactions
-are in [docs/progress.md](docs/progress.md).
+Last recorded run, after the owner became a passkey: 15 of 15 attacks
+refused as expected, and the honest move (1.01 USDC from Stellar to Arc)
+landed 25 s after it was made. Transactions are in
+[docs/progress.md](docs/progress.md).
 
 ## The three laws
 
@@ -82,8 +84,8 @@ The design, the experiments behind it and the bugs they found are in
 
 | What | Command | Needs |
 |---|---|---|
-| Challenge the testnet treasury | `npm run challenge` | Node 20+ |
-| Hijack an agent with a poisoned memo, watch the hub refuse | `npm run injection` | Node 20+ |
+| Challenge the testnet treasury | `npm run challenge` | Node 22+ |
+| Hijack an agent with a poisoned memo, watch the hub refuse | `npm run injection` | Node 22+ |
 | MCP server for any agent (stdio) | `tsx ts/cli.ts mcp` | |
 | Print the hub's view | `npm run state` | |
 | Console (pockets, D, flights, events, refusals) | `npm run console` then open http://localhost:8787 | |
@@ -92,14 +94,16 @@ The design, the experiments behind it and the bugs they found are in
 | Pilot: greedy mover plus keeper duties | `npm run pilot` (`-- --grace 180` to leave moves to others first) | |
 | Owner cycle: push, recall, payout to Base | `npm run e2e` | owner key, `EVM_KEY_FILE` |
 | Deploy hub and spokes | `npm run deploy -- arc base` | owner key, `EVM_KEY_FILE`, stellar CLI, Foundry |
+| Make a passkey the owner | `npm run passkey -- create`, then `adopt` | owner key |
 
 `npm run challenge` installs dependencies on first use. The relayer, Pilot and
 challenge use throwaway testnet accounts funded by friendbot (kept in
 `.orrery/`, git ignored); they need XLM for fees and hold no power over the
 treasury.
 
-The owner key is the stellar CLI identity `dev` (or `STELLAR_SECRET`).
-`EVM_KEY_FILE` names a file holding an EVM private key.
+A fresh hub's owner is the stellar CLI identity `dev` (or `STELLAR_SECRET`)
+until a passkey takes over (below). `EVM_KEY_FILE` names a file holding an
+EVM private key.
 
 A relayer and the Pilot run on the project's server as a systemd user
 service ([ops/orrery-agents.service](ops/orrery-agents.service), which runs
@@ -142,12 +146,36 @@ agent is deterministic and obeys every instruction it reads; with a key, a
 real model reads the memo and chooses its own tool calls, and the hub decides
 either way.
 
+## The owner is a passkey
+
+The testnet hub's owner is not a key but a passkey: an OpenZeppelin smart
+account, deployed with [Smart Account Kit](https://github.com/stellar/smart-account-kit),
+whose only signer is a WebAuthn (secp256r1) credential. Every owner call
+(the mandate, spoke registration, payouts) carries a WebAuthn signature that
+the account checks on chain through the WebAuthn verifier contract.
+`transfer_ownership` needs both the old and the new owner to sign, so the hub
+cannot be handed to an address that cannot sign.
+
+```
+npm run passkey -- create   # a passkey and its smart account
+npm run passkey -- adopt    # the owner key hands the hub to it
+npm run passkey -- status
+```
+
+On a phone or a laptop the passkey would live in the platform authenticator.
+For these scripts a software authenticator stands in: a P-256 key in
+`.orrery/` that answers WebAuthn requests the way a platform authenticator
+does, so the chain checks exactly what it would check for Face ID. After the
+handover, a mandate change signed by the old owner key failed on the ledger
+with `Error(Auth, InvalidAction)`, and the same change signed by the passkey
+went through ([docs/progress.md](docs/progress.md#passkey-owner-15-december-1754-utc)).
+
 ## Tests
 
 ```
 cargo test                      # hub: 46 tests, about 70 s (laws, ledger, codec, 24 random worlds, 10,000-action soak)
 cd contracts/spoke && forge test   # spoke: 15 tests including a 1,000-run fuzz
-npm run typecheck && npm test   # TypeScript: 15 tests, codec vectors, laws parity with Rust, MCP protocol
+npm run typecheck && npm test   # TypeScript: codec vectors, laws parity with Rust, MCP protocol, software passkey
 ```
 
 - **Laws** ([laws_props.rs](contracts/hub/src/test/laws_props.rs)): every
@@ -203,7 +231,7 @@ chain in [chains/](chains/). The testnet mandate (bands, routes, budgets) is
 | Donating to farm fees and tips | The donor loses | `2 * omega_max * (1/kappa + tip_rate) <= 1` (`501`) |
 | A stuck bridge | Delay | Deadlines, suspense, breaker (`flag_overdue`), `evacuate` |
 | Circle's attester compromised | Forged commands can only send spoke money home | Spokes burn home only; payouts leave from the hub to owner-approved obligations |
-| The owner key | Fake obligations | Out of scope for the core; see "not done" |
+| The owner's passkey | Fake obligations | A passkey smart account, not a seed phrase; spending limits, timelocks and guardians are not done |
 | `report()` spam | The caller pays gas | Rate limits on the spoke and on `request_report` |
 
 ## What is real, what is mocked, what is not done
@@ -211,12 +239,15 @@ chain in [chains/](chains/). The testnet mandate (bands, routes, budgets) is
 Real, on testnet: the hub on Stellar, spokes on Arc, Ethereum Sepolia, OP
 Sepolia, Arbitrum Sepolia, Base Sepolia and Polygon Amoy, Circle's CCTP V2
 contracts and attestation service (sandbox), Circle's Forwarding Service for
-payouts (a payout to Base Sepolia was minted 11 s after it was executed), and
-the testnet DEX that the challenge buys USDC on.
+payouts (a payout to Base Sepolia was minted 11 s after it was executed), the
+OpenZeppelin smart account and WebAuthn verifier that own the hub, and the
+testnet DEX that the challenge buys USDC on.
 
-Mocked: only in tests. The world tests replace CCTP with a mock transmitter
-and model the spokes in Rust; the Foundry tests use mock CCTP contracts. The
-codec test checks that the mock writes the same bytes as Circle.
+Mocked: only in tests, plus the authenticator. The world tests replace CCTP
+with a mock transmitter and model the spokes in Rust; the Foundry tests use
+mock CCTP contracts. The codec test checks that the mock writes the same
+bytes as Circle. The owner's passkey is a software authenticator, not a
+device.
 
 Not done yet:
 - A spoke on Avalanche Fuji is configured (`chains/fuji.json`, CCTP settings
@@ -227,8 +258,8 @@ Not done yet:
   are implemented but have not been run against Muse Ember yet: no API key
   was set in the runs above. Nothing depends on them: the LLM never decides
   anything the hub has not checked.
-- Owner by passkey (Smart Account Kit). Today the owner is a plain Stellar
-  account; `transfer_ownership` can hand it to a smart account.
+- The owner's passkey in a browser or on a phone: the scripts use a software
+  authenticator. Spending limits and guardians on the owner's account.
 - A yield venue pocket.
 - Mainnet. Nothing here has been audited.
 
@@ -237,7 +268,7 @@ Not done yet:
 ```
 contracts/hub/        Soroban hub (Rust): laws.rs, ledger.rs, cctp.rs, lib.rs, tests in src/test/
 contracts/spoke/      Solidity spoke and Foundry tests (no external dependencies)
-ts/                   relayer, Pilot, console, challenge, MCP server, injection demo, e2e, deploy (TypeScript, run with tsx)
+ts/                   relayer, Pilot, console, challenge, MCP server, injection demo, passkey owner, e2e, deploy (TypeScript, run with tsx)
 demo/                 the poisoned memo that `npm run injection` feeds to an agent
 chains/               one config file per chain
 docs/decisions.md     design decisions and what the tests found

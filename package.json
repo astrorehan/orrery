@@ -6,7 +6,7 @@
   "license": "MIT",
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.12"
   },
   "scripts": {
     "prechallenge": "node scripts/ensure-deps.mjs",
@@ -14,18 +14,21 @@
     "preinjection": "node scripts/ensure-deps.mjs",
     "injection": "tsx ts/cli.ts injection",
     "mcp": "tsx ts/cli.ts mcp",
+    "passkey": "tsx ts/cli.ts passkey",
     "state": "tsx ts/cli.ts state",
     "relay": "tsx ts/cli.ts relay",
     "pilot": "tsx ts/cli.ts pilot",
     "console": "tsx ts/cli.ts console",
     "e2e": "tsx ts/cli.ts e2e",
     "deploy": "tsx ts/cli.ts deploy",
+    "mandate": "tsx ts/cli.ts mandate",
     "fund": "tsx ts/cli.ts fund",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test ts/test/*.test.ts"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.5.0",
+    "smart-account-kit": "0.11.1",
     "viem": "2.58.13"
   },
   "devDependencies": {

@@ -21,7 +21,7 @@ Notes for AI agents, and for people, in two roles:
 | TypeScript | `npm run typecheck && npm test` | Type checks, the codec, parity of the laws with Rust, and the MCP protocol |
 
 Toolchain: Rust with the `wasm32v1-none` target, the `stellar` CLI (build
-and deploy only), Foundry, and Node 20+.
+and deploy only), Foundry, and Node 22.12+.
 
 On some machines `forge` on `PATH` is a different program, Atlassian Forge.
 In that case call `~/.foundry/bin/forge` directly, or set `FORGE` for
@@ -48,6 +48,7 @@ ts/relayer.ts, ts/pilot.ts    the two off-chain agents; neither holds power over
 ts/mcp.ts                     MCP server (stdio): the mover loop as tools for any agent
 ts/injection.ts               the prompt-injection demo: an agent obeys demo/poisoned-memo.md through MCP
 ts/llm.ts                     the optional OpenAI-compatible LLM client (ORRERY_LLM_KEY)
+ts/passkey.ts                 the owner as a passkey smart account (Smart Account Kit), and ownerSigner()
 chains/*.json                 one file per chain; deployments.json says what is live
 ```
 
@@ -77,10 +78,13 @@ chains/*.json                 one file per chain; deployments.json says what is 
 8. **After a hub change**, run the full `cargo test`. The soak and the world
    properties are the tests that found real bugs; see
    [docs/decisions.md](docs/decisions.md).
-9. **Secrets never enter the repository.** The owner is the stellar CLI
-   identity `dev` (or `STELLAR_SECRET`). The EVM key is read from the file
-   named by `EVM_KEY_FILE`. Throwaway keys live in `.orrery/`, which git
-   ignores.
+9. **Secrets never enter the repository.** The testnet hub's owner is a
+   passkey smart account (`npm run passkey -- status`); its software
+   passkey lives in `.orrery/passkey.json`. Owner calls go through
+   `ownerSigner()` in `ts/passkey.ts`, which also works while the owner is
+   still the stellar CLI identity `dev` (or `STELLAR_SECRET`), as on a fresh
+   hub. The EVM key is read from the file named by `EVM_KEY_FILE`.
+   Throwaway keys live in `.orrery/`, which git ignores.
 10. **English everywhere.** Code, comments and docs.
 
 ## Moving the treasury

@@ -225,7 +225,7 @@ export async function challenge(args: string[]): Promise<number> {
     say("Now an honest move. The laws let anyone make a move that helps the treasury.");
     st = await state();
     let c = bestMove(st);
-    if (!c && st.d === 0n && (await payTheVault(attacker, st))) {
+    if (!c && (await payTheVault(attacker, st))) {
       st = await state();
       c = bestMove(st);
     }
@@ -276,11 +276,15 @@ async function payTheVault(attacker: Keypair, st: HubState): Promise<boolean> {
   const cent = 100_000n;
   const need = ((v.hi_eff - v.e + U + cent - 1n) / cent) * cent; // 1 USDC above the band, in whole cents
   if (need > 25n * U) {
-    say(`The treasury is balanced, and it would take ${usdc7(need)} USDC to unbalance it; skipping.`);
+    say(`No move helps right now, and it would take ${usdc7(need)} USDC to make one; skipping.`);
     return false;
   }
-  say(`The treasury is balanced (D = 0), so every move is refused. Anyone can change that by paying the treasury:`);
-  const buy = await buyUsdc(attacker, (Number(need + cent) / 1e7).toFixed(2), "1000");
+  say(
+    st.d === 0n
+      ? "The treasury is balanced (D = 0), so every move is refused. Anyone can change that by paying the treasury:"
+      : `No move helps right now (D = ${usdc7(st.d / 10_000n)}): every pocket off its band is short, and only new money fixes a shortfall. Anyone can add some:`,
+  );
+  const buy = await buyUsdc(attacker, (Number(need + cent) / 1e7).toFixed(2), "5000");
   say(`    bought ${usdc7(need + cent)} USDC with friendbot XLM on the testnet DEX · ${explorerTx("stellar", buy.hash)}`);
   const me = attacker.publicKey();
   const pay = await invoke(attacker, stellar.usdc, "transfer", [sv.address(me), sv.address(hubId()), sv.i128(need)]);

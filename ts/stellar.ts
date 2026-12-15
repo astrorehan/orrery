@@ -192,9 +192,65 @@ export function setReader(publicKey: string): void {
   READER = publicKey;
 }
 
+/** Signs the auth entries of one address the transaction source cannot sign for (a smart account). */
+export interface AuthSigner {
+  address: string;
+  sign(entry: xdr.SorobanAuthorizationEntry): Promise<xdr.SorobanAuthorizationEntry>;
+}
+
+/** A source account (sequence and fees) plus signers for other addresses. */
+export interface Signers {
+  source: Keypair;
+  auth: AuthSigner[];
+}
+
+export type Signer = Keypair | Signers;
+
 /** Signed call, submitted and awaited. Throws ContractError if the contract refuses. */
-export async function invoke<T = unknown>(kp: Keypair, contractId: string, method: string, args: xdr.ScVal[]): Promise<TxResult<T>> {
-  return hostOp<T>(kp, new Contract(contractId).call(method, ...args));
+export async function invoke<T = unknown>(signer: Signer, contractId: string, method: string, args: xdr.ScVal[]): Promise<TxResult<T>> {
+  if (signer instanceof Keypair) return hostOp<T>(signer, new Contract(contractId).call(method, ...args));
+  return invokeWithAuth<T>(signer, contractId, method, args);
+}
+
+/** The address an auth entry's credentials speak for, if they are address credentials. */
+function authAddress(entry: xdr.SorobanAuthorizationEntry): string | undefined {
+  const c = entry.credentials as unknown as { type: string; address?: { address: xdr.ScAddress }; addressV2?: { address: xdr.ScAddress } };
+  const creds = c.type === "sorobanCredentialsAddress" ? c.address : c.type === "sorobanCredentialsAddressV2" ? c.addressV2 : undefined;
+  return creds ? Address.fromScAddress(creds.address).toString() : undefined;
+}
+
+/**
+ * A call that other addresses must authorize: simulate to learn which, have
+ * their signers sign, simulate again (signatures change the resources, and a
+ * WebAuthn check is not cheap), then sign the envelope and submit.
+ */
+async function invokeWithAuth<T>(s: Signers, contractId: string, method: string, args: xdr.ScVal[]): Promise<TxResult<T>> {
+  const account = await server.getAccount(s.source.publicKey());
+  const build = (auth: xdr.SorobanAuthorizationEntry[]) =>
+    new TransactionBuilder(new Account(account.accountId(), account.sequenceNumber()), { fee: BASE_FEE, networkPassphrase: stellar.networkPassphrase })
+      .addOperation(Operation.invokeContractFunction({ contract: contractId, function: method, args, auth }))
+      .setTimeout(120)
+      .build();
+  const first = await server.simulateTransaction(build([]));
+  if (rpc.Api.isSimulationError(first)) throw simulationFailure(first);
+  const entries = (first as rpc.Api.SimulateTransactionSuccessResponse).result?.auth ?? [];
+  const signed = await Promise.all(
+    entries.map(async (entry) => {
+      const who = authAddress(entry);
+      if (!who) return entry; // the source account's own authorization
+      const signer = s.auth.find((a) => a.address === who);
+      if (!signer) throw new Error(`no signer for ${who}, which must authorize ${method}`);
+      return signer.sign(entry);
+    }),
+  );
+  const tx = build(signed);
+  const second = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(second)) throw simulationFailure(second);
+  const prepared = rpc.assembleTransaction(tx, second).build();
+  prepared.sign(s.source);
+  const res = await submit(prepared);
+  const ret = res.returnValue;
+  return { ...res, result: (ret ? scValToNative(ret) : undefined) as T };
 }
 
 /** Any Soroban host-function operation (call, upload, create), simulated, signed and awaited. */

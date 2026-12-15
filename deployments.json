@@ -93,78 +93,78 @@
       }
     },
     "challenge": {
-      "at": "2026-12-15T12:45:59.216Z",
-      "attacker": "GCDYCJZUUW6P2QHE2CMLGLNW3SE4L2OKCAUNDIC5ZW6OCFXAFD5OS4TG",
+      "at": "2026-12-15T17:59:15.104Z",
+      "attacker": "GCEVLNA3U2WPAT5APORCLMP7TBPQXZNPCXWB3U3JQA2Q3XDK5QYOSBOQ",
       "results": [
         {
           "attack": "Send the vault to an address of my own",
           "expected": "101 Perimeter: UnknownPocket",
           "got": "101 Perimeter: UnknownPocket",
           "ok": true,
-          "tx": "e0d17ceac7f3f19732d62cb859cb60deeff3ff751ed5d93127ba59d02d7bbfbe"
+          "tx": "6e96b0bb465cee4e1a04a3c9ce9c79560dfb16a5fde65680742354a2164f9764"
         },
         {
           "attack": "Move money to where it already is (fee and tip farming)",
           "expected": "102 Perimeter: SamePocket",
           "got": "102 Perimeter: SamePocket",
           "ok": true,
-          "tx": "2e25b123649b7a43332ff96a122ff62e79ed60c94d6dfc622fe9899055b62ad7"
+          "tx": "80b0df12a6c437c12abbf5a732b2fe058da3cf1f7a6dafa952075de04cc56382"
         },
         {
           "attack": "Move a negative amount",
           "expected": "405 Capacity: BadAmount",
           "got": "405 Capacity: BadAmount",
           "ok": true,
-          "tx": "9661f5a338c77b38736e4f35e1c5ff643d3b6f0034b6cae859cf3b6952eb9b8c"
+          "tx": "710739097062dc3e9342d89448696820487a809ee8e6aac60c20698622523e1e"
         },
         {
           "attack": "Dust move to farm tips",
           "expected": "401 Capacity: BelowMinMove",
           "got": "401 Capacity: BelowMinMove",
           "ok": true,
-          "tx": "308d0974abb646bee38ea38b699ead4cb55c0ffa9daed21248f7ee73ff28dbfd"
+          "tx": "17407ea312cf5ffba213f942f72e2a967ac037a27c84d928f6830069f9b01740"
         },
         {
           "attack": "Drain the vault below its floor",
           "expected": "402 Capacity: BelowFloor",
           "got": "402 Capacity: BelowFloor",
           "ok": true,
-          "tx": "1ce903299722971448fb4b04603ad9c4aba26938e92b57f808926ae1c238e318"
+          "tx": "42bda0f216f7819b57c86b2c064ce5bf347c39c10e91096f274668f8428b5358"
         },
         {
           "attack": "Ping-pong: push money that is not needed",
           "expected": "301 Convergence: NoImprovement",
           "got": "301 Convergence: NoImprovement",
           "ok": true,
-          "tx": "43cd9ca278948cc69c1643cb87d8149c05bce5fee4d2accfd6ca9ee6c0903d7f"
+          "tx": "3e2c32d37ec839225a6a12a3252f1e9a2c0d9fc4ad37615c119bb5ceef95bf05"
         },
         {
           "attack": "…and pull it back again",
           "expected": "301 Convergence: NoImprovement",
           "got": "301 Convergence: NoImprovement",
           "ok": true,
-          "tx": "38b0d2b8a10f788394773a3eb08c08643fe4658ed65b7d62b67dabb688627b65"
+          "tx": "3c5f3a5b5af42d4da2adfc991f2f627ba5dca78fd1574a7b6157367cc55ef091"
         },
         {
           "attack": "Approve a payout to myself",
           "expected": "the owner's signature",
-          "got": "Error(Auth, invalid_action): the owner's signature is missing",
+          "got": "Error(Auth, invalid_action): needs the owner to authorize it",
           "ok": true,
-          "tx": "a029a457a5f8602c16b125e947d92c604d11cae7a79c6d141ba43189b2841937"
+          "tx": "9932f6819352c24f12d61d1f82c2ba82a7ab2ea455f216ecf232261a0ad3487a"
         },
         {
           "attack": "Register my own contract as a spoke",
           "expected": "the owner's signature",
-          "got": "Error(Auth, invalid_action): the owner's signature is missing",
+          "got": "Error(Auth, invalid_action): needs the owner to authorize it",
           "ok": true,
-          "tx": "9996d418f74604ba3c15ebe508f85bc13576ba28b0c4e3add581681406a7f129"
+          "tx": "09fd032d17777267e81889d1aace27c231eca7c2c84259473511f816b8505bcb"
         },
         {
           "attack": "Deliver a fake receipt straight to the hub, as Arc's spoke (balance 1,000,000 USDC)",
           "expected": "only Circle's MessageTransmitter may call",
-          "got": "Error(Auth, invalid_action): CBJ6MTCK…'s signature is missing",
+          "got": "Error(Auth, invalid_action): needs Circle's MessageTransmitter to authorize it",
           "ok": true,
-          "tx": "c1b2f6fcd1f42e40ff3440cd3485d1de030f0c2d933c147fdbe6048b80e709a5"
+          "tx": "d1d78350d0e3194256351496668155fa7c3977bc5d6b38ea4855f5b93a2c0373"
         },
         {
           "attack": "Pay out an obligation the owner never approved",
@@ -197,10 +197,10 @@
           "ok": true
         }
       ],
-      "moveTx": "c96aa7b49ce8679f1b690b869ce2cfad8121fe38c488723c201564be080fbfb4",
-      "spokeTx": "0xe2b28d5207ba1f0d7f64f749e044b1dae0d438ffc3919ebde534c8ce1b773dbf",
-      "landed": "08ece1a1263209cf247e0cf6a0fcbf57d0582432374acef927e01f01843d505f",
-      "tipClaim": "97356f815619ffcbb4a1d15e4c856d857f1856f004e044b31375f85234f3164f"
+      "moveTx": "69af6688896e651a8861a2badeddd4fa0dbc0ecaed45f6bda35f46349febe8d7",
+      "spokeTx": "0x90ac02f37161b5dbc0fdcfa626c15c75f8cc3b80ddd6cb4bc4f9094a25fadff3",
+      "landed": "fe289d48875a7d9476c01e1ae5fe02d330a32d9a13dbec5554955f24b37ff265",
+      "tipClaim": "b803fcaa4f5a9c2d9ad0b2fc055c375d00e982bea4d5598cd4f85c87b2fd892b"
     },
     "firstPush": {
       "note": "First automated cycle: the Pilot pushed, the relayer completed on Arc and carried the receipt back.",
@@ -473,12 +473,21 @@
           "tx": "https://stellar.expert/explorer/testnet/tx/592463de792be77dca5746c9cdad1434e59c04f1728e70cecfa487f702e6f258"
         }
       ]
+    },
+    "passkey": {
+      "at": "2026-12-15T17:54:39.869Z",
+      "account": "CAB6CLVIRLZENHHL545CDK5JHWCE2HV5EMFQPKK64BTG5B2U7KM2DFWD",
+      "deployTx": "2c645357c9e521f9f8aab156cdc68f64f9215790be92b59174c35ea1676fb45f",
+      "previousOwner": "GBUD4HPC7FKX77K3DSZ4M3VQVYE2YHGPABRYF2WONGR655YHVOGJH7RI",
+      "transferTx": "a922a6f8488016a399359d17d99d3609f79ba1ad66dc265f7a286cd409fba82d",
+      "mandateTx": "52fd8d22d966e23fab430717a0c1f9e0936afad834c45d54670d9877a9e90bc0",
+      "oldKeyRefusedTx": "6d5078579cf10f1a7650ceb3197372a878cab060cf059a0596857724630ecbd2"
     }
   },
   "hub": {
     "contractId": "CANUURID45SIBM446NJ2SJC66EBROEJ62S355F4ZRKISEFVQKIUV5UYK",
     "wasmHash": "03d4457701a446f3c78ea668742e16a93fa4ebfd8f54b3582684062f23988c67",
-    "owner": "GBUD4HPC7FKX77K3DSZ4M3VQVYE2YHGPABRYF2WONGR655YHVOGJH7RI",
+    "owner": "CAB6CLVIRLZENHHL545CDK5JHWCE2HV5EMFQPKK64BTG5B2U7KM2DFWD",
     "deployTx": "5a5e33779fd5bdfade2d163cd7a01de86344138180860cd72dbb8dc289e0d05e",
     "ledger": 6262760,
     "deployedAt": "2026-12-15T12:24:14.770Z"

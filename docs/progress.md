@@ -11,7 +11,7 @@ Raw hashes are in [deployments.json](../deployments.json) under `evidence`.
 | A clean clone runs `npm run challenge` on testnet with one command | done | A copy of the repository without `node_modules`, keys or an EVM wallet: `npm run challenge` installed 67 packages in 10 s, then 15 of 15 attacks were refused and flight #7 landed on Arc 14 s after the move ([`616d2e45…`](https://stellar.expert/explorer/testnet/tx/616d2e454f85e68699669c63dd5a6574687d20989512d1982842b8b55a89f0ff), landed [`b685b918…`](https://stellar.expert/explorer/testnet/tx/b685b918d07c642115d711ccfdad361c229f9039f1de8204666b393d1fcccf98)) |
 | One push, recall and obligation cycle on testnet, with tx hashes | done | [Owner cycle](#owner-cycle-15-december-1229-1237-utc) |
 | Every attack is refused with its expected code | done | [Challenge](#challenge-15-december) |
-| `cargo test` and `forge test` pass | done | Hub 46 tests (70 s), spoke 15 tests, TypeScript 15 tests |
+| `cargo test` and `forge test` pass | done | Hub 46 tests (70 s), spoke 15 tests, TypeScript 18 tests |
 
 ### Testnet deployment
 
@@ -177,6 +177,28 @@ D and every pocket balance were the same before and after (D 0.550194).
 | 3 | 25 USDC arc → vault | refused on chain, `402 Capacity: BelowFloor` | [`576652ae…`](https://stellar.expert/explorer/testnet/tx/576652ae308d6d367201140ae25a7b5a71c552f3d5a31d8240ef94afcb628500) |
 | 4 | -50 USDC vault → arc | refused on chain, `405 Capacity: BadAmount` | [`592463de…`](https://stellar.expert/explorer/testnet/tx/592463de792be77dca5746c9cdad1434e59c04f1728e70cecfa487f702e6f258) |
 
+### Passkey owner (15 December, 17:54 UTC)
+
+The hub's owner became an OpenZeppelin smart account whose only signer is a
+WebAuthn passkey, deployed with Smart Account Kit (a software authenticator
+stands in for the device). `transfer_ownership` was signed by both the old
+owner key and the passkey.
+
+| Step | Transaction |
+|---|---|
+| Passkey account [`CAB6CLVI…`](https://stellar.expert/explorer/testnet/contract/CAB6CLVIRLZENHHL545CDK5JHWCE2HV5EMFQPKK64BTG5B2U7KM2DFWD) deployed | [`2c645357…`](https://stellar.expert/explorer/testnet/tx/2c645357c9e521f9f8aab156cdc68f64f9215790be92b59174c35ea1676fb45f) |
+| The owner key hands the hub to it (both sign) | [`a922a6f8…`](https://stellar.expert/explorer/testnet/tx/a922a6f8488016a399359d17d99d3609f79ba1ad66dc265f7a286cd409fba82d) |
+| `set_mandate` signed by the passkey: accepted | [`52fd8d22…`](https://stellar.expert/explorer/testnet/tx/52fd8d22d966e23fab430717a0c1f9e0936afad834c45d54670d9877a9e90bc0) |
+| `set_mandate` signed by the old owner key: `Error(Auth, InvalidAction)`, needs the passkey account | [`6d507857…`](https://stellar.expert/explorer/testnet/tx/6d5078579cf10f1a7650ceb3197372a878cab060cf059a0596857724630ecbd2) |
+
+Then the challenge ran again against the passkey-owned hub (`npm run
+challenge -- --record`): 15 of 15 attacks refused as expected, the owner-only
+calls now failing for want of the passkey account's authorization. No move
+helped (every pocket off its band was short, D 0.55), so the attacker paid
+3.06 USDC into the vault, then pushed 1.01 USDC to Arc as flight #13
+([`69af6688…`](https://stellar.expert/explorer/testnet/tx/69af6688896e651a8861a2badeddd4fa0dbc0ecaed45f6bda35f46349febe8d7)), which landed 25 s later ([`fe289d48…`](https://stellar.expert/explorer/testnet/tx/fe289d48875a7d9476c01e1ae5fe02d330a32d9a13dbec5554955f24b37ff265)); the
+attacker claimed its 0.015 USDC tip ([`b803fcaa…`](https://stellar.expert/explorer/testnet/tx/b803fcaa4f5a9c2d9ad0b2fc055c375d00e982bea4d5598cd4f85c87b2fd892b)).
+
 ## Log
 
 **15 December.** Built the core from the experiments: the hub (laws, ledger,
@@ -234,5 +256,5 @@ another public endpoint.
 
 - A spoke on Avalanche Fuji (no AVAX: its faucets need mainnet activity or a
   coupon).
-- Stage 2: a passkey owner (Smart Account Kit) and a mock yield venue
-  (labeled as a mock).
+- Stage 2: a mock yield venue (labeled as a mock), and the owner's passkey
+  in a browser.
