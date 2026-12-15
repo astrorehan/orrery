@@ -10,7 +10,7 @@ import { ago, clockUtc, dateUtc, duration, short, usdc, usdc6, weighted } from '
 import { describe, lastMove, movers, settledAtOnce, type Kind } from '../data/history.ts'
 import { bestMove } from '../data/laws.ts'
 import { counted, standing, type HubState, type Pocket, type Quote } from '../data/model.ts'
-import { ContractError } from '../data/rpc.ts'
+import { ContractError, type ChainEvent } from '../data/rpc.ts'
 import { askHub, useTreasury } from '../data/store.ts'
 import { challengeRun, injectionRun, passkeyRun, venueRun } from '../data/evidence.ts'
 import '../lumen/styles/activity.css'
@@ -25,6 +25,15 @@ const KNOWN = new Map<string, string>(
     [passkeyRun()?.previousOwner, 'Owner key, before the passkey'],
   ] as [string | undefined, string][]).filter((entry): entry is [string, string] => !!entry[0]),
 )
+
+/**
+ * The Pilot's account, when the console's agent log is available: the mover
+ * of a `moved` event whose transaction the log reports as the Pilot's.
+ */
+function pilotAccount(agents: string[] | null, events: ChainEvent[]): string | undefined {
+  const hashes = new Set((agents ?? []).flatMap(line => /pilot: moved .*stellar tx ([0-9a-f]{64})/.exec(line)?.[1] ?? []))
+  return hashes.size ? events.find(e => e.name === 'moved' && hashes.has(e.txHash))?.topics[0] as string | undefined : undefined
+}
 
 const FILTERS: { id: 'all' | Kind; name: string }[] = [
   { id: 'all', name: 'All' },
@@ -41,6 +50,10 @@ export function Treasury({ reduced }: { reduced: boolean }) {
   const { state, balances, events, history, since, offset, readAt, agents, source, error } = useTreasury()
   // What the panels say until the first read lands.
   const pending = error ? 'Waiting for testnet…' : 'Reading the hub…'
+  const labels = useMemo(() => {
+    const pilot = pilotAccount(agents, events)
+    return pilot ? new Map([...KNOWN, [pilot, 'Pilot, this project’s agent']]) : KNOWN
+  }, [agents, events])
   // The window is a route (#/treasury/arc), so it can be linked. Opening it
   // here adds one history entry; closing it goes back instead of adding one.
   const openedHere = useRef(false)
@@ -89,9 +102,9 @@ export function Treasury({ reduced }: { reduced: boolean }) {
 
       <Payouts state={state} offset={offset} />
 
-      <Events events={events} history={history} since={since} readAt={readAt} pending={error ? pending : undefined} />
+      <Events events={events} history={history} since={since} readAt={readAt} pending={error ? pending : undefined} labels={labels} />
 
-      <Movers events={events} history={history} />
+      <Movers events={events} history={history} labels={labels} />
 
       {agents && agents.length > 0 && (
         <section className="panel" aria-labelledby="agents-title">
@@ -322,7 +335,7 @@ function NextMove({ state, pending }: { state?: HubState; pending: string }) {
   )
 }
 
-function Events({ events, history, since, readAt, pending }: { events: ReturnType<typeof useTreasury>['events']; history: boolean; since?: number; readAt?: number; pending?: string }) {
+function Events({ events, history, since, readAt, pending, labels }: { events: ReturnType<typeof useTreasury>['events']; history: boolean; since?: number; readAt?: number; pending?: string; labels: Map<string, string> }) {
   const [filter, setFilter] = useState<'all' | Kind>('all')
   const [shown, setShown] = useState(PAGE)
   const lines = useMemo(() => {
@@ -360,7 +373,7 @@ function Events({ events, history, since, readAt, pending }: { events: ReturnTyp
                     <span className="event-icon" aria-hidden="true"><Icon size={16} /></span>
                     <span className="event-text">
                       <span className="row-title">{line.code ? <>Refused <Code code={line.code} /></> : line.title}</span>
-                      <small className="row-detail">{line.detail}{line.actor && <> · {KNOWN.get(line.actor) ?? short(line.actor, 4, 4)}</>}</small>
+                      <small className="row-detail">{line.detail}{line.actor && <> · {labels.get(line.actor) ?? short(line.actor, 4, 4)}</>}</small>
                     </span>
                     <span className="event-meta">
                       <time dateTime={e.closedAt} title={dateUtc(Date.parse(e.closedAt) / 1000)}>{ago(now - Date.parse(e.closedAt) / 1000)}</time>
@@ -381,7 +394,7 @@ function Events({ events, history, since, readAt, pending }: { events: ReturnTyp
   )
 }
 
-function Movers({ events, history }: { events: ReturnType<typeof useTreasury>['events']; history: boolean }) {
+function Movers({ events, history, labels }: { events: ReturnType<typeof useTreasury>['events']; history: boolean; labels: Map<string, string> }) {
   const rows = useMemo(() => movers(events), [events])
   if (!history || !rows.length) return null
   return (
@@ -395,7 +408,7 @@ function Movers({ events, history }: { events: ReturnType<typeof useTreasury>['e
           <tbody>
             {rows.map(r => (
               <tr key={r.address}>
-                <th scope="row"><Account address={r.address} />{KNOWN.has(r.address) && <small className="muted"> {KNOWN.get(r.address)}</small>}</th>
+                <th scope="row"><Account address={r.address} />{labels.has(r.address) && <small className="muted"> {labels.get(r.address)}</small>}</th>
                 <td className="num">{r.moves}</td>
                 <td className="num">{r.landed}</td>
                 <td className="num">{weighted(r.gain)}</td>
