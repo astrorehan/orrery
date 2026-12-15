@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { CopyButton } from '../lumen/components/Copy.tsx'
-import { Code, External } from '../components/Bits.tsx'
+import { Code, External, Meaning } from '../components/Bits.tsx'
 import { CODES, HUB, REPO, SPOKES, VAULT, stellarAccount, stellarTx, txUrl } from '../data/config.ts'
 import { LAWS } from '../data/codes.ts'
 import { duration, short } from '../data/format.ts'
@@ -113,7 +113,7 @@ export function Docs({ section }: { section?: string }) {
                 <h3>{group.law}</h3>
                 <ul>
                   {group.codes.map(c => (
-                    <li key={c.code}><Code code={c.code} /><span>{c.meaning}</span></li>
+                    <li key={c.code}><Code code={c.code} /><span><Meaning text={c.meaning} /></span></li>
                   ))}
                 </ul>
               </div>

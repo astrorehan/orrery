@@ -51,3 +51,8 @@ export function Countdown({ deadline, offset, done = 'due now' }: { deadline: nu
   const left = deadline - now
   return <span className="num">{left > 0 ? countdown(left) : done}</span>
 }
+
+/** A code's meaning from errors.rs, with its `backticked` names set as code. */
+export function Meaning({ text }: { text: string }) {
+  return <>{text.split('`').map((part, i) => (i % 2 ? <code key={i}>{part}</code> : part))}</>
+}

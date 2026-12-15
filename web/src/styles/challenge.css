@@ -145,3 +145,7 @@
   .chain { flex-direction: column; gap: 8px; }
   .chain li + li::before { display: none; }
 }
+.attack-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; margin-bottom: 4px; }
+.attack-bar .lm-slide-arrow svg { fill: currentColor; stroke-width: 1.5; height: 45%; width: 45%; }
+.attack-score { font-size: 15px; color: #dcecff; }
+.attack-score b { font-size: 22px; font-weight: 560; margin-right: 2px; color: #fff; }

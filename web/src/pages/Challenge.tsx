@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type RefObject } from 'react'
 import { Check, Play, RotateCcw } from 'lucide-react'
 import { CopyButton } from '../lumen/components/Copy.tsx'
-import { Account, Code, External, Tx } from '../components/Bits.tsx'
+import { Account, Code, External, Meaning, Tx } from '../components/Bits.tsx'
 import { useRoute } from '../components/Shell.tsx'
 import { REPO, lawCode, pocketInfo } from '../data/config.ts'
 import { dateUtc, duration, usdc, weighted } from '../data/format.ts'
@@ -74,10 +74,25 @@ async function ask(fn: string, args: Arg[]): Promise<Verdict> {
   }
 }
 
+interface Run { call: string; verdict: Verdict }
+
 export function Challenge() {
   const route = useRoute()
   const { state } = useTreasury()
   const injectionRef = useRef<HTMLElement>(null)
+  const [runs, setRuns] = useState<Record<string, Run>>({})
+
+  const run = async (attack: Attack) => {
+    if (!state) return
+    const c = attack.call(state)
+    setRuns(r => ({ ...r, [attack.id]: { call: c.text, verdict: { state: 'running' } } }))
+    const verdict = await ask(c.fn, c.args)
+    setRuns(r => ({ ...r, [attack.id]: { call: c.text, verdict } }))
+  }
+  const runAll = () => ATTACKS.forEach((attack, i) => window.setTimeout(() => void run(attack), i * 140))
+  const finished = Object.values(runs).filter(r => r.verdict.state !== 'running')
+  const refused = finished.filter(r => r.verdict.state === 'refused').length
+  const busy = Object.values(runs).some(r => r.verdict.state === 'running')
   useEffect(() => {
     if (route[1] === 'injection') injectionRef.current?.scrollIntoView({ block: 'start' })
   }, [route])
@@ -92,8 +107,17 @@ export function Challenge() {
         <p className="header-note">Each attack asks the live hub in a simulation from your browser. Nothing is signed or sent.</p>
       </header>
 
+      <div className="attack-bar">
+        <button type="button" className="lm-slide lm-rim" onClick={runAll} disabled={!state || busy}>
+          <span className="lm-slide-arrow"><Play /></span><span className="lm-slide-label">Run all {ATTACKS.length}</span>
+        </button>
+        <p className="attack-score" aria-live="polite">
+          {finished.length > 0 && <><b className="num">{refused}</b> of {finished.length} refused by the live hub</>}
+        </p>
+      </div>
+
       <section className="attack-list" aria-label="Attacks">
-        {ATTACKS.map((attack, i) => <AttackRow key={attack.id} attack={attack} order={i} state={state} />)}
+        {ATTACKS.map((attack, i) => <AttackRow key={attack.id} attack={attack} order={i} ready={!!state} run={runs[attack.id]} onRun={() => void run(attack)} />)}
       </section>
 
       <CustomMove state={state} />
@@ -105,20 +129,13 @@ export function Challenge() {
   )
 }
 
-function AttackRow({ attack, order, state }: { attack: Attack; order: number; state?: HubState }) {
-  const [verdict, setVerdict] = useState<Verdict | null>(null)
-  const [call, setCall] = useState<string | null>(null)
-  const run = async () => {
-    if (!state) return
-    const c = attack.call(state)
-    setCall(c.text)
-    setVerdict({ state: 'running' })
-    setVerdict(await ask(c.fn, c.args))
-  }
+function AttackRow({ attack, order, ready, run, onRun }: { attack: Attack; order: number; ready: boolean; run?: Run; onRun: () => void }) {
+  const verdict = run?.verdict
+  const call = run?.call
   const done = verdict && verdict.state !== 'running'
   return (
     <article className="attack" data-state={verdict?.state} style={{ '--order': order } as CSSProperties}>
-      <button type="button" className="attack-run" onClick={run} disabled={!state || verdict?.state === 'running'}
+      <button type="button" className="attack-run" onClick={onRun} disabled={!ready || verdict?.state === 'running'}
         aria-describedby={`verdict-${attack.id}`}>
         <span className="attack-orb" aria-hidden="true">{done ? <RotateCcw size={17} /> : <Play size={17} />}</span>
         <span className="attack-title">{attack.title}</span>
@@ -132,7 +149,7 @@ function AttackRow({ attack, order, state }: { attack: Attack; order: number; st
             {verdict.state === 'refused' && (
               <span className="refusal">
                 <Code code={verdict.code} />
-                <span>{lawCode(verdict.code).meaning}</span>
+                <span><Meaning text={lawCode(verdict.code).meaning} /></span>
               </span>
             )}
             {verdict.state === 'accepted' && <span>The hub would accept this right now. {verdict.quote && `It would pay a tip of ${usdc(verdict.quote.tip)} USDC.`}</span>}
@@ -191,7 +208,7 @@ function CustomMove({ state }: { state?: HubState }) {
       <div className="custom-verdict" aria-live="polite">
         {verdict && <code className="call">{asked}</code>}
         {verdict?.state === 'running' && <p className="muted">Asking the hub…</p>}
-        {verdict?.state === 'refused' && <p className="refusal"><Code code={verdict.code} /><span>{lawCode(verdict.code).meaning}</span></p>}
+        {verdict?.state === 'refused' && <p className="refusal"><Code code={verdict.code} /><span><Meaning text={lawCode(verdict.code).meaning} /></span></p>}
         {verdict?.state === 'error' && <p className="muted">{verdict.message}</p>}
         {verdict?.state === 'accepted' && verdict.quote && (
           <div className="accepted">

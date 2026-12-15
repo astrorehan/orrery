@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeftRight, Ban, Banknote, Check, Radio } from 'lucide-react'
 import { Chip } from '../lumen/components/Glass.tsx'
 import { Orrery } from '../components/Orrery.tsx'
@@ -35,8 +35,22 @@ export function Treasury({ reduced }: { reduced: boolean }) {
   const route = useRoute()
   const selected = route[1] ? decodeURIComponent(route[1]) : null
   const { state, balances, events, history, since, offset, readAt, agents, source } = useTreasury()
-  const open = (name: string) => { window.location.hash = '#/treasury/' + encodeURIComponent(name) }
-  const close = () => { window.location.hash = '#/treasury' }
+  // The window is a route (#/treasury/arc), so it can be linked. Opening it
+  // here adds one history entry; closing it goes back instead of adding one.
+  const openedHere = useRef(false)
+  const open = (name: string) => {
+    openedHere.current = true
+    window.location.hash = '#/treasury/' + encodeURIComponent(name)
+  }
+  const pick = (name: string) => window.location.replace('#/treasury/' + encodeURIComponent(name))
+  const close = () => {
+    if (openedHere.current) {
+      openedHere.current = false
+      window.history.back()
+    } else {
+      window.location.replace('#/treasury')
+    }
+  }
 
   return (
     <main id="main" className="page treasury" tabIndex={-1}>
@@ -82,7 +96,7 @@ export function Treasury({ reduced }: { reduced: boolean }) {
 
       {selected && (
         <PocketWindow pockets={state?.pockets ?? []} name={selected} balance={balances[selected]}
-          now={state ? Number(state.now) : Date.now() / 1000} onClose={close} onPick={open} />
+          now={state ? Number(state.now) : Date.now() / 1000} onClose={close} onPick={pick} />
       )}
     </main>
   )
