@@ -219,3 +219,5 @@ a.inline:hover { color: #fff; text-decoration-color: #fff; }
   .pocket-hero strong { font-size: 44px; }
   .movers-table :is(th, td):is(:nth-child(3), :nth-child(4)) { display: none; }
 }
+.last-move { display: grid; gap: 6px; margin-top: 14px; padding: 14px 16px; border-radius: 16px; background: #d8ecff0d; }
+.last-move .row-detail { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; }

@@ -16,7 +16,7 @@ export function External({ href, children, className = '', label }: { href: stri
 
 /** A transaction on Stellar (or on the pocket's EVM chain for 0x hashes). */
 export function Tx({ hash, pocket, children }: { hash: string; pocket?: string; children?: ReactNode }) {
-  return <External href={txUrl(hash, pocket)} className="mono" label={`Transaction ${hash}`}>{children ?? shortHash(hash)}</External>
+  return <External href={txUrl(hash, pocket)} className={children ? '' : 'mono'} label={`Transaction ${hash}`}>{children ?? shortHash(hash)}</External>
 }
 
 export function Account({ address }: { address: string }) {

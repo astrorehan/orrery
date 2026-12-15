@@ -171,3 +171,24 @@
   .code-window pre { font-size: 12px; padding: 14px 16px 20px; }
   .legend span + span::before { margin-inline: 7px; }
 }
+
+.owner-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.owner-card {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 24px;
+  border-radius: var(--lm-round-lg);
+  background: linear-gradient(160deg, #0d2f8a8c, #061b5999);
+  box-shadow: var(--lm-highlight), var(--lm-shadow);
+  --orb: 44px;
+  --lm-rim: linear-gradient(160deg, #ffffff73, #ffffff14 45%, #cce6ff33);
+}
+.owner-card .lm-orb { margin-bottom: 8px; }
+.owner-card h3 { font-size: 20px; font-weight: 540; letter-spacing: -.04em; line-height: 1.2; }
+.owner-card p { font-size: 15px; line-height: 1.5; color: #d3e5ff; }
+.owner-proof { margin-top: 4px; font-size: 13.5px; }
+@media (max-width: 900px) {
+  .owner-list { grid-template-columns: 1fr; }
+}

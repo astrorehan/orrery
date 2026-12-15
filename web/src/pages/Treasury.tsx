@@ -7,7 +7,7 @@ import { BandBar, PocketWindow, bandText, standingText } from '../components/Poc
 import { useRoute } from '../components/Shell.tsx'
 import { HUB, chainLabel, lawCode, pocketInfo, stellarAccount } from '../data/config.ts'
 import { ago, clockUtc, dateUtc, duration, short, usdc, usdc6, weighted } from '../data/format.ts'
-import { describe, movers, type Kind } from '../data/history.ts'
+import { describe, lastMove, movers, type Kind } from '../data/history.ts'
 import { bestMove } from '../data/laws.ts'
 import { counted, standing, type HubState, type Quote } from '../data/model.ts'
 import { ContractError } from '../data/rpc.ts'
@@ -63,7 +63,7 @@ export function Treasury({ reduced }: { reduced: boolean }) {
       </section>
 
       <div className="split">
-        <Flights state={state} offset={offset} />
+        <Flights state={state} offset={offset} events={events} />
         <NextMove state={state} />
       </div>
 
@@ -103,7 +103,7 @@ function Summary({ state }: { state?: HubState }) {
           : <Chip tone="paper">{off} of {state.pockets.length} pockets off band</Chip>}
       </div>
       <dl className="kpis">
-        <div><dt>Counted</dt><dd className="num">{usdc(total)}<small>USDC</small></dd></div>
+        <div><dt>Total, counted</dt><dd className="num">{usdc(total)}<small>USDC</small></dd></div>
         <div><dt>In flight</dt><dd className="num">{state.flights.length}<small>{state.flights.length === 1 ? 'move' : 'moves'}</small></dd></div>
         <div><dt>Fee budget today</dt><dd className="num">{usdc(state.budget.fee_left)}<small>of {usdc(p.fee_budget)}</small></dd></div>
         <div><dt>Tip budget today</dt><dd className="num">{usdc(state.budget.tip_left)}<small>of {usdc(p.tip_budget)}</small></dd></div>
@@ -139,12 +139,28 @@ function Pockets({ state, balances, onOpen }: { state?: HubState; balances: Reco
   )
 }
 
-function Flights({ state, offset }: { state?: HubState; offset: number }) {
+function Flights({ state, offset, events }: { state?: HubState; offset: number; events: ReturnType<typeof useTreasury>['events'] }) {
   const flights = state?.flights ?? []
+  const last = lastMove(events)
   return (
     <section className="panel" aria-labelledby="flights-title">
       <div className="panel-head"><h2 id="flights-title">In flight</h2></div>
-      {!state ? <p className="empty">Reading the hub…</p> : !flights.length ? <p className="empty">Nothing in flight. Money is at rest in its pockets.</p> : (
+      {!state ? <p className="empty">Reading the hub…</p> : !flights.length ? (
+        <>
+          <p className="empty">Nothing in flight. Money is at rest in its pockets.</p>
+          {last && (
+            <div className="last-move">
+              <p className="row-title">Last move: {usdc(last.amount)} USDC, {pocketInfo(last.from).short} → {pocketInfo(last.to).short}</p>
+              <p className="row-detail">
+                {last.landedAt !== undefined
+                  ? <>Landed {last.onTime ? 'on time' : 'late'}, {duration(last.landedAt - last.movedAt)} after it was sent · tip {usdc(last.tip)} · </>
+                  : <>Sent {dateUtc(last.movedAt)} · </>}
+                <Tx hash={last.moveTx}>sent</Tx>{last.landTx && <> · <Tx hash={last.landTx}>landed</Tx></>}
+              </p>
+            </div>
+          )}
+        </>
+      ) : (
         <ul className="rows">
           {flights.map(f => {
             const from = state.pockets[f.from]

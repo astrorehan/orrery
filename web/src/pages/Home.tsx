@@ -1,15 +1,15 @@
 import { useState } from 'react'
-import { ArrowRight, KeyRound, Route, ShieldCheck } from 'lucide-react'
+import { ArrowRight, CalendarClock, FingerprintPattern, KeyRound, Route, ShieldCheck, SlidersHorizontal } from 'lucide-react'
 import { Chip, Orb, SlideButton } from '../lumen/components/Glass.tsx'
 import { StatCard, type Metric } from '../lumen/components/StatCard.tsx'
 import { CopyButton } from '../lumen/components/Copy.tsx'
 import { Orrery } from '../components/Orrery.tsx'
 import { Code, Tx } from '../components/Bits.tsx'
-import { HUB, SPOKES, stellarAccount } from '../data/config.ts'
-import { weighted } from '../data/format.ts'
-import { landings, refusals } from '../data/history.ts'
+import { DEPLOYMENTS, HUB, SPOKES, stellarAccount } from '../data/config.ts'
+import { duration, weighted } from '../data/format.ts'
+import { landings, lastMove, refusals } from '../data/history.ts'
 import { useTreasury } from '../data/store.ts'
-import { challengeRun, injectionRun } from '../data/evidence.ts'
+import { challengeRun, cycleRun, injectionRun, passkeyRun } from '../data/evidence.ts'
 import '../styles/home.css'
 
 const LAWS = [
@@ -67,6 +67,15 @@ export function Home({ reduced }: { reduced: boolean }) {
   ]
 
   const off = state ? state.d : undefined
+  const last = lastMove(events)
+  const cycle = cycleRun()
+  const passkey = passkeyRun()
+  const mandateTx = passkey?.mandateTx ?? (DEPLOYMENTS.evidence.mandate as { tx?: string } | undefined)?.tx
+  const owner = [
+    { icon: SlidersHorizontal, title: 'Set bands, not trades', line: 'The owner signs a mandate: a target band for each pocket, routes and daily budgets. Movers do the rest.', tx: mandateTx, proof: 'Mandate' },
+    { icon: CalendarClock, title: 'Payouts land before they are due', line: 'An approved payout raises the vault’s band ahead of time, and money that would arrive late is refused (407).', tx: cycle?.obligation?.baseMintTx, pocket: 'base', proof: 'Paid on Base' },
+    { icon: FingerprintPattern, title: 'A passkey, not a seed phrase', line: 'The hub’s owner is a WebAuthn smart account. After the handover, the old owner key was refused on chain.', tx: passkey?.oldKeyRefusedTx, proof: 'Old key refused' },
+  ]
   return (
     <main id="main" className="home" tabIndex={-1}>
       <section className="hero" aria-labelledby="hero-title">
@@ -86,6 +95,7 @@ export function Home({ reduced }: { reduced: boolean }) {
             : off === 0n ? <Chip tone="positive">Every pocket in band</Chip>
             : <Chip tone="glass">{weighted(off)} off target</Chip>}
           {state && <Chip tone="glass">{state.flights.length} in flight</Chip>}
+          {last?.landedAt !== undefined && <Chip tone="glass">Last move landed in {duration(last.landedAt - last.movedAt)}</Chip>}
           <p className="legend"><span>Size: USDC held</span><span>Inner orbits settle faster</span><span>Dashed: below target</span></p>
         </div>
       </section>
@@ -118,6 +128,23 @@ export function Home({ reduced }: { reduced: boolean }) {
             </li>
           ))}
         </ol>
+      </section>
+
+      <section className="home-section" aria-labelledby="owner-title">
+        <header className="section-head">
+          <p className="eyebrow">For the owner</p>
+          <h2 id="owner-title">Write the rules once. Keep the keys out of it.</h2>
+        </header>
+        <ul className="owner-list">
+          {owner.map(({ icon: Icon, title, line, tx, pocket, proof }) => (
+            <li key={title} className="owner-card lm-rim">
+              <Orb tone="accent"><Icon /></Orb>
+              <h3>{title}</h3>
+              <p>{line}</p>
+              {tx && <span className="owner-proof"><Tx hash={tx} pocket={pocket}>{proof}</Tx></span>}
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section className="home-section agents" aria-labelledby="agents-title">

@@ -159,3 +159,39 @@ export function movers(events: ChainEvent[]): Mover[] {
   }
   return [...rows.values()].sort((a, b) => (b.gain > a.gain ? 1 : b.gain < a.gain ? -1 : b.moves - a.moves || b.refused - a.refused))
 }
+
+export interface LastMove {
+  id: string
+  amount: bigint
+  from: string
+  to: string
+  tip: bigint
+  movedAt: number
+  moveTx: string
+  landedAt?: number
+  landTx?: string
+  onTime?: boolean
+}
+
+/** The latest accepted move, and when (and whether on time) it landed. */
+export function lastMove(events: ChainEvent[]): LastMove | undefined {
+  for (let i = events.length - 1; i >= 0; i--) {
+    const e = events[i]
+    if (e.name !== 'moved') continue
+    const id = String(e.data.id)
+    const landed = events.find(l => l.name === 'landed' && String(l.topics[0]) === id)
+    return {
+      id,
+      amount: big(e.data.amount),
+      from: String(e.data.from),
+      to: String(e.data.to),
+      tip: big(landed?.data.tip ?? e.data.tip),
+      movedAt: Date.parse(e.closedAt) / 1000,
+      moveTx: e.txHash,
+      landedAt: landed ? Date.parse(landed.closedAt) / 1000 : undefined,
+      landTx: landed?.txHash,
+      onTime: landed ? Boolean(landed.data.on_time) : undefined,
+    }
+  }
+  return undefined
+}
