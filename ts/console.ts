@@ -3,7 +3,10 @@
 // step. `npm run console -- --agents` also runs the relayer and the Pilot in
 // the same process and shows their logs.
 
+import { existsSync, readFileSync, statSync } from "node:fs";
 import http from "node:http";
+import { extname, join, normalize, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import { CODES, state } from "./hub.ts";
 import { deployedSpokes, hubId, loadDeployments, stellar } from "./config.ts";
 import { usdcBalance6 } from "./evm.ts";
@@ -13,8 +16,14 @@ const feed: ChainEvent[] = [];
 const agentLog: string[] = [];
 let cursor: string | undefined;
 
+// Bigints become decimal strings and bytes become 0x-hex. The replacer reads
+// the holder's raw value because JSON.stringify applies Buffer#toJSON first.
 function json(v: unknown): string {
-  return JSON.stringify(v, (_, x) => (typeof x === "bigint" ? x.toString() : Buffer.isBuffer(x) ? x.toString("hex") : x));
+  return JSON.stringify(v, function (this: Record<string, unknown>, k: string, x: unknown) {
+    const raw = this[k];
+    if (raw instanceof Uint8Array) return "0x" + Buffer.from(raw).toString("hex");
+    return typeof x === "bigint" ? x.toString() : x;
+  });
 }
 
 async function pollEvents(): Promise<void> {
@@ -30,6 +39,18 @@ async function pollEvents(): Promise<void> {
     } catch {}
     await new Promise((r) => setTimeout(r, 3000));
   }
+}
+
+// One snapshot serves every request for a few seconds, so open dashboards do
+// not multiply the RPC calls (one simulation plus one balance per spoke).
+let cached: { at: number; body: Promise<string> } | undefined;
+function snapshotCached(): Promise<string> {
+  if (!cached || Date.now() - cached.at > 2500) {
+    const body = snapshot();
+    cached = { at: Date.now(), body };
+    body.catch(() => { if (cached?.body === body) cached = undefined; });
+  }
+  return cached.body;
 }
 
 async function snapshot(): Promise<string> {
@@ -48,6 +69,31 @@ async function snapshot(): Promise<string> {
   return json({ hub: d.hub, hubExplorer: `${stellar.explorer}/contract/${hubId()}`, txExplorer: `${stellar.explorer}/tx/`, state: st, spokes, codes: CODES, events: feed.slice(-200), agents: agentLog.slice(-100) });
 }
 
+// The web app, when built (`web/dist`), is served at `/`; the plain console
+// stays at `/plain` and is the page when there is no build.
+const WEB = fileURLToPath(new URL("../web/dist/", import.meta.url));
+const TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".webp": "image/webp",
+  ".ico": "image/x-icon",
+  ".woff2": "font/woff2",
+  ".txt": "text/plain; charset=utf-8",
+};
+
+function webFile(url: string): string | undefined {
+  if (!existsSync(join(WEB, "index.html"))) return undefined;
+  const path = decodeURIComponent(url.split("?")[0]);
+  const file = normalize(join(WEB, path));
+  if (!file.startsWith(WEB) && file + sep !== WEB) return undefined;
+  if (existsSync(file) && statSync(file).isFile()) return file;
+  return extname(path) ? undefined : join(WEB, "index.html");
+}
+
 export async function serve(port: number, agents: boolean, graceSecs = 0): Promise<void> {
   void pollEvents();
   if (agents) {
@@ -55,20 +101,35 @@ export async function serve(port: number, agents: boolean, graceSecs = 0): Promi
     const { Pilot } = await import("./pilot.ts");
     const log = (l: string) => {
       agentLog.push(`${new Date().toISOString().slice(11, 19)} ${l}`);
+      if (agentLog.length > 400) agentLog.splice(0, agentLog.length - 400);
       console.log(l);
     };
     void new Relayer({ stellarKey: await localKey("relayer"), log }).start();
     void new Pilot(await localKey("pilot"), { log, graceSecs }).run(15_000);
+    log(`relayer and Pilot started (Pilot every 15 s, grace ${graceSecs} s)`);
   }
   http
     .createServer(async (req, res) => {
+      const url = req.url ?? "/";
       try {
-        if (req.url === "/api") {
-          res.writeHead(200, { "content-type": "application/json" });
-          res.end(await snapshot());
-        } else {
+        if (url === "/api" || url === "/api/deployments") {
+          // Read-only public data, so any origin may read it.
+          res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*", "cache-control": "no-store" });
+          res.end(url === "/api" ? await snapshotCached() : json(loadDeployments()));
+          return;
+        }
+        const file = url === "/plain" ? undefined : webFile(url);
+        if (file) {
+          const type = TYPES[extname(file)] ?? "application/octet-stream";
+          const immutable = file.includes(`${sep}assets${sep}`);
+          res.writeHead(200, { "content-type": type, "cache-control": immutable ? "public, max-age=31536000, immutable" : "no-cache" });
+          res.end(readFileSync(file));
+        } else if (url === "/plain" || url === "/" || !existsSync(join(WEB, "index.html"))) {
           res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
           res.end(PAGE);
+        } else {
+          res.writeHead(404, { "content-type": "text/plain" });
+          res.end("not found");
         }
       } catch (err) {
         res.writeHead(500, { "content-type": "text/plain" });
@@ -141,20 +202,20 @@ async function tick() {
   const spoke = Object.fromEntries(s.spokes.map((x) => [x.name, x]));
   let rows = '<tr><th>pocket</th><th>chain</th><th>e (counts for D)</th><th>w (landed)</th><th>band</th><th>dev</th><th>on chain</th><th></th></tr>';
   for (const p of st.pockets) {
-    const name = p.pocket.name, sp = spoke[name];
+    const name = p.name, sp = spoke[name];
     const hi = BigInt(p.hi_eff) < 0n ? "∞" : usd(p.hi_eff);
     const flags = [p.quarantined ? '<span class="bad">QUARANTINED</span>' : '', BigInt(p.suspense) > 0n ? 'suspense ' + usd(p.suspense) : '', BigInt(p.owed) > 0n ? 'owed ' + usd(p.owed) : ''].filter(Boolean).join(' · ');
     rows += '<tr><td>' + name + '</td><td>' + (sp ? '<a href="' + sp.explorer + '" target="_blank">' + sp.label + '</a>' : 'Stellar') + '</td><td>' + usd(p.e) + '</td><td>' + usd(p.w) + '</td><td>[' + usd(p.lo_eff) + ', ' + hi + ']</td><td>' + usd(BigInt(p.dev) / 10000n) + '</td><td>' +
       (sp && sp.onChain6 !== null ? usd(BigInt(sp.onChain6) * 10n) : name === 'vault' ? usd(st.vault_balance) : '') + '</td><td>' + flags + '</td></tr>';
   }
   document.getElementById("pockets").innerHTML = rows;
-  const name = (i) => st.pockets[i].pocket.name;
+  const name = (i) => st.pockets[i].name;
   document.getElementById("flights").innerHTML = st.flights.length ? st.flights.map((f) => {
     const left = Number(f.deadline) - now;
-    return '#' + f.id + ' ' + f.stage[0] + ' ' + name(f.from) + ' → ' + name(f.to) + ' ' + usd(f.amount) + ' USDC · ' + (left >= 0 ? left + ' s to deadline' : '<span class="bad">' + (-left) + ' s late</span>');
+    return '#' + f.id + ' ' + f.stage + ' ' + name(f.from) + ' → ' + name(f.to) + ' ' + usd(f.amount) + ' USDC · ' + (left >= 0 ? left + ' s to deadline' : '<span class="bad">' + (-left) + ' s late</span>');
   }).join('<br>') : '<span class="muted">nothing in flight</span>';
   document.getElementById("obligations").innerHTML = st.obligations.length ? st.obligations.map((o) =>
-    '#' + o.id + ' ' + usd(o.amount) + ' USDC to ' + (o.payee[0] === 'Stellar' ? String(o.payee[1]).slice(0, 10) + '…' : 'domain ' + o.payee[1].domain) + ' · due in ' + (Number(o.due) - now) + ' s'
+    '#' + o.id + ' ' + usd(o.amount) + ' USDC to ' + (o.payee.tag === 'Stellar' ? String(o.payee.address).slice(0, 10) + '…' : 'domain ' + o.payee.to.domain) + ' · due in ' + (Number(o.due) - now) + ' s'
   ).join('<br>') : '<span class="muted">none</span>';
   const ev = s.events.slice().reverse();
   document.getElementById("rejections").innerHTML = ev.filter((e) => e.name === "rejected").slice(0, 40).map((e) => '<div>' + line(e, s, s.codes) + '</div>').join('') || '<span class="muted">none yet</span>';
