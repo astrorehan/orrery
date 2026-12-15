@@ -34,7 +34,9 @@ const PAGE = 12
 export function Treasury({ reduced }: { reduced: boolean }) {
   const route = useRoute()
   const selected = route[1] ? decodeURIComponent(route[1]) : null
-  const { state, balances, events, history, since, offset, readAt, agents, source } = useTreasury()
+  const { state, balances, events, history, since, offset, readAt, agents, source, error } = useTreasury()
+  // What the panels say until the first read lands.
+  const pending = error ? 'Waiting for testnet…' : 'Reading the hub…'
   // The window is a route (#/treasury/arc), so it can be linked. Opening it
   // here adds one history entry; closing it goes back instead of adding one.
   const openedHere = useRef(false)
@@ -62,7 +64,7 @@ export function Treasury({ reduced }: { reduced: boolean }) {
         {state && <p className="read-at">Ledger time {clockUtc(Number(state.now))}<span>{source === 'console' ? 'via the Orrery console' : 'read from testnet RPC'}</span></p>}
       </header>
 
-      <Summary state={state} />
+      <Summary state={state} error={error} />
 
       <section className="panel stage-panel" aria-label="Pockets in orbit">
         <Orrery state={state} balances={balances} reduced={reduced} onSelect={open} />
@@ -73,17 +75,17 @@ export function Treasury({ reduced }: { reduced: boolean }) {
           <h2 id="pockets-title">Pockets</h2>
           <p className="band-key" aria-hidden="true"><i className="key-band" />Band<i className="key-floor" />Floor</p>
         </div>
-        <Pockets state={state} balances={balances} onOpen={open} />
+        <Pockets state={state} balances={balances} onOpen={open} pending={pending} />
       </section>
 
       <div className="split">
-        <Flights state={state} offset={offset} events={events} />
-        <NextMove state={state} />
+        <Flights state={state} offset={offset} events={events} pending={pending} />
+        <NextMove state={state} pending={pending} />
       </div>
 
       <Payouts state={state} offset={offset} />
 
-      <Events events={events} history={history} since={since} readAt={readAt} />
+      <Events events={events} history={history} since={since} readAt={readAt} pending={error ? pending : undefined} />
 
       <Movers events={events} history={history} />
 
@@ -102,8 +104,18 @@ export function Treasury({ reduced }: { reduced: boolean }) {
   )
 }
 
-function Summary({ state }: { state?: HubState }) {
-  if (!state) return <section className="summary" aria-busy="true"><div className="target lm-rim"><span className="target-label">Distance from target</span><strong className="target-value">—</strong></div></section>
+function Summary({ state, error }: { state?: HubState; error?: string }) {
+  if (!state) {
+    return (
+      <section className="summary" aria-busy="true">
+        <div className="target lm-rim">
+          <span className="target-label">Distance from target</span>
+          <strong className="target-value">—</strong>
+          {error && <Chip tone="paper">Stellar testnet is not answering. Trying again…</Chip>}
+        </div>
+      </section>
+    )
+  }
   const off = state.pockets.filter(p => standing(p).kind !== 'in').length
   const total = counted(state)
   const p = state.params
@@ -155,8 +167,8 @@ const onChainTitle = (p: Pocket) =>
     : p.kind.tag === 'Venue' ? 'What the venue says the hub’s shares are worth'
     : 'USDC the hub contract holds'
 
-function Pockets({ state, balances, onOpen }: { state?: HubState; balances: Record<string, bigint | null>; onOpen: (name: string) => void }) {
-  if (!state) return <p className="empty">Reading the hub…</p>
+function Pockets({ state, balances, onOpen, pending }: { state?: HubState; balances: Record<string, bigint | null>; onOpen: (name: string) => void; pending: string }) {
+  if (!state) return <p className="empty">{pending}</p>
   return (
     <ul className="pockets">
       <li className="pockets-head" aria-hidden="true"><span>Pocket</span><span>Band, USDC</span><span>Counted</span><span>On chain</span><span /></li>
@@ -180,13 +192,13 @@ function Pockets({ state, balances, onOpen }: { state?: HubState; balances: Reco
   )
 }
 
-function Flights({ state, offset, events }: { state?: HubState; offset: number; events: ReturnType<typeof useTreasury>['events'] }) {
+function Flights({ state, offset, events, pending }: { state?: HubState; offset: number; events: ReturnType<typeof useTreasury>['events']; pending: string }) {
   const flights = state?.flights ?? []
   const last = lastMove(events)
   return (
     <section className="panel" aria-labelledby="flights-title">
       <div className="panel-head"><h2 id="flights-title">In flight</h2></div>
-      {!state ? <p className="empty">Reading the hub…</p> : !flights.length ? (
+      {!state ? <p className="empty">{pending}</p> : !flights.length ? (
         <>
           <p className="empty">Nothing in flight. Money is at rest in its pockets.</p>
           {last && (
@@ -259,7 +271,7 @@ type Suggestion = { from: string; to: string; quote: Quote } | { none: string } 
 const atOnce = (st: HubState | undefined, from: string, to: string) =>
   !!st?.pockets.some(p => (p.name === from || p.name === to) && p.kind.tag === 'Venue')
 
-function NextMove({ state }: { state?: HubState }) {
+function NextMove({ state, pending }: { state?: HubState; pending: string }) {
   const [answer, setAnswer] = useState<Suggestion | null>(null)
   const key = state ? [state.d, state.flights.length, state.budget.fee_left, ...state.pockets.map(p => `${p.e}:${p.w}`)].join('|') : ''
   useEffect(() => {
@@ -285,7 +297,7 @@ function NextMove({ state }: { state?: HubState }) {
   return (
     <section className="panel next-move" aria-labelledby="next-title" aria-live="polite">
       <div className="panel-head"><h2 id="next-title">Next lawful move</h2></div>
-      {!answer ? <p className="empty">Asking the hub…</p>
+      {!answer ? <p className="empty">{state ? 'Asking the hub…' : pending}</p>
         : 'error' in answer ? <p className="empty">{answer.error}</p>
         : 'none' in answer ? <p className="empty">{answer.none}</p>
         : (
@@ -306,7 +318,7 @@ function NextMove({ state }: { state?: HubState }) {
   )
 }
 
-function Events({ events, history, since, readAt }: { events: ReturnType<typeof useTreasury>['events']; history: boolean; since?: number; readAt?: number }) {
+function Events({ events, history, since, readAt, pending }: { events: ReturnType<typeof useTreasury>['events']; history: boolean; since?: number; readAt?: number; pending?: string }) {
   const [filter, setFilter] = useState<'all' | Kind>('all')
   const [shown, setShown] = useState(PAGE)
   const lines = useMemo(() => {
@@ -333,7 +345,7 @@ function Events({ events, history, since, readAt }: { events: ReturnType<typeof 
           ))}
         </div>
       </div>
-      {!history && !events.length ? <p className="empty">Reading the hub’s events from Stellar RPC…</p>
+      {!history && !events.length ? <p className="empty">{pending ?? 'Reading the hub’s events from Stellar RPC…'}</p>
         : !visible.length ? <p className="empty">None yet.</p> : (
           <>
             <ul className="rows events">

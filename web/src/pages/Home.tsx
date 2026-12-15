@@ -41,7 +41,7 @@ npm run injection    # hand an agent a poisoned memo, watch the hub refuse`,
 type Tab = keyof typeof SNIPPETS
 
 export function Home({ reduced }: { reduced: boolean }) {
-  const { state, balances, events, history, since } = useTreasury()
+  const { state, balances, events, history, since, error } = useTreasury()
   const [tab, setTab] = useState<Tab>('TypeScript')
   const go = (hash: string) => { window.location.hash = hash }
 
@@ -99,7 +99,7 @@ export function Home({ reduced }: { reduced: boolean }) {
       <section className="hero-stage" aria-label="The treasury right now">
         <Orrery state={state} balances={balances} reduced={reduced} onSelect={name => go('#/treasury/' + name)} />
         <div className="stage-readout">
-          {off === undefined ? <Chip tone="glass">Reading testnet…</Chip>
+          {off === undefined ? <Chip tone="glass">{error ? 'Testnet is not answering. Trying again…' : 'Reading testnet…'}</Chip>
             : off === 0n ? <Chip tone="positive">Every pocket in band</Chip>
             : <Chip tone="glass">{weighted(off)} off target</Chip>}
           {state && <Chip tone="glass">{state.flights.length} in flight</Chip>}
