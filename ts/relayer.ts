@@ -17,10 +17,30 @@ import { STELLAR_DOMAIN, evmTo32, isForwarded, parseBurn, parseCommand, parseHea
 import { evmAccount, nonceUsed, publicClient, spokeAbi, transmitterAbi, walletClient } from "./evm.ts";
 import { attested, type Attested } from "./iris.ts";
 import { settleInbound } from "./hub.ts";
-import { contract32, events, invoke, latestLedger, simulate, sv } from "./stellar.ts";
+import { contract32, events, invoke, latestLedger, simulate, sv, type ChainEvent } from "./stellar.ts";
+
+/** A transaction that has not produced an attested message after this long is dropped. */
+const JOB_TTL_MS = 6 * 3600 * 1000;
 
 /** Hub events whose transaction sent CCTP messages that need a relayer. */
 const SENDS = new Set(["moved", "forwarded", "report_requested", "evacuated"]);
+
+/**
+ * The transactions among these hub events that sent a CCTP message. A move
+ * into or out of a venue lands in its own transaction (`moved` and `landed`
+ * with the same id), and a venue's evacuation has id 0: neither sends one.
+ */
+export function sendingTxs(evs: ChainEvent[]): Map<string, string> {
+  const landedIn = new Set(evs.filter((e) => e.name === "landed").map((e) => `${e.txHash}:${String(e.topics[0])}`));
+  const out = new Map<string, string>();
+  for (const e of evs) {
+    if (!SENDS.has(e.name)) continue;
+    if (e.name === "moved" && landedIn.has(`${e.txHash}:${String(e.data.id)}`)) continue;
+    if (e.name === "evacuated" && BigInt(e.data.id as bigint) === 0n) continue;
+    if (!out.has(e.txHash)) out.set(e.txHash, e.name);
+  }
+  return out;
+}
 
 interface Job {
   domain: number;
@@ -111,9 +131,7 @@ export class Relayer {
           ? { cursor: this.saved.stellarCursor }
           : { startLedger: Math.max(1, (await latestLedger()) - (this.opts.lookbackLedgers ?? 720)) };
         const page = await events([this.hub], from);
-        for (const e of page.events) {
-          if (SENDS.has(e.name)) this.watch(STELLAR_DOMAIN, e.txHash, `hub ${e.name}`);
-        }
+        for (const [tx, name] of sendingTxs(page.events)) this.watch(STELLAR_DOMAIN, tx, `hub ${name}`);
         this.saved.stellarCursor = page.cursor;
         this.save();
         if (page.events.length === 200) continue;
@@ -159,6 +177,13 @@ export class Relayer {
       const now = Date.now();
       for (const job of [...this.saved.jobs]) {
         if (job.next > now) continue;
+        if (now - job.seen > JOB_TTL_MS) {
+          // Attestations take minutes, at most about half an hour on slow chains.
+          this.saved.jobs = this.saved.jobs.filter((j) => j !== job);
+          this.log(`relayer: ${short(job.tx)} (${job.why}): no CCTP message after 6 h; dropped`);
+          this.save();
+          continue;
+        }
         try {
           const msgs = await attested(job.domain, job.tx);
           if (!msgs) {
