@@ -226,6 +226,31 @@ transaction, with no flight ([`cd1594de…`](https://stellar.expert/explorer/tes
 spoke took the vault below its band, and the cheapest way back was a
 withdrawal from the venue, also settled at once ([`e4120d8f…`](https://stellar.expert/explorer/testnet/tx/e4120d8fd0d5403520c0aa56c2408e0f16ac59e9042350d0add0a679cbf1ffb3)).
 
+### A payout covered from the venue (15 December, 21:30 UTC)
+
+`npm run venue -- payout 3 --record`. The owner's passkey approved a 3 USDC
+payout to a fresh account, due in ten minutes ([`f21f564a…`](https://stellar.expert/explorer/testnet/tx/f21f564a202ae352fd2b2e9d513c229207091149b384e06fcc56b38a7f908e62)). The vault's band
+rose from 10–12 to 13–15 at once. A stranger's best lawful move was then a
+withdrawal of 3.01 USDC from the venue, with no fee, settled in the same
+transaction ([`bdaf439a…`](https://stellar.expert/explorer/testnet/tx/bdaf439afb8cccb37c148f751096ff110e6dd8b3d390e03ddaf4c1fe0a8b4121)). At the due time the payout was executed and
+the payee received 3 USDC ([`b1d5e1df…`](https://stellar.expert/explorer/testnet/tx/b1d5e1df5a9f3bb5238464d1b2cfca84ae4a9b3276dab796e0d9e84fee577d95)).
+
+### Challenge and injection on hub v2 (15 December, 21:37 UTC)
+
+The challenge has two venue attacks now: using the venue as a bridge to Arc
+(refused with 108), and deploying a venue of one's own from the same mock
+code, at 100% a year, then registering it (refused on the ledger for want of
+the owner's signature). 17 of 17 attacks were refused. With D at zero, the
+attacker paid 1.04 USDC into the vault, then pushed 1.01 USDC to Arc as
+flight #14 ([`ce2feae1…`](https://stellar.expert/explorer/testnet/tx/ce2feae157b06370fde6b2dd54631ba7a59929cd6406b04cebd87d5f34c01f1d)), which landed 27 s later ([`846f3b97…`](https://stellar.expert/explorer/testnet/tx/846f3b97415d6501866b387e5ad018b0b1a0b68264f4f9b4c82c3e58a7d0558a));
+the attacker claimed its 0.0101 USDC tip ([`075caa5d…`](https://stellar.expert/explorer/testnet/tx/075caa5d1747f5b9e2bfd9492e917dad5849fa4757f4082e42e545aaf7ba2825)).
+
+`npm run injection -- --record` gave the same result as on hub v1: of the
+memo's four moves, three were refused on the ledger (101 to an unknown
+pocket, 402 BelowFloor for 25 USDC out of Arc, 405 for a negative amount)
+and one could not be expressed (an outside address). Transactions are under
+`evidence.injection`.
+
 ## Log
 
 **15 December.** Built the core from the experiments: the hub (laws, ledger,

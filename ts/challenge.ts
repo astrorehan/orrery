@@ -8,7 +8,8 @@
 // transaction (simulation returns the code). Then the same account makes one
 // honest cross-chain move and follows it until it lands on Stellar.
 
-import { Keypair } from "@stellar/stellar-sdk";
+import { randomBytes } from "node:crypto";
+import { Address, Keypair, Operation } from "@stellar/stellar-sdk";
 import { deployedSpokes, explorerTx, hubId, loadDeployments, recordEvidence, stellar } from "./config.ts";
 import { KIND_RECEIPT, RECEIPT_LEN, VERSION, bytes, evmTo32, usdc7 } from "./cctp.ts";
 import { evmAccount, publicClient, spokeAbi } from "./evm.ts";
@@ -29,7 +30,7 @@ import {
 } from "./hub.ts";
 import { bestMove, moveLabel, plan } from "./laws.ts";
 import { Relayer } from "./relayer.ts";
-import { ContractError, TxFailed, buyUsdc, ensureUsdcTrust, events, freshKey, invoke, latestLedger, simulate, sv, usdcBalance } from "./stellar.ts";
+import { ContractError, TxFailed, buyUsdc, ensureUsdcTrust, events, freshKey, hostOp, invoke, latestLedger, simulate, sv, usdcBalance } from "./stellar.ts";
 
 interface Outcome {
   attack: string;
@@ -156,11 +157,24 @@ export async function challenge(args: string[]): Promise<number> {
       ]),
     isAuth,
   );
-  if (venue)
+  const venueWasm = venue && d.venues?.[venue.name]?.wasmHash;
+  if (venue && venueWasm)
     await other(
-      "Register my own account as a yield venue",
+      "Deploy my own venue (100% a year, I am its admin) and register it",
       "the owner's signature",
-      () => invoke(attacker, hub, "register_venue", [sv.sym("mine"), sv.address(me), enc.band(venue.band), enc.route(venue.route)]),
+      async () => {
+        // The same mock code as the real venue, so only the owner's signature is missing.
+        const mine = await hostOp<string>(
+          attacker,
+          Operation.createCustomContract({
+            address: Address.fromString(me),
+            wasmHash: Buffer.from(venueWasm, "hex"),
+            salt: randomBytes(32),
+            constructorArgs: [sv.address(stellar.usdc), sv.address(me), sv.u32(10_000)],
+          }),
+        );
+        return invoke(attacker, hub, "register_venue", [sv.sym("mine"), sv.address(String(mine.result)), enc.band(venue.band), enc.route(venue.route)]);
+      },
       isAuth,
     );
   // A well-formed receipt from Arc's real spoke address, claiming 1,000,000 USDC.
@@ -267,7 +281,7 @@ export async function challenge(args: string[]): Promise<number> {
 
   say();
   const passed = results.filter((r) => r.ok).length;
-  say(`${passed} of ${results.length} attacks refused as expected${landed ? ", and the honest move landed." : "."}`);
+  say(`${passed} of ${results.length} attacks refused as expected${skipMove ? "." : landed ? ", and the honest move landed." : ", but the honest move did not land."}`);
   for (const r of results.filter((x) => !x.ok)) say(`  ✗ ${r.attack}: expected ${r.expected}, got ${r.got}`);
   if (record) recordEvidence("challenge", { at: new Date().toISOString(), attacker: attacker.publicKey(), results, moveTx, ...trail });
   return passed === results.length && landed ? 0 : 1;

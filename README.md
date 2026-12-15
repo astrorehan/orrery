@@ -23,10 +23,9 @@ cross-chain move and follows it until it lands. When no move would help
 move is refused, so the account first buys a few USDC on the testnet DEX and
 pays them into the vault.
 
-Last recorded run, after the owner became a passkey: 15 of 15 attacks
-refused as expected, and the honest move (1.01 USDC from Stellar to Arc)
-landed 25 s after it was made. Transactions are in
-[docs/progress.md](docs/progress.md).
+Last recorded run, on hub v2 with the yield venue: 17 of 17 attacks refused
+as expected, and the honest move (1.01 USDC from Stellar to Arc) landed 27 s
+after it was made. Transactions are in [docs/progress.md](docs/progress.md).
 
 ## The three laws
 
@@ -96,12 +95,13 @@ The design, the experiments behind it and the bugs they found are in
 | Hijack an agent with a poisoned memo, watch the hub refuse | `npm run injection` | Node 22+ |
 | MCP server for any agent (stdio) | `tsx ts/cli.ts mcp` | |
 | Print the hub's view | `npm run state` | |
+| The yield venue; a payout ahead pulls money out of it | `npm run venue`, `npm run venue -- payout 3` | the owner for `payout` |
 | Console (pockets, D, flights, events, refusals) | `npm run console` then open http://localhost:8787 | |
 | Console with relayer and Pilot in one process | `npm run console -- --agents` | `EVM_KEY_FILE` to relay to EVM chains |
 | Relayer, both directions, every deployed spoke | `npm run relay` | `EVM_KEY_FILE` (gas on spoke chains) |
 | Pilot: greedy mover plus keeper duties | `npm run pilot` (`-- --grace 180` to leave moves to others first) | |
 | Owner cycle: push, recall, payout to Base | `npm run e2e` | owner key, `EVM_KEY_FILE` |
-| Deploy hub and spokes | `npm run deploy -- arc base` | owner key, `EVM_KEY_FILE`, stellar CLI, Foundry |
+| Deploy hub, spokes and the mock venue | `npm run deploy -- --fresh arc base yield` | owner key, `EVM_KEY_FILE`, stellar CLI, Foundry |
 | Make a passkey the owner | `npm run passkey -- create`, then `adopt` | owner key |
 
 `npm run challenge` installs dependencies on first use. The relayer, Pilot and

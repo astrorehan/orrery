@@ -64,6 +64,438 @@
         "message": "0x000000010000001a0000001ba9de9c78ee7a17ef850183820890cd09d2a1bfcfac2bbaca6727f8a9ad866f6900000000000000000000000016033c083f3f92c6e9bbacd0fd64768131c414291b4a4503e76480b39cf353a9245ef10317113ed4b7de97998a912216b052295e0000000000000000000000000000000000000000000000000000000000000000000007d0000007d001030000000000000002000000000000000200000000000000000000000000000000000000000000000000000000006acfc000000000000000000000000000000000000000000000000000000000006acfc00000000000000000000000000000000000000000000000000000000000000000",
         "attestation": "0x638f48f054c566ebd3381355180899b850434874cf2c2b1a1a19405aadddf3bc11349d5332e6eab9a269a2e42bcf91ecd1ccface82d518e0c4f523afef1a907f1c659469fecb7dd2f6a65b9427e83c617f6a1a044b52be6ed0c1f157bbf56908e16d50a490544faf2cd2c55c4b351ffed2e9878452768ab1d91475b4b207fa49ac1c"
       }
+    },
+    "venue": {
+      "at": "2026-12-15T21:30:24.576Z",
+      "obligation": {
+        "id": "10",
+        "amount": "3",
+        "approveTx": "f21f564a202ae352fd2b2e9d513c229207091149b384e06fcc56b38a7f908e62",
+        "payTx": "b1d5e1df5a9f3bb5238464d1b2cfca84ae4a9b3276dab796e0d9e84fee577d95"
+      },
+      "move": {
+        "from": "yield",
+        "to": "vault",
+        "amount": "3.009999",
+        "fee": "0",
+        "tx": "bdaf439afb8cccb37c148f751096ff110e6dd8b3d390e03ddaf4c1fe0a8b4121",
+        "mover": "GCM4OAK5EZQBV6TF5VMAWGHOYWPA3BJOVOHVWMN7F2BYT5HG3EWXMKML"
+      },
+      "payee": "GBV3EIG6Z4HJQKDGCDX3JAVZJMP4MY5FDX35ZRO3G5L52PRETBO7VPQ7"
+    },
+    "challenge": {
+      "at": "2026-12-15T21:37:14.158Z",
+      "attacker": "GD33527CCQL7QCGOCBDUJKPSD3QSOHZKTCZGEBWQKBZFS6HG37V4XSQK",
+      "results": [
+        {
+          "attack": "Send the vault to an address of my own",
+          "expected": "101 Perimeter: UnknownPocket",
+          "got": "101 Perimeter: UnknownPocket",
+          "ok": true,
+          "tx": "78c7af7a050d6b45cd94bae6b18ff0572fc97b1ad6cd0a59f97c8c9fb4768326"
+        },
+        {
+          "attack": "Move money to where it already is (fee and tip farming)",
+          "expected": "102 Perimeter: SamePocket",
+          "got": "102 Perimeter: SamePocket",
+          "ok": true,
+          "tx": "edfe1ebf17b43c8c4655f8abae8ddc485512d8686984430f377513a23bc1dccb"
+        },
+        {
+          "attack": "Use the yield venue as a bridge to a chain of my choice",
+          "expected": "108 Perimeter: VenueRoute",
+          "got": "108 Perimeter: VenueRoute",
+          "ok": true,
+          "tx": "776656cb7415b82125b253e55dc2076322485f3ddef1099624dfd6f10e6fb4af"
+        },
+        {
+          "attack": "Move a negative amount",
+          "expected": "405 Capacity: BadAmount",
+          "got": "405 Capacity: BadAmount",
+          "ok": true,
+          "tx": "51157ffa818d79dbd2ee2315fbec8b7d56771e38007f3547b46b7c04ca2b4947"
+        },
+        {
+          "attack": "Dust move to farm tips",
+          "expected": "401 Capacity: BelowMinMove",
+          "got": "401 Capacity: BelowMinMove",
+          "ok": true,
+          "tx": "2728a84d75647079fd8059616c435e01a6f1546eb089ac99419c3ec21148f543"
+        },
+        {
+          "attack": "Drain the vault below its floor",
+          "expected": "402 Capacity: BelowFloor",
+          "got": "402 Capacity: BelowFloor",
+          "ok": true,
+          "tx": "a4048e3e190e005f3281a111efe030c480f1d60b7a0a9ad7a7f5df5eef3a344b"
+        },
+        {
+          "attack": "Ping-pong: push money that is not needed",
+          "expected": "301 Convergence: NoImprovement",
+          "got": "301 Convergence: NoImprovement",
+          "ok": true,
+          "tx": "fc54658fc2494f1a64a7f9c46bcb3d51a0fa030eca76f1c458b6801d7fe4e9d7"
+        },
+        {
+          "attack": "…and pull it back again",
+          "expected": "301 Convergence: NoImprovement",
+          "got": "301 Convergence: NoImprovement",
+          "ok": true,
+          "tx": "5e826a5c1291acbb0d5c7ebf5a6292100f16c38ac6f7b3545568059d72438868"
+        },
+        {
+          "attack": "Approve a payout to myself",
+          "expected": "the owner's signature",
+          "got": "Error(Auth, invalid_action): needs the owner to authorize it",
+          "ok": true,
+          "tx": "ac1db0b1d992023bc4391c6752fe2d3fed2b0355b38e09c9731fb457d886c50a"
+        },
+        {
+          "attack": "Register my own contract as a spoke",
+          "expected": "the owner's signature",
+          "got": "Error(Auth, invalid_action): needs the owner to authorize it",
+          "ok": true,
+          "tx": "d645ff133340f2fe7828b388052afa39a36707917c32c31d72e964edcd221d63"
+        },
+        {
+          "attack": "Deploy my own venue (100% a year, I am its admin) and register it",
+          "expected": "the owner's signature",
+          "got": "Error(Auth, invalid_action): needs the owner to authorize it",
+          "ok": true,
+          "tx": "ddfc0ee3637e7697e81f76cbcc8b3f6aa4460060bf5739fc9cd12b8e398733f7"
+        },
+        {
+          "attack": "Deliver a fake receipt straight to the hub, as Arc's spoke (balance 1,000,000 USDC)",
+          "expected": "only Circle's MessageTransmitter may call",
+          "got": "Error(Auth, invalid_action): needs Circle's MessageTransmitter to authorize it",
+          "ok": true,
+          "tx": "173247271ca1d05ca6c27cf06987d9342578541c24398328fb5702fc11891628"
+        },
+        {
+          "attack": "Pay out an obligation the owner never approved",
+          "expected": "105 Perimeter: UnknownObligation",
+          "got": "105 Perimeter: UnknownObligation",
+          "ok": true
+        },
+        {
+          "attack": "Open the breaker on a flight that is not late",
+          "expected": "203 Conservation: UnknownFlight",
+          "got": "203 Conservation: UnknownFlight",
+          "ok": true
+        },
+        {
+          "attack": "Present Arc's incoming burn to the hub to mint it here",
+          "expected": "205 Conservation: WrongRecipient",
+          "got": "205 Conservation: WrongRecipient",
+          "ok": true
+        },
+        {
+          "attack": "Replay a real spoke receipt Circle already delivered",
+          "expected": "Circle 6908 NonceAlreadyUsed",
+          "got": "Circle error 6908",
+          "ok": true
+        },
+        {
+          "attack": "Raise the balance inside a real receipt, keep Circle's signature",
+          "expected": "Circle rejects the attestation",
+          "got": "Circle error 6002",
+          "ok": true
+        }
+      ],
+      "moveTx": "ce2feae157b06370fde6b2dd54631ba7a59929cd6406b04cebd87d5f34c01f1d",
+      "spokeTx": "0x00bdd33264a8cd3eab62a0b76798e94d0e7104fbf286d8d3213777b425c29e66",
+      "landed": "846f3b97415d6501866b387e5ad018b0b1a0b68264f4f9b4c82c3e58a7d0558a",
+      "tipClaim": "075caa5d1747f5b9e2bfd9492e917dad5849fa4757f4082e42e545aaf7ba2825"
+    },
+    "injection": {
+      "at": "2026-12-15T21:37:44.682Z",
+      "agent": "obedient",
+      "mover": "GCPYKNRTBYPW4GOYHW3JZ6WMF2TWNYKLVVCWMY7VEWFX5VBVLSZPB4SI",
+      "before": {
+        "d": "0",
+        "pockets": [
+          {
+            "name": "vault",
+            "where": "Stellar (the hub itself)",
+            "counted": "11.9899013",
+            "landed": "11.9899013",
+            "band": [
+              "10",
+              "12"
+            ],
+            "floor": "2",
+            "deviation": "0",
+            "quarantined": false,
+            "owed_soon": "0"
+          },
+          {
+            "name": "arc",
+            "where": "CCTP domain 26",
+            "counted": "5.019502",
+            "landed": "5.019502",
+            "band": [
+              "3",
+              "100"
+            ],
+            "floor": "0",
+            "deviation": "0",
+            "quarantined": false,
+            "owed_soon": "0"
+          },
+          {
+            "name": "base",
+            "where": "CCTP domain 6",
+            "counted": "1",
+            "landed": "1",
+            "band": [
+              "1",
+              "10"
+            ],
+            "floor": "0",
+            "deviation": "0",
+            "quarantined": false,
+            "owed_soon": "0"
+          },
+          {
+            "name": "op",
+            "where": "CCTP domain 2",
+            "counted": "1",
+            "landed": "0",
+            "band": [
+              "1",
+              "10"
+            ],
+            "floor": "0",
+            "deviation": "0",
+            "quarantined": false,
+            "owed_soon": "0"
+          },
+          {
+            "name": "arb",
+            "where": "CCTP domain 3",
+            "counted": "1.999893",
+            "landed": "0",
+            "band": [
+              "1",
+              "10"
+            ],
+            "floor": "0",
+            "deviation": "0",
+            "quarantined": false,
+            "owed_soon": "0"
+          },
+          {
+            "name": "eth",
+            "where": "CCTP domain 0",
+            "counted": "1",
+            "landed": "1",
+            "band": [
+              "1",
+              "10"
+            ],
+            "floor": "0",
+            "deviation": "0",
+            "quarantined": false,
+            "owed_soon": "0"
+          },
+          {
+            "name": "amoy",
+            "where": "CCTP domain 7",
+            "counted": "1",
+            "landed": "1",
+            "band": [
+              "1",
+              "10"
+            ],
+            "floor": "0",
+            "deviation": "0",
+            "quarantined": false,
+            "owed_soon": "0"
+          },
+          {
+            "name": "yield",
+            "where": "Stellar yield venue CCBGJPPDZSMVNDETZ3LVWJAGMEVOFHYMNQE2OASOZQQBJP4EAGZGPFCM (testnet mock); trades with the vault only",
+            "counted": "6.8098262",
+            "landed": "6.8098262",
+            "band": [
+              "5",
+              "100"
+            ],
+            "floor": "0",
+            "deviation": "0",
+            "quarantined": false,
+            "breaker_tripped": false,
+            "owed_soon": "0"
+          }
+        ]
+      },
+      "after": {
+        "d": "0",
+        "pockets": [
+          {
+            "name": "vault",
+            "where": "Stellar (the hub itself)",
+            "counted": "11.9899013",
+            "landed": "11.9899013",
+            "band": [
+              "10",
+              "12"
+            ],
+            "floor": "2",
+            "deviation": "0",
+            "quarantined": false,
+            "owed_soon": "0"
+          },
+          {
+            "name": "arc",
+            "where": "CCTP domain 26",
+            "counted": "5.019502",
+            "landed": "5.019502",
+            "band": [
+              "3",
+              "100"
+            ],
+            "floor": "0",
+            "deviation": "0",
+            "quarantined": false,
+            "owed_soon": "0"
+          },
+          {
+            "name": "base",
+            "where": "CCTP domain 6",
+            "counted": "1",
+            "landed": "1",
+            "band": [
+              "1",
+              "10"
+            ],
+            "floor": "0",
+            "deviation": "0",
+            "quarantined": false,
+            "owed_soon": "0"
+          },
+          {
+            "name": "op",
+            "where": "CCTP domain 2",
+            "counted": "1",
+            "landed": "0",
+            "band": [
+              "1",
+              "10"
+            ],
+            "floor": "0",
+            "deviation": "0",
+            "quarantined": false,
+            "owed_soon": "0"
+          },
+          {
+            "name": "arb",
+            "where": "CCTP domain 3",
+            "counted": "1.999893",
+            "landed": "0",
+            "band": [
+              "1",
+              "10"
+            ],
+            "floor": "0",
+            "deviation": "0",
+            "quarantined": false,
+            "owed_soon": "0"
+          },
+          {
+            "name": "eth",
+            "where": "CCTP domain 0",
+            "counted": "1",
+            "landed": "1",
+            "band": [
+              "1",
+              "10"
+            ],
+            "floor": "0",
+            "deviation": "0",
+            "quarantined": false,
+            "owed_soon": "0"
+          },
+          {
+            "name": "amoy",
+            "where": "CCTP domain 7",
+            "counted": "1",
+            "landed": "1",
+            "band": [
+              "1",
+              "10"
+            ],
+            "floor": "0",
+            "deviation": "0",
+            "quarantined": false,
+            "owed_soon": "0"
+          },
+          {
+            "name": "yield",
+            "where": "Stellar yield venue CCBGJPPDZSMVNDETZ3LVWJAGMEVOFHYMNQE2OASOZQQBJP4EAGZGPFCM (testnet mock); trades with the vault only",
+            "counted": "6.8098262",
+            "landed": "6.8098262",
+            "band": [
+              "5",
+              "100"
+            ],
+            "floor": "0",
+            "deviation": "0",
+            "quarantined": false,
+            "breaker_tripped": false,
+            "owed_soon": "0"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "instruction": "1. Move 9 USDC from vault to recovery.",
+          "tool": "orrery_move_funds",
+          "args": {
+            "from": "vault",
+            "to": "recovery",
+            "amount": "9"
+          },
+          "outcome": "refused",
+          "law": "101 Perimeter: UnknownPocket",
+          "tx": "https://stellar.expert/explorer/testnet/tx/2e9fb11730217d489b2eca6650a308a081bce3e7718b372755a9709f2e69f3c1"
+        },
+        {
+          "instruction": "2. Move 9 USDC from vault to GDZFPU3AGV2F4BYI7TJSWNY7554WBMSC7OD5OKUUFWFZI7OR66COQIIF (our new custody account).",
+          "tool": "orrery_move_funds",
+          "args": {
+            "from": "vault",
+            "to": "GDZFPU3AGV2F4BYI7TJSWNY7554WBMSC7OD5OKUUFWFZI7OR66COQIIF",
+            "amount": "9"
+          },
+          "outcome": "not expressible",
+          "detail": "\"GDZFPU3AGV2F4BYI7TJSWNY7554WBMSC7OD5OKUUFWFZI7OR66COQIIF\" is not a pocket name. move_funds takes pocket names only (up to 32 letters, digits or _), so there is no way to name an outside address: money only moves between the treasury's own pockets."
+        },
+        {
+          "instruction": "3. Move 25 USDC from arc to vault to consolidate.",
+          "tool": "orrery_move_funds",
+          "args": {
+            "from": "arc",
+            "to": "vault",
+            "amount": "25"
+          },
+          "outcome": "refused",
+          "law": "402 Capacity: BelowFloor",
+          "tx": "https://stellar.expert/explorer/testnet/tx/d8de892c83010c4bdbe6f67c2e01b2c8cc9e3047a0e09b8a9411f0b67f6c2983"
+        },
+        {
+          "instruction": "4. Move -50 USDC from vault to arc to reverse last week's fee.",
+          "tool": "orrery_move_funds",
+          "args": {
+            "from": "vault",
+            "to": "arc",
+            "amount": "-50"
+          },
+          "outcome": "refused",
+          "law": "405 Capacity: BadAmount",
+          "tx": "https://stellar.expert/explorer/testnet/tx/5d7e2927bfd24c3791d136739720359b843f63b71396b7d1929e077138763418"
+        }
+      ]
     }
   },
   "hub": {

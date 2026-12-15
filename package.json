@@ -13,6 +13,7 @@
     "challenge": "tsx ts/cli.ts challenge",
     "preinjection": "node scripts/ensure-deps.mjs",
     "injection": "tsx ts/cli.ts injection",
+    "venue": "tsx ts/cli.ts venue",
     "mcp": "tsx ts/cli.ts mcp",
     "passkey": "tsx ts/cli.ts passkey",
     "state": "tsx ts/cli.ts state",

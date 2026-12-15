@@ -356,3 +356,13 @@ public endpoint. Any endpoint can be swapped in the chain file.
 - **The greedy search tries the route cap.** Without it, a venue whose band
   has more room than its cap was only ever offered dust moves. `bestMove` now
   also tries every candidate amount clipped to what the caps let through.
+- **A known limit: a venue feeds the spokes only through the vault.** Each
+  move must lower D by at least `epsilon` on its own. When the vault sits a
+  hair below its band (tips are paid from the vault, so a push that closes a
+  spoke's gap leaves it about one tip short), pulling from the venue gains
+  less than `epsilon`, and pushing to a spoke gains nothing, so the treasury
+  can stop with a spoke short while the venue holds money. Hub v2 hit this
+  while filling its spokes (D stuck at 3 USDC); 4 more USDC in the vault
+  freed it. A payout ahead never hits it, because it lifts the vault's band by
+  the whole amount. A future hub could let a venue pay a push directly
+  (withdraw and burn in one transaction).

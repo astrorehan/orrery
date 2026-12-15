@@ -8,6 +8,7 @@
 //   npm run e2e                  owner cycle: push, recall, payout (owner key needed)
 //   npm run deploy -- [chains]   deploy hub and spokes (owner key, EVM_KEY_FILE)
 //   npm run injection            an agent obeys a poisoned memo through MCP; the hub refuses
+//   npm run venue [-- payout]    the yield venue; `payout` shows a payout ahead pulling money out of it
 //   tsx ts/cli.ts mcp            the MCP server on stdio (for Claude, IDEs, agents)
 //   npm run passkey -- create    a passkey smart account (Smart Account Kit); `adopt` makes it the owner
 
@@ -106,6 +107,11 @@ async function main(): Promise<void> {
       await serveMcp();
       break;
     }
+    case "venue": {
+      const { venue } = await import("./venue.ts");
+      process.exitCode = await venue(args);
+      break;
+    }
     case "injection": {
       const { injection } = await import("./injection.ts");
       process.exitCode = await injection(args);
@@ -122,7 +128,7 @@ async function main(): Promise<void> {
       break;
     }
     default:
-      console.log("usage: tsx ts/cli.ts <challenge|injection|mcp|passkey|state|relay|pilot|console|e2e|deploy|mandate|fund>");
+      console.log("usage: tsx ts/cli.ts <challenge|injection|venue|mcp|passkey|state|relay|pilot|console|e2e|deploy|mandate|fund>");
       process.exitCode = 1;
   }
 }
