@@ -1,15 +1,15 @@
 import { useState } from 'react'
-import { ArrowRight, CalendarClock, FingerprintPattern, KeyRound, Route, ShieldCheck, SlidersHorizontal } from 'lucide-react'
+import { ArrowRight, CalendarClock, FingerprintPattern, KeyRound, Route, ShieldCheck, SlidersHorizontal, Sprout, type LucideIcon } from 'lucide-react'
 import { Chip, Orb, SlideButton } from '../lumen/components/Glass.tsx'
 import { StatCard, type Metric } from '../lumen/components/StatCard.tsx'
 import { CopyButton } from '../lumen/components/Copy.tsx'
 import { Orrery } from '../components/Orrery.tsx'
 import { Code, Tx } from '../components/Bits.tsx'
-import { HUB, SPOKES, stellarAccount } from '../data/config.ts'
+import { HUB, HUB_VERSION, SPOKES, VENUES, stellarAccount } from '../data/config.ts'
 import { duration, weighted } from '../data/format.ts'
 import { landings, lastMove, refusals } from '../data/history.ts'
 import { useTreasury } from '../data/store.ts'
-import { challengeRun, injectionRun, mandateProof, oldKeyProof, onHub, payoutProof } from '../data/evidence.ts'
+import { challengeRun, injectionRun, mandateProof, oldKeyProof, onHub, payoutProof, type Proof } from '../data/evidence.ts'
 import '../styles/home.css'
 
 const LAWS = [
@@ -68,10 +68,17 @@ export function Home({ reduced }: { reduced: boolean }) {
 
   const off = state ? state.d : undefined
   const last = lastMove(events)
-  const owner = [
+  const owner: { icon: LucideIcon; title: string; line: string; found?: Proof; pocket?: string; proof: string }[] = [
     { icon: SlidersHorizontal, title: 'Set bands, not trades', line: 'The owner signs a mandate: a target band for each pocket and the daily budgets. Movers do the rest.', found: mandateProof(), proof: 'Mandate' },
     { icon: CalendarClock, title: 'Payouts land before they are due', line: 'An approved payout raises the vault’s band ahead of time, and money that would arrive late is refused (407).', found: payoutProof(), pocket: 'base', proof: 'Paid on Base' },
     { icon: FingerprintPattern, title: 'A passkey, not a seed phrase', line: 'The hub’s owner is a WebAuthn smart account. After the handover, the old owner key was refused on chain.', found: oldKeyProof(), proof: 'Old key refused' },
+    ...VENUES.slice(0, 1).map(venue => ({
+      icon: Sprout,
+      title: 'Idle cash earns, behind a breaker',
+      line: `Money the vault does not need can earn in a venue the owner approved${venue.mock ? ' (a mock on testnet)' : ''}. If its rate falls, deposits stop (414).`,
+      found: venue.registerTx ? { tx: venue.registerTx, source: { version: HUB_VERSION, current: true, hub: HUB.contractId } } : undefined,
+      proof: 'Venue registered',
+    })),
   ]
   return (
     <main id="main" className="home" tabIndex={-1}>
@@ -132,7 +139,7 @@ export function Home({ reduced }: { reduced: boolean }) {
           <p className="eyebrow">For the owner</p>
           <h2 id="owner-title">Write the rules once. Keep the keys out of it.</h2>
         </header>
-        <ul className="owner-list">
+        <ul className="owner-list" data-count={owner.length}>
           {owner.map(({ icon: Icon, title, line, found, pocket, proof }) => (
             <li key={title} className="owner-card lm-rim">
               <Orb tone="accent"><Icon /></Orb>

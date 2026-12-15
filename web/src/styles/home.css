@@ -173,6 +173,7 @@
 }
 
 .owner-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.owner-list[data-count="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .owner-card {
   position: relative;
   display: grid;
@@ -190,5 +191,5 @@
 .owner-card p { font-size: 15px; line-height: 1.5; color: #d3e5ff; }
 .owner-proof { margin-top: 4px; font-size: 13.5px; }
 @media (max-width: 900px) {
-  .owner-list { grid-template-columns: 1fr; }
+  .owner-list, .owner-list[data-count="4"] { grid-template-columns: 1fr; }
 }
