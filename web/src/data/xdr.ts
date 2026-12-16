@@ -193,6 +193,38 @@ export function invocation(source: string, contract: string, fn: string, args: A
   return envelope(transaction({ source, contract, fn, args }))
 }
 
+/** A 4-letter classic asset (ASSET_TYPE_CREDIT_ALPHANUM4): its code, then its issuer. */
+function writeAsset4(w: Writer, code: string, issuer: string) {
+  const bytes = new Uint8Array(4)
+  bytes.set(new TextEncoder().encode(code).subarray(0, 4))
+  w.u32(1).fixed(bytes).u32(0).fixed(unstrkey(issuer))
+}
+
+/** A Transaction with one changeTrust operation: a trustline to a 4-letter asset, with no limit. */
+export function trustline({ source, fee = 100, seq = 1n, maxTime, code, issuer }: { source: string; fee?: number; seq?: bigint; maxTime?: bigint; code: string; issuer: string }): Uint8Array {
+  const w = new Writer()
+  w.u32(0).fixed(unstrkey(source)) // MuxedAccount: KEY_TYPE_ED25519
+  w.u32(fee)
+  w.u64(seq)
+  if (maxTime) w.u32(1).u64(0n).u64(maxTime) // PRECOND_TIME
+  else w.u32(0) // PRECOND_NONE
+  w.u32(0) // MEMO_NONE
+  w.u32(1) // one operation
+  w.u32(0) // no operation source
+  w.u32(6) // CHANGE_TRUST
+  writeAsset4(w, code, issuer)
+  w.u64(0x7fffffffffffffffn) // limit
+  w.u32(0) // transaction ext v0
+  return w.done()
+}
+
+/** The ledger key of an account's trustline to a 4-letter asset. */
+export function trustlineKey(address: string, code: string, issuer: string): string {
+  const w = new Writer().u32(1).u32(0).fixed(unstrkey(address)) // TRUSTLINE, PUBLIC_KEY_TYPE_ED25519
+  writeAsset4(w, code, issuer)
+  return toBase64(w.done())
+}
+
 /** The ledger key of a Stellar account, for getLedgerEntries. */
 export function accountKey(address: string): string {
   return toBase64(new Writer().u32(0).u32(0).fixed(unstrkey(address)).done()) // ACCOUNT, PUBLIC_KEY_TYPE_ED25519

@@ -4,21 +4,23 @@
 // decides. Its key stays in this tab's sessionStorage and is sent nowhere.
 
 import { useSyncExternalStore } from 'react'
-import { FRIENDBOT, HUB, PASSPHRASE, RPC } from './config.ts'
-import { getTransaction, ledgerEntry, prepare, sendTransaction, transactionEvents, type ChainEvent } from './rpc.ts'
-import { accountKey, accountSequence, envelope, fromBase64, signaturePayload, strkey, toBase64, toHex, transaction, transactionResultCode, unstrkey, type Arg } from './xdr.ts'
+import { FRIENDBOT, HUB, PASSPHRASE, RPC, USDC_ISSUER } from './config.ts'
+import { getTransaction, ledgerEntry, prepare, sendTransaction, simulate, transactionEvents, type ChainEvent } from './rpc.ts'
+import { READER } from './store.ts'
+import { accountKey, accountSequence, envelope, fromBase64, signaturePayload, strkey, toBase64, toHex, transaction, transactionResultCode, trustline, trustlineKey, unstrkey, type Arg } from './xdr.ts'
 
 const STORAGE = 'orrery.mover'
 
 /** WebCrypto, and so signing, exists only on https and localhost; friendbot only on testnet. */
 export const canSign = typeof window !== 'undefined' && window.isSecureContext && !!globalThis.crypto?.subtle && !!FRIENDBOT
 
-export type Stage = 'queued' | 'account' | 'funding' | 'signing' | 'sending' | 'waiting'
+export type Stage = 'queued' | 'account' | 'funding' | 'trustline' | 'signing' | 'sending' | 'waiting'
 
 export const STAGES: Record<Stage, string> = {
   queued: 'Waiting for the previous transaction…',
   account: 'Making a testnet account in this tab…',
   funding: 'Friendbot is funding it with test XLM…',
+  trustline: 'Adding a USDC trustline…',
   signing: 'Simulating and signing…',
   sending: 'Sending…',
   waiting: 'Waiting for the ledger…',
@@ -112,42 +114,40 @@ const RESULT_CODES: Record<number, string> = {
   [-17]: 'invalid Soroban resources',
 }
 
-async function sendNow(fn: string, args: (mover: string) => Arg[], onStage: (stage: Stage) => void): Promise<Sent> {
-  onStage('account')
-  signer ??= make()
-  const { address, key } = await signer.catch(error => {
+async function account(onStage: (stage: Stage) => void): Promise<Signer> {
+  if (!signer) {
+    if (!saved()) onStage('account')
+    signer = make()
+  }
+  return signer.catch(error => {
     signer = undefined
     throw error
   })
+}
+
+/**
+ * Builds a transaction for the account's next sequence number, signs it, sends
+ * it and waits for its ledger. A sequence number another transaction took
+ * first is read again.
+ */
+async function submit({ address, key }: Signer, build: (seq: bigint) => Promise<Uint8Array>, onStage: (stage: Stage) => void): Promise<Sent> {
   const networkId = await sha256(new TextEncoder().encode(PASSPHRASE))
   for (let attempt = 0; ; attempt++) {
     const seq = await sequence(address, onStage)
     onStage('signing')
-    const callArgs = args(address)
-    const prepared = await prepare(RPC, address, HUB.contractId, fn, callArgs)
-    const tx = transaction({
-      source: address,
-      contract: HUB.contractId,
-      fn,
-      args: callArgs,
-      fee: 1000 + prepared.resourceFee,
-      seq: seq + 1n,
-      maxTime: BigInt(Math.floor(Date.now() / 1000) + 300),
-      auth: prepared.auth.map(fromBase64),
-      resources: fromBase64(prepared.resources),
-    })
+    const tx = await build(seq + 1n)
     const digest = await sha256(signaturePayload(networkId, tx))
     const signature = new Uint8Array(await crypto.subtle.sign({ name: 'Ed25519' }, key, digest as BufferSource))
+    const signed = envelope(tx, [{ hint: unstrkey(address).slice(28), signature }])
     const hash = toHex(digest)
     onStage('sending')
-    let submitted = await sendTransaction(RPC, envelope(tx, [{ hint: unstrkey(address).slice(28), signature }]))
+    let submitted = await sendTransaction(RPC, signed)
     for (let i = 0; i < 5 && submitted.status === 'TRY_AGAIN_LATER'; i++) {
       await sleep(2000)
-      submitted = await sendTransaction(RPC, envelope(tx, [{ hint: unstrkey(address).slice(28), signature }]))
+      submitted = await sendTransaction(RPC, signed)
     }
     if (submitted.status === 'ERROR' || submitted.status === 'TRY_AGAIN_LATER') {
       const code = submitted.errorResultXdr ? transactionResultCode(submitted.errorResultXdr) : undefined
-      // Another transaction from this account got in first: read the sequence again.
       if (code === -5 && attempt < 2) continue
       throw new Error(`Testnet did not take the transaction${code !== undefined ? `: ${RESULT_CODES[code] ?? `code ${code}`}` : ''}.`)
     }
@@ -163,6 +163,44 @@ async function sendNow(fn: string, args: (mover: string) => Arg[], onStage: (sta
   }
 }
 
+const deadline = () => BigInt(Math.floor(Date.now() / 1000) + 300)
+
+async function sendNow(fn: string, args: (mover: string) => Arg[], onStage: (stage: Stage) => void): Promise<Sent> {
+  const me = await account(onStage)
+  const callArgs = args(me.address)
+  return submit(me, async seq => {
+    const prepared = await prepare(RPC, me.address, HUB.contractId, fn, callArgs)
+    return transaction({
+      source: me.address,
+      contract: HUB.contractId,
+      fn,
+      args: callArgs,
+      fee: 1000 + prepared.resourceFee,
+      seq,
+      maxTime: deadline(),
+      auth: prepared.auth.map(fromBase64),
+      resources: fromBase64(prepared.resources),
+    })
+  }, onStage)
+}
+
+/** Pays this tab's tips out to it, adding the USDC trustline the payment needs first. */
+async function claimNow(onStage: (stage: Stage) => void): Promise<Sent> {
+  const me = await account(onStage)
+  if (!USDC_ISSUER) throw new Error('This build does not know the USDC issuer.')
+  if (!(await ledgerEntry(RPC, trustlineKey(me.address, 'USDC', USDC_ISSUER)))) {
+    const added = await submit(me, async seq => trustline({ source: me.address, seq, maxTime: deadline(), code: 'USDC', issuer: USDC_ISSUER! }), stage => onStage(stage === 'signing' ? 'trustline' : stage))
+    if (!added.ok) throw new Error('The USDC trustline failed on chain.')
+  }
+  return sendNow('claim_tips', mover => [{ address: mover }], onStage)
+}
+
+/** Tips the hub owes this tab's account, in stroops of USDC. */
+export async function tipsOwed(address: string, signal?: AbortSignal): Promise<bigint> {
+  const owed = await simulate(RPC, READER, HUB.contractId, 'tips_owed', [{ address }], signal)
+  return typeof owed === 'bigint' ? owed : 0n
+}
+
 let queue: Promise<unknown> = Promise.resolve()
 
 /**
@@ -170,8 +208,17 @@ let queue: Promise<unknown> = Promise.resolve()
  * at a time, since each needs the sequence number the last one used.
  */
 export function send(fn: string, args: (mover: string) => Arg[], onStage: (stage: Stage) => void = () => {}): Promise<Sent> {
+  return enqueue(() => sendNow(fn, args, onStage), onStage)
+}
+
+/** Claims this tab's tips, in the same queue as its moves. */
+export function claim(onStage: (stage: Stage) => void = () => {}): Promise<Sent> {
+  return enqueue(() => claimNow(onStage), onStage)
+}
+
+function enqueue(job: () => Promise<Sent>, onStage: (stage: Stage) => void): Promise<Sent> {
   onStage('queued')
-  const next = queue.then(() => sendNow(fn, args, onStage))
+  const next = queue.then(job)
   queue = next.catch(() => undefined)
   return next
 }

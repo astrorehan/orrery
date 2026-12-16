@@ -18,6 +18,7 @@ interface ChainFile {
   horizon?: string
   friendbot?: string
   networkPassphrase?: string
+  usdcIssuer?: string
   slaSecs?: number
   gas?: string
   note?: string
@@ -58,6 +59,8 @@ export const HORIZON = stellar.horizon ?? 'https://horizon-testnet.stellar.org'
 /** Testnet only: friendbot funds the throwaway account the site signs with. */
 export const FRIENDBOT = stellar.friendbot
 export const PASSPHRASE = stellar.networkPassphrase ?? 'Test SDF Network ; September 2015'
+/** USDC on Stellar as a classic asset: a mover needs a trustline to it to claim tips. */
+export const USDC_ISSUER = stellar.usdcIssuer
 
 export interface PocketInfo {
   name: string

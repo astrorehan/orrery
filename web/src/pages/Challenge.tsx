@@ -11,7 +11,7 @@ import { AuthError, ContractError } from '../data/rpc.ts'
 import { READER, askHub, simulateHub, useTreasury } from '../data/store.ts'
 import { challengeRun, injectionRun, onHub } from '../data/evidence.ts'
 import { describe, settledAtOnce } from '../data/history.ts'
-import { STAGES, canSign, send, useMoverAddress, type Sent, type Stage } from '../data/signer.ts'
+import { STAGES, canSign, claim, send, tipsOwed, useMoverAddress, type Sent, type Stage } from '../data/signer.ts'
 import type { Arg } from '../data/xdr.ts'
 import '../styles/challenge.css'
 
@@ -190,7 +190,7 @@ export function Challenge() {
       </div>
       {mode === 'send' && (
         <p className="signer-note">{mover
-          ? <>Signing as <Account address={mover} />, a throwaway testnet account in this tab.</>
+          ? <>Signing as <Account address={mover} />, a throwaway testnet account in this tab. <Tips address={mover} /></>
           : 'The first send makes a throwaway testnet account in this tab, funded by friendbot.'}</p>
       )}
 
@@ -234,6 +234,46 @@ function AttackRow({ attack, order, ready, run, onRun }: { attack: Attack; order
         )}
       </div>
     </article>
+  )
+}
+
+/** What the hub owes this tab's account for moves that landed on time, and a way to claim it. */
+function Tips({ address }: { address: string }) {
+  const [owed, setOwed] = useState<bigint>()
+  const [claimed, setClaimed] = useState<Verdict | null>(null)
+  const done = claimed?.state === 'sent'
+  useEffect(() => {
+    const controller = new AbortController()
+    const read = () => void tipsOwed(address, controller.signal).then(setOwed).catch(() => {})
+    read()
+    const timer = window.setInterval(read, 20_000)
+    return () => {
+      controller.abort()
+      window.clearInterval(timer)
+    }
+  }, [address, done])
+  const run = async () => {
+    setClaimed({ state: 'running' })
+    try {
+      setClaimed({ state: 'sent', sent: await claim(stage => setClaimed({ state: 'running', stage })) })
+    } catch (error) {
+      setClaimed({ state: 'error', message: (error as Error).message || 'Could not reach testnet.' })
+    }
+  }
+  if (claimed?.state === 'running') return <span className="muted">{claimed.stage ? STAGES[claimed.stage] : 'Claiming…'}</span>
+  if (claimed?.state === 'error') return <span className="muted">{claimed.message}</span>
+  if (claimed?.state === 'sent') {
+    const paid = claimed.sent.events.find(e => e.name === 'tip_claimed')
+    return paid
+      ? <span className="on-chain">Claimed {usdc(BigInt(paid.data.amount as bigint))} USDC <Tx hash={claimed.sent.hash} /></span>
+      : <span className="on-chain">{claimed.sent.ok ? 'Nothing was owed.' : 'The claim failed on chain.'} <Tx hash={claimed.sent.hash} /></span>
+  }
+  if (!owed) return null
+  return (
+    <span className="tips">
+      Tips owed: <b className="num">{usdc(owed)}</b> USDC.{' '}
+      <button type="button" className="more" onClick={() => void run()}>Claim <ArrowRight size={16} aria-hidden="true" /></button>
+    </span>
   )
 }
 

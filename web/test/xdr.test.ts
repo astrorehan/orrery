@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { accountKey, contractEvent, envelope, invocation, scval, signaturePayload, strkey, toBase64, transaction, transactionResultCode, unstrkey } from '../src/data/xdr.ts'
+import { accountKey, contractEvent, envelope, invocation, scval, signaturePayload, strkey, toBase64, transaction, transactionResultCode, trustline, trustlineKey, unstrkey } from '../src/data/xdr.ts'
 
 const HUB = 'CANUURID45SIBM446NJ2SJC66EBROEJ62S355F4ZRKISEFVQKIUV5UYK'
 const ACCOUNT = 'GBUD4HPC7FKX77K3DSZ4M3VQVYE2YHGPABRYF2WONGR655YHVOGJH7RI'
@@ -83,4 +83,20 @@ test('a transaction result gives its code after the fee', () => {
   const w = new Uint8Array(12)
   new DataView(w.buffer).setInt32(8, -5)
   assert.equal(transactionResultCode(toBase64(w)), -5)
+})
+
+test('a trustline transaction holds one changeTrust for USDC with no limit', () => {
+  const ISSUER = 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5'
+  const tx = trustline({ source: ACCOUNT, seq: 7n, code: 'USDC', issuer: ISSUER })
+  const view = new DataView(tx.buffer)
+  // source 36, fee 4, seq 8, PRECOND_NONE 4, MEMO_NONE 4, one op 4, no op source 4
+  assert.equal(view.getUint32(64), 6, 'CHANGE_TRUST')
+  assert.equal(view.getUint32(68), 1, 'ASSET_TYPE_CREDIT_ALPHANUM4')
+  assert.equal(new TextDecoder().decode(tx.slice(72, 76)), 'USDC')
+  assert.deepEqual(tx.slice(80, 112), unstrkey(ISSUER))
+  assert.equal(view.getBigUint64(112), 0x7fffffffffffffffn, 'limit')
+  assert.equal(tx.length, 124, 'ends with ext v0')
+  const key = bytesOf(trustlineKey(ACCOUNT, 'USDC', ISSUER))
+  assert.equal(new DataView(key.buffer).getUint32(0), 1, 'TRUSTLINE')
+  assert.equal(key.length, 4 + 36 + 4 + 4 + 36)
 })
