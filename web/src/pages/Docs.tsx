@@ -225,7 +225,7 @@ export function Docs({ section }: { section?: string }) {
           <Section id="api" title="Console API">
             <p><code>npm run console</code> serves this site and a read-only JSON API on port 8787. Any origin may read it.</p>
             <ul className="doc-list">
-              <li><code>GET /api</code>: <code>hub</code>, <code>hubExplorer</code>, <code>contractExplorer</code>, <code>txExplorer</code>, <code>state</code> (the hub’s view), <code>spokes</code> (each with its on-chain USDC balance, 6 decimals), <code>codes</code>, <code>events</code> (the latest 200) and <code>agents</code> (the relayer and Pilot log). Big integers are decimal strings. Cached for 2.5 s.</li>
+              <li><code>GET /api</code>: <code>hub</code>, <code>hubExplorer</code>, <code>contractExplorer</code>, <code>txExplorer</code>, <code>state</code> (the hub’s view), <code>spokes</code> (each with its on-chain USDC balance, 6 decimals), <code>codes</code>, <code>events</code> (the latest 200), <code>agents</code> (the relayer and Pilot log) and <code>agentAccounts</code> (their testnet accounts). Big integers are decimal strings. Cached for 2.5 s.</li>
               <li><code>GET /api/deployments</code>: deployments.json.</li>
               <li><code>/plain</code>: the console’s plain page.</li>
             </ul>
