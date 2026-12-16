@@ -218,6 +218,7 @@ in `deployments.json` under `history`.
 | Venue `yield` (MOCK, 5% a year) | [`CCBGJPPD…GPFCM`](https://stellar.expert/explorer/testnet/contract/CCBGJPPDZSMVNDETZ3LVWJAGMEVOFHYMNQE2OASOZQQBJP4EAGZGPFCM) | [`40f477e0…`](https://stellar.expert/explorer/testnet/tx/40f477e0fdefea77f050cf75dcf83a20c66b79f7552fd40345421a41a9c0da57), reserve [`5de0d4bf…`](https://stellar.expert/explorer/testnet/tx/5de0d4bf17c2720a6d4e2cc141b8160e6cccf5dda08f6baf0c113bcc40a6c5c9), registered [`b8350e30…`](https://stellar.expert/explorer/testnet/tx/b8350e30e8446ba5fce350dc2b0d43a667d94f27093455790d462884bbeb5c09) |
 | Hub handed to the passkey account | | [`2809f13e…`](https://stellar.expert/explorer/testnet/tx/2809f13e2c72e8d5db2db58bdfef0a85746bb5a559479fbe62367e47543dcc71) |
 | Mandate with the venue banded 5–100 USDC, signed by the passkey | | [`645f01a9…`](https://stellar.expert/explorer/testnet/tx/645f01a974930a006f5f191d7b4a51cf639a2e4dda771e361d1405c97a63321d) |
+| The same mandate signed by the old owner key: refused on the ledger with `Error(Auth, InvalidAction)` (16 December) | | [`bf6e36f4…`](https://stellar.expert/explorer/testnet/tx/bf6e36f4dc48d314b568609f2babe63e908d2d32d72d6760719512f062bd99b5) |
 | Vault filled with 25 USDC bought on the testnet DEX | | [`1166940e…`](https://stellar.expert/explorer/testnet/tx/1166940edd005c40fa0cda22d55a6c3088a78964c2de75c2d08bd81051a03736) |
 
 Then the Pilot spread the money. Its first move parked 13 USDC in the venue

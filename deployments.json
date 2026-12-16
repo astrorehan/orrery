@@ -54,7 +54,9 @@
       "account": "CAB6CLVIRLZENHHL545CDK5JHWCE2HV5EMFQPKK64BTG5B2U7KM2DFWD",
       "deployTx": "2c645357c9e521f9f8aab156cdc68f64f9215790be92b59174c35ea1676fb45f",
       "previousOwner": "GBUD4HPC7FKX77K3DSZ4M3VQVYE2YHGPABRYF2WONGR655YHVOGJH7RI",
-      "transferTx": "2809f13e2c72e8d5db2db58bdfef0a85746bb5a559479fbe62367e47543dcc71"
+      "transferTx": "2809f13e2c72e8d5db2db58bdfef0a85746bb5a559479fbe62367e47543dcc71",
+      "mandateTx": "645f01a974930a006f5f191d7b4a51cf639a2e4dda771e361d1405c97a63321d",
+      "oldKeyRefusedTx": "bf6e36f4dc48d314b568609f2babe63e908d2d32d72d6760719512f062bd99b5"
     },
     "samples": {
       "push": {
