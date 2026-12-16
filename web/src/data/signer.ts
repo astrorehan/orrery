@@ -186,10 +186,12 @@ async function sendNow(fn: string, args: (mover: string) => Arg[], onStage: (sta
 
 /** Pays this tab's tips out to it, adding the USDC trustline the payment needs first. */
 async function claimNow(onStage: (stage: Stage) => void): Promise<Sent> {
+  const issuer = USDC_ISSUER
+  if (!issuer) throw new Error('This build does not know the USDC issuer.')
   const me = await account(onStage)
-  if (!USDC_ISSUER) throw new Error('This build does not know the USDC issuer.')
-  if (!(await ledgerEntry(RPC, trustlineKey(me.address, 'USDC', USDC_ISSUER)))) {
-    const added = await submit(me, async seq => trustline({ source: me.address, seq, maxTime: deadline(), code: 'USDC', issuer: USDC_ISSUER! }), stage => onStage(stage === 'signing' ? 'trustline' : stage))
+  if (!(await ledgerEntry(RPC, trustlineKey(me.address, 'USDC', issuer)))) {
+    const trust = (stage: Stage) => onStage(stage === 'signing' ? 'trustline' : stage)
+    const added = await submit(me, async seq => trustline({ source: me.address, seq, maxTime: deadline(), code: 'USDC', issuer }), trust)
     if (!added.ok) throw new Error('The USDC trustline failed on chain.')
   }
   return sendNow('claim_tips', mover => [{ address: mover }], onStage)
