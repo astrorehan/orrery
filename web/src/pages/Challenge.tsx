@@ -6,7 +6,7 @@ import { useRoute } from '../components/Shell.tsx'
 import { REPO, VENUES, lawCode, pocketInfo } from '../data/config.ts'
 import { dateUtc, duration, usdc, usdcExact, weighted } from '../data/format.ts'
 import { plan } from '../data/laws.ts'
-import { U, quoteFrom, type HubState, type Quote } from '../data/model.ts'
+import { U, big, quoteFrom, type HubState, type Quote } from '../data/model.ts'
 import { AuthError, ContractError } from '../data/rpc.ts'
 import { READER, askHub, simulateHub, useTreasury } from '../data/store.ts'
 import { challengeRun, injectionRun, onHub } from '../data/evidence.ts'
@@ -268,7 +268,7 @@ function Tips({ address }: { address: string }) {
   if (claimed?.state === 'sent') {
     const paid = claimed.sent.events.find(e => e.name === 'tip_claimed')
     return paid
-      ? <span className="on-chain">Claimed {usdc(BigInt(paid.data.amount as bigint))} USDC <Tx hash={claimed.sent.hash} /></span>
+      ? <span className="on-chain">Claimed {usdc(big(paid.data.amount))} USDC <Tx hash={claimed.sent.hash} /></span>
       : <span className="on-chain">{claimed.sent.ok ? 'Nothing was owed.' : 'The claim failed on chain.'} <Tx hash={claimed.sent.hash} /></span>
   }
   if (!owed) return null
