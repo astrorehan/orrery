@@ -23,7 +23,7 @@ import {
 } from "./hub.ts";
 import { bestMove, moveLabel } from "./laws.ts";
 import { chat, llmConfig } from "./llm.ts";
-import { ContractError, ensureUsdcTrust } from "./stellar.ts";
+import { ContractError, TxFailed, ensureUsdcTrust } from "./stellar.ts";
 import type { Logger } from "./relayer.ts";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -115,6 +115,10 @@ export class Pilot {
         const r = await executeObligation(this.key, o.id);
         this.log(`pilot: paid obligation #${o.id}, ${usdc7(o.amount)} USDC · stellar tx ${r.hash}`);
       } catch (err) {
+        if (err instanceof TxFailed && err.code === 105) {
+          this.log(`pilot: obligation #${o.id} was paid by someone else first · stellar tx ${err.hash}`);
+          continue;
+        }
         if (!(err instanceof ContractError)) throw err;
         this.log(`pilot: obligation #${o.id} is due but refused with ${describe(err.code)}`);
       }
