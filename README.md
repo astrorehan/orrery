@@ -12,7 +12,9 @@ treasury closer to the owner's targets.
 
 **Live:** [astrorehan.github.io/orrery](https://astrorehan.github.io/orrery/)
 shows the testnet treasury as it is now, read straight from the chains, and
-simulates the challenge's attacks against the live hub from your browser.
+runs the challenge's attacks against the live hub from your browser: as
+simulations, or with **Sign and send** as real transactions from a throwaway
+testnet account that the page makes.
 
 ```
 npm run challenge
