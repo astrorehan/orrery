@@ -4,6 +4,7 @@ import { Chip, Orb, SlideButton } from '../lumen/components/Glass.tsx'
 import { StatCard, type Metric } from '../lumen/components/StatCard.tsx'
 import { CopyButton } from '../lumen/components/Copy.tsx'
 import { Orrery } from '../components/Orrery.tsx'
+import { LawArt } from '../components/LawArt.tsx'
 import { Code, Tx } from '../components/Bits.tsx'
 import { HUB, HUB_VERSION, SPOKES, VENUES, stellarAccount } from '../data/config.ts'
 import { duration, weighted } from '../data/format.ts'
@@ -13,10 +14,10 @@ import { challengeRun, injectionRun, mandateProof, oldKeyProof, onHub, payoutPro
 import '../styles/home.css'
 
 const LAWS = [
-  { law: 1, name: 'Perimeter', line: 'Money moves only between registered pockets, and leaves only through payouts the owner signed.' },
-  { law: 2, name: 'Conservation', line: 'Every unit is at rest in a known pocket or in flight with a deadline. Only Circle’s attestations clear it.' },
-  { law: 3, name: 'Convergence', line: 'A move must bring the pockets closer to their targets by more than it costs. Nothing can cycle.' },
-]
+  { law: 1, name: 'Perimeter', line: 'Money moves only between registered pockets, and leaves only as payouts the owner signed.' },
+  { law: 2, name: 'Conservation', line: 'Every unit is in a pocket, or in flight with a deadline.' },
+  { law: 3, name: 'Convergence', line: 'Every move brings the pockets closer to their bands, by more than it costs.' },
+] as const
 
 const SNIPPETS = {
   TypeScript: `import { quoteMove, moveFunds, state } from "./ts/hub.ts";
@@ -123,14 +124,16 @@ export function Home({ reduced }: { reduced: boolean }) {
           {LAWS.map(item => (
             <li key={item.law}>
               <div className="law lm-rim">
-                <Orb tone="paper">{item.law}</Orb>
-                <span className="law-text">
-                  <h3><a className="stretch" href="#/docs/laws">{item.name}</a></h3>
-                  <p>{item.line}</p>
-                </span>
-                <span className="law-meta">
-                  <Chip tone="glass">{item.law}xx</Chip>
-                  {history && <small>{byLaw.get(item.law) ?? 0} refused on chain</small>}
+                <LawArt law={item.law} />
+                <span className="law-foot">
+                  <span className="law-text">
+                    <h3><a className="stretch" href="#/docs/laws">{item.name}</a></h3>
+                    <p>{item.line}</p>
+                  </span>
+                  <span className="law-meta">
+                    <Chip tone="glass">{item.law}xx</Chip>
+                    {history && <small>{byLaw.get(item.law) ?? 0} refused on chain</small>}
+                  </span>
                 </span>
               </div>
             </li>

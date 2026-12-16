@@ -63,22 +63,20 @@
 .law {
   position: relative;
   display: grid;
-  grid-template-rows: auto 1fr auto;
-  gap: 22px;
+  grid-template-rows: auto 1fr;
   height: 100%;
-  padding: 24px;
+  overflow: hidden;
   border-radius: var(--lm-round-lg);
   background: var(--lm-glass);
   box-shadow: var(--lm-highlight), var(--lm-shadow);
   backdrop-filter: var(--lm-frost);
-  --orb: 46px;
   transition: transform var(--lm-move) var(--lm-out), box-shadow var(--lm-move), background var(--lm-move);
 }
-.law .lm-orb { font-size: 18px; font-weight: 600; }
+.law-foot { display: grid; align-content: space-between; gap: 18px; padding: 20px 22px 22px; border-top: 1px solid #ffffff1f; background: #0a2a7a1f; }
 .law .stretch::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .law .stretch:focus-visible { outline: none; }
 .law:has(.stretch:focus-visible) { outline: 3px solid #fff; outline-offset: 5px; }
-.law h3 { font-size: 24px; font-weight: 540; letter-spacing: -.045em; }
+.law h3 { font-size: 22px; font-weight: 540; letter-spacing: -.045em; }
 .law p { margin-top: 8px; font-size: 15px; line-height: 1.5; color: #d3e5ff; }
 .law-meta { display: flex; align-items: center; gap: 10px; font-size: 13px; color: #b9d3f5; }
 @media (hover: hover) {
@@ -156,20 +154,75 @@
 
 @media (max-width: 900px) {
   .law-list { grid-template-columns: 1fr; }
-  .law { grid-template-columns: auto 1fr; grid-template-rows: auto auto; gap: 14px 18px; }
-  .law-text { grid-column: 2; }
-  .law-meta { grid-column: 2; }
   .agents { grid-template-columns: 1fr; }
 }
 @media (max-width: 690px) {
   .hero h1 { font-size: clamp(34px, 9.4vw, 56px); }
   .proof { margin-top: 44px; }
   .home-section { width: calc(100% - 32px); }
-  .law { padding: 20px; --orb: 40px; }
+  .law-foot { padding: 18px 20px 20px; }
   .law h3 { font-size: 21px; }
   .injection-steps li { flex-direction: column; align-items: flex-start; }
   .code-window pre { font-size: 12px; padding: 14px 16px 20px; }
   .legend span + span::before { margin-inline: 7px; }
+}
+
+/* The law pictures (LawArt.tsx): Lumen's grid stage with paper coins. */
+.law-art { position: relative; display: block; height: 196px; overflow: hidden; background: radial-gradient(ellipse 62% 74% at 50% 42%, #5aa2ff33, transparent 72%); }
+.art-grid, .art-path { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.art-grid i { position: absolute; border: 0 dashed #ffffff3d; }
+.art-grid .h0, .art-grid .h1 { left: 0; right: 0; border-top-width: 1px; }
+.art-grid .h0 { top: var(--y0); }
+.art-grid .h1 { top: var(--y1); }
+.art-grid .v0, .art-grid .v1 { top: 0; bottom: 0; border-left-width: 1px; }
+.art-grid .v0 { left: var(--x0); }
+.art-grid .v1 { left: var(--x1); }
+.art-grid b {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  transform: translate(-50%, -50%);
+  background: linear-gradient(#fff, #fff) center / 100% 1.5px no-repeat, linear-gradient(#fff, #fff) center / 1.5px 100% no-repeat;
+  opacity: .85;
+}
+.art-cluster { position: absolute; left: 8%; width: 64%; top: 18%; height: 64%; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 9px 10px; padding: 0 7%; }
+.art-reach { position: absolute; left: 72%; width: 15%; top: 50%; border-top: 1.5px dashed #ffffff8c; }
+.art-refused, .art-stranger { position: absolute; top: 50%; transform: translate(-50%, -50%); }
+.art-refused {
+  left: 72%;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px 4px 7px;
+  border-radius: var(--lm-pill);
+  background: linear-gradient(#fff, #edf3fc);
+  color: #1a63ca;
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 4px 12px #0b2a6b4d;
+}
+.art-stranger { left: 87%; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; border: 1.5px dashed #ffffff8c; color: #dbeaff; background: #0a2a7a40; }
+.art-path path { fill: none; stroke: #ffffffa6; stroke-width: 1.5; stroke-dasharray: 4 5; vector-effect: non-scaling-stroke; }
+.art-coin { position: absolute; top: 70%; transform: translate(-50%, -50%); }
+.art-coin.from { left: 12.2%; }
+.art-coin.to { left: 87.8%; }
+.art-clock { position: absolute; left: 50%; top: 31%; width: 96px; transform: translate(-50%, -50%); }
+.art-bands { position: absolute; inset: 14% 11%; display: grid; align-content: center; gap: 16px; }
+.art-band { display: flex; align-items: center; gap: 14px; }
+.art-rail { position: relative; flex: 1; height: 6px; border-radius: 9px; background: #ffffff1c; }
+.art-rail i { position: absolute; top: 50%; }
+.art-rail .range { top: 0; bottom: 0; left: 30%; right: 30%; border-radius: inherit; background: #d8ecff66; }
+.art-rail .trail { left: calc(var(--lo) * 100%); width: calc(var(--len) * 100%); border-top: 1.5px dashed #ffffffa6; transform: translateY(-50%); }
+.art-rail .ghost, .art-rail .mark { width: 13px; height: 13px; border-radius: 50%; transform: translate(-50%, -50%); }
+.art-rail .ghost { left: calc(var(--from) * 100%); border: 1.5px dashed #ffffffb3; }
+.art-rail .mark { left: calc(var(--to) * 100%); background: #fff; box-shadow: 0 0 0 3px #ffffff40, 0 0 12px #a8dbff; }
+@keyframes art-pull { from { left: calc(var(--from) * 100%); } }
+@media (hover: hover) {
+  .law:hover .art-rail .mark { animation: art-pull .9s var(--lm-out); }
+}
+@media (max-width: 690px) {
+  .law-art { height: 176px; }
 }
 
 .owner-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
