@@ -13,7 +13,7 @@ import { type Hex } from "viem";
 import { type PrivateKeyAccount } from "viem/accounts";
 import { Keypair } from "@stellar/stellar-sdk";
 import { STATE_DIR, chainByDomain, deployedSpokes, ensureStateDir, hubId, stellar, type EvmChain } from "./config.ts";
-import { STELLAR_DOMAIN, evmTo32, isForwarded, parseBurn, parseCommand, parseHeader, parseReceipt, usdc6, bytes } from "./cctp.ts";
+import { STELLAR_DOMAIN, evmTo32, isForwarded, parseBurn, parseCommand, parseHeader, parseReceipt, usdc6, bytes, type Header } from "./cctp.ts";
 import { evmAccount, nonceUsed, publicClient, spokeAbi, transmitterAbi, walletClient } from "./evm.ts";
 import { attested, type Attested } from "./iris.ts";
 import { settleInbound } from "./hub.ts";
@@ -82,8 +82,6 @@ export class Relayer {
   private readonly file: string;
   private saved: Saved;
   private running = false;
-  /** Delivered transactions, for callers that wait on one (the challenge). */
-  readonly delivered = new Map<string, string[]>();
 
   constructor(private readonly opts: RelayerOptions) {
     this.evm = opts.evm ?? evmAccount();
@@ -191,12 +189,7 @@ export class Relayer {
             job.next = Date.now() + Math.min(30_000, 2000 + job.tries * 1000);
             continue;
           }
-          const results: string[] = [];
-          for (const m of msgs) {
-            const r = await this.deliver(m);
-            if (r) results.push(r);
-          }
-          this.delivered.set(job.tx, results);
+          for (const m of msgs) await this.deliver(m);
           this.saved.jobs = this.saved.jobs.filter((j) => j !== job);
           this.saved.done.push(`${job.domain}:${job.tx}`);
         } catch (err) {
@@ -249,8 +242,17 @@ export class Relayer {
 
   private async toHub(m: Attested): Promise<string | undefined> {
     const h = parseHeader(m.message);
-    const used = await simulate<boolean>(stellar.messageTransmitter, "is_nonce_used", [sv.bytes(bytes(h.nonce))]);
-    if (used) return undefined;
+    const used = () => simulate<boolean>(stellar.messageTransmitter, "is_nonce_used", [sv.bytes(bytes(h.nonce))]);
+    if (await used()) return undefined;
+    try {
+      return await this.landOnStellar(m, h);
+    } catch (err) {
+      if (await used()) return undefined; // another relayer was first
+      throw err;
+    }
+  }
+
+  private async landOnStellar(m: Attested, h: Header): Promise<string | undefined> {
     const from = chainByDomain(h.sourceDomain)?.name ?? `domain ${h.sourceDomain}`;
     const receipt = h.recipient === this.hub32 ? parseReceipt(h.body) : undefined;
     if (receipt) {
