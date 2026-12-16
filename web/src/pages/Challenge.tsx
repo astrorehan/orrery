@@ -139,17 +139,17 @@ export function Challenge() {
   const [mode, setMode] = useState<Mode>(prefill && canSign ? 'send' : 'simulate')
   const mover = useMoverAddress()
 
-  const run = async (attack: Attack) => {
+  const run = async (attack: Attack, how: Mode = mode) => {
     if (!state) return
     const c = attack.call(state)
-    const live = mode === 'send' && c.fn === 'quote_move'
+    const live = how === 'send' && c.fn === 'quote_move'
     const text = live ? sentText(c) : c.text
-    const simulated = mode === 'send' && !live
+    const simulated = how === 'send' && !live
     const update = (verdict: Verdict) => setRuns(r => ({ ...r, [attack.id]: { call: text, verdict, simulated } }))
     update({ state: 'running' })
     update(live ? await sendMove(c, stage => update({ state: 'running', stage })) : await ask(c))
   }
-  const runAll = () => ATTACKS.forEach((attack, i) => window.setTimeout(() => void run(attack), i * 140))
+  const runAll = (how: Mode = mode) => ATTACKS.forEach((attack, i) => window.setTimeout(() => void run(attack, how), i * 140))
   const finished = Object.values(runs).filter(r => r.verdict.state !== 'running')
   const refused = finished.filter(({ verdict: v }) => v.state === 'refused' || (v.state === 'sent' && rejectedIn(v.sent))).length
   const onChain = finished.filter(r => r.verdict.state === 'sent').length
@@ -175,12 +175,15 @@ export function Challenge() {
       </header>
 
       <div className="attack-bar">
-        <button type="button" className="lm-slide lm-rim" onClick={runAll} disabled={!state || busy}>
+        <button type="button" className="lm-slide lm-rim" onClick={() => runAll()} disabled={!state || busy}>
           <span className="lm-slide-arrow"><Play /></span><span className="lm-slide-label">Run all {ATTACKS.length}</span>
         </button>
         <p className="attack-score" aria-live="polite">
           {finished.length > 0 && <><b className="num">{refused}</b> of {finished.length} refused by the live hub{onChain > 0 && `, ${onChain} on chain`}</>}
         </p>
+        {canSign && mode === 'simulate' && !busy && finished.length === ATTACKS.length && (
+          <button type="button" className="more" onClick={() => { setMode('send'); runAll('send') }}>Send them for real <ArrowRight size={16} aria-hidden="true" /></button>
+        )}
         {canSign && (
           <div className="lm-filter mode" role="group" aria-label="Mode">
             <button type="button" aria-pressed={mode === 'simulate'} onClick={() => setMode('simulate')}>Simulate</button>
