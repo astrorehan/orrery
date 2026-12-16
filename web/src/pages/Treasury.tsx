@@ -52,6 +52,7 @@ const FILTERS: { id: 'all' | Kind; name: string }[] = [
 ]
 const ICONS = { move: ArrowLeftRight, refusal: Ban, payout: Banknote, system: Radio }
 const PAGE = 12
+const MOVERS = 8
 
 export function Treasury({ reduced }: { reduced: boolean }) {
   const route = useRoute()
@@ -411,7 +412,10 @@ function Events({ events, history, since, readAt, pending, labels }: { events: R
 
 function Movers({ events, history, labels }: { events: ReturnType<typeof useTreasury>['events']; history: boolean; labels: Map<string, string> }) {
   const rows = useMemo(() => movers(events), [events])
+  const [all, setAll] = useState(false)
   if (!history || !rows.length) return null
+  // The busiest movers, and every account the page can name; the rest on request.
+  const shown = all ? rows : rows.filter((r, i) => i < MOVERS || labels.has(r.address))
   return (
     <section className="panel" aria-labelledby="movers-title">
       <div className="panel-head"><h2 id="movers-title">Movers <small>anyone who moved the treasury, or tried</small></h2></div>
@@ -421,7 +425,7 @@ function Movers({ events, history, labels }: { events: ReturnType<typeof useTrea
             <tr><th scope="col">Account</th><th scope="col">Moves</th><th scope="col">Landed on time</th><th scope="col">D removed</th><th scope="col">Tips earned</th><th scope="col">Refused</th></tr>
           </thead>
           <tbody>
-            {rows.map(r => (
+            {shown.map(r => (
               <tr key={r.address}>
                 <th scope="row"><Account address={r.address} />{labels.has(r.address) && <small className="muted"> {labels.get(r.address)}</small>}</th>
                 <td className="num">{r.moves}</td>
@@ -434,6 +438,11 @@ function Movers({ events, history, labels }: { events: ReturnType<typeof useTrea
           </tbody>
         </table>
       </div>
+      {shown.length < rows.length && (
+        <button type="button" className="glass-button lm-rim show-more" onClick={() => setAll(true)}>
+          Show all <small className="muted">{rows.length - shown.length} more</small>
+        </button>
+      )}
       <p className="fine">Tips come out of the daily tip budget, paid per unit of D removed, and only when the money lands on time. <a className="inline" href="#/docs/agents">How to move it</a></p>
     </section>
   )
