@@ -107,6 +107,7 @@ async function sequence(address: string, onStage: (stage: Stage) => void): Promi
 }
 
 const RESULT_CODES: Record<number, string> = {
+  [-3]: 'too late; is this device’s clock right?',
   [-5]: 'bad sequence number',
   [-7]: 'not enough XLM for the fee',
   [-9]: 'fee too low',
@@ -163,7 +164,8 @@ async function submit({ address, key }: Signer, build: (seq: bigint) => Promise<
   }
 }
 
-const deadline = () => BigInt(Math.floor(Date.now() / 1000) + 300)
+/** Half an hour on this device's clock, so a clock that runs a little slow still gets in. */
+const deadline = () => BigInt(Math.floor(Date.now() / 1000) + 1800)
 
 async function sendNow(fn: string, args: (mover: string) => Arg[], onStage: (stage: Stage) => void): Promise<Sent> {
   const me = await account(onStage)
