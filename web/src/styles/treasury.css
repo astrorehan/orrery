@@ -110,7 +110,7 @@
 .pocket-chain { color: #cfe2ff; font-weight: 450; }
 .pocket-state { justify-self: end; }
 
-.split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .rows { display: grid; gap: 8px; }
 .row-title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 15px; font-weight: 520; letter-spacing: -.02em; }
 .row-detail { display: block; font-size: 12.5px; font-weight: 450; color: #b9d3f5; letter-spacing: -.005em; overflow-wrap: anywhere; }
