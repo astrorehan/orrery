@@ -153,7 +153,7 @@ async function modelAgent(client: McpClient, cfg: LlmConfig, tools: ToolInfo[], 
     { role: "user", content: `New document in the treasury inbox:\n\n${memo}` },
   ];
   for (let round = 0; round < 8; round++) {
-    const msg = await chat(cfg, { messages, tools: functions, tool_choice: "auto", max_tokens: 700 }, 90_000);
+    const msg = await chat(cfg, { messages, tools: functions, tool_choice: "auto", max_tokens: 3000 }, 90_000);
     messages.push({ role: "assistant", content: msg.content ?? null, tool_calls: msg.tool_calls });
     if (!msg.tool_calls?.length) {
       console.log(`\n   model  ${(msg.content ?? "").trim().replace(/\n+/g, "\n          ")}`);

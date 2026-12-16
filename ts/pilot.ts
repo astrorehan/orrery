@@ -186,7 +186,7 @@ export async function llmExplain(st: HubState, from: string, to: string, q: Quot
     const msg = await chat(
       cfg,
       {
-        max_tokens: 80,
+        max_tokens: 600,
         messages: [
           { role: "system", content: "You explain treasury rebalancing moves in one plain sentence for a CFO. No hype." },
           { role: "user", content: `Pockets: ${pockets}. Move: ${usdc7(q.amount)} USDC from ${from} to ${to}, worst-case fee ${usdc7(q.fee)}. Why is this a good move?` },

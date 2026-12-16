@@ -153,8 +153,9 @@ lands without you running anything. If they are down, any relayer will do:
 gas in USDC).
 
 The Pilot's explanations can come from an LLM (any OpenAI-compatible
-endpoint: `ORRERY_LLM_KEY`, `ORRERY_LLM_URL`, `ORRERY_LLM_MODEL`; the project
-uses Muse Ember 1.1). Without a key it explains moves from the numbers, and
+endpoint: `ORRERY_LLM_KEY`, `ORRERY_LLM_URL`, `ORRERY_LLM_MODEL`,
+`ORRERY_LLM_EFFORT`; the default is Muse Ember 1.1 on Meta's Model API at
+minimal reasoning effort). Without a key it explains moves from the numbers, and
 everything else works the same: the LLM never decides anything.
 
 ## Agents and MCP

@@ -19,6 +19,8 @@ Wants=network-online.target
 WorkingDirectory=%h/orrery
 Environment=EVM_KEY_FILE=%h/.config/stellar-full-orbit/evm-testnet.key
 Environment=PORT=8787
+# Optional LLM for the Pilot's explanations (ORRERY_LLM_KEY=...); the leading - means it may be missing.
+EnvironmentFile=-%h/.config/stellar-full-orbit/orrery-llm.env
 ExecStart=/usr/bin/node node_modules/.bin/tsx ts/cli.ts console --agents --grace 180
 Restart=always
 RestartSec=10
