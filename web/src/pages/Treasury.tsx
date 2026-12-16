@@ -5,7 +5,7 @@ import { Orrery } from '../components/Orrery.tsx'
 import { Account, Code, Countdown, Tx } from '../components/Bits.tsx'
 import { BandBar, PocketWindow, bandText, standingText } from '../components/Pocket.tsx'
 import { useRoute } from '../components/Shell.tsx'
-import { HUB, chainLabel, infoFor, lawCode, pocketInfo, stellarAccount } from '../data/config.ts'
+import { AGENT_ACCOUNTS, HUB, chainLabel, infoFor, lawCode, pocketInfo, stellarAccount } from '../data/config.ts'
 import { ago, clockUtc, dateUtc, duration, short, usdc, usdc6, weighted } from '../data/format.ts'
 import { describe, lastMove, movers, settledAtOnce, type Kind } from '../data/history.ts'
 import { bestMove } from '../data/laws.ts'
@@ -17,9 +17,13 @@ import { challengeRun, injectionRun, passkeyRun, venueRun } from '../data/eviden
 import '../lumen/styles/activity.css'
 import '../styles/treasury.css'
 
-/** Accounts the recorded runs name, so the lists can say who they are. */
+const PILOT = 'Pilot, this project’s agent'
+
+/** Accounts the project's agents and recorded runs use, so the lists can say who they are. */
 const KNOWN = new Map<string, string>(
   ([
+    [AGENT_ACCOUNTS.pilot, PILOT],
+    [AGENT_ACCOUNTS.relayer, 'Relayer, this project’s agent'],
     [challengeRun()?.attacker, 'Challenge run'],
     [injectionRun()?.mover, 'Injection demo'],
     [venueRun()?.move?.mover, 'Venue payout run'],
@@ -28,10 +32,12 @@ const KNOWN = new Map<string, string>(
 )
 
 /**
- * The Pilot's account, when the console's agent log is available: the mover
- * of a `moved` event whose transaction the log reports as the Pilot's.
+ * The Pilot's account when deployments.json does not name it, from the
+ * console's agent log: the mover of an event whose transaction the log
+ * reports as the Pilot's.
  */
 function pilotAccount(agents: string[] | null, events: ChainEvent[]): string | undefined {
+  if (AGENT_ACCOUNTS.pilot) return undefined
   // The log holds only the lines since the agents last started, so a tip
   // claim names the Pilot too: both events carry the mover first.
   const hashes = new Set((agents ?? []).flatMap(line => /pilot: (?:moved|claimed) .*stellar tx ([0-9a-f]{64})/.exec(line)?.[1] ?? []))
@@ -56,7 +62,7 @@ export function Treasury({ reduced }: { reduced: boolean }) {
   const mover = useMoverAddress()
   const labels = useMemo(() => {
     const pilot = pilotAccount(agents, events)
-    const more: [string, string][] = [...(pilot ? [[pilot, 'Pilot, this project’s agent'] as [string, string]] : []), ...(mover ? [[mover, 'You, from this tab'] as [string, string]] : [])]
+    const more: [string, string][] = [...(pilot ? [[pilot, PILOT] as [string, string]] : []), ...(mover ? [[mover, 'You, from this tab'] as [string, string]] : [])]
     return more.length ? new Map([...KNOWN, ...more]) : KNOWN
   }, [agents, events, mover])
   // The window is a route (#/treasury/arc), so it can be linked. Opening it

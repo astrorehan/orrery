@@ -44,11 +44,14 @@ export interface Deployments {
   evidence: Record<string, unknown>
   /** Earlier hubs, oldest first. */
   history?: RetiredHub[]
+  /** The project's own hosted agents: throwaway testnet accounts with no power over the treasury. */
+  agents?: { relayer?: string; pilot?: string }
 }
 
 export const DEPLOYMENTS = deployments as unknown as Deployments
 export const HUB = DEPLOYMENTS.hub!
 export const HISTORY: RetiredHub[] = DEPLOYMENTS.history ?? []
+export const AGENT_ACCOUNTS = DEPLOYMENTS.agents ?? {}
 /** The hub's version: 1 for the first hub, one more for every retired one. */
 export const HUB_VERSION = HISTORY.length + 1
 /** On testnet every venue is the mock in contracts/venue-mock. */
