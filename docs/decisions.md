@@ -269,6 +269,15 @@ public endpoint. Any endpoint can be swapped in the chain file.
   runs). It ran on hub v2 on 15 December, so the testnet treasury stays
   readable until May 2027.
 
+- **Two agents doing the same public duty is normal.** When the e2e ran
+  next to the hosted relayer, both delivered the same CCTP messages; the
+  second delivery failed on the ledger with Circle's 6908 (nonce already
+  used), and the second `execute_obligation` with 105. The loser pays one
+  transaction fee and nothing else changes. The relayer now treats a used
+  nonce as delivered, and the Pilot logs a payout that someone else executed
+  first, so neither reports these as errors. A crowd of relayers and keepers
+  costs nothing but fees.
+
 ## MCP and the injection demo
 
 - **The MCP server checks types, not policy.** It parses pocket names and
