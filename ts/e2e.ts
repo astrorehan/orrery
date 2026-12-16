@@ -10,7 +10,7 @@
 //   4. payout      at the due time anyone executes it; Circle mints on Base
 
 import { Keypair } from "@stellar/stellar-sdk";
-import { deployedSpokes, explorerTx, hubId, recordEvidence, stellar, evmChain, type EvmChain } from "./config.ts";
+import { deployedSpokes, explorerTx, hubId, loadDeployments, recordEvidence, stellar, evmChain, type EvmChain } from "./config.ts";
 import { evmTo32, parseBurn, parseHeader, parseReceipt, usdc7 } from "./cctp.ts";
 import { evmAccount, publicClient, usdcBalance6 } from "./evm.ts";
 import { U, approveObligation, executeObligation, moveFunds, state, type HubState } from "./hub.ts";
@@ -117,9 +117,11 @@ export async function e2e(_args: string[]): Promise<void> {
 
     // Samples for the challenge's replay attacks: a push to Arc and a receipt from Arc.
     const pushMsg = (await waitAttested(27, push.move))[0];
+    // Keep the previous receipt if this one was not found: the replay attacks need one.
+    const previous = (loadDeployments().evidence.samples as { receipt?: unknown } | undefined)?.receipt;
     recordEvidence("samples", {
       push: { tx: push.move, message: pushMsg.message, attestation: pushMsg.attestation },
-      receipt,
+      receipt: receipt ?? previous,
     });
 
     // 2. Obligation: a payout to our EVM address on Base Sepolia, large enough
