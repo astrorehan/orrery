@@ -152,3 +152,14 @@
 
 .injection-total { margin-top: 14px; font-size: 14.5px; line-height: 1.5; color: #dcecff; }
 .injection-total b { color: #fff; font-weight: 600; }
+
+/* Sign and send: the mode switch, this tab's account, and on-chain answers. */
+.attack-bar .mode { margin-left: auto; }
+.signer-note { margin: 10px 0 4px; font-size: 14px; color: #c5dcff; }
+.signer-note .ext { color: #fff; }
+.on-chain { display: inline-flex; align-items: center; gap: 6px; color: #c5dcff; }
+.sent-move { display: inline-flex; align-items: center; gap: 8px; font-weight: 520; color: #fff; }
+.sent-move svg { flex: none; color: var(--lm-positive); }
+@media (max-width: 600px) {
+  .attack-bar .mode { margin-left: 0; }
+}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type RefObject } from 'react'
-import { Check, Play, RotateCcw } from 'lucide-react'
+import { ArrowRight, Check, Play, RotateCcw } from 'lucide-react'
 import { CopyButton } from '../lumen/components/Copy.tsx'
 import { Account, Code, External, Meaning, Tx } from '../components/Bits.tsx'
 import { useRoute } from '../components/Shell.tsx'
@@ -10,6 +10,8 @@ import { U, quoteFrom, type HubState, type Quote } from '../data/model.ts'
 import { AuthError, ContractError } from '../data/rpc.ts'
 import { READER, askHub, simulateHub, useTreasury } from '../data/store.ts'
 import { challengeRun, injectionRun, onHub } from '../data/evidence.ts'
+import { describe, settledAtOnce } from '../data/history.ts'
+import { STAGES, canSign, send, useMoverAddress, type Sent, type Stage } from '../data/signer.ts'
 import type { Arg } from '../data/xdr.ts'
 import '../styles/challenge.css'
 
@@ -84,7 +86,29 @@ const ATTACKS: Attack[] = [
   },
 ]
 
-type Verdict = { state: 'running' } | { state: 'refused'; code: Answer } | { state: 'accepted'; quote?: Quote } | { state: 'error'; message: string }
+type Verdict =
+  | { state: 'running'; stage?: Stage }
+  | { state: 'refused'; code: Answer }
+  | { state: 'accepted'; quote?: Quote }
+  | { state: 'sent'; sent: Sent }
+  | { state: 'error'; message: string }
+
+/** Simulate asks the hub for free; send signs each move from this tab's account. */
+type Mode = 'simulate' | 'send'
+
+/** The call as this tab's account sends it: `move_funds` with the mover first. */
+const sentText = (call: Call) => call.text.replace(/^quote_move\(/, 'move_funds(you, ')
+
+async function sendMove(call: Call, onStage: (stage: Stage) => void): Promise<Verdict> {
+  try {
+    return { state: 'sent', sent: await send('move_funds', mover => [{ address: mover }, ...call.args], onStage) }
+  } catch (error) {
+    if (error instanceof ContractError) return { state: 'refused', code: error.code }
+    return { state: 'error', message: (error as Error).message || 'Could not reach testnet.' }
+  }
+}
+
+const rejectedIn = (sent: Sent) => sent.events.find(e => e.name === 'rejected')
 
 async function ask({ fn, args, enforceAuth }: Call): Promise<Verdict> {
   try {
@@ -97,27 +121,45 @@ async function ask({ fn, args, enforceAuth }: Call): Promise<Verdict> {
   }
 }
 
-interface Run { call: string; verdict: Verdict }
+interface Run {
+  call: string
+  verdict: Verdict
+  /** Sign and send was on, but this call is not a move: it was only simulated. */
+  simulated?: boolean
+}
 
 export function Challenge() {
   const route = useRoute()
   const { state } = useTreasury()
   const injectionRef = useRef<HTMLElement>(null)
+  const customRef = useRef<HTMLElement>(null)
   const [runs, setRuns] = useState<Record<string, Run>>({})
+  // #/challenge/move/arc/vault/2.5 fills in a move to sign and send.
+  const prefill = route[1] === 'move' ? { from: route[2] ?? 'vault', to: route[3] ?? 'arc', amount: route[4] ?? '1' } : undefined
+  const [mode, setMode] = useState<Mode>(prefill && canSign ? 'send' : 'simulate')
+  const mover = useMoverAddress()
 
   const run = async (attack: Attack) => {
     if (!state) return
     const c = attack.call(state)
-    setRuns(r => ({ ...r, [attack.id]: { call: c.text, verdict: { state: 'running' } } }))
-    const verdict = await ask(c)
-    setRuns(r => ({ ...r, [attack.id]: { call: c.text, verdict } }))
+    const live = mode === 'send' && c.fn === 'quote_move'
+    const text = live ? sentText(c) : c.text
+    const simulated = mode === 'send' && !live
+    const update = (verdict: Verdict) => setRuns(r => ({ ...r, [attack.id]: { call: text, verdict, simulated } }))
+    update({ state: 'running' })
+    update(live ? await sendMove(c, stage => update({ state: 'running', stage })) : await ask(c))
   }
   const runAll = () => ATTACKS.forEach((attack, i) => window.setTimeout(() => void run(attack), i * 140))
   const finished = Object.values(runs).filter(r => r.verdict.state !== 'running')
-  const refused = finished.filter(r => r.verdict.state === 'refused').length
+  const refused = finished.filter(({ verdict: v }) => v.state === 'refused' || (v.state === 'sent' && rejectedIn(v.sent))).length
+  const onChain = finished.filter(r => r.verdict.state === 'sent').length
   const busy = Object.values(runs).some(r => r.verdict.state === 'running')
   useEffect(() => {
     if (route[1] === 'injection') injectionRef.current?.scrollIntoView({ block: 'start' })
+    if (route[1] === 'move') {
+      customRef.current?.scrollIntoView({ block: 'center' })
+      if (canSign) setMode('send')
+    }
   }, [route])
 
   return (
@@ -127,7 +169,9 @@ export function Challenge() {
           <p className="eyebrow">Try to steal it</p>
           <h1>Challenge</h1>
         </div>
-        <p className="header-note">Each attack asks the live hub in a simulation from your browser. Nothing is signed or sent.</p>
+        <p className="header-note">{canSign
+          ? 'Simulate asks the live hub for free. Sign and send makes each move a real testnet transaction from a throwaway account in this tab.'
+          : 'Each attack asks the live hub in a simulation from your browser. Nothing is signed or sent.'}</p>
       </header>
 
       <div className="attack-bar">
@@ -135,15 +179,26 @@ export function Challenge() {
           <span className="lm-slide-arrow"><Play /></span><span className="lm-slide-label">Run all {ATTACKS.length}</span>
         </button>
         <p className="attack-score" aria-live="polite">
-          {finished.length > 0 && <><b className="num">{refused}</b> of {finished.length} refused by the live hub</>}
+          {finished.length > 0 && <><b className="num">{refused}</b> of {finished.length} refused by the live hub{onChain > 0 && `, ${onChain} on chain`}</>}
         </p>
+        {canSign && (
+          <div className="lm-filter mode" role="group" aria-label="Mode">
+            <button type="button" aria-pressed={mode === 'simulate'} onClick={() => setMode('simulate')}>Simulate</button>
+            <button type="button" aria-pressed={mode === 'send'} onClick={() => setMode('send')}>Sign and send</button>
+          </div>
+        )}
       </div>
+      {mode === 'send' && (
+        <p className="signer-note">{mover
+          ? <>Signing as <Account address={mover} />, a throwaway testnet account in this tab.</>
+          : 'The first send makes a throwaway testnet account in this tab, funded by friendbot.'}</p>
+      )}
 
       <section className="attack-list" aria-label="Attacks">
         {ATTACKS.map((attack, i) => <AttackRow key={attack.id} attack={attack} order={i} ready={!!state} run={runs[attack.id]} onRun={() => void run(attack)} />)}
       </section>
 
-      <CustomMove state={state} />
+      <CustomMove key={prefill ? route.join('/') : 'custom'} state={state} mode={mode} initial={prefill} sectionRef={customRef} />
 
       <Recorded />
 
@@ -168,11 +223,12 @@ function AttackRow({ attack, order, ready, run, onRun }: { attack: Attack; order
         {verdict && (
           <>
             {call && <code className="call">{call}</code>}
-            {verdict.state === 'running' && <span className="muted">Asking the hub…</span>}
+            {verdict.state === 'running' && <span className="muted">{verdict.stage ? STAGES[verdict.stage] : 'Asking the hub…'}</span>}
             {verdict.state === 'refused' && (verdict.code === 'auth'
-              ? <span className="refusal"><span className="code plain"><b>Auth</b>Error(Auth)</span><span>Only the owner’s passkey can sign this.</span></span>
-              : <span className="refusal"><Code code={verdict.code} /><span><Meaning text={lawCode(verdict.code).meaning} /></span></span>)}
+              ? <span className="refusal"><span className="code plain"><b>Auth</b>Error(Auth)</span><span>Only the owner’s passkey can sign this.</span>{run?.simulated && <Simulated />}</span>
+              : <span className="refusal"><Code code={verdict.code} /><span><Meaning text={lawCode(verdict.code).meaning} /></span>{run?.simulated && <Simulated />}</span>)}
             {verdict.state === 'accepted' && <span>The hub would accept this right now. {verdict.quote && `It would pay a tip of ${usdc(verdict.quote.tip)} USDC.`}</span>}
+            {verdict.state === 'sent' && <SentVerdict sent={verdict.sent} />}
             {verdict.state === 'error' && <span className="muted">{verdict.message}</span>}
           </>
         )}
@@ -181,11 +237,37 @@ function AttackRow({ attack, order, ready, run, onRun }: { attack: Attack; order
   )
 }
 
-function CustomMove({ state }: { state?: HubState }) {
+function Simulated() {
+  return <span className="muted" title="Refused while building the transaction, so nothing reached the ledger">refused in simulation</span>
+}
+
+/** What the hub did with a signed move, from the events of its transaction. */
+function SentVerdict({ sent }: { sent: Sent }) {
+  const rejected = rejectedIn(sent)
+  const moved = sent.events.find(e => e.name === 'moved')
+  if (rejected) {
+    const code = Number(rejected.topics[1])
+    return <span className="refusal"><Code code={code} /><span><Meaning text={lawCode(code).meaning} /></span><span className="on-chain">On chain <Tx hash={sent.hash} /></span></span>
+  }
+  if (moved) {
+    const atOnce = settledAtOnce(sent.events)
+    const line = describe(moved, atOnce)
+    return (
+      <span className="refusal">
+        <span className="sent-move"><Check size={16} aria-hidden="true" />{line.title} · {line.detail}</span>
+        <span className="on-chain">On chain <Tx hash={sent.hash} /></span>
+        {!atOnce.size && <a className="more" href="#/treasury">Watch it land <ArrowRight size={16} aria-hidden="true" /></a>}
+      </span>
+    )
+  }
+  return <span className="refusal"><span className="muted">{sent.ok ? 'It landed, with no event from the hub.' : 'It failed on chain.'}</span><Tx hash={sent.hash} /></span>
+}
+
+function CustomMove({ state, mode, initial, sectionRef }: { state?: HubState; mode: Mode; initial?: { from: string; to: string; amount: string }; sectionRef: RefObject<HTMLElement | null> }) {
   const names = state?.pockets.map(p => p.name) ?? ['vault']
-  const [from, setFrom] = useState('vault')
-  const [to, setTo] = useState('arc')
-  const [amount, setAmount] = useState('1')
+  const [from, setFrom] = useState(initial?.from ?? 'vault')
+  const [to, setTo] = useState(initial?.to ?? 'arc')
+  const [amount, setAmount] = useState(initial?.amount ?? '1')
   const [verdict, setVerdict] = useState<Verdict | null>(null)
   const [asked, setAsked] = useState('')
   // Moves into or out of a venue settle in the transaction that makes them.
@@ -196,9 +278,15 @@ function CustomMove({ state }: { state?: HubState }) {
     const value = Number(amount)
     if (!Number.isFinite(value)) return
     const stroops = BigInt(Math.round(value * 1e7))
-    setAsked(`quote_move(${from || '""'}, ${to || '""'}, ${amount} USDC)`)
+    const call: Call = { text: `quote_move(${from || '""'}, ${to || '""'}, ${amount} USDC)`, fn: 'quote_move', args: [{ symbol: from }, { symbol: to }, { i128: stroops }] }
     setAtOnce(!!state?.pockets.some(p => (p.name === from || p.name === to) && p.kind.tag === 'Venue'))
     setVerdict({ state: 'running' })
+    if (mode === 'send') {
+      setAsked(sentText(call))
+      setVerdict(await sendMove(call, stage => setVerdict({ state: 'running', stage })))
+      return
+    }
+    setAsked(call.text)
     try {
       const result = await askHub(from, to, stroops)
       setVerdict(result instanceof ContractError ? { state: 'refused', code: result.code } : { state: 'accepted', quote: result })
@@ -208,7 +296,7 @@ function CustomMove({ state }: { state?: HubState }) {
   }
 
   return (
-    <section className="panel custom" aria-labelledby="custom-title">
+    <section className="panel custom" aria-labelledby="custom-title" ref={sectionRef}>
       <div className="panel-head"><h2 id="custom-title">Your own move</h2></div>
       <form className="custom-form" onSubmit={submit}>
         <label>
@@ -224,13 +312,14 @@ function CustomMove({ state }: { state?: HubState }) {
           <input inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} pattern="-?[0-9]*[.,]?[0-9]*" />
         </label>
         <button type="submit" className="lm-slide lm-rim ask" disabled={verdict?.state === 'running'}>
-          <span className="lm-slide-arrow"><Play /></span><span className="lm-slide-label">Ask the hub</span>
+          <span className="lm-slide-arrow"><Play /></span><span className="lm-slide-label">{mode === 'send' ? 'Sign and send' : 'Ask the hub'}</span>
         </button>
         <datalist id="pocket-names">{names.map(n => <option key={n} value={n}>{pocketInfo(n).label}</option>)}</datalist>
       </form>
       <div className="custom-verdict" aria-live="polite">
         {verdict && <code className="call">{asked}</code>}
-        {verdict?.state === 'running' && <p className="muted">Asking the hub…</p>}
+        {verdict?.state === 'running' && <p className="muted">{verdict.stage ? STAGES[verdict.stage] : 'Asking the hub…'}</p>}
+        {verdict?.state === 'sent' && <p><SentVerdict sent={verdict.sent} /></p>}
         {verdict?.state === 'refused' && typeof verdict.code === 'number' && <p className="refusal"><Code code={verdict.code} /><span><Meaning text={lawCode(verdict.code).meaning} /></span></p>}
         {verdict?.state === 'error' && <p className="muted">{verdict.message}</p>}
         {verdict?.state === 'accepted' && verdict.quote && (

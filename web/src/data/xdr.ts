@@ -1,7 +1,8 @@
-// Just enough Stellar XDR to read the hub from a browser: build a transaction
-// that calls one contract function (for simulateTransaction), and decode the
-// SCVal values that come back in results and events. The full SDK would add
-// hundreds of kilobytes and a Buffer polyfill for these few shapes.
+// Just enough Stellar XDR to talk to the hub from a browser: build a
+// transaction that calls one contract function (to simulate, or to sign and
+// send), and decode the SCVal values that come back in results and events.
+// The full SDK would add hundreds of kilobytes and a Buffer polyfill for these
+// few shapes.
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
 const VERSION = { G: 6 << 3, C: 2 << 3, M: 12 << 3 } as const
@@ -137,17 +138,28 @@ function writeArg(w: Writer, arg: Arg) {
   else w.u32(18).u32(0).u32(0).fixed(unstrkey(arg.address))
 }
 
-/**
- * An unsigned transaction envelope with one invokeHostFunction operation, for
- * simulateTransaction. Nothing here is signed, so it can never be submitted.
- */
-export function invocation(source: string, contract: string, fn: string, args: Arg[] = []): string {
+export interface Invocation {
+  source: string
+  contract: string
+  fn: string
+  args?: Arg[]
+  fee?: number
+  seq?: bigint
+  /** Unix seconds after which the network drops the transaction. */
+  maxTime?: bigint
+  /** From a simulation: the authorizations to include, and the resources (SorobanTransactionData), as XDR. */
+  auth?: Uint8Array[]
+  resources?: Uint8Array
+}
+
+/** A Transaction (the struct a signature covers) with one invokeHostFunction operation. */
+export function transaction({ source, contract, fn, args = [], fee = 100, seq = 1n, maxTime, auth = [], resources }: Invocation): Uint8Array {
   const w = new Writer()
-  w.u32(2) // ENVELOPE_TYPE_TX
   w.u32(0).fixed(unstrkey(source)) // MuxedAccount: KEY_TYPE_ED25519
-  w.u32(100) // fee
-  w.u64(1n) // sequence number (not checked by simulation)
-  w.u32(0) // PRECOND_NONE
+  w.u32(fee)
+  w.u64(seq)
+  if (maxTime) w.u32(1).u64(0n).u64(maxTime) // PRECOND_TIME
+  else w.u32(0) // PRECOND_NONE
   w.u32(0) // MEMO_NONE
   w.u32(1) // one operation
   w.u32(0) // no operation source
@@ -157,10 +169,33 @@ export function invocation(source: string, contract: string, fn: string, args: A
   w.string(fn)
   w.u32(args.length)
   for (const arg of args) writeArg(w, arg)
-  w.u32(0) // no authorization entries
-  w.u32(0) // transaction ext v0
-  w.u32(0) // no signatures
+  w.u32(auth.length)
+  for (const entry of auth) w.fixed(entry)
+  if (resources) w.u32(1).fixed(resources) // ext v1: SorobanTransactionData
+  else w.u32(0)
+  return w.done()
+}
+
+/** What a signature covers: the network id, ENVELOPE_TYPE_TX, then the transaction. */
+export function signaturePayload(networkId: Uint8Array, tx: Uint8Array): Uint8Array {
+  return new Writer().fixed(networkId).u32(2).fixed(tx).done()
+}
+
+/** A transaction envelope (ENVELOPE_TYPE_TX) and its signatures, as base64. */
+export function envelope(tx: Uint8Array, signatures: { hint: Uint8Array; signature: Uint8Array }[] = []): string {
+  const w = new Writer().u32(2).fixed(tx).u32(signatures.length)
+  for (const { hint, signature } of signatures) w.fixed(hint).opaque(signature)
   return toBase64(w.done())
+}
+
+/** An unsigned envelope, for simulateTransaction: it can never be submitted. */
+export function invocation(source: string, contract: string, fn: string, args: Arg[] = []): string {
+  return envelope(transaction({ source, contract, fn, args }))
+}
+
+/** The ledger key of a Stellar account, for getLedgerEntries. */
+export function accountKey(address: string): string {
+  return toBase64(new Writer().u32(0).u32(0).fixed(unstrkey(address)).done()) // ACCOUNT, PUBLIC_KEY_TYPE_ED25519
 }
 
 // ----------------------------------------------------------------------
@@ -275,4 +310,32 @@ class Reader {
 /** An SCVal from base64 XDR, as plain values: maps with symbol keys become objects. */
 export function scval(base64: string): Native {
   return new Reader(fromBase64(base64)).value()
+}
+
+/** The sequence number in an account's LedgerEntryData. */
+export function accountSequence(base64: string): bigint {
+  const r = new Reader(fromBase64(base64))
+  r.u32() // LedgerEntryType ACCOUNT
+  r.u32() // PUBLIC_KEY_TYPE_ED25519
+  r.fixed(32)
+  r.i64() // balance
+  return r.i64()
+}
+
+/** A ContractEvent, as getTransaction returns them: who emitted it, its topics and data. */
+export function contractEvent(base64: string): { contract?: string; topics: Native[]; data: Native } {
+  const r = new Reader(fromBase64(base64))
+  r.u32() // extension point
+  const contract = r.u32() ? strkey('C', r.fixed(32)) : undefined
+  r.u32() // event type
+  r.u32() // body v0
+  const topics = Array.from({ length: r.u32() }, () => r.value())
+  return { contract, topics, data: r.value() }
+}
+
+/** The result code in a TransactionResult (txBAD_SEQ is -5, and so on). */
+export function transactionResultCode(base64: string): number {
+  const r = new Reader(fromBase64(base64))
+  r.i64() // fee charged
+  return r.i32()
 }

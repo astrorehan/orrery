@@ -16,6 +16,8 @@ interface ChainFile {
   explorer: string
   usdc: string
   horizon?: string
+  friendbot?: string
+  networkPassphrase?: string
   slaSecs?: number
   gas?: string
   note?: string
@@ -53,6 +55,9 @@ export const MOCK_VENUES = DEPLOYMENTS.network === 'testnet'
 export const REPO = 'https://github.com/astrorehan/orrery'
 export const RPC = stellar.rpc
 export const HORIZON = stellar.horizon ?? 'https://horizon-testnet.stellar.org'
+/** Testnet only: friendbot funds the throwaway account the site signs with. */
+export const FRIENDBOT = stellar.friendbot
+export const PASSPHRASE = stellar.networkPassphrase ?? 'Test SDF Network ; September 2015'
 
 export interface PocketInfo {
   name: string

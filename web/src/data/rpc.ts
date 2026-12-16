@@ -1,8 +1,9 @@
-// Read-only JSON-RPC calls from the browser: Soroban RPC for the hub and its
-// events, and eth_call for spoke balances. Every endpoint here is public and
-// allows cross-origin requests; nothing is signed or submitted.
+// JSON-RPC calls from the browser: Soroban RPC for the hub and its events,
+// and eth_call for spoke balances. Every endpoint here is public and allows
+// cross-origin requests. Only signer.ts submits anything, through
+// sendTransaction below.
 
-import { invocation, scval, type Arg, type Native } from './xdr.ts'
+import { contractEvent, invocation, scval, type Arg, type Native } from './xdr.ts'
 
 let id = 0
 
@@ -32,9 +33,19 @@ export class ContractError extends Error {
 export class AuthError extends Error {}
 
 interface Simulation {
-  results?: { xdr: string }[]
+  results?: { xdr: string; auth?: string[] }[]
   error?: string
   latestLedger: number
+  transactionData?: string
+  minResourceFee?: string
+  restorePreamble?: unknown
+}
+
+function simulationError(text: string): Error {
+  const code = /Error\(Contract, #(\d+)\)/.exec(text)?.[1]
+  if (code) return new ContractError(Number(code), text)
+  if (/Error\(Auth,/.test(text)) return new AuthError(text.split('\n')[0])
+  return new Error(text.split('\n')[0])
 }
 
 /** Calls a contract function in simulation: free, unsigned, never submitted. */
@@ -43,14 +54,39 @@ export async function simulate(rpc: string, source: string, contract: string, fn
   // ones a real transaction would need: a call that needs the owner fails.
   const params = { transaction: invocation(source, contract, fn, args), ...(enforceAuth ? { authMode: 'enforce' } : {}) }
   const result = await jsonRpc<Simulation>(rpc, 'simulateTransaction', params, signal)
-  if (result.error) {
-    const code = /Error\(Contract, #(\d+)\)/.exec(result.error)?.[1]
-    if (code) throw new ContractError(Number(code), result.error)
-    if (/Error\(Auth,/.test(result.error)) throw new AuthError(result.error.split('\n')[0])
-    throw new Error(result.error.split('\n')[0])
-  }
+  if (result.error) throw simulationError(result.error)
   const value = result.results?.[0]?.xdr
   return value ? scval(value) : null
+}
+
+/** A simulation as `source` will send the call: its result, the authorizations it records and the resources it needs. */
+export interface Prepared { result: Native; auth: string[]; resources: string; resourceFee: number }
+
+export async function prepare(rpc: string, source: string, contract: string, fn: string, args: Arg[], signal?: AbortSignal): Promise<Prepared> {
+  const result = await jsonRpc<Simulation>(rpc, 'simulateTransaction', { transaction: invocation(source, contract, fn, args) }, signal)
+  if (result.error) throw simulationError(result.error)
+  if (result.restorePreamble) throw new Error('Some of the hub’s data is archived and needs a restore first.')
+  if (!result.transactionData) throw new Error('The simulation returned no resources.')
+  const first = result.results?.[0]
+  return { result: first?.xdr ? scval(first.xdr) : null, auth: first?.auth ?? [], resources: result.transactionData, resourceFee: Number(result.minResourceFee ?? 0) }
+}
+
+/** One ledger entry, as base64 LedgerEntryData, or undefined when it does not exist. */
+export async function ledgerEntry(rpc: string, key: string, signal?: AbortSignal): Promise<string | undefined> {
+  const result = await jsonRpc<{ entries?: { xdr: string }[] | null }>(rpc, 'getLedgerEntries', { keys: [key] }, signal)
+  return result.entries?.[0]?.xdr
+}
+
+export interface Submission { status: 'PENDING' | 'DUPLICATE' | 'TRY_AGAIN_LATER' | 'ERROR'; hash: string; errorResultXdr?: string }
+
+export function sendTransaction(rpc: string, envelope: string): Promise<Submission> {
+  return jsonRpc<Submission>(rpc, 'sendTransaction', { transaction: envelope })
+}
+
+export interface Landed { status: 'SUCCESS' | 'FAILED' | 'NOT_FOUND'; ledger?: number; createdAt?: string; events?: { contractEventsXdr?: string[][] } }
+
+export function getTransaction(rpc: string, hash: string): Promise<Landed> {
+  return jsonRpc<Landed>(rpc, 'getTransaction', { hash })
 }
 
 export interface ChainEvent {
@@ -79,20 +115,27 @@ interface EventPage {
   oldestLedger?: number
 }
 
-function event(raw: RawEvent): ChainEvent {
-  const topics = raw.topic.map(scval)
-  const value = scval(raw.value)
+function chainEvent(at: Pick<ChainEvent, 'id' | 'ledger' | 'closedAt' | 'txHash'>, topics: Native[], value: Native): ChainEvent {
   return {
-    id: raw.id,
-    ledger: raw.ledger,
-    closedAt: raw.ledgerClosedAt,
-    txHash: raw.txHash,
+    ...at,
     name: String(topics[0] ?? ''),
     topics: topics.slice(1),
     data: value && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Uint8Array)
       ? value as Record<string, Native>
       : { value },
   }
+}
+
+function event(raw: RawEvent): ChainEvent {
+  return chainEvent({ id: raw.id, ledger: raw.ledger, closedAt: raw.ledgerClosedAt, txHash: raw.txHash }, raw.topic.map(scval), scval(raw.value))
+}
+
+/** The events a contract emitted in one landed transaction. */
+export function transactionEvents(landed: Landed, hash: string, contract: string): ChainEvent[] {
+  const closedAt = new Date(Number(landed.createdAt ?? 0) * 1000).toISOString()
+  return (landed.events?.contractEventsXdr ?? []).flat().map(contractEvent)
+    .filter(e => e.contract === contract)
+    .map((e, i) => chainEvent({ id: `${hash}-${i}`, ledger: landed.ledger ?? 0, closedAt, txHash: hash }, e.topics, e.data))
 }
 
 export async function oldestLedger(rpc: string, signal?: AbortSignal): Promise<number> {

@@ -9,9 +9,10 @@ import { HUB, chainLabel, infoFor, lawCode, pocketInfo, stellarAccount } from '.
 import { ago, clockUtc, dateUtc, duration, short, usdc, usdc6, weighted } from '../data/format.ts'
 import { describe, lastMove, movers, settledAtOnce, type Kind } from '../data/history.ts'
 import { bestMove } from '../data/laws.ts'
-import { counted, standing, type HubState, type Pocket, type Quote } from '../data/model.ts'
+import { U, counted, standing, type HubState, type Pocket, type Quote } from '../data/model.ts'
 import { ContractError, type ChainEvent } from '../data/rpc.ts'
 import { askHub, useTreasury } from '../data/store.ts'
+import { canSign, useMoverAddress } from '../data/signer.ts'
 import { challengeRun, injectionRun, passkeyRun, venueRun } from '../data/evidence.ts'
 import '../lumen/styles/activity.css'
 import '../styles/treasury.css'
@@ -52,10 +53,12 @@ export function Treasury({ reduced }: { reduced: boolean }) {
   const { state, balances, events, history, since, offset, readAt, agents, source, error } = useTreasury()
   // What the panels say until the first read lands.
   const pending = error ? 'Waiting for testnet…' : 'Reading the hub…'
+  const mover = useMoverAddress()
   const labels = useMemo(() => {
     const pilot = pilotAccount(agents, events)
-    return pilot ? new Map([...KNOWN, [pilot, 'Pilot, this project’s agent']]) : KNOWN
-  }, [agents, events])
+    const more: [string, string][] = [...(pilot ? [[pilot, 'Pilot, this project’s agent'] as [string, string]] : []), ...(mover ? [[mover, 'You, from this tab'] as [string, string]] : [])]
+    return more.length ? new Map([...KNOWN, ...more]) : KNOWN
+  }, [agents, events, mover])
   // The window is a route (#/treasury/arc), so it can be linked. Opening it
   // here adds one history entry; closing it goes back instead of adding one.
   const openedHere = useRef(false)
@@ -286,6 +289,9 @@ function Payouts({ state, offset }: { state?: HubState; offset: number }) {
 
 type Suggestion = { from: string; to: string; quote: Quote } | { none: string } | { error: string }
 
+/** Stroops as a plain decimal for a link, e.g. 2.015. */
+const decimal = (stroops: bigint) => `${stroops / U}${(stroops % U).toString().padStart(7, '0').replace(/0+$/, '').replace(/^(?=.)/, '.')}`
+
 /** Moves into or out of a venue settle in the transaction that makes them. */
 const atOnce = (st: HubState | undefined, from: string, to: string) =>
   !!st?.pockets.some(p => (p.name === from || p.name === to) && p.kind.tag === 'Venue')
@@ -331,6 +337,7 @@ function NextMove({ state, pending }: { state?: HubState; pending: string }) {
                 : <div><dt>Lands within</dt><dd className="num">{duration(Number(answer.quote.deadline) - Number(state?.now ?? 0n))}</dd></div>}
             </dl>
             <p className="fine">Confirmed by <code>quote_move</code> just now. Any account can send it with <code>move_funds</code>.</p>
+            {canSign && <a className="more" href={`#/challenge/move/${answer.from}/${answer.to}/${decimal(answer.quote.amount)}`}>Send it yourself <ArrowRight size={16} aria-hidden="true" /></a>}
           </>
         )}
     </section>
