@@ -155,7 +155,7 @@ export function Docs({ section }: { section?: string }) {
           </Section>
 
           <Section id="mcp" title="MCP server">
-            <p><code>tsx ts/cli.ts mcp</code> serves the same loop on stdio as five tools: <code>orrery_state</code>, <code>orrery_best_move</code>, <code>orrery_quote_move</code>, <code>orrery_move_funds</code> and <code>orrery_claim_tips</code>, with amounts as decimal USDC strings. It checks argument types and nothing else: whether a move happens is the hub’s call. Moves are signed by <code>ORRERY_MOVER_SECRET</code>, or by a throwaway testnet key that friendbot funds on first use.</p>
+            <p><code>npx tsx ts/cli.ts mcp</code> serves the same loop on stdio as five tools: <code>orrery_state</code>, <code>orrery_best_move</code>, <code>orrery_quote_move</code>, <code>orrery_move_funds</code> and <code>orrery_claim_tips</code>, with amounts as decimal USDC strings. It checks argument types and nothing else: whether a move happens is the hub’s call. Moves are signed by <code>ORRERY_MOVER_SECRET</code>, or by a throwaway testnet key that friendbot funds on first use.</p>
             <Block code={MCP} name="MCP command" />
             <p>A compromised agent, or one talked into something by a prompt injection, is still just a mover: its worst case is a lawful move that is not optimal. <a className="inline" href="#/challenge/injection">See the recorded injection run.</a></p>
           </Section>
