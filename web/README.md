@@ -29,6 +29,8 @@ npm test           # XDR, law codes and laws parity
   makes a throwaway account with WebCrypto's Ed25519, friendbot funds it, and
   `src/data/signer.ts` builds, signs and submits the transaction with the
   same small XDR codec (no SDK). The key stays in the tab's sessionStorage.
+  Once the hub owes the account tips, **Claim** adds its USDC trustline and
+  calls `claim_tips`.
   `#/challenge/move/<from>/<to>/<amount>` fills in a move, which is how the
   treasury page's next lawful move links to it.
 - **Build time**: `deployments.json` (addresses, venues and recorded runs;
