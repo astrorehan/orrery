@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { CopyButton } from '../lumen/components/Copy.tsx'
-import { Code, External, Meaning, Tx } from '../components/Bits.tsx'
-import { CODES, HISTORY, HUB, HUB_VERSION, REPO, SPOKES, VAULT, VENUES, stellarAccount, stellarTx, txUrl } from '../data/config.ts'
+import { Account, Code, External, Meaning, Tx } from '../components/Bits.tsx'
+import { AGENT_ACCOUNTS, CODES, HISTORY, HUB, HUB_VERSION, REPO, SPOKES, VAULT, VENUES, stellarAccount, stellarTx, txUrl } from '../data/config.ts'
 import { LAWS } from '../data/codes.ts'
 import { dateUtc, duration, short } from '../data/format.ts'
 import { mandateProof, oldKeyProof, onHub, passkeyRun, venueRun } from '../data/evidence.ts'
@@ -219,6 +219,9 @@ export function Docs({ section }: { section?: string }) {
               <p>This is hub v{HUB_VERSION}, deployed {dateUtc(Date.parse(HUB.deployedAt) / 1000)}. {HISTORY.map((h, i) => (
                 <span key={h.hub.contractId}>Hub v{i + 1} (<External href={stellarAccount(h.hub.contractId)} className="mono">{short(h.hub.contractId, 5, 4)}</External>) was retired{h.retiredAt ? ` ${dateUtc(Date.parse(h.retiredAt) / 1000)}` : ''}; its spokes and recorded runs stay in the file’s <code>history</code>. </span>
               ))}</p>
+            )}
+            {(AGENT_ACCOUNTS.relayer || AGENT_ACCOUNTS.pilot) && (
+              <p>The project’s own agents move and relay as anyone could, from throwaway testnet accounts with no power over the treasury:{AGENT_ACCOUNTS.relayer && <> the relayer <Account address={AGENT_ACCOUNTS.relayer} /></>}{AGENT_ACCOUNTS.relayer && AGENT_ACCOUNTS.pilot && ' and'}{AGENT_ACCOUNTS.pilot && <> the Pilot <Account address={AGENT_ACCOUNTS.pilot} /></>}.</p>
             )}
           </Section>
 
