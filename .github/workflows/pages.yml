@@ -10,6 +10,8 @@ on:
       - deployments.json
       - chains/**
       - contracts/hub/src/errors.rs
+      # web/test/laws.test.ts checks the web's copy of the laws against it.
+      - ts/laws.ts
       - .github/workflows/pages.yml
   workflow_dispatch:
 
