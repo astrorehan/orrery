@@ -1,5 +1,7 @@
 # Orrery
 
+[![Tests](https://github.com/astrorehan/orrery/actions/workflows/tests.yml/badge.svg)](https://github.com/astrorehan/orrery/actions/workflows/tests.yml)
+
 **Anyone can move it. No one can take it.**
 
 Orrery is a multi-chain USDC treasury governed from Stellar. The money sits in
