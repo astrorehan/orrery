@@ -124,7 +124,7 @@ The design, the experiments behind it and the bugs they found are in
 |---|---|---|
 | Challenge the testnet treasury | `npm run challenge` | Node 22+ |
 | Hijack an agent with a poisoned memo, watch the hub refuse | `npm run injection` | Node 22+ |
-| MCP server for any agent (stdio) | `tsx ts/cli.ts mcp` | |
+| MCP server for any agent (stdio) | `npx tsx ts/cli.ts mcp` | |
 | Print the hub's view | `npm run state` | |
 | The yield venue; a payout ahead pulls money out of it | `npm run venue`, `npm run venue -- payout 3` | the owner for `payout` |
 | Console (pockets, D, flights, events, refusals) | `npm run console` then open http://localhost:8787 | |
@@ -159,7 +159,7 @@ everything else works the same: the LLM never decides anything.
 
 ## Agents and MCP
 
-Orrery is meant to be moved by agents. `tsx ts/cli.ts mcp` is an MCP server
+Orrery is meant to be moved by agents. `npx tsx ts/cli.ts mcp` is an MCP server
 on stdio with five tools: `orrery_state`, `orrery_best_move`,
 `orrery_quote_move`, `orrery_move_funds` and `orrery_claim_tips`. It checks
 argument types and nothing else: whether a move happens is the hub's call.

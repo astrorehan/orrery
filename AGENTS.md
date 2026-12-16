@@ -138,7 +138,7 @@ if (best) {
 }
 ```
 
-Through MCP: `tsx ts/cli.ts mcp` serves the same loop as five tools
+Through MCP: `npx tsx ts/cli.ts mcp` serves the same loop as five tools
 (`orrery_state`, `orrery_best_move`, `orrery_quote_move`, `orrery_move_funds`,
 `orrery_claim_tips`) on stdio, with amounts as decimal USDC strings. The
 server signs with `ORRERY_MOVER_SECRET`, or a local testnet key it creates.
