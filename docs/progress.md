@@ -259,6 +259,12 @@ attacker paid 1.04 USDC into the vault, then pushed 1.01 USDC to Arc as
 flight #14 ([`ce2feae1…`](https://stellar.expert/explorer/testnet/tx/ce2feae157b06370fde6b2dd54631ba7a59929cd6406b04cebd87d5f34c01f1d)), which landed 27 s later ([`846f3b97…`](https://stellar.expert/explorer/testnet/tx/846f3b97415d6501866b387e5ad018b0b1a0b68264f4f9b4c82c3e58a7d0558a));
 the attacker claimed its 0.0101 USDC tip ([`075caa5d…`](https://stellar.expert/explorer/testnet/tx/075caa5d1747f5b9e2bfd9492e917dad5849fa4757f4082e42e545aaf7ba2825)).
 
+Run again on 16 December at 02:03 UTC, after the owner cycle below gave the
+challenge a receipt from hub v2 to replay: 17 of 17 again. Flight #20
+([`7eff48e3…`](https://stellar.expert/explorer/testnet/tx/7eff48e3d29da1c3b8d5e076314ff22c1fd8fc3f167ca33711fa44983b95b8e1)) landed 21 s after the move ([`d8c68f28…`](https://stellar.expert/explorer/testnet/tx/d8c68f28326ea728fed4cebe8d86067c911f253a3f05efbe8560d64922e5cf69)), and the
+attacker claimed its tip ([`ae990a7b…`](https://stellar.expert/explorer/testnet/tx/ae990a7ba9188e5f018458ccaf15d4c516b26bf545a51819eeed93bffe538cc3)). This run is the one under
+`evidence.challenge`.
+
 `npm run injection -- --record` gave the same result as on hub v1: of the
 memo's four moves, three were refused on the ledger (101 to an unknown
 pocket, 402 BelowFloor for 25 USDC out of Arc, 405 for a negative amount)

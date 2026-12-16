@@ -29,7 +29,7 @@ move is refused, so the account first buys a few USDC on the testnet DEX and
 pays them into the vault.
 
 Last recorded run, on hub v2 with the yield venue: 17 of 17 attacks refused
-as expected, and the honest move (1.01 USDC from Stellar to Arc) landed 27 s
+as expected, and the honest move (1.00 USDC from Stellar to Arc) landed 21 s
 after it was made. Transactions are in [docs/progress.md](docs/progress.md).
 
 ## Why
