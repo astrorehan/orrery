@@ -222,7 +222,7 @@ function AttackRow({ attack, order, ready, run, onRun }: { attack: Attack; order
         <span className="attack-title">{attack.title}</span>
         <span className="attack-law">{attack.expect === 'auth' ? 'Owner only' : lawCode(attack.expect).law}</span>
       </button>
-      <div id={`verdict-${attack.id}`} className="attack-verdict" aria-live="polite">
+      <div id={`verdict-${attack.id}`} className="attack-verdict" aria-live="polite" aria-busy={verdict?.state === 'running'}>
         {verdict && (
           <>
             {call && <code className="call">{call}</code>}
@@ -365,7 +365,7 @@ function CustomMove({ state, mode, initial, sectionRef }: { state?: HubState; mo
         </button>
         <datalist id="pocket-names">{names.map(n => <option key={n} value={n}>{pocketInfo(n).label}</option>)}</datalist>
       </form>
-      <div className="custom-verdict" aria-live="polite">
+      <div className="custom-verdict" aria-live="polite" aria-busy={verdict?.state === 'running'}>
         {verdict && asked && <code className="call">{asked}</code>}
         {verdict?.state === 'running' && <p className="muted">{verdict.stage ? STAGES[verdict.stage] : 'Asking the hub…'}</p>}
         {verdict?.state === 'sent' && <p><SentVerdict sent={verdict.sent} /></p>}
