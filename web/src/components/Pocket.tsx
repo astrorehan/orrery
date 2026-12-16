@@ -7,6 +7,7 @@ import { HUB, infoFor, pocketInfo, stellarAccount, stellarTx, txUrl } from '../d
 import { ago, duration, short, usdc, usdc6, weighted } from '../data/format.ts'
 import { UNBOUNDED, standing, type Pocket } from '../data/model.ts'
 import { External } from './Bits.tsx'
+import { ChainLogo } from './ChainLogo.tsx'
 
 /**
  * Position on the bar, 0–1: below the band takes the first 30%, the band the
@@ -100,6 +101,7 @@ export function PocketWindow({ pockets, name, balance, now, onClose, onPick }: {
   return (
     <GlassWindow title={info.label} onClose={onClose} className="pocket-window">
       <div className="pocket-hero" data-standing={p.quarantined ? 'quarantined' : s.kind}>
+        <ChainLogo info={info} size={40} />
         <strong className="num">{usdc(p.e)}</strong>
         <span>USDC</span>
         <span className={`lm-chip ${s.kind === 'in' && !p.quarantined && !p.impaired ? 'lm-chip-positive' : 'lm-chip-paper'}`}>{standingText(p)}</span>

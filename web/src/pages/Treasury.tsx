@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeftRight, ArrowRight, Ban, Banknote, Check, Radio } from 'lucide-react'
 import { Chip } from '../lumen/components/Glass.tsx'
 import { Orrery } from '../components/Orrery.tsx'
+import { ChainLogo } from '../components/ChainLogo.tsx'
 import { Account, Code, Countdown, Tx } from '../components/Bits.tsx'
 import { BandBar, PocketWindow, bandText, standingText } from '../components/Pocket.tsx'
 import { useRoute } from '../components/Shell.tsx'
@@ -208,7 +209,7 @@ function Pockets({ state, balances, onOpen, pending }: { state?: HubState; balan
         return (
           <li key={p.name}>
             <button type="button" className="pocket-row" onClick={() => onOpen(p.name)}>
-              <span className="pocket-name"><b>{info.short}</b><small>{kindText(p)}</small></span>
+              <span className="pocket-name"><ChainLogo info={info} size={30} /><b>{info.short}</b><small>{kindText(p)}</small></span>
               <span className="pocket-band"><BandBar pocket={p} /><small className="num"><span className="sr-only">band </span>{bandText(p)}</small></span>
               <span className="pocket-amount num"><span className="sr-only">counted </span>{usdc(p.e)}</span>
               <span className="pocket-chain num" title={onChainTitle(p)}><span className="sr-only">on chain </span>{onChain(p, chain, state.vault_balance)}</span>

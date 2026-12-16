@@ -124,6 +124,7 @@
 .orrery-tag b { color: var(--lm-ink); font-weight: 600; letter-spacing: -.02em; }
 .orrery-tag i { align-self: center; font-style: normal; font-size: 9.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #5266ea; }
 .orrery-hub .orrery-tag { top: calc(100% + 15px); font-size: 13px; padding: 6px 12px 6px 11px; }
+.orrery-tag .chain-logo { align-self: center; margin: -3px -1px -3px -4px; box-shadow: 0 0 0 1px #dde6f3; }
 @media (hover: hover) {
   .orrery-body:hover, .orrery-hub:hover { z-index: 5 !important; }
   .orrery-body:hover { opacity: 1; box-shadow: inset 0 0 0 1px #fff, 0 0 0 5px #d6edff3d, 0 0 26px #8fcbffcc; }
@@ -140,5 +141,5 @@
   .orrery-hub .orrery-tag { font-size: 12px; top: calc(100% + 10px); }
 }
 @media (max-width: 515px) {
-  .orrery-body .orrery-tag span { display: none; }
+  .orrery-body .orrery-tag > span:not(.chain-logo) { display: none; }
 }

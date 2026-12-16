@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
 import { SPOKES, VAULT, VENUES, infoFor, type PocketInfo } from '../data/config.ts'
 import { usdc, usdc6 } from '../data/format.ts'
 import { U, standing, type Flight, type HubState, type Pocket } from '../data/model.ts'
+import { ChainLogo } from './ChainLogo.tsx'
 import '../styles/orrery.css'
 
 interface Body {
@@ -198,7 +199,7 @@ export function Orrery({ state, balances = {}, reduced, onSelect, label = 'The t
       </svg>
       <button type="button" className="orrery-hub" data-standing={vault ? standing(vault).kind : undefined}
         aria-label={describe(vault, VAULT)} onClick={() => onSelect(VAULT.name)}>
-        <span className="orrery-tag" aria-hidden="true"><b>Stellar</b> <span>{vault ? usdc(vault.e) : '—'}</span></span>
+        <span className="orrery-tag" aria-hidden="true"><ChainLogo info={VAULT} size={17} /><b>Stellar</b> <span>{vault ? usdc(vault.e) : '—'}</span></span>
       </button>
       {bodies.map(body => {
         const p = pockets.get(body.name)
@@ -209,7 +210,7 @@ export function Orrery({ state, balances = {}, reduced, onSelect, label = 'The t
             style={{ '--size': sizeFor(p) + 'px' } as CSSProperties}
             ref={node => { if (node) bodyRefs.current.set(body.name, node); else bodyRefs.current.delete(body.name) }}
             aria-label={describe(p, info, balances[body.name])} onClick={() => onSelect(body.name)}>
-            <span className="orrery-tag" aria-hidden="true"><b>{info.short}</b>{info.mock && <> <i>Mock</i></>} <span>{p ? usdc(p.e) : '—'}</span></span>
+            <span className="orrery-tag" aria-hidden="true"><ChainLogo info={info} size={15} /><b>{info.short}</b>{info.mock && <> <i>Mock</i></>} <span>{p ? usdc(p.e) : '—'}</span></span>
           </button>
         )
       })}
