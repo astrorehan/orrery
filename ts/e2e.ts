@@ -1,7 +1,8 @@
 // The owner's end-to-end cycle on testnet: push, recall and a cross-chain
 // payout, every step on chain, with the transaction hashes written to
-// deployments.json (evidence.e2e). Needs the owner key (stellar CLI identity
-// `dev` or STELLAR_SECRET) and EVM_KEY_FILE for relaying on the spoke chain.
+// deployments.json (evidence.e2e). Needs the owner (the passkey, or the stellar
+// CLI identity `dev` or STELLAR_SECRET on a fresh hub), `dev` to pay USDC into
+// the vault, and EVM_KEY_FILE for relaying on the spoke chain.
 //
 //   1. push        the vault is above its band, so a mover sends the surplus to Arc
 //   2. obligation  the owner approves a payout to an address on Base Sepolia
@@ -9,8 +10,8 @@
 //   4. payout      at the due time anyone executes it; Circle mints on Base
 
 import { Keypair } from "@stellar/stellar-sdk";
-import { deployedSpokes, explorerTx, hubId, recordEvidence, stellar, evmChain } from "./config.ts";
-import { evmTo32, usdc7 } from "./cctp.ts";
+import { deployedSpokes, explorerTx, hubId, recordEvidence, stellar, evmChain, type EvmChain } from "./config.ts";
+import { evmTo32, parseBurn, parseHeader, parseReceipt, usdc7 } from "./cctp.ts";
 import { evmAccount, publicClient, usdcBalance6 } from "./evm.ts";
 import { U, approveObligation, executeObligation, moveFunds, state, type HubState } from "./hub.ts";
 import { attested, waitAttested } from "./iris.ts";
@@ -48,8 +49,27 @@ async function ownerFunds(owner: Keypair, amount: bigint): Promise<string> {
   return r.hash;
 }
 
+type Spoke = { chain: EvmChain; address: `0x${string}` };
+
+/**
+ * The spoke's transaction whose CCTP message names flight `id`: the receipt
+ * sent by a push's completion, or the burn home of a recall. Read from the
+ * chain, so it does not matter which relayer delivered the flight.
+ */
+async function spokeLeg(spoke: Spoke, fromBlock: bigint, id: bigint, kind: "receipt" | "burn") {
+  const logs = await publicClient(spoke.chain).getLogs({ address: spoke.address, fromBlock });
+  const txs = [...new Set(logs.map((l) => l.transactionHash).filter((h): h is `0x${string}` => !!h))];
+  for (const tx of txs) {
+    for (const m of (await attested(spoke.chain.domain, tx)) ?? []) {
+      const names = kind === "receipt" ? parseReceipt(parseHeader(m.message).body)?.id : parseBurn(m.message)?.hookId;
+      if (names === id) return { tx, message: m.message, attestation: m.attestation };
+    }
+  }
+  return undefined;
+}
+
 /** Move the best lawful move and wait until it lands. Returns the stage txs. */
-async function moveAndLand(mover: Keypair, relayer: Relayer, label: string, want: (st: HubState, from: number, to: number) => boolean) {
+async function moveAndLand(mover: Keypair, label: string, want: (st: HubState, from: number, to: number) => boolean) {
   const st = await state();
   // The best move of the kind this step shows (a venue may offer a better one).
   const c = bestMove(st, (from, to) => want(st, from, to));
@@ -63,8 +83,7 @@ async function moveAndLand(mover: Keypair, relayer: Relayer, label: string, want
   say(`${label}: ${usdc7(c.quote.amount)} USDC ${from} → ${to} accepted as flight #${id} · ${explorerTx("stellar", r.hash)}`);
   const landed = await waitEvent((n, t) => n === "landed" && BigInt(t[0] as bigint) === id, start, 1200);
   say(`${label}: flight #${id} landed in ${landed.data.pocket} (${landed.data.on_time ? "on time" : "late"}) · ${explorerTx("stellar", landed.txHash)}`);
-  const leg1 = relayer.delivered.get(r.hash) ?? [];
-  return { id: id.toString(), move: r.hash, relayed: leg1, landed: landed.txHash };
+  return { id, move: r.hash, landed: landed.txHash };
 }
 
 export async function e2e(_args: string[]): Promise<void> {
@@ -89,17 +108,18 @@ export async function e2e(_args: string[]): Promise<void> {
       say(`owner paid ${usdc7(want)} USDC into the vault, now above its band · ${explorerTx("stellar", tx)}`);
       evidence.fund = tx;
     }
-    const push = await moveAndLand(mover, relayer, "push", (s, from, to) => from === 0 && s.pockets[to].name === "arc");
-    // The arc completion tx is the delivery of the push; its receipt went back in another tx.
-    const complete = push.relayed[0];
-    evidence.push = { ...push, complete, receipt: complete ? relayer.delivered.get(complete) : undefined };
+    let block = await publicClient(arc.chain).getBlockNumber();
+    const push = await moveAndLand(mover, "push", (s, from, to) => from === 0 && s.pockets[to].name === "arc");
+    // On Arc, one transaction completes the push and sends its receipt home;
+    // the landed transaction on Stellar delivered that receipt.
+    const receipt = await spokeLeg(arc, block, push.id, "receipt");
+    evidence.push = { id: push.id.toString(), move: push.move, complete: receipt?.tx, landed: push.landed };
 
     // Samples for the challenge's replay attacks: a push to Arc and a receipt from Arc.
     const pushMsg = (await waitAttested(27, push.move))[0];
-    const receiptMsg = complete ? (await attested(26, complete))?.[0] : undefined;
     recordEvidence("samples", {
       push: { tx: push.move, message: pushMsg.message, attestation: pushMsg.attestation },
-      receipt: receiptMsg ? { tx: complete, message: receiptMsg.message, attestation: receiptMsg.attestation } : undefined,
+      receipt,
     });
 
     // 2. Obligation: a payout to our EVM address on Base Sepolia, large enough
@@ -118,9 +138,12 @@ export async function e2e(_args: string[]): Promise<void> {
     say(`the vault's band moved up by ${usdc7(st.pockets[0].owed)}: it is now ${usdc7(st.pockets[0].lo_eff - st.pockets[0].e)} short, so a recall is lawful`);
 
     // 3. Recall from Arc into the vault.
-    const recall = await moveAndLand(mover, relayer, "recall", (s, from, to) => to === 0 && s.pockets[from].name === "arc");
-    const command = recall.relayed[0];
-    evidence.recall = { ...recall, command, settle: command ? relayer.delivered.get(command) : undefined };
+    block = await publicClient(arc.chain).getBlockNumber();
+    const recall = await moveAndLand(mover, "recall", (s, from, to) => to === 0 && s.pockets[from].name === "arc");
+    // On Arc, one transaction executes the RECALL and burns home; the landed
+    // transaction on Stellar settled that burn.
+    const burn = await spokeLeg(arc, block, recall.id, "burn");
+    evidence.recall = { id: recall.id.toString(), move: recall.move, command: burn?.tx, landed: recall.landed };
 
     // 4. Payout at the due time, then watch Circle mint on Base.
     const before6 = await usdcBalance6(base, evm.address);
@@ -136,7 +159,12 @@ export async function e2e(_args: string[]): Promise<void> {
       await sleep(5000);
       minted = (await usdcBalance6(base, evm.address)) >= before6 + amount / 10n;
     }
-    const iris = await attested(27, pay.hash).catch(() => undefined);
+    // Iris names Circle's mint transaction a little after the mint.
+    let iris: Awaited<ReturnType<typeof attested>>;
+    for (let i = 0; i < 12 && !iris?.[0]?.forwardTxHash; i++) {
+      iris = await attested(27, pay.hash).catch(() => undefined);
+      if (!iris?.[0]?.forwardTxHash) await sleep(5000);
+    }
     const mintTx = iris?.[0]?.forwardTxHash;
     say(
       minted
@@ -146,7 +174,6 @@ export async function e2e(_args: string[]): Promise<void> {
     evidence.obligation = { id: obligationId.toString(), approve: ap.hash, execute: pay.hash, mintedOnBase: minted, baseMintTx: mintTx, irisNonce: iris?.[0]?.eventNonce };
     recordEvidence("e2e", evidence);
     say("e2e cycle complete; evidence written to deployments.json");
-    void publicClient;
   } finally {
     relayer.stop();
   }

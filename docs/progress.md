@@ -11,7 +11,7 @@ Raw hashes are in [deployments.json](../deployments.json) under `evidence`.
 | A clean clone runs `npm run challenge` on testnet with one command | done | A fresh `git clone` of the public repository, with no keys or EVM wallet, on hub v2 (15 December, 21:44 UTC): `npm run challenge` installed 70 packages in 10 s, then 17 of 17 attacks were refused and flight #15 landed on Arc 17 s after the move ([`6f128ce3…`](https://stellar.expert/explorer/testnet/tx/6f128ce3d49c4f46efe9cf7dd2d03e6fb5233ef7367bd2e46ae4ab0a5b4e6061), landed [`98bb7aaa…`](https://stellar.expert/explorer/testnet/tx/98bb7aaa969a2a2b135ea3cf997cc8ef23eeec2087a3288601b7490f5f59e4d4)). On hub v1 a copy without `node_modules` did the same with 15 attacks |
 | One push, recall and obligation cycle on testnet, with tx hashes | done | [Owner cycle](#owner-cycle-15-december-1229-1237-utc) |
 | Every attack is refused with its expected code | done | [Challenge](#challenge-15-december) |
-| `cargo test` and `forge test` pass | done | Hub 53 tests (80 s), mock venue 3, spoke 15, TypeScript 20 |
+| `cargo test` and `forge test` pass | done | Hub 53 tests (80 s), mock venue 3, spoke 15, TypeScript 21 |
 
 ### Testnet deployment (hub v1)
 
@@ -264,6 +264,32 @@ memo's four moves, three were refused on the ledger (101 to an unknown
 pocket, 402 BelowFloor for 25 USDC out of Arc, 405 for a negative amount)
 and one could not be expressed (an outside address). Transactions are under
 `evidence.injection`.
+
+### Owner cycle on hub v2 (15 December, 21:50–21:58 UTC)
+
+`npm run e2e` again, now with the passkey as the owner and the venue in the
+treasury. Every move was made by a throwaway account. The relayer on the
+project's server delivered both Arc legs first. The e2e's own relayer then
+sent the recall's burn again, and Circle's MessageTransmitter refused it on
+the ledger with 6908 (nonce already used): a second relayer costs a fee and
+changes nothing.
+
+| Step | Chain | Transaction |
+|---|---|---|
+| The deployer, an ordinary account now, pays 2.02 USDC into the vault, putting it above its band | Stellar | [`a31c04a8…`](https://stellar.expert/explorer/testnet/tx/a31c04a8a30adc30ca565a265094a9874be22ad6cbba1746d8e68512a3dfa178) |
+| Push: 2.00 USDC vault → Arc accepted as flight #16 | Stellar | [`6d00056b…`](https://stellar.expert/explorer/testnet/tx/6d00056ba4c7542ab42d9218c65c64bca6f8d981f7071b780710b12884608045) |
+| The relayer completes it on Arc, and the spoke sends its receipt | Arc | [`0x79742017…`](https://testnet.arcscan.app/tx/0x7974201762f996fb2b8c03959d16d108fd2e78532d78cb62d585d3b1e3cd04c1) |
+| The receipt lands flight #16, 20 s after the move | Stellar | [`cbed9a97…`](https://stellar.expert/explorer/testnet/tx/cbed9a97fb1b566a70f0c557c3f653e69c290c6ef539b521ab1468354acf606f) |
+| The passkey approves obligation #17: 3.38 USDC to an address on Base Sepolia, due in 7 minutes | Stellar | [`ed5165e0…`](https://stellar.expert/explorer/testnet/tx/ed5165e01c8ec5846f1a77762e3f54413ec207b1457c0fadf7b25ae5d311bf06) |
+| The vault's band rises by 3.48, so the vault is 1.50 short and a recall becomes lawful. Recall: 1.50 USDC Arc → vault as flight #18 | Stellar | [`0b23d46b…`](https://stellar.expert/explorer/testnet/tx/0b23d46bfef1ac2f496c530dcefcb737df26aad8479e2ddb2e7b401bce04f65f) |
+| The relayer delivers RECALL, and the spoke burns home to the hub | Arc | [`0x11e4b21c…`](https://testnet.arcscan.app/tx/0x11e4b21cadaac53fbca29e9087443203a0719f9507c6c94f4b45104da8ef9d4d) |
+| `settle_inbound` mints the burn and lands flight #18, 20 s after the move | Stellar | [`f636d4e4…`](https://stellar.expert/explorer/testnet/tx/f636d4e4fb17a4424c6f15b8147a909f6664c8cbd1ed863de2533217566b8efd) |
+| At the due time a non-owner executes the payout | Stellar | [`67421554…`](https://stellar.expert/explorer/testnet/tx/67421554e41259afac97192a8744dfd10f1f85afd56651213fac448cdadb5c17) |
+| Circle's Forwarding Service mints 3.38 USDC to the payee, 6 s later, with no relayer | Base Sepolia | [`0x2b4b3849…`](https://sepolia.basescan.org/tx/0x2b4b38497e6b1f272feaacad817240b374e3244e6ac8514cf3b73a47383bbe04) |
+
+The e2e now finds each Arc leg from the spoke's own CCTP messages rather than
+from its relayer, so the evidence does not depend on who relayed. The receipt
+of flight #16 replaced hub v1's receipt as the sample the challenge replays.
 
 ## Log
 
