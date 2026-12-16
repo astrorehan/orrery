@@ -44,3 +44,11 @@ npm test           # XDR, law codes and laws parity
 `.github/workflows/pages.yml` builds with `VITE_DATA=chain` and deploys
 `web/dist` on every push to `main` that touches the site or its inputs.
 Routes are hash based (`#/treasury`), so any static host works.
+
+## Design
+
+Lumen's parts live in `src/lumen/` (copied from the UI Collection). The
+pictures on the overview (`src/components/LawArt.tsx`, `OwnerArt.tsx`) are
+built from them: the grid stage, the clock face, paper cards and orbs. Chain
+marks in `src/assets/chains/` come from web3icons (MIT); the licenses are in
+`public/third-party-notices.txt`.
