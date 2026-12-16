@@ -44,6 +44,10 @@
       "registerTx": "3a30d2c5286851aa00aa31f33d658e5922eabd9b0403c53c09fcb29bd7a06a80"
     }
   },
+  "agents": {
+    "relayer": "GC3MB66AGVVTB6JRU5JGI4Z5RUZNRPJIZUJKVGXJ3UN7GEAOTWJVCDKY",
+    "pilot": "GC2PRB5W3ZAZBDSSACGMEA3T6IGFIXO7PC47WZUFLQQCUZ7CVRDCZTNE"
+  },
   "evidence": {
     "passkey": {
       "at": "2026-12-15T21:08:29.752Z",

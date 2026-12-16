@@ -79,6 +79,8 @@ export interface Deployments {
   };
   spokes: Record<string, SpokeDeployment>;
   venues?: Record<string, VenueDeployment>;
+  /** Public addresses of the hosted relayer and Pilot: throwaway testnet accounts with no power over the treasury. */
+  agents?: { relayer?: string; pilot?: string };
   /** Transactions that prove a flow ran end to end (README links them). */
   evidence: Record<string, unknown>;
   /** Earlier hubs with their spokes and evidence, newest last. */

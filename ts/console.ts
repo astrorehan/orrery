@@ -53,6 +53,9 @@ function snapshotCached(): Promise<string> {
   return cached.body;
 }
 
+/** The public addresses of the relayer and Pilot this process runs, if any. */
+let hostedAgents: { relayer?: string; pilot?: string } = {};
+
 async function snapshot(): Promise<string> {
   const st = await state();
   const spokes = await Promise.all(
@@ -66,7 +69,8 @@ async function snapshot(): Promise<string> {
     })),
   );
   const d = loadDeployments();
-  return json({ hub: d.hub, hubExplorer: `${stellar.explorer}/contract/${hubId()}`, contractExplorer: `${stellar.explorer}/contract/`, txExplorer: `${stellar.explorer}/tx/`, state: st, spokes, codes: CODES, events: feed.slice(-200), agents: agentLog.slice(-100) });
+  const agentAccounts = { ...d.agents, ...hostedAgents };
+  return json({ hub: d.hub, hubExplorer: `${stellar.explorer}/contract/${hubId()}`, contractExplorer: `${stellar.explorer}/contract/`, txExplorer: `${stellar.explorer}/tx/`, state: st, spokes, codes: CODES, events: feed.slice(-200), agents: agentLog.slice(-100), agentAccounts });
 }
 
 // The web app, when built (`web/dist`), is served at `/`; the plain console
@@ -104,8 +108,11 @@ export async function serve(port: number, agents: boolean, graceSecs = 0): Promi
       if (agentLog.length > 400) agentLog.splice(0, agentLog.length - 400);
       console.log(l);
     };
-    void new Relayer({ stellarKey: await localKey("relayer"), log }).start();
-    void new Pilot(await localKey("pilot"), { log, graceSecs }).run(15_000);
+    const relayer = await localKey("relayer");
+    const pilot = await localKey("pilot");
+    hostedAgents = { relayer: relayer.publicKey(), pilot: pilot.publicKey() };
+    void new Relayer({ stellarKey: relayer, log }).start();
+    void new Pilot(pilot, { log, graceSecs }).run(15_000);
     log(`relayer and Pilot started (Pilot every 15 s, grace ${graceSecs} s)`);
   }
   http
