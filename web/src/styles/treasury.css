@@ -128,8 +128,6 @@
 .facts dd { margin-top: 3px; font-size: 15px; font-weight: 520; overflow-wrap: anywhere; }
 .fine { margin-top: 16px; font-size: 13px; line-height: 1.5; color: #b9d3f5; }
 .fine code { color: #e3efff; }
-a.inline { text-decoration: underline; text-decoration-color: #cfe6ff66; text-underline-offset: 3px; color: #e3efff; }
-a.inline:hover { color: #fff; text-decoration-color: #fff; }
 
 .events { gap: 2px; }
 .event {

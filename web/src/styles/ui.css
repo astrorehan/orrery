@@ -2,6 +2,9 @@
    outbound links, the copy button (from Lumen's gallery.css), section heads. */
 .mono { font-family: var(--mono); font-size: .92em; letter-spacing: 0; }
 .nowrap { white-space: nowrap; }
+/* A link inside running text. */
+a.inline { text-decoration: underline; text-decoration-color: #cfe6ff66; text-underline-offset: 3px; color: #e3efff; }
+a.inline:hover { color: #fff; text-decoration-color: #fff; }
 .ext {
   display: inline-flex;
   align-items: center;

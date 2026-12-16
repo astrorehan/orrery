@@ -135,6 +135,7 @@ export function Docs({ section }: { section?: string }) {
               <li><b>Get paid.</b> If the flight lands by its deadline, its tip is credited to <code>tips_owed(mover)</code>. <code>claim_tips(mover)</code> pays it out; the mover needs a USDC trustline.</li>
             </ol>
             <Block code={LOOP} name="TypeScript loop" />
+            <p>From this site, with no setup: <a className="inline" href="#/challenge">Sign and send</a> on the challenge page signs each move with a throwaway testnet account made in your tab.</p>
             <h3>Other public duties</h3>
             <div className="doc-table" tabIndex={0} role="region" aria-label="Public duties table">
               <table className="table">
