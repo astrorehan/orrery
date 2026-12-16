@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { strkey, unstrkey, invocation, scval, toBase64 } from '../src/data/xdr.ts'
+import { accountKey, contractEvent, envelope, invocation, scval, signaturePayload, strkey, toBase64, transaction, transactionResultCode, unstrkey } from '../src/data/xdr.ts'
 
 const HUB = 'CANUURID45SIBM446NJ2SJC66EBROEJ62S355F4ZRKISEFVQKIUV5UYK'
 const ACCOUNT = 'GBUD4HPC7FKX77K3DSZ4M3VQVYE2YHGPABRYF2WONGR655YHVOGJH7RI'
@@ -35,4 +35,52 @@ test('SCVal decoding: a symbol-keyed map becomes an object', () => {
   sym('b'); u32(0); u32(1)
   const value = scval(toBase64(Uint8Array.from(w))) as Record<string, unknown>
   assert.deepEqual(value, { a: 7, b: true })
+})
+
+const bytesOf = (base64: string) => Uint8Array.from(atob(base64), c => c.charCodeAt(0))
+
+test('a signed envelope ends with one decorated signature', () => {
+  const tx = transaction({ source: ACCOUNT, contract: HUB, fn: 'move_funds', args: [{ address: ACCOUNT }], fee: 1234, seq: 42n, maxTime: 1_800_000_000n, auth: [new Uint8Array(8)], resources: new Uint8Array(12) })
+  const view = new DataView(tx.buffer)
+  assert.equal(view.getUint32(36), 1234, 'fee after the source account')
+  assert.equal(view.getBigUint64(40), 42n, 'sequence number')
+  assert.equal(view.getUint32(48), 1, 'PRECOND_TIME')
+  const hint = unstrkey(ACCOUNT).slice(28)
+  const signed = bytesOf(envelope(tx, [{ hint, signature: new Uint8Array(64).fill(7) }]))
+  const tail = new DataView(signed.buffer, signed.length - 76)
+  assert.equal(new DataView(signed.buffer).getUint32(0), 2, 'ENVELOPE_TYPE_TX')
+  assert.equal(signed.length, 4 + tx.length + 4 + 4 + 4 + 64)
+  assert.equal(tail.getUint32(0), 1, 'one signature')
+  assert.deepEqual(signed.slice(signed.length - 72, signed.length - 68), hint)
+  assert.equal(tail.getUint32(8), 64, 'signature length')
+  const payload = signaturePayload(new Uint8Array(32).fill(1), tx)
+  assert.equal(payload.length, 32 + 4 + tx.length)
+  assert.equal(new DataView(payload.buffer).getUint32(32), 2)
+})
+
+test('an account ledger key is the account type, the key type and the key', () => {
+  const key = bytesOf(accountKey(ACCOUNT))
+  assert.equal(key.length, 40)
+  assert.deepEqual(key.slice(8), unstrkey(ACCOUNT))
+})
+
+test('a contract event decodes its emitter, topics and data', () => {
+  // ContractEvent { ext: 0, contractID: HUB, type: CONTRACT, v0 { topics: [Symbol("rejected"), Address(ACCOUNT)], data: U32(101) } }
+  const w: number[] = []
+  const u32 = (n: number) => w.push((n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255)
+  const raw = (b: Uint8Array) => w.push(...b)
+  u32(0); u32(1); raw(unstrkey(HUB)); u32(1); u32(0); u32(2)
+  u32(15); u32(8); for (const c of 'rejected') w.push(c.charCodeAt(0))
+  u32(18); u32(0); u32(0); raw(unstrkey(ACCOUNT))
+  u32(3); u32(101)
+  const event = contractEvent(toBase64(Uint8Array.from(w)))
+  assert.equal(event.contract, HUB)
+  assert.deepEqual(event.topics, ['rejected', ACCOUNT])
+  assert.equal(event.data, 101)
+})
+
+test('a transaction result gives its code after the fee', () => {
+  const w = new Uint8Array(12)
+  new DataView(w.buffer).setInt32(8, -5)
+  assert.equal(transactionResultCode(toBase64(w)), -5)
 })

@@ -1,6 +1,6 @@
 import type { MouseEvent } from 'react'
 import { External } from '../components/Bits.tsx'
-import { HORIZON, REPO, RPC, SPOKES, stellar } from '../data/config.ts'
+import { FRIENDBOT, HORIZON, REPO, RPC, SPOKES, stellar } from '../data/config.ts'
 import '../styles/docs.css'
 
 export function Terms() {
@@ -31,7 +31,8 @@ export function Terms() {
           </section>
           <section id="doc-custody" className="doc-section">
             <h2>No custody</h2>
-            <p>This site never asks for keys, seed phrases, passkeys or signatures, and it holds nothing for you. It only reads public testnet data. The challenge on this site runs as simulations, which send nothing.</p>
+            <p>This site never asks for keys, seed phrases, passkeys or signatures, and it holds nothing for you. It reads public testnet data, and the challenge simulates by default, which sends nothing.</p>
+            <p>If you choose <b>Sign and send</b>, your browser makes a throwaway testnet account in that tab and friendbot funds it with test XLM. Its key stays in the tab’s session storage and is sent nowhere. The transactions it signs are public on testnet.</p>
             <p>If you run the project’s own tools (<code>npm run challenge</code>, the MCP server and others), they create throwaway testnet accounts on your machine. What you send with them is between you and the testnet.</p>
           </section>
           <section id="doc-warranty" className="doc-section">
@@ -40,11 +41,11 @@ export function Terms() {
           </section>
           <section id="doc-services" className="doc-section">
             <h2>Other services</h2>
-            <p>Your browser reads public endpoints run by others: Stellar testnet RPC (<code>{new URL(RPC).host}</code>) and Horizon (<code>{new URL(HORIZON).host}</code>), and the public RPC of each spoke chain ({SPOKES.map(s => s.label).join(', ')}). Explorer links lead to <code>{new URL(stellar.explorer).host}</code> and each chain’s explorer. Their own terms and privacy policies apply.</p>
+            <p>Your browser reads public endpoints run by others: Stellar testnet RPC (<code>{new URL(RPC).host}</code>) and Horizon (<code>{new URL(HORIZON).host}</code>), the public RPC of each spoke chain ({SPOKES.map(s => s.label).join(', ')}){FRIENDBOT && <>, and for Sign and send, friendbot (<code>{new URL(FRIENDBOT).host}</code>)</>}. Explorer links lead to <code>{new URL(stellar.explorer).host}</code> and each chain’s explorer. Their own terms and privacy policies apply.</p>
           </section>
           <section id="doc-privacy" className="doc-section">
             <h2>Privacy</h2>
-            <p>No accounts, cookies, analytics or tracking. The site stores nothing about you. The endpoints above see your IP address, as any website does. When the page is served by the Orrery console, it also reads the console’s <code>/api</code>.</p>
+            <p>No accounts, cookies, analytics or tracking. The site stores nothing about you; Sign and send keeps its throwaway key in the tab’s session storage, which the browser clears with the tab. The endpoints above see your IP address, as any website does. When the page is served by the Orrery console, it also reads the console’s <code>/api</code>.</p>
           </section>
           <section id="doc-contact" className="doc-section">
             <h2>Changes, contact</h2>

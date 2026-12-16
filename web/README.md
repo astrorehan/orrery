@@ -24,8 +24,13 @@ npm test           # XDR, law codes and laws parity
 - **Spoke balances**: `balanceOf` on each spoke chain's public RPC.
 - **Challenge**: `quote_move`, `execute_obligation`, `flag_overdue` and
   `register_venue` simulated against the live hub, the last with enforced
-  auth so a missing owner signature fails as it would on chain. Nothing is
-  signed or sent.
+  auth so a missing owner signature fails as it would on chain. With **Sign
+  and send**, each move goes out as a real `move_funds` instead: the tab
+  makes a throwaway account with WebCrypto's Ed25519, friendbot funds it, and
+  `src/data/signer.ts` builds, signs and submits the transaction with the
+  same small XDR codec (no SDK). The key stays in the tab's sessionStorage.
+  `#/challenge/move/<from>/<to>/<amount>` fills in a move, which is how the
+  treasury page's next lawful move links to it.
 - **Build time**: `deployments.json` (addresses, venues and recorded runs;
   runs not yet recorded on the current hub come from `history`, labelled with
   the hub they ran on), `chains/*.json` and the law codes in
