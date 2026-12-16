@@ -119,6 +119,10 @@
 .lm-activity .lm-total { font-size: 15px; }
 
 .next-move .move-line { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 22px; letter-spacing: -.04em; }
+.next-move .move-line b { display: inline-flex; align-items: center; gap: 9px; }
+.in-band { display: flex; flex-wrap: wrap; gap: 10px; margin: 2px 2px 14px; }
+.in-band > span { position: relative; display: inline-flex; }
+.in-band i { position: absolute; right: -3px; top: -3px; display: grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; background: var(--lm-positive); color: #062b16; box-shadow: 0 0 0 2px #10307e; }
 .next-move .move-line b { font-weight: 560; }
 .next-move .move-line span { margin-left: auto; font-weight: 520; }
 .next-move .move-line svg { opacity: .7; }

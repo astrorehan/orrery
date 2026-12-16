@@ -302,7 +302,7 @@ function Payouts({ state, offset }: { state?: HubState; offset: number }) {
   )
 }
 
-type Suggestion = { from: string; to: string; quote: Quote } | { none: string } | { error: string }
+type Suggestion = { from: string; to: string; quote: Quote } | { none: string; inBand?: boolean } | { error: string }
 
 /** Stroops as a plain decimal for a link, e.g. 2.015. */
 const decimal = (stroops: bigint) => `${stroops / U}${(stroops % U).toString().padStart(7, '0').replace(/0+$/, '').replace(/^(?=.)/, '.')}`
@@ -318,7 +318,9 @@ function NextMove({ state, pending }: { state?: HubState; pending: string }) {
     if (!state) return
     const best = bestMove(state)
     if (!best) {
-      setAnswer({ none: state.d === 0n ? 'Every pocket is in its band, so any move would raise D. The hub would refuse it with 301.' : 'No move gains more than it costs right now, or the money it needs is still in flight.' })
+      setAnswer(state.d === 0n
+        ? { none: 'Every pocket is in its band, so any move would raise D. The hub would refuse it with 301.', inBand: true }
+        : { none: 'No move gains more than it costs right now, or the money it needs is still in flight.' })
       return
     }
     const from = state.pockets[best.from].name
@@ -339,10 +341,19 @@ function NextMove({ state, pending }: { state?: HubState; pending: string }) {
       <div className="panel-head"><h2 id="next-title">Next lawful move</h2></div>
       {!answer ? <p className="empty">{state ? 'Asking the hub…' : pending}</p>
         : 'error' in answer ? <p className="empty">{answer.error}</p>
-        : 'none' in answer ? <p className="empty">{answer.none}</p>
+        : 'none' in answer ? (
+          <>
+            {answer.inBand && state && (
+              <span className="in-band" aria-hidden="true">
+                {state.pockets.map(p => <span key={p.name}><ChainLogo info={infoFor(p.name, p.kind)} size={30} /><i><Check size={10} strokeWidth={3.4} /></i></span>)}
+              </span>
+            )}
+            <p className="empty">{answer.none}</p>
+          </>
+        )
         : (
           <>
-            <p className="move-line"><b>{pocketInfo(answer.from).short}</b><ArrowRight size={16} aria-hidden="true" /><span className="sr-only">to</span><b>{pocketInfo(answer.to).short}</b><span className="num">{usdc(answer.quote.amount)} USDC</span></p>
+            <p className="move-line"><b><ChainLogo info={pocketInfo(answer.from)} size={28} />{pocketInfo(answer.from).short}</b><ArrowRight size={16} aria-hidden="true" /><span className="sr-only">to</span><b><ChainLogo info={pocketInfo(answer.to)} size={28} />{pocketInfo(answer.to).short}</b><span className="num">{usdc(answer.quote.amount)} USDC</span></p>
             <dl className="facts compact">
               <div><dt>D falls by</dt><dd className="num">{weighted(answer.quote.gain)}</dd></div>
               <div><dt>Fee</dt><dd className="num">{usdc(answer.quote.fee)}</dd></div>
