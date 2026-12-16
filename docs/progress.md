@@ -350,6 +350,12 @@ bridged gas; the hub has 7 pockets. Base
 Sepolia's own RPC limits log queries to 200 blocks, so its config now uses
 another public endpoint.
 
+Hub v2 added the yield venue (see Stage 2). GitHub Actions now runs the hub,
+spoke and TypeScript tests on every push. Its first run found that the root
+`package-lock.json` named this server's npm mirror, which other machines
+cannot reach, so a fresh clone elsewhere could not install; the lockfile now
+names the public registry, and `.npmrc` pins it.
+
 ## Next
 
 - A spoke on Avalanche Fuji (no AVAX: its faucets need mainnet activity or a

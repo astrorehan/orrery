@@ -21,6 +21,9 @@ Notes for AI agents, and for people, in two roles:
 | Spoke lint | `cd contracts/spoke && forge lint` | Expected: no findings |
 | TypeScript | `npm run typecheck && npm test` | Type checks, the codec, parity of the laws with Rust (venue rules included), the MCP protocol, the relayer's filter |
 
+GitHub Actions runs the tests above on every push
+([.github/workflows/tests.yml](.github/workflows/tests.yml)).
+
 Toolchain: Rust with the `wasm32v1-none` target, the `stellar` CLI (build
 and deploy only), Foundry, and Node 22.12+.
 
