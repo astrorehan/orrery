@@ -154,13 +154,17 @@ export function Challenge() {
   const refused = finished.filter(({ verdict: v }) => v.state === 'refused' || (v.state === 'sent' && rejectedIn(v.sent))).length
   const onChain = finished.filter(r => r.verdict.state === 'sent').length
   const busy = Object.values(runs).some(r => r.verdict.state === 'running')
+  // Only when the route itself changes: the route array is new on every
+  // render, and the page re-renders each time the treasury is read.
+  const where = route.join('/')
   useEffect(() => {
-    if (route[1] === 'injection') injectionRef.current?.scrollIntoView({ block: 'start' })
-    if (route[1] === 'move') {
+    const section = where.split('/')[1]
+    if (section === 'injection') injectionRef.current?.scrollIntoView({ block: 'start' })
+    if (section === 'move') {
       customRef.current?.scrollIntoView({ block: 'center' })
       if (canSign) setMode('send')
     }
-  }, [route])
+  }, [where])
 
   return (
     <main id="main" className="page challenge" tabIndex={-1}>
