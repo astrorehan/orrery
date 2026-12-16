@@ -211,8 +211,11 @@ went through ([docs/progress.md](docs/progress.md#passkey-owner-15-december-1754
 ```
 cargo test                      # hub: 53 tests, about 80 s (laws, ledger, codec, venue, 24 random worlds, 10,000-action soak)
 cd contracts/spoke && forge test   # spoke: 15 tests including a 1,000-run fuzz
-npm run typecheck && npm test   # TypeScript: codec vectors, laws parity with Rust, MCP protocol, software passkey
+npm run typecheck && npm test   # TypeScript: codec vectors, laws parity with Rust, MCP protocol, software passkey, relayer filter
 ```
+
+GitHub Actions runs all three on every push
+([tests.yml](.github/workflows/tests.yml)).
 
 - **Laws** ([laws_props.rs](contracts/hub/src/test/laws_props.rs)): every
   accepted move lowers D by exactly the gain it claims; fees and tips are paid
@@ -247,12 +250,13 @@ and soak runs.
 ## Deployments
 
 [deployments.json](deployments.json) lists the hub, each spoke, the venue,
-and the transactions of the testnet runs under `evidence`. The hub is
+and the transactions of the testnet runs under `evidence`: `passkey` (the
+handover to the passkey), `venue` (a payout covered from the venue), `e2e`
+(push, recall and a payout to Base Sepolia), `challenge` and `injection`.
+`samples` holds real CCTP messages that the challenge replays. The hub is
 immutable, so adding the venue meant a new hub with new spokes (hub v2, 15
-December). Hub v1 and its runs are kept under `history`: `firstPush` (the
-Pilot and relayer, unattended), `e2e` (push, recall and a payout to Base
-Sepolia), `challenge`, `injection` and `passkey`. `samples` holds real CCTP
-messages that the challenge replays. [docs/progress.md](docs/progress.md) has the same runs
+December); hub v1 and its runs are kept under `history`.
+[docs/progress.md](docs/progress.md) has the same runs
 with explorer links, and the cost of each call measured on testnet. A law
 check costs 1.1–1.7 million CPU instructions, under 0.5% of a transaction's
 limit, and barely changes as spokes are added (measured with 2, 4 and 7
@@ -284,7 +288,7 @@ chain in [chains/](chains/). The testnet mandate (bands, routes, budgets) is
 Real, on testnet: the hub on Stellar, spokes on Arc, Ethereum Sepolia, OP
 Sepolia, Arbitrum Sepolia, Base Sepolia and Polygon Amoy, Circle's CCTP V2
 contracts and attestation service (sandbox), Circle's Forwarding Service for
-payouts (a payout to Base Sepolia was minted 11 s after it was executed), the
+payouts (a payout to Base Sepolia was minted 6 s after it was executed), the
 OpenZeppelin smart account and WebAuthn verifier that own the hub, and the
 testnet DEX that the challenge buys USDC on.
 
