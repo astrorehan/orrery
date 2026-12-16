@@ -33,7 +33,8 @@ npm test           # XDR, law codes and laws parity
   calls `claim_tips`.
   `#/challenge/move/<from>/<to>/<amount>` fills in a move, which is how the
   treasury page's next lawful move links to it.
-- **Build time**: `deployments.json` (addresses, venues and recorded runs;
+- **Build time**: `deployments.json` (addresses, venues, the project's own
+  agent accounts, which the lists label, and recorded runs;
   runs not yet recorded on the current hub come from `history`, labelled with
   the hub they ran on), `chains/*.json` and the law codes in
   `contracts/hub/src/errors.rs`.
