@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { ArrowRight, CalendarClock, FingerprintPattern, KeyRound, Route, ShieldCheck, SlidersHorizontal, Sprout, type LucideIcon } from 'lucide-react'
-import { Chip, Orb, SlideButton } from '../lumen/components/Glass.tsx'
+import { ArrowRight, KeyRound, Route, ShieldCheck } from 'lucide-react'
+import { Chip, SlideButton } from '../lumen/components/Glass.tsx'
 import { StatCard, type Metric } from '../lumen/components/StatCard.tsx'
 import { CopyButton } from '../lumen/components/Copy.tsx'
 import { Orrery } from '../components/Orrery.tsx'
 import { LawArt } from '../components/LawArt.tsx'
+import { OwnerArt, type OwnerArtKind } from '../components/OwnerArt.tsx'
 import { Code, Tx } from '../components/Bits.tsx'
 import { HUB, HUB_VERSION, SPOKES, VENUES, stellarAccount } from '../data/config.ts'
 import { duration, weighted } from '../data/format.ts'
@@ -69,16 +70,16 @@ export function Home({ reduced }: { reduced: boolean }) {
 
   const off = state ? state.d : undefined
   const last = lastMove(events)
-  const owner: { icon: LucideIcon; title: string; line: string; found?: Proof; pocket?: string; proof: string }[] = [
-    { icon: SlidersHorizontal, title: 'Set bands, not trades', line: 'The owner signs a mandate: a target band for each pocket and the daily budgets. Movers do the rest.', found: mandateProof(), proof: 'Mandate' },
-    { icon: CalendarClock, title: 'Payouts land before they are due', line: 'An approved payout raises the vault’s band ahead of time, and money that would arrive late is refused (407).', found: payoutProof(), pocket: 'base', proof: 'Paid on Base' },
-    { icon: FingerprintPattern, title: 'A passkey, not a seed phrase', line: 'The hub’s owner is a WebAuthn smart account. After the handover, the old owner key was refused on chain.', found: oldKeyProof(), proof: 'Old key refused' },
+  const owner: { art: OwnerArtKind; title: string; line: string; found?: Proof; pocket?: string; proof: string }[] = [
+    { art: 'mandate', title: 'Set bands, not trades', line: 'The owner signs a target band for each pocket, and daily budgets. Movers do the rest.', found: mandateProof(), proof: 'Mandate' },
+    { art: 'payout', title: 'Payouts land before they are due', line: 'An approved payout pulls money to its chain ahead of time. Late money is refused (407).', found: payoutProof(), pocket: 'base', proof: 'Paid on Base' },
+    { art: 'passkey', title: 'A passkey, not a seed phrase', line: 'The owner is a WebAuthn smart account. The old owner key was refused on chain.', found: oldKeyProof(), proof: 'Old key refused' },
     ...VENUES.slice(0, 1).map(venue => {
       const run = venueRun()
       return {
-        icon: Sprout,
+        art: 'venue' as const,
         title: 'Idle cash earns, behind a breaker',
-        line: `Spare money earns in a venue the owner approved${venue.mock ? ' (a mock on testnet)' : ''}. If its rate falls, deposits stop (414). Before a payout, it comes back in one transaction.`,
+        line: `Spare money earns in a venue the owner approved${venue.mock ? ' (a mock on testnet)' : ''}. If its rate falls, deposits stop (414).`,
         found: run?.move ? { tx: run.move.tx, source: run.source }
           : venue.registerTx ? { tx: venue.registerTx, source: { version: HUB_VERSION, current: true, hub: HUB.contractId } } : undefined,
         proof: run?.move ? 'Brought back for a payout' : 'Venue registered',
@@ -148,12 +149,14 @@ export function Home({ reduced }: { reduced: boolean }) {
           <p>For a business with USDC on several chains: cash where payouts happen, idle cash earning, and no bot key that can empty it.</p>
         </header>
         <ul className="owner-list" data-count={owner.length}>
-          {owner.map(({ icon: Icon, title, line, found, pocket, proof }) => (
+          {owner.map(({ art, title, line, found, pocket, proof }) => (
             <li key={title} className="owner-card lm-rim">
-              <Orb tone="accent"><Icon /></Orb>
-              <h3>{title}</h3>
-              <p>{line}</p>
-              {found && <span className="owner-proof"><Tx hash={found.tx} pocket={pocket}>{proof}{onHub(found.source)}</Tx></span>}
+              <OwnerArt kind={art} />
+              <span className="owner-text">
+                <h3>{title}</h3>
+                <p>{line}</p>
+                {found && <span className="owner-proof"><Tx hash={found.tx} pocket={pocket}>{proof}{onHub(found.source)}</Tx></span>}
+              </span>
             </li>
           ))}
         </ul>
