@@ -315,10 +315,16 @@ function CustomMove({ state, mode, initial, sectionRef }: { state?: HubState; mo
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    const value = Number(amount)
-    if (!Number.isFinite(value)) return
+    // A comma works as the decimal point too (1,5 is 1.5 USDC).
+    const typed = amount.trim().replace(',', '.')
+    const value = Number(typed)
+    if (!typed || !Number.isFinite(value)) {
+      setAsked('')
+      setVerdict({ state: 'error', message: 'Enter an amount in USDC, such as 1.5.' })
+      return
+    }
     const stroops = BigInt(Math.round(value * 1e7))
-    const call: Call = { text: `quote_move(${from || '""'}, ${to || '""'}, ${amount} USDC)`, fn: 'quote_move', args: [{ symbol: from }, { symbol: to }, { i128: stroops }] }
+    const call: Call = { text: `quote_move(${from || '""'}, ${to || '""'}, ${typed} USDC)`, fn: 'quote_move', args: [{ symbol: from }, { symbol: to }, { i128: stroops }] }
     setAtOnce(!!state?.pockets.some(p => (p.name === from || p.name === to) && p.kind.tag === 'Venue'))
     setVerdict({ state: 'running' })
     if (mode === 'send') {
@@ -357,7 +363,7 @@ function CustomMove({ state, mode, initial, sectionRef }: { state?: HubState; mo
         <datalist id="pocket-names">{names.map(n => <option key={n} value={n}>{pocketInfo(n).label}</option>)}</datalist>
       </form>
       <div className="custom-verdict" aria-live="polite">
-        {verdict && <code className="call">{asked}</code>}
+        {verdict && asked && <code className="call">{asked}</code>}
         {verdict?.state === 'running' && <p className="muted">{verdict.stage ? STAGES[verdict.stage] : 'Asking the hub…'}</p>}
         {verdict?.state === 'sent' && <p><SentVerdict sent={verdict.sent} /></p>}
         {verdict?.state === 'refused' && typeof verdict.code === 'number' && <p className="refusal"><Code code={verdict.code} /><span><Meaning text={lawCode(verdict.code).meaning} /></span></p>}
