@@ -233,6 +233,7 @@ function Flights({ state, offset, events, pending, labels }: { state?: HubState;
           <p className="empty">Nothing in flight. Money is at rest in its pockets.</p>
           {last && (
             <div className="last-move">
+              <Route from={last.from} to={last.to} />
               <p className="row-title">Last move: {usdc(last.amount)} USDC, {pocketInfo(last.from).short} → {pocketInfo(last.to).short}</p>
               <p className="row-detail">
                 {last.atOnce
@@ -257,6 +258,7 @@ function Flights({ state, offset, events, pending, labels }: { state?: HubState;
             const done = span > 0 ? Math.min(1, Math.max(0, 1 - left / span)) : 0
             return (
               <li key={String(f.id)} className="lm-activity flight">
+                <Route from={from?.name ?? ''} to={to?.name ?? ''} />
                 <span className="lm-day">
                   <span className="row-title">{usdc(f.amount)} USDC · {pocketInfo(from?.name ?? '').short} → {pocketInfo(to?.name ?? '').short}</span>
                   <span className="lm-progress" aria-hidden="true"><i style={{ width: `${done * 100}%` }} /></span>
@@ -272,6 +274,11 @@ function Flights({ state, offset, events, pending, labels }: { state?: HubState;
       )}
     </section>
   )
+}
+
+/** A move's two chains, as overlapping marks. */
+function Route({ from, to }: { from: string; to: string }) {
+  return <span className="route" aria-hidden="true"><ChainLogo info={pocketInfo(from)} size={30} /><ChainLogo info={pocketInfo(to)} size={30} /></span>
 }
 
 function Payouts({ state, offset }: { state?: HubState; offset: number }) {

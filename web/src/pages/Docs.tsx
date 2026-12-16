@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { CopyButton } from '../lumen/components/Copy.tsx'
 import { Account, Code, External, Meaning, Tx } from '../components/Bits.tsx'
+import { ChainLogo } from '../components/ChainLogo.tsx'
 import { AGENT_ACCOUNTS, CODES, HISTORY, HUB, HUB_VERSION, REPO, SPOKES, VAULT, VENUES, stellarAccount, stellarTx, txUrl } from '../data/config.ts'
 import { LAWS } from '../data/codes.ts'
 import { dateUtc, duration, short } from '../data/format.ts'
@@ -192,13 +193,13 @@ export function Docs({ section }: { section?: string }) {
                 <thead><tr><th scope="col">Pocket</th><th scope="col">Chain</th><th scope="col">Domain</th><th scope="col">Contract</th><th scope="col">Settles within</th><th scope="col">Deployed</th></tr></thead>
                 <tbody>
                   <tr>
-                    <th scope="row">{VAULT.name}</th><td>Stellar testnet</td><td className="num">{VAULT.domain}</td>
+                    <th scope="row">{VAULT.name}</th><td><span className="with-logo"><ChainLogo info={VAULT} />Stellar testnet</span></td><td className="num">{VAULT.domain}</td>
                     <td><External href={stellarAccount(HUB.contractId)} className="mono">{short(HUB.contractId, 5, 4)}</External></td><td>—</td>
                     <td>{HUB.deployTx ? <External href={stellarTx(HUB.deployTx)} className="mono">{short(HUB.deployTx, 5, 4)}</External> : '—'}</td>
                   </tr>
                   {SPOKES.map(s => (
                     <tr key={s.name}>
-                      <th scope="row">{s.name}</th><td>{s.label}</td><td className="num">{s.domain}</td>
+                      <th scope="row">{s.name}</th><td><span className="with-logo"><ChainLogo info={s} />{s.label}</span></td><td className="num">{s.domain}</td>
                       <td><External href={`${s.explorer}/address/${s.address}`} className="mono">{short(s.address, 6, 4)}</External></td>
                       <td className="num">{duration(s.sla)}</td>
                       <td>{s.deployTx ? <External href={txUrl(s.deployTx, s.name)} className="mono">{short(s.deployTx, 6, 4)}</External> : '—'}</td>
@@ -206,7 +207,7 @@ export function Docs({ section }: { section?: string }) {
                   ))}
                   {VENUES.map(v => (
                     <tr key={v.name}>
-                      <th scope="row">{v.name}</th><td>Stellar testnet, {v.mock ? 'mock venue' : 'venue'}</td><td className="num">{v.domain}</td>
+                      <th scope="row">{v.name}</th><td><span className="with-logo"><ChainLogo info={v} />Stellar testnet, {v.mock ? 'mock venue' : 'venue'}</span></td><td className="num">{v.domain}</td>
                       <td><External href={stellarAccount(v.address)} className="mono">{short(v.address, 5, 4)}</External></td>
                       <td>Same transaction</td>
                       <td>{v.deployTx ? <External href={stellarTx(v.deployTx)} className="mono">{short(v.deployTx, 5, 4)}</External> : '—'}</td>
