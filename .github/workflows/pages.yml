@@ -57,7 +57,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: .archive-last
-          key: archive-${{ github.run_id }}
+          key: archive-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: archive-
       - name: Take what it read further
         id: seed
@@ -76,11 +76,14 @@ jobs:
         if: steps.seed.outcome == 'success'
         working-directory: .
         run: rm -rf .archive-last && cp -r web/public/archive .archive-last
+      # A re-run keeps the run id, so the key names the attempt too; a cache
+      # service that fails must not hold the deploy.
       - if: steps.seed.outcome == 'success'
         uses: actions/cache/save@v4
+        continue-on-error: true
         with:
           path: .archive-last
-          key: archive-${{ github.run_id }}
+          key: archive-${{ github.run_id }}-${{ github.run_attempt }}
       - run: npm ci
       - run: npm test
       - run: npm run build
