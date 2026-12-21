@@ -14,6 +14,7 @@ import {
   Operation,
   SorobanDataBuilder,
   TransactionBuilder,
+  authorizeEntry,
   nativeToScVal,
   rpc,
   scValToNative,
@@ -197,6 +198,17 @@ export function setReader(publicKey: string): void {
 export interface AuthSigner {
   address: string;
   sign(entry: xdr.SorobanAuthorizationEntry): Promise<xdr.SorobanAuthorizationEntry>;
+}
+
+/** A plain Stellar key that signs its own auth entries without being the transaction source (the guardian). */
+export function keyAuth(kp: Keypair): AuthSigner {
+  return {
+    address: kp.publicKey(),
+    async sign(entry) {
+      const until = (await server.getLatestLedger()).sequence + 120;
+      return authorizeEntry(entry, kp, until, stellar.networkPassphrase);
+    },
+  };
 }
 
 /** A source account (sequence and fees) plus signers for other addresses. */

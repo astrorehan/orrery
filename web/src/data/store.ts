@@ -7,7 +7,7 @@
 import { useSyncExternalStore } from 'react'
 import { DATA_MODE, HUB, RPC, SPOKES } from './config.ts'
 import { fromConsole, fromNative, quoteFrom, type HubState, type Quote } from './model.ts'
-import { AuthError, ContractError, erc20Balance, events as eventPage, oldestLedger, simulate, type ChainEvent } from './rpc.ts'
+import { AuthError, ContractError, archive, erc20Balance, event, events as eventPage, health, simulate, type ChainEvent } from './rpc.ts'
 import type { Arg, Native } from './xdr.ts'
 
 export type Source = 'console' | 'chain'
@@ -129,9 +129,15 @@ async function eventLoop(signal: AbortSignal) {
   while (!signal.aborted) {
     try {
       if (!cursor) {
-        const since = Math.max(HUB.ledger, await oldestLedger(RPC, signal))
-        set({ since })
-        let page = await eventPage(RPC, HUB.contractId, { startLedger: since }, signal)
+        // The archive holds what RPC no longer keeps (about 7 days); RPC adds what is newer.
+        const saved = await archive(HUB.contractId, signal)
+        if (saved) addEvents(saved.events.map(event))
+        const { oldestLedger, latestLedger } = await health(RPC, signal)
+        const rpcFrom = Math.max(HUB.ledger, oldestLedger)
+        const covered = saved !== undefined && saved.to + 1 >= oldestLedger && !saved.gaps.length
+        set({ since: covered ? HUB.ledger : rpcFrom })
+        const start = Math.min(latestLedger, Math.max(rpcFrom, saved ? saved.to + 1 : 0))
+        let page = await eventPage(RPC, HUB.contractId, { startLedger: start }, signal)
         addEvents(page.events)
         while (page.full && page.cursor && !signal.aborted) {
           page = await eventPage(RPC, HUB.contractId, { cursor: page.cursor }, signal)

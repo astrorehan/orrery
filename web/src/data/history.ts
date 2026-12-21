@@ -2,7 +2,7 @@
 // refusals per law, and who moved the treasury.
 
 import { MOCK_VENUES, chainLabel, lawCode, pocketInfo } from './config.ts'
-import { short, usdc, weighted } from './format.ts'
+import { duration, short, usdc, weighted } from './format.ts'
 import { big } from './model.ts'
 import type { ChainEvent } from './rpc.ts'
 
@@ -86,12 +86,29 @@ export function describe(e: ChainEvent, atOnce?: Set<string>): Line {
       return { kind: 'move', title: `Inflow of ${usdc(big(d.amount))} USDC`, detail: `From ${chainLabel(Number(d.source_domain))}` }
     case 'forwarded':
       return { kind: 'move', title: `Flight ${id(e)} sent on to ${name(d.to)}`, detail: `Second hop · ${usdc(big(d.amount))} USDC`, pocket: String(d.to) }
-    case 'obligation':
+    case 'obligation': {
+      const left = Number(d.left ?? 1)
+      const every = Number(d.every ?? 0)
+      if (left > 1 && every > 0)
+        return { kind: 'payout', title: `Standing order ${id(e)}: ${left} × ${usdc(big(d.amount))} USDC`, detail: `Every ${duration(every)} to ${payee(d.payee)} · signed by the owner` }
       return { kind: 'payout', title: `Payout ${id(e)} approved: ${usdc(big(d.amount))} USDC`, detail: `To ${payee(d.payee)} · signed by the owner` }
-    case 'paid':
-      return { kind: 'payout', title: `Payout ${id(e)} paid: ${usdc(big(d.amount))} USDC`, detail: `To ${payee(d.payee)}` }
+    }
+    case 'paid': {
+      const left = d.left === undefined ? 0 : Number(d.left)
+      return { kind: 'payout', title: `Payout ${id(e)} paid: ${usdc(big(d.amount))} USDC`, detail: `To ${payee(d.payee)}${left > 0 ? ` · ${left} more to come` : ''}` }
+    }
     case 'cancelled':
       return { kind: 'payout', title: `Payout ${id(e)} cancelled`, detail: 'By the owner' }
+    case 'vetoed':
+      return { kind: 'refusal', title: `Payout ${id(e)} vetoed`, detail: 'Stopped by the guardian before it was paid' }
+    case 'guardian':
+      return d.guardian
+        ? { kind: 'system', title: 'Guardian set', detail: `Rule changes need two keys · payouts need ${duration(Number(d.notice))} notice` }
+        : { kind: 'system', title: 'Guardian removed', detail: 'By the owner and the guardian' }
+    case 'rearmed':
+      return { kind: 'system', title: `${name(e.topics[0])} re-armed`, detail: 'Both keys accepted the venue’s loss' }
+    case 'checkpoint':
+      return { kind: 'system', title: 'Checkpoint', detail: `D ${weighted(big(d.d))} · vault ${usdc(big(d.vault_balance))} USDC` }
     case 'quarantined':
       return { kind: 'refusal', title: `Breaker: ${name(e.topics[0])} quarantined`, detail: `Reason: ${String(d.reason).replace('_', ' ')}${big(d.flight) ? ` · flight ${d.flight}` : ''}`, pocket: String(e.topics[0]) }
     case 'unquarantined':

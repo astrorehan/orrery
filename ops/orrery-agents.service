@@ -16,6 +16,8 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
+# node exits with 143 on SIGTERM: a stop, not a failure.
+SuccessExitStatus=143
 WorkingDirectory=%h/orrery
 Environment=EVM_KEY_FILE=%h/.config/stellar-full-orbit/evm-testnet.key
 Environment=PORT=8787

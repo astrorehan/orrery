@@ -54,6 +54,15 @@ const SPOKE_SENDS = new Set<string>([
 
 export const sendsMessage = (log: { topics: readonly (string | null)[] }) => SPOKE_SENDS.has(log.topics[0] ?? "");
 
+const MAX_LOG_SPAN = 2000n;
+const MIN_LOG_SPAN = 50n;
+
+/** An RPC's way of saying the block range was too wide. */
+export function tooWide(err: unknown): boolean {
+  const text = `${(err as Error)?.message ?? ""} ${(err as { details?: string })?.details ?? ""}`;
+  return /exceeds? (the )?(defined )?limit|block range|range (is )?too (large|wide)|too many (blocks|results)|query returned more than|max(imum)? (block )?range/i.test(text);
+}
+
 interface Job {
   domain: number;
   tx: string;
@@ -154,6 +163,10 @@ export class Relayer {
 
   private async evmLoop(name: string, chain: EvmChain, spoke: `0x${string}`): Promise<void> {
     const client = publicClient(chain);
+    // Public RPCs cap eth_getLogs ranges, and some lower the cap without notice:
+    // halve the window when refused, and widen it again after a run of successes.
+    let span = MAX_LOG_SPAN;
+    let fine = 0;
     while (this.running) {
       try {
         // Stay a few blocks behind the head: public RPCs balance requests over
@@ -164,8 +177,21 @@ export class Relayer {
         const saved = this.saved.blocks[name];
         let from = saved ? BigInt(saved) + 1n : latest > 5000n ? latest - 5000n : 0n;
         while (from <= latest) {
-          const to = from + 1999n < latest ? from + 1999n : latest;
-          const logs = await client.getLogs({ address: spoke, fromBlock: from, toBlock: to });
+          const to = from + span - 1n < latest ? from + span - 1n : latest;
+          let logs;
+          try {
+            logs = await client.getLogs({ address: spoke, fromBlock: from, toBlock: to });
+          } catch (err) {
+            if (!tooWide(err) || span <= MIN_LOG_SPAN) throw err;
+            span = span / 2n > MIN_LOG_SPAN ? span / 2n : MIN_LOG_SPAN;
+            fine = 0;
+            this.log(`relayer: ${name} refuses wide log queries; now ${span} blocks at a time`);
+            continue;
+          }
+          if (++fine >= 20 && span < MAX_LOG_SPAN) {
+            span = span * 2n < MAX_LOG_SPAN ? span * 2n : MAX_LOG_SPAN;
+            fine = 0;
+          }
           for (const l of logs) if (l.transactionHash && sendsMessage(l)) this.watch(chain.domain, l.transactionHash, `${name} spoke`);
           this.saved.blocks[name] = to.toString();
           from = to + 1n;

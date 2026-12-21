@@ -9,6 +9,7 @@ import { usdc7 } from "./cctp.ts";
 import { usdcBalance6 } from "./evm.ts";
 import {
   BPS,
+  checkpoint,
   claimTips,
   describe,
   executeObligation,
@@ -27,6 +28,9 @@ import { ContractError, TxFailed, ensureUsdcTrust } from "./stellar.ts";
 import type { Logger } from "./relayer.ts";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** How often the Pilot writes the books to the ledger (the hub allows every 15 minutes). */
+const CHECKPOINT_EVERY_MS = 30 * 60_000;
 
 /** The rail a late flight is waiting on (ledger::late_rail). */
 const lateRail = (f: HubState["flights"][number]) => (f.stage === "Push" || f.stage === "Hop2" ? f.to : f.from);
@@ -48,6 +52,9 @@ export class Pilot {
   private lastReport = new Map<string, number>();
   private open?: { key: string; since: number };
   private trusted = false;
+  private lastCheckpoint = 0;
+  /** Set when the hub has no checkpoint() (hub v2). */
+  private noCheckpoints = false;
 
   constructor(
     readonly key: Keypair,
@@ -140,6 +147,7 @@ export class Pilot {
         }
       }
     }
+    await this.writeCheckpoint();
     const owed = await tipsOwed(this.key.publicKey());
     if (owed > 0n) {
       if (!this.trusted) {
@@ -149,6 +157,28 @@ export class Pilot {
       }
       const r = await claimTips(this.key);
       this.log(`pilot: claimed ${usdc7(owed, 4)} USDC of tips · stellar tx ${r.hash}`);
+    }
+  }
+
+  /** The books on the ledger every half hour: the history the Treasury Graph draws. */
+  private async writeCheckpoint(): Promise<void> {
+    if (this.noCheckpoints || Date.now() - this.lastCheckpoint < CHECKPOINT_EVERY_MS) return;
+    this.lastCheckpoint = Date.now();
+    try {
+      const r = await checkpoint(this.key);
+      this.log(`pilot: checkpoint written, D = ${usdc7(BigInt(r.result as bigint) / BPS)} · stellar tx ${r.hash}`);
+    } catch (err) {
+      if (err instanceof ContractError && err.code === 413) return; // someone wrote one in the last 15 minutes
+      if (err instanceof ContractError || err instanceof TxFailed) {
+        this.log(`pilot: checkpoint refused: ${(err as Error).message.split("\n")[0]}`);
+        return;
+      }
+      const msg = (err as Error).message;
+      // A hub without checkpoint() (v2) answers "non-existent contract function"; anything else is retried later.
+      if (/non-existent|MissingValue/.test(msg)) {
+        this.noCheckpoints = true;
+        this.log("pilot: this hub writes no checkpoints");
+      } else this.log(`pilot: checkpoint: ${msg.split("\n")[0]}`);
     }
   }
 

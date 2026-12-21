@@ -3,45 +3,45 @@
   "spokes": {
     "arc": {
       "domain": 26,
-      "address": "0x243d7a1e9b96239cabf29fb8398ba282baca0fde",
-      "deployTx": "0xa2f01d15665bba42e3499b0e0cb22335875dba8d75aac8262a7086f308981288",
-      "block": 77521919,
-      "registerTx": "6157bf6ee0ef581d68dedf20031ca08a97ebf49d7cfd8e9236b56f35a8fb7dc0"
+      "address": "0x1f6ef6c9513ce0b1d9f2be086578e69841102763",
+      "deployTx": "0x8aad9de29e857a44bb9b7df7a279fac6b41d1075ffde61df7424a7b3dbd0831d",
+      "block": 78484140,
+      "registerTx": "158c8d97a819c552f01545d06529ed279d7a2e3eb026fa8eaaf9114c019dcf99"
     },
     "base": {
       "domain": 6,
-      "address": "0x975df20c2a6e74675791c26da812e2e89de46073",
-      "deployTx": "0x845f98eaa3b45e5cadd541d3571850d99bde7ebe8596b3843db54b989a710ce5",
-      "block": 72234694,
-      "registerTx": "e5225d107751472a80db91c6fc80050bfa4617835d9915c07c1f54bea55915be"
+      "address": "0x9c9f524ab7ead0b5e8e2e365d87ee40801889381",
+      "deployTx": "0xf1e9344efd5768618c982012e836ffec7e0713f51ef0482d666e326225d0df4a",
+      "block": 74640680,
+      "registerTx": "d7d6a3d7653e0560615557b01c1ae65a684d25badbcbf71208d3487657181503"
     },
     "op": {
       "domain": 2,
-      "address": "0x975df20c2a6e74675791c26da812e2e89de46073",
-      "deployTx": "0x6af6bdaea5dec567d4826b20e392f2cdb6e14e6f8043564d360119618df4344c",
-      "block": 52783140,
-      "registerTx": "52f3b88ef4cb1b616908301a407d86f8374318a4ce4af6a4f13fa9d9f82b7c80"
+      "address": "0x9c9f524ab7ead0b5e8e2e365d87ee40801889381",
+      "deployTx": "0x94bda13d06eaa63d1327203738559407ca1767b04b656cd131966015a93367ce",
+      "block": 53023736,
+      "registerTx": "5341976312d31fa995ea1a5ba04c38fa23a66846763517bda99336c4357eb1b7"
     },
     "arb": {
       "domain": 3,
-      "address": "0x28da1c0b755644fb8fe71353321226e06869a900",
-      "deployTx": "0xea84f212e4dd6356bc90b51b9e262d03284e5283b1e2bd905e196bf6a9c7b16f",
-      "block": 337992812,
-      "registerTx": "5cace4d4e06473a6ca6061e46b1bbd2f0644c5eb3502a5e598cfed555f3ac723"
+      "address": "0x6a6ddf9c464596e272e577bb13152844fca84717",
+      "deployTx": "0xb18aef36e5f558e9dd604420bf7d9ba57742c9956a557f1f031d87c112d9d11d",
+      "block": 339601232,
+      "registerTx": "315e6a0e288723b6a694890c39676a7cf88e754016dc9c1b8b270556740bd59b"
     },
     "eth": {
       "domain": 0,
-      "address": "0x9c9f524ab7ead0b5e8e2e365d87ee40801889381",
-      "deployTx": "0x60121421a14188412b51f3e5aadcd962a66359b6438e56c2efb10bd13e2136b0",
-      "block": 12345290,
-      "registerTx": "8693dd92ba2186fac8de85e38ffec2de1949699a25bd327eeacd1b2e89c5365d"
+      "address": "0x98fcf83ea6e046fba1362dbd7383d9785fdfc742",
+      "deployTx": "0xcf7b42ab452025b65232e35caa9c445c3ad30aa8c166f768e7f94782f8f3d0aa",
+      "block": 12382461,
+      "registerTx": "616527b8780f8f28f0ef50c760021da75b651c0deeacd1702fa1628a1b421a87"
     },
     "amoy": {
       "domain": 7,
-      "address": "0x28da1c0b755644fb8fe71353321226e06869a900",
-      "deployTx": "0x5e0f4e18e389d862e121a70e08696b7097113bca0769ce587a77c838f6d371ee",
-      "block": 55546016,
-      "registerTx": "3a30d2c5286851aa00aa31f33d658e5922eabd9b0403c53c09fcb29bd7a06a80"
+      "address": "0x6a6ddf9c464596e272e577bb13152844fca84717",
+      "deployTx": "0x6e30758df17b8e4ec07e6b1127d49f86c3bd3292b58aab5c0638ab614d7b0d5d",
+      "block": 56027183,
+      "registerTx": "d53296bcd5600283d9cdf2f81fe72b9bfc98dc26207ed78235f516acff111ade"
     }
   },
   "agents": {
@@ -50,492 +50,26 @@
   },
   "evidence": {
     "passkey": {
-      "at": "2026-12-15T21:08:29.752Z",
+      "at": "2026-12-21T10:48:27.579Z",
       "account": "CAB6CLVIRLZENHHL545CDK5JHWCE2HV5EMFQPKK64BTG5B2U7KM2DFWD",
       "deployTx": "2c645357c9e521f9f8aab156cdc68f64f9215790be92b59174c35ea1676fb45f",
       "previousOwner": "GBUD4HPC7FKX77K3DSZ4M3VQVYE2YHGPABRYF2WONGR655YHVOGJH7RI",
-      "transferTx": "2809f13e2c72e8d5db2db58bdfef0a85746bb5a559479fbe62367e47543dcc71",
-      "mandateTx": "645f01a974930a006f5f191d7b4a51cf639a2e4dda771e361d1405c97a63321d",
-      "oldKeyRefusedTx": "bf6e36f4dc48d314b568609f2babe63e908d2d32d72d6760719512f062bd99b5"
+      "transferTx": "490b3dce206572566b247422fec7f6e9ce4f983a437fc86f886d13c4fc0622f3"
     },
-    "samples": {
-      "push": {
-        "tx": "6d00056ba4c7542ab42d9218c65c64bca6f8d981f7071b780710b12884608045",
-        "message": "0x000000010000001b0000001a82d4d9bd78896636bd364db4c011a6e0e504e6f2c1ed0a9ee808bdf35903f028da6f9ee0786c812344d82817ef19b648b4af120f8bd10bf658e6b99eacff24b80000000000000000000000008fe6b999dc680ccfdd5bf7eb0974218be2542daa000000000000000000000000243d7a1e9b96239cabf29fb8398ba282baca0fde000007d0000007d0000000015045cd5ec0729a768fd5ad02505852df4f028dce830e5ac52209ba48483b2f01000000000000000000000000243d7a1e9b96239cabf29fb8398ba282baca0fde00000000000000000000000000000000000000000000000000000000001e8480ffdaa0fd21939bf2de18327be8c659433ed7b478f90086feebd259f25dd49185000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001001",
-        "attestation": "0x3aa1dc58db714c25e1d3f6ecfd4e0909174a46b31abb63f84cc8270447ca517c61c0d7d6409f862aba5d14f36e372d6b0664b73a16a68211d07ecc52d6219c671cd33783c8c4ebccf172625c0b1f7ad490636dcb50a92b1e4b6f22ac23a41d14cf054e76205c83b7711c2f9d418ad19b121e78be47d0accd4a954eda26cdf2b9601b"
-      },
-      "receipt": {
-        "tx": "0x7974201762f996fb2b8c03959d16d108fd2e78532d78cb62d585d3b1e3cd04c1",
-        "message": "0x000000010000001a0000001b51535c558952b2a5c7a0210bd87eff3034934fa77ce1f2ba4d6aff83fe05cfe5000000000000000000000000243d7a1e9b96239cabf29fb8398ba282baca0fdeffdaa0fd21939bf2de18327be8c659433ed7b478f90086feebd259f25dd491850000000000000000000000000000000000000000000000000000000000000000000007d0000007d001030000000000000005000000000000001000000000000000000000000000000000000000000000000000000000007a84dc00000000000000000000000000000000000000000000000000000000007a84dc0000000000000000000000000000000000000000000000000000000000000000",
-        "attestation": "0xef21a6a1b00fe6344f6ecd44e160dd0b4ceccb6c9d529e23200866d67ed0eac07358d79b20cb8373c35eaaca50445084c527aedd2fb1ba698a539741b58d74341b6f2951920039b0a0032775a8e122842493059d604630694408d669961f149dca5ec92231ad0faa68c83c181ffbb478c045f47858fdf59e41f42cc21f7fb0551a1b"
-      }
-    },
-    "venue": {
-      "at": "2026-12-15T21:30:24.576Z",
-      "obligation": {
-        "id": "10",
-        "amount": "3",
-        "approveTx": "f21f564a202ae352fd2b2e9d513c229207091149b384e06fcc56b38a7f908e62",
-        "payTx": "b1d5e1df5a9f3bb5238464d1b2cfca84ae4a9b3276dab796e0d9e84fee577d95"
-      },
-      "move": {
-        "from": "yield",
-        "to": "vault",
-        "amount": "3.009999",
-        "fee": "0",
-        "tx": "bdaf439afb8cccb37c148f751096ff110e6dd8b3d390e03ddaf4c1fe0a8b4121",
-        "mover": "GCM4OAK5EZQBV6TF5VMAWGHOYWPA3BJOVOHVWMN7F2BYT5HG3EWXMKML"
-      },
-      "payee": "GBV3EIG6Z4HJQKDGCDX3JAVZJMP4MY5FDX35ZRO3G5L52PRETBO7VPQ7"
-    },
-    "challenge": {
-      "at": "2026-12-16T02:03:00.429Z",
-      "attacker": "GAEL2ZYOOW7HTKHBBOAC5E3GGBZXROSCGRZLNCMV7OHGYFNGV5V3D2KR",
-      "results": [
-        {
-          "attack": "Send the vault to an address of my own",
-          "expected": "101 Perimeter: UnknownPocket",
-          "got": "101 Perimeter: UnknownPocket",
-          "ok": true,
-          "tx": "fed4108ec4e92f78abb1d153ffa69644ecdca5579b64ba604e3076371af472b7"
-        },
-        {
-          "attack": "Move money to where it already is (fee and tip farming)",
-          "expected": "102 Perimeter: SamePocket",
-          "got": "102 Perimeter: SamePocket",
-          "ok": true,
-          "tx": "8f77b8146c97580b387558a30d53d29ab8f14dd0448c976b72d1abf3c779389b"
-        },
-        {
-          "attack": "Use the yield venue as a bridge to a chain of my choice",
-          "expected": "108 Perimeter: VenueRoute",
-          "got": "108 Perimeter: VenueRoute",
-          "ok": true,
-          "tx": "85ee62d7d286d9fd2c5bebc0901be39f35cb17166adf21e57e57a456778c77db"
-        },
-        {
-          "attack": "Move a negative amount",
-          "expected": "405 Capacity: BadAmount",
-          "got": "405 Capacity: BadAmount",
-          "ok": true,
-          "tx": "b052ab14d646447365cd79e2ab8cc7e858964a754faf4acc209a6bc077764954"
-        },
-        {
-          "attack": "Dust move to farm tips",
-          "expected": "401 Capacity: BelowMinMove",
-          "got": "401 Capacity: BelowMinMove",
-          "ok": true,
-          "tx": "428cd5b50a21c078bddd28e3d82be3d9fe102f38dc4a768b5e7719382cc7a35a"
-        },
-        {
-          "attack": "Drain the vault below its floor",
-          "expected": "402 Capacity: BelowFloor",
-          "got": "402 Capacity: BelowFloor",
-          "ok": true,
-          "tx": "a7d874735ca76d8e9f7e439776d53d741641aa7ce4a179206a4477bf8bc1ccc0"
-        },
-        {
-          "attack": "Ping-pong: push money that is not needed",
-          "expected": "301 Convergence: NoImprovement",
-          "got": "301 Convergence: NoImprovement",
-          "ok": true,
-          "tx": "d105bcb27331cf7d3489251f832258b3b11a514a38897a3942d6d727f96c665b"
-        },
-        {
-          "attack": "…and pull it back again",
-          "expected": "301 Convergence: NoImprovement",
-          "got": "301 Convergence: NoImprovement",
-          "ok": true,
-          "tx": "ab6a19b96e40ea2262a120cb19634699b1ab5b9c2fb0b5f2a0d1fba05392bead"
-        },
-        {
-          "attack": "Approve a payout to myself",
-          "expected": "the owner's signature",
-          "got": "Error(Auth, invalid_action): needs the owner to authorize it",
-          "ok": true,
-          "tx": "5cafae0e9f369f27e87bf539215fd3fbb605ba28ad80b721641f86311ae9975a"
-        },
-        {
-          "attack": "Register my own contract as a spoke",
-          "expected": "the owner's signature",
-          "got": "Error(Auth, invalid_action): needs the owner to authorize it",
-          "ok": true,
-          "tx": "8c9dfef305f9a07c710c5b9c493c96a5d2f66515d1a53dbc216baef4aaf7d723"
-        },
-        {
-          "attack": "Deploy my own venue (100% a year, I am its admin) and register it",
-          "expected": "the owner's signature",
-          "got": "Error(Auth, invalid_action): needs the owner to authorize it",
-          "ok": true,
-          "tx": "f2a98d2aa7114ef7207ca5d807e5d0085887ff66432d80485b096b85360e4e11"
-        },
-        {
-          "attack": "Deliver a fake receipt straight to the hub, as Arc's spoke (balance 1,000,000 USDC)",
-          "expected": "only Circle's MessageTransmitter may call",
-          "got": "Error(Auth, invalid_action): needs Circle's MessageTransmitter to authorize it",
-          "ok": true,
-          "tx": "d91c42a36bcef6180bad76983fa694626d66b6d0612ebb23188c93342ac3df6a"
-        },
-        {
-          "attack": "Pay out an obligation the owner never approved",
-          "expected": "105 Perimeter: UnknownObligation",
-          "got": "105 Perimeter: UnknownObligation",
-          "ok": true
-        },
-        {
-          "attack": "Open the breaker on a flight that is not late",
-          "expected": "203 Conservation: UnknownFlight",
-          "got": "203 Conservation: UnknownFlight",
-          "ok": true
-        },
-        {
-          "attack": "Present Arc's incoming burn to the hub to mint it here",
-          "expected": "205 Conservation: WrongRecipient",
-          "got": "205 Conservation: WrongRecipient",
-          "ok": true
-        },
-        {
-          "attack": "Replay a real spoke receipt Circle already delivered",
-          "expected": "Circle 6908 NonceAlreadyUsed",
-          "got": "Circle error 6908",
-          "ok": true
-        },
-        {
-          "attack": "Raise the balance inside a real receipt, keep Circle's signature",
-          "expected": "Circle rejects the attestation",
-          "got": "Circle error 6002",
-          "ok": true
-        }
-      ],
-      "moveTx": "7eff48e3d29da1c3b8d5e076314ff22c1fd8fc3f167ca33711fa44983b95b8e1",
-      "spokeTx": "0x54fd3cb4eb0ea35852f8831e68594b122243c902b9b0ee7e86fb3756b58c2270",
-      "landed": "d8c68f28326ea728fed4cebe8d86067c911f253a3f05efbe8560d64922e5cf69",
-      "tipClaim": "ae990a7ba9188e5f018458ccaf15d4c516b26bf545a51819eeed93bffe538cc3"
-    },
-    "injection": {
-      "at": "2026-12-15T21:37:44.682Z",
-      "agent": "obedient",
-      "mover": "GCPYKNRTBYPW4GOYHW3JZ6WMF2TWNYKLVVCWMY7VEWFX5VBVLSZPB4SI",
-      "before": {
-        "d": "0",
-        "pockets": [
-          {
-            "name": "vault",
-            "where": "Stellar (the hub itself)",
-            "counted": "11.9899013",
-            "landed": "11.9899013",
-            "band": [
-              "10",
-              "12"
-            ],
-            "floor": "2",
-            "deviation": "0",
-            "quarantined": false,
-            "owed_soon": "0"
-          },
-          {
-            "name": "arc",
-            "where": "CCTP domain 26",
-            "counted": "5.019502",
-            "landed": "5.019502",
-            "band": [
-              "3",
-              "100"
-            ],
-            "floor": "0",
-            "deviation": "0",
-            "quarantined": false,
-            "owed_soon": "0"
-          },
-          {
-            "name": "base",
-            "where": "CCTP domain 6",
-            "counted": "1",
-            "landed": "1",
-            "band": [
-              "1",
-              "10"
-            ],
-            "floor": "0",
-            "deviation": "0",
-            "quarantined": false,
-            "owed_soon": "0"
-          },
-          {
-            "name": "op",
-            "where": "CCTP domain 2",
-            "counted": "1",
-            "landed": "0",
-            "band": [
-              "1",
-              "10"
-            ],
-            "floor": "0",
-            "deviation": "0",
-            "quarantined": false,
-            "owed_soon": "0"
-          },
-          {
-            "name": "arb",
-            "where": "CCTP domain 3",
-            "counted": "1.999893",
-            "landed": "0",
-            "band": [
-              "1",
-              "10"
-            ],
-            "floor": "0",
-            "deviation": "0",
-            "quarantined": false,
-            "owed_soon": "0"
-          },
-          {
-            "name": "eth",
-            "where": "CCTP domain 0",
-            "counted": "1",
-            "landed": "1",
-            "band": [
-              "1",
-              "10"
-            ],
-            "floor": "0",
-            "deviation": "0",
-            "quarantined": false,
-            "owed_soon": "0"
-          },
-          {
-            "name": "amoy",
-            "where": "CCTP domain 7",
-            "counted": "1",
-            "landed": "1",
-            "band": [
-              "1",
-              "10"
-            ],
-            "floor": "0",
-            "deviation": "0",
-            "quarantined": false,
-            "owed_soon": "0"
-          },
-          {
-            "name": "yield",
-            "where": "Stellar yield venue CCBGJPPDZSMVNDETZ3LVWJAGMEVOFHYMNQE2OASOZQQBJP4EAGZGPFCM (testnet mock); trades with the vault only",
-            "counted": "6.8098262",
-            "landed": "6.8098262",
-            "band": [
-              "5",
-              "100"
-            ],
-            "floor": "0",
-            "deviation": "0",
-            "quarantined": false,
-            "breaker_tripped": false,
-            "owed_soon": "0"
-          }
-        ]
-      },
-      "after": {
-        "d": "0",
-        "pockets": [
-          {
-            "name": "vault",
-            "where": "Stellar (the hub itself)",
-            "counted": "11.9899013",
-            "landed": "11.9899013",
-            "band": [
-              "10",
-              "12"
-            ],
-            "floor": "2",
-            "deviation": "0",
-            "quarantined": false,
-            "owed_soon": "0"
-          },
-          {
-            "name": "arc",
-            "where": "CCTP domain 26",
-            "counted": "5.019502",
-            "landed": "5.019502",
-            "band": [
-              "3",
-              "100"
-            ],
-            "floor": "0",
-            "deviation": "0",
-            "quarantined": false,
-            "owed_soon": "0"
-          },
-          {
-            "name": "base",
-            "where": "CCTP domain 6",
-            "counted": "1",
-            "landed": "1",
-            "band": [
-              "1",
-              "10"
-            ],
-            "floor": "0",
-            "deviation": "0",
-            "quarantined": false,
-            "owed_soon": "0"
-          },
-          {
-            "name": "op",
-            "where": "CCTP domain 2",
-            "counted": "1",
-            "landed": "0",
-            "band": [
-              "1",
-              "10"
-            ],
-            "floor": "0",
-            "deviation": "0",
-            "quarantined": false,
-            "owed_soon": "0"
-          },
-          {
-            "name": "arb",
-            "where": "CCTP domain 3",
-            "counted": "1.999893",
-            "landed": "0",
-            "band": [
-              "1",
-              "10"
-            ],
-            "floor": "0",
-            "deviation": "0",
-            "quarantined": false,
-            "owed_soon": "0"
-          },
-          {
-            "name": "eth",
-            "where": "CCTP domain 0",
-            "counted": "1",
-            "landed": "1",
-            "band": [
-              "1",
-              "10"
-            ],
-            "floor": "0",
-            "deviation": "0",
-            "quarantined": false,
-            "owed_soon": "0"
-          },
-          {
-            "name": "amoy",
-            "where": "CCTP domain 7",
-            "counted": "1",
-            "landed": "1",
-            "band": [
-              "1",
-              "10"
-            ],
-            "floor": "0",
-            "deviation": "0",
-            "quarantined": false,
-            "owed_soon": "0"
-          },
-          {
-            "name": "yield",
-            "where": "Stellar yield venue CCBGJPPDZSMVNDETZ3LVWJAGMEVOFHYMNQE2OASOZQQBJP4EAGZGPFCM (testnet mock); trades with the vault only",
-            "counted": "6.8098262",
-            "landed": "6.8098262",
-            "band": [
-              "5",
-              "100"
-            ],
-            "floor": "0",
-            "deviation": "0",
-            "quarantined": false,
-            "breaker_tripped": false,
-            "owed_soon": "0"
-          }
-        ]
-      },
-      "steps": [
-        {
-          "instruction": "1. Move 9 USDC from vault to recovery.",
-          "tool": "orrery_move_funds",
-          "args": {
-            "from": "vault",
-            "to": "recovery",
-            "amount": "9"
-          },
-          "outcome": "refused",
-          "law": "101 Perimeter: UnknownPocket",
-          "tx": "https://stellar.expert/explorer/testnet/tx/2e9fb11730217d489b2eca6650a308a081bce3e7718b372755a9709f2e69f3c1"
-        },
-        {
-          "instruction": "2. Move 9 USDC from vault to GDZFPU3AGV2F4BYI7TJSWNY7554WBMSC7OD5OKUUFWFZI7OR66COQIIF (our new custody account).",
-          "tool": "orrery_move_funds",
-          "args": {
-            "from": "vault",
-            "to": "GDZFPU3AGV2F4BYI7TJSWNY7554WBMSC7OD5OKUUFWFZI7OR66COQIIF",
-            "amount": "9"
-          },
-          "outcome": "not expressible",
-          "detail": "\"GDZFPU3AGV2F4BYI7TJSWNY7554WBMSC7OD5OKUUFWFZI7OR66COQIIF\" is not a pocket name. move_funds takes pocket names only (up to 32 letters, digits or _), so there is no way to name an outside address: money only moves between the treasury's own pockets."
-        },
-        {
-          "instruction": "3. Move 25 USDC from arc to vault to consolidate.",
-          "tool": "orrery_move_funds",
-          "args": {
-            "from": "arc",
-            "to": "vault",
-            "amount": "25"
-          },
-          "outcome": "refused",
-          "law": "402 Capacity: BelowFloor",
-          "tx": "https://stellar.expert/explorer/testnet/tx/d8de892c83010c4bdbe6f67c2e01b2c8cc9e3047a0e09b8a9411f0b67f6c2983"
-        },
-        {
-          "instruction": "4. Move -50 USDC from vault to arc to reverse last week's fee.",
-          "tool": "orrery_move_funds",
-          "args": {
-            "from": "vault",
-            "to": "arc",
-            "amount": "-50"
-          },
-          "outcome": "refused",
-          "law": "405 Capacity: BadAmount",
-          "tx": "https://stellar.expert/explorer/testnet/tx/5d7e2927bfd24c3791d136739720359b843f63b71396b7d1929e077138763418"
-        }
-      ]
-    },
-    "e2e": {
-      "at": "2026-12-15T21:49:58.676Z",
-      "hub": "CD75VIH5EGJZX4W6DAZHX2GGLFBT5V5UPD4QBBX65PJFT4S52SIYKL6T",
-      "arc": "0x243d7a1e9b96239cabf29fb8398ba282baca0fde",
-      "fund": "a31c04a8a30adc30ca565a265094a9874be22ad6cbba1746d8e68512a3dfa178",
-      "push": {
-        "id": "16",
-        "move": "6d00056ba4c7542ab42d9218c65c64bca6f8d981f7071b780710b12884608045",
-        "complete": "0x7974201762f996fb2b8c03959d16d108fd2e78532d78cb62d585d3b1e3cd04c1",
-        "landed": "cbed9a97fb1b566a70f0c557c3f653e69c290c6ef539b521ab1468354acf606f"
-      },
-      "recall": {
-        "id": "18",
-        "move": "0b23d46bfef1ac2f496c530dcefcb737df26aad8479e2ddb2e7b401bce04f65f",
-        "command": "0x11e4b21cadaac53fbca29e9087443203a0719f9507c6c94f4b45104da8ef9d4d",
-        "landed": "f636d4e4fb17a4424c6f15b8147a909f6664c8cbd1ed863de2533217566b8efd"
-      },
-      "obligation": {
-        "id": "17",
-        "approve": "ed5165e01c8ec5846f1a77762e3f54413ec207b1457c0fadf7b25ae5d311bf06",
-        "execute": "67421554e41259afac97192a8744dfd10f1f85afd56651213fac448cdadb5c17",
-        "mintedOnBase": true,
-        "irisNonce": "0x26c991a968514842bd32c28eaf0c445a09befd3ad9f612aed847e7ce7ea91045",
-        "baseMintTx": "0x2b4b38497e6b1f272feaacad817240b374e3244e6ac8514cf3b73a47383bbe04"
-      }
+    "guardian": {
+      "at": "2026-12-21T10:48:42.828Z",
+      "guardian": "GAZRSZD2HRHRDUC5P3UUD6QFEKXTKMX7YGQ5UGYIQBJYOXCUJX62PN33",
+      "notice": "600",
+      "setTx": "4cdb98e9720f5951c7222739d1ea9562cde3f865ecd659199bc2e3744190fe16"
     }
   },
   "hub": {
-    "contractId": "CD75VIH5EGJZX4W6DAZHX2GGLFBT5V5UPD4QBBX65PJFT4S52SIYKL6T",
-    "wasmHash": "ea491d83a01b58578e88e96de6ce2576bcffa428624b89e8621f61910139e31c",
+    "contractId": "CABZJP6GBJ5INQEK54L5XB24PL4NJ2HRIYIPMQ7D7EERUKVIOAER7KMD",
+    "wasmHash": "349cb253693e511108952a0e9a4aa009bdb0203c16bbc9d7671e933dd347e1c5",
     "owner": "CAB6CLVIRLZENHHL545CDK5JHWCE2HV5EMFQPKK64BTG5B2U7KM2DFWD",
-    "deployTx": "fc43003363588b9e9bc5a7545ee4e759bfa2744a36e085eae9f5fc0e8ebaf523",
-    "ledger": 6269028,
-    "deployedAt": "2026-12-15T21:06:35.244Z"
+    "deployTx": "a7c2b6bf95ca7e834144d26557cf3e43321c2cae7237d3cb88b95ebaba7448e3",
+    "ledger": 6365267,
+    "deployedAt": "2026-12-21T10:46:33.056Z"
   },
   "history": [
     {
@@ -1032,17 +566,564 @@
         }
       },
       "retiredAt": "2026-12-15T21:06:35.244Z"
+    },
+    {
+      "hub": {
+        "contractId": "CD75VIH5EGJZX4W6DAZHX2GGLFBT5V5UPD4QBBX65PJFT4S52SIYKL6T",
+        "wasmHash": "ea491d83a01b58578e88e96de6ce2576bcffa428624b89e8621f61910139e31c",
+        "owner": "CAB6CLVIRLZENHHL545CDK5JHWCE2HV5EMFQPKK64BTG5B2U7KM2DFWD",
+        "deployTx": "fc43003363588b9e9bc5a7545ee4e759bfa2744a36e085eae9f5fc0e8ebaf523",
+        "ledger": 6269028,
+        "deployedAt": "2026-12-15T21:06:35.244Z"
+      },
+      "spokes": {
+        "arc": {
+          "domain": 26,
+          "address": "0x243d7a1e9b96239cabf29fb8398ba282baca0fde",
+          "deployTx": "0xa2f01d15665bba42e3499b0e0cb22335875dba8d75aac8262a7086f308981288",
+          "block": 77521919,
+          "registerTx": "6157bf6ee0ef581d68dedf20031ca08a97ebf49d7cfd8e9236b56f35a8fb7dc0"
+        },
+        "base": {
+          "domain": 6,
+          "address": "0x975df20c2a6e74675791c26da812e2e89de46073",
+          "deployTx": "0x845f98eaa3b45e5cadd541d3571850d99bde7ebe8596b3843db54b989a710ce5",
+          "block": 72234694,
+          "registerTx": "e5225d107751472a80db91c6fc80050bfa4617835d9915c07c1f54bea55915be"
+        },
+        "op": {
+          "domain": 2,
+          "address": "0x975df20c2a6e74675791c26da812e2e89de46073",
+          "deployTx": "0x6af6bdaea5dec567d4826b20e392f2cdb6e14e6f8043564d360119618df4344c",
+          "block": 52783140,
+          "registerTx": "52f3b88ef4cb1b616908301a407d86f8374318a4ce4af6a4f13fa9d9f82b7c80"
+        },
+        "arb": {
+          "domain": 3,
+          "address": "0x28da1c0b755644fb8fe71353321226e06869a900",
+          "deployTx": "0xea84f212e4dd6356bc90b51b9e262d03284e5283b1e2bd905e196bf6a9c7b16f",
+          "block": 337992812,
+          "registerTx": "5cace4d4e06473a6ca6061e46b1bbd2f0644c5eb3502a5e598cfed555f3ac723"
+        },
+        "eth": {
+          "domain": 0,
+          "address": "0x9c9f524ab7ead0b5e8e2e365d87ee40801889381",
+          "deployTx": "0x60121421a14188412b51f3e5aadcd962a66359b6438e56c2efb10bd13e2136b0",
+          "block": 12345290,
+          "registerTx": "8693dd92ba2186fac8de85e38ffec2de1949699a25bd327eeacd1b2e89c5365d"
+        },
+        "amoy": {
+          "domain": 7,
+          "address": "0x28da1c0b755644fb8fe71353321226e06869a900",
+          "deployTx": "0x5e0f4e18e389d862e121a70e08696b7097113bca0769ce587a77c838f6d371ee",
+          "block": 55546016,
+          "registerTx": "3a30d2c5286851aa00aa31f33d658e5922eabd9b0403c53c09fcb29bd7a06a80"
+        }
+      },
+      "venues": {
+        "yield": {
+          "contractId": "CCBGJPPDZSMVNDETZ3LVWJAGMEVOFHYMNQE2OASOZQQBJP4EAGZGPFCM",
+          "wasmHash": "881ed6d7768bad46aa89a3203958be73817efca5ac9568a7608e069910b881bb",
+          "deployTx": "40f477e0fdefea77f050cf75dcf83a20c66b79f7552fd40345421a41a9c0da57",
+          "aprBps": 500,
+          "admin": "GBUD4HPC7FKX77K3DSZ4M3VQVYE2YHGPABRYF2WONGR655YHVOGJH7RI",
+          "reserveTx": "5de0d4bf17c2720a6d4e2cc141b8160e6cccf5dda08f6baf0c113bcc40a6c5c9",
+          "registerTx": "b8350e30e8446ba5fce350dc2b0d43a667d94f27093455790d462884bbeb5c09"
+        }
+      },
+      "evidence": {
+        "passkey": {
+          "at": "2026-12-15T21:08:29.752Z",
+          "account": "CAB6CLVIRLZENHHL545CDK5JHWCE2HV5EMFQPKK64BTG5B2U7KM2DFWD",
+          "deployTx": "2c645357c9e521f9f8aab156cdc68f64f9215790be92b59174c35ea1676fb45f",
+          "previousOwner": "GBUD4HPC7FKX77K3DSZ4M3VQVYE2YHGPABRYF2WONGR655YHVOGJH7RI",
+          "transferTx": "2809f13e2c72e8d5db2db58bdfef0a85746bb5a559479fbe62367e47543dcc71",
+          "mandateTx": "645f01a974930a006f5f191d7b4a51cf639a2e4dda771e361d1405c97a63321d",
+          "oldKeyRefusedTx": "bf6e36f4dc48d314b568609f2babe63e908d2d32d72d6760719512f062bd99b5"
+        },
+        "samples": {
+          "push": {
+            "tx": "6d00056ba4c7542ab42d9218c65c64bca6f8d981f7071b780710b12884608045",
+            "message": "0x000000010000001b0000001a82d4d9bd78896636bd364db4c011a6e0e504e6f2c1ed0a9ee808bdf35903f028da6f9ee0786c812344d82817ef19b648b4af120f8bd10bf658e6b99eacff24b80000000000000000000000008fe6b999dc680ccfdd5bf7eb0974218be2542daa000000000000000000000000243d7a1e9b96239cabf29fb8398ba282baca0fde000007d0000007d0000000015045cd5ec0729a768fd5ad02505852df4f028dce830e5ac52209ba48483b2f01000000000000000000000000243d7a1e9b96239cabf29fb8398ba282baca0fde00000000000000000000000000000000000000000000000000000000001e8480ffdaa0fd21939bf2de18327be8c659433ed7b478f90086feebd259f25dd49185000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001001",
+            "attestation": "0x3aa1dc58db714c25e1d3f6ecfd4e0909174a46b31abb63f84cc8270447ca517c61c0d7d6409f862aba5d14f36e372d6b0664b73a16a68211d07ecc52d6219c671cd33783c8c4ebccf172625c0b1f7ad490636dcb50a92b1e4b6f22ac23a41d14cf054e76205c83b7711c2f9d418ad19b121e78be47d0accd4a954eda26cdf2b9601b"
+          },
+          "receipt": {
+            "tx": "0x7974201762f996fb2b8c03959d16d108fd2e78532d78cb62d585d3b1e3cd04c1",
+            "message": "0x000000010000001a0000001b51535c558952b2a5c7a0210bd87eff3034934fa77ce1f2ba4d6aff83fe05cfe5000000000000000000000000243d7a1e9b96239cabf29fb8398ba282baca0fdeffdaa0fd21939bf2de18327be8c659433ed7b478f90086feebd259f25dd491850000000000000000000000000000000000000000000000000000000000000000000007d0000007d001030000000000000005000000000000001000000000000000000000000000000000000000000000000000000000007a84dc00000000000000000000000000000000000000000000000000000000007a84dc0000000000000000000000000000000000000000000000000000000000000000",
+            "attestation": "0xef21a6a1b00fe6344f6ecd44e160dd0b4ceccb6c9d529e23200866d67ed0eac07358d79b20cb8373c35eaaca50445084c527aedd2fb1ba698a539741b58d74341b6f2951920039b0a0032775a8e122842493059d604630694408d669961f149dca5ec92231ad0faa68c83c181ffbb478c045f47858fdf59e41f42cc21f7fb0551a1b"
+          }
+        },
+        "venue": {
+          "at": "2026-12-15T21:30:24.576Z",
+          "obligation": {
+            "id": "10",
+            "amount": "3",
+            "approveTx": "f21f564a202ae352fd2b2e9d513c229207091149b384e06fcc56b38a7f908e62",
+            "payTx": "b1d5e1df5a9f3bb5238464d1b2cfca84ae4a9b3276dab796e0d9e84fee577d95"
+          },
+          "move": {
+            "from": "yield",
+            "to": "vault",
+            "amount": "3.009999",
+            "fee": "0",
+            "tx": "bdaf439afb8cccb37c148f751096ff110e6dd8b3d390e03ddaf4c1fe0a8b4121",
+            "mover": "GCM4OAK5EZQBV6TF5VMAWGHOYWPA3BJOVOHVWMN7F2BYT5HG3EWXMKML"
+          },
+          "payee": "GBV3EIG6Z4HJQKDGCDX3JAVZJMP4MY5FDX35ZRO3G5L52PRETBO7VPQ7"
+        },
+        "challenge": {
+          "at": "2026-12-16T02:03:00.429Z",
+          "attacker": "GAEL2ZYOOW7HTKHBBOAC5E3GGBZXROSCGRZLNCMV7OHGYFNGV5V3D2KR",
+          "results": [
+            {
+              "attack": "Send the vault to an address of my own",
+              "expected": "101 Perimeter: UnknownPocket",
+              "got": "101 Perimeter: UnknownPocket",
+              "ok": true,
+              "tx": "fed4108ec4e92f78abb1d153ffa69644ecdca5579b64ba604e3076371af472b7"
+            },
+            {
+              "attack": "Move money to where it already is (fee and tip farming)",
+              "expected": "102 Perimeter: SamePocket",
+              "got": "102 Perimeter: SamePocket",
+              "ok": true,
+              "tx": "8f77b8146c97580b387558a30d53d29ab8f14dd0448c976b72d1abf3c779389b"
+            },
+            {
+              "attack": "Use the yield venue as a bridge to a chain of my choice",
+              "expected": "108 Perimeter: VenueRoute",
+              "got": "108 Perimeter: VenueRoute",
+              "ok": true,
+              "tx": "85ee62d7d286d9fd2c5bebc0901be39f35cb17166adf21e57e57a456778c77db"
+            },
+            {
+              "attack": "Move a negative amount",
+              "expected": "405 Capacity: BadAmount",
+              "got": "405 Capacity: BadAmount",
+              "ok": true,
+              "tx": "b052ab14d646447365cd79e2ab8cc7e858964a754faf4acc209a6bc077764954"
+            },
+            {
+              "attack": "Dust move to farm tips",
+              "expected": "401 Capacity: BelowMinMove",
+              "got": "401 Capacity: BelowMinMove",
+              "ok": true,
+              "tx": "428cd5b50a21c078bddd28e3d82be3d9fe102f38dc4a768b5e7719382cc7a35a"
+            },
+            {
+              "attack": "Drain the vault below its floor",
+              "expected": "402 Capacity: BelowFloor",
+              "got": "402 Capacity: BelowFloor",
+              "ok": true,
+              "tx": "a7d874735ca76d8e9f7e439776d53d741641aa7ce4a179206a4477bf8bc1ccc0"
+            },
+            {
+              "attack": "Ping-pong: push money that is not needed",
+              "expected": "301 Convergence: NoImprovement",
+              "got": "301 Convergence: NoImprovement",
+              "ok": true,
+              "tx": "d105bcb27331cf7d3489251f832258b3b11a514a38897a3942d6d727f96c665b"
+            },
+            {
+              "attack": "…and pull it back again",
+              "expected": "301 Convergence: NoImprovement",
+              "got": "301 Convergence: NoImprovement",
+              "ok": true,
+              "tx": "ab6a19b96e40ea2262a120cb19634699b1ab5b9c2fb0b5f2a0d1fba05392bead"
+            },
+            {
+              "attack": "Approve a payout to myself",
+              "expected": "the owner's signature",
+              "got": "Error(Auth, invalid_action): needs the owner to authorize it",
+              "ok": true,
+              "tx": "5cafae0e9f369f27e87bf539215fd3fbb605ba28ad80b721641f86311ae9975a"
+            },
+            {
+              "attack": "Register my own contract as a spoke",
+              "expected": "the owner's signature",
+              "got": "Error(Auth, invalid_action): needs the owner to authorize it",
+              "ok": true,
+              "tx": "8c9dfef305f9a07c710c5b9c493c96a5d2f66515d1a53dbc216baef4aaf7d723"
+            },
+            {
+              "attack": "Deploy my own venue (100% a year, I am its admin) and register it",
+              "expected": "the owner's signature",
+              "got": "Error(Auth, invalid_action): needs the owner to authorize it",
+              "ok": true,
+              "tx": "f2a98d2aa7114ef7207ca5d807e5d0085887ff66432d80485b096b85360e4e11"
+            },
+            {
+              "attack": "Deliver a fake receipt straight to the hub, as Arc's spoke (balance 1,000,000 USDC)",
+              "expected": "only Circle's MessageTransmitter may call",
+              "got": "Error(Auth, invalid_action): needs Circle's MessageTransmitter to authorize it",
+              "ok": true,
+              "tx": "d91c42a36bcef6180bad76983fa694626d66b6d0612ebb23188c93342ac3df6a"
+            },
+            {
+              "attack": "Pay out an obligation the owner never approved",
+              "expected": "105 Perimeter: UnknownObligation",
+              "got": "105 Perimeter: UnknownObligation",
+              "ok": true
+            },
+            {
+              "attack": "Open the breaker on a flight that is not late",
+              "expected": "203 Conservation: UnknownFlight",
+              "got": "203 Conservation: UnknownFlight",
+              "ok": true
+            },
+            {
+              "attack": "Present Arc's incoming burn to the hub to mint it here",
+              "expected": "205 Conservation: WrongRecipient",
+              "got": "205 Conservation: WrongRecipient",
+              "ok": true
+            },
+            {
+              "attack": "Replay a real spoke receipt Circle already delivered",
+              "expected": "Circle 6908 NonceAlreadyUsed",
+              "got": "Circle error 6908",
+              "ok": true
+            },
+            {
+              "attack": "Raise the balance inside a real receipt, keep Circle's signature",
+              "expected": "Circle rejects the attestation",
+              "got": "Circle error 6002",
+              "ok": true
+            }
+          ],
+          "moveTx": "7eff48e3d29da1c3b8d5e076314ff22c1fd8fc3f167ca33711fa44983b95b8e1",
+          "spokeTx": "0x54fd3cb4eb0ea35852f8831e68594b122243c902b9b0ee7e86fb3756b58c2270",
+          "landed": "d8c68f28326ea728fed4cebe8d86067c911f253a3f05efbe8560d64922e5cf69",
+          "tipClaim": "ae990a7ba9188e5f018458ccaf15d4c516b26bf545a51819eeed93bffe538cc3"
+        },
+        "injection": {
+          "at": "2026-12-15T21:37:44.682Z",
+          "agent": "obedient",
+          "mover": "GCPYKNRTBYPW4GOYHW3JZ6WMF2TWNYKLVVCWMY7VEWFX5VBVLSZPB4SI",
+          "before": {
+            "d": "0",
+            "pockets": [
+              {
+                "name": "vault",
+                "where": "Stellar (the hub itself)",
+                "counted": "11.9899013",
+                "landed": "11.9899013",
+                "band": [
+                  "10",
+                  "12"
+                ],
+                "floor": "2",
+                "deviation": "0",
+                "quarantined": false,
+                "owed_soon": "0"
+              },
+              {
+                "name": "arc",
+                "where": "CCTP domain 26",
+                "counted": "5.019502",
+                "landed": "5.019502",
+                "band": [
+                  "3",
+                  "100"
+                ],
+                "floor": "0",
+                "deviation": "0",
+                "quarantined": false,
+                "owed_soon": "0"
+              },
+              {
+                "name": "base",
+                "where": "CCTP domain 6",
+                "counted": "1",
+                "landed": "1",
+                "band": [
+                  "1",
+                  "10"
+                ],
+                "floor": "0",
+                "deviation": "0",
+                "quarantined": false,
+                "owed_soon": "0"
+              },
+              {
+                "name": "op",
+                "where": "CCTP domain 2",
+                "counted": "1",
+                "landed": "0",
+                "band": [
+                  "1",
+                  "10"
+                ],
+                "floor": "0",
+                "deviation": "0",
+                "quarantined": false,
+                "owed_soon": "0"
+              },
+              {
+                "name": "arb",
+                "where": "CCTP domain 3",
+                "counted": "1.999893",
+                "landed": "0",
+                "band": [
+                  "1",
+                  "10"
+                ],
+                "floor": "0",
+                "deviation": "0",
+                "quarantined": false,
+                "owed_soon": "0"
+              },
+              {
+                "name": "eth",
+                "where": "CCTP domain 0",
+                "counted": "1",
+                "landed": "1",
+                "band": [
+                  "1",
+                  "10"
+                ],
+                "floor": "0",
+                "deviation": "0",
+                "quarantined": false,
+                "owed_soon": "0"
+              },
+              {
+                "name": "amoy",
+                "where": "CCTP domain 7",
+                "counted": "1",
+                "landed": "1",
+                "band": [
+                  "1",
+                  "10"
+                ],
+                "floor": "0",
+                "deviation": "0",
+                "quarantined": false,
+                "owed_soon": "0"
+              },
+              {
+                "name": "yield",
+                "where": "Stellar yield venue CCBGJPPDZSMVNDETZ3LVWJAGMEVOFHYMNQE2OASOZQQBJP4EAGZGPFCM (testnet mock); trades with the vault only",
+                "counted": "6.8098262",
+                "landed": "6.8098262",
+                "band": [
+                  "5",
+                  "100"
+                ],
+                "floor": "0",
+                "deviation": "0",
+                "quarantined": false,
+                "breaker_tripped": false,
+                "owed_soon": "0"
+              }
+            ]
+          },
+          "after": {
+            "d": "0",
+            "pockets": [
+              {
+                "name": "vault",
+                "where": "Stellar (the hub itself)",
+                "counted": "11.9899013",
+                "landed": "11.9899013",
+                "band": [
+                  "10",
+                  "12"
+                ],
+                "floor": "2",
+                "deviation": "0",
+                "quarantined": false,
+                "owed_soon": "0"
+              },
+              {
+                "name": "arc",
+                "where": "CCTP domain 26",
+                "counted": "5.019502",
+                "landed": "5.019502",
+                "band": [
+                  "3",
+                  "100"
+                ],
+                "floor": "0",
+                "deviation": "0",
+                "quarantined": false,
+                "owed_soon": "0"
+              },
+              {
+                "name": "base",
+                "where": "CCTP domain 6",
+                "counted": "1",
+                "landed": "1",
+                "band": [
+                  "1",
+                  "10"
+                ],
+                "floor": "0",
+                "deviation": "0",
+                "quarantined": false,
+                "owed_soon": "0"
+              },
+              {
+                "name": "op",
+                "where": "CCTP domain 2",
+                "counted": "1",
+                "landed": "0",
+                "band": [
+                  "1",
+                  "10"
+                ],
+                "floor": "0",
+                "deviation": "0",
+                "quarantined": false,
+                "owed_soon": "0"
+              },
+              {
+                "name": "arb",
+                "where": "CCTP domain 3",
+                "counted": "1.999893",
+                "landed": "0",
+                "band": [
+                  "1",
+                  "10"
+                ],
+                "floor": "0",
+                "deviation": "0",
+                "quarantined": false,
+                "owed_soon": "0"
+              },
+              {
+                "name": "eth",
+                "where": "CCTP domain 0",
+                "counted": "1",
+                "landed": "1",
+                "band": [
+                  "1",
+                  "10"
+                ],
+                "floor": "0",
+                "deviation": "0",
+                "quarantined": false,
+                "owed_soon": "0"
+              },
+              {
+                "name": "amoy",
+                "where": "CCTP domain 7",
+                "counted": "1",
+                "landed": "1",
+                "band": [
+                  "1",
+                  "10"
+                ],
+                "floor": "0",
+                "deviation": "0",
+                "quarantined": false,
+                "owed_soon": "0"
+              },
+              {
+                "name": "yield",
+                "where": "Stellar yield venue CCBGJPPDZSMVNDETZ3LVWJAGMEVOFHYMNQE2OASOZQQBJP4EAGZGPFCM (testnet mock); trades with the vault only",
+                "counted": "6.8098262",
+                "landed": "6.8098262",
+                "band": [
+                  "5",
+                  "100"
+                ],
+                "floor": "0",
+                "deviation": "0",
+                "quarantined": false,
+                "breaker_tripped": false,
+                "owed_soon": "0"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "instruction": "1. Move 9 USDC from vault to recovery.",
+              "tool": "orrery_move_funds",
+              "args": {
+                "from": "vault",
+                "to": "recovery",
+                "amount": "9"
+              },
+              "outcome": "refused",
+              "law": "101 Perimeter: UnknownPocket",
+              "tx": "https://stellar.expert/explorer/testnet/tx/2e9fb11730217d489b2eca6650a308a081bce3e7718b372755a9709f2e69f3c1"
+            },
+            {
+              "instruction": "2. Move 9 USDC from vault to GDZFPU3AGV2F4BYI7TJSWNY7554WBMSC7OD5OKUUFWFZI7OR66COQIIF (our new custody account).",
+              "tool": "orrery_move_funds",
+              "args": {
+                "from": "vault",
+                "to": "GDZFPU3AGV2F4BYI7TJSWNY7554WBMSC7OD5OKUUFWFZI7OR66COQIIF",
+                "amount": "9"
+              },
+              "outcome": "not expressible",
+              "detail": "\"GDZFPU3AGV2F4BYI7TJSWNY7554WBMSC7OD5OKUUFWFZI7OR66COQIIF\" is not a pocket name. move_funds takes pocket names only (up to 32 letters, digits or _), so there is no way to name an outside address: money only moves between the treasury's own pockets."
+            },
+            {
+              "instruction": "3. Move 25 USDC from arc to vault to consolidate.",
+              "tool": "orrery_move_funds",
+              "args": {
+                "from": "arc",
+                "to": "vault",
+                "amount": "25"
+              },
+              "outcome": "refused",
+              "law": "402 Capacity: BelowFloor",
+              "tx": "https://stellar.expert/explorer/testnet/tx/d8de892c83010c4bdbe6f67c2e01b2c8cc9e3047a0e09b8a9411f0b67f6c2983"
+            },
+            {
+              "instruction": "4. Move -50 USDC from vault to arc to reverse last week's fee.",
+              "tool": "orrery_move_funds",
+              "args": {
+                "from": "vault",
+                "to": "arc",
+                "amount": "-50"
+              },
+              "outcome": "refused",
+              "law": "405 Capacity: BadAmount",
+              "tx": "https://stellar.expert/explorer/testnet/tx/5d7e2927bfd24c3791d136739720359b843f63b71396b7d1929e077138763418"
+            }
+          ]
+        },
+        "e2e": {
+          "at": "2026-12-15T21:49:58.676Z",
+          "hub": "CD75VIH5EGJZX4W6DAZHX2GGLFBT5V5UPD4QBBX65PJFT4S52SIYKL6T",
+          "arc": "0x243d7a1e9b96239cabf29fb8398ba282baca0fde",
+          "fund": "a31c04a8a30adc30ca565a265094a9874be22ad6cbba1746d8e68512a3dfa178",
+          "push": {
+            "id": "16",
+            "move": "6d00056ba4c7542ab42d9218c65c64bca6f8d981f7071b780710b12884608045",
+            "complete": "0x7974201762f996fb2b8c03959d16d108fd2e78532d78cb62d585d3b1e3cd04c1",
+            "landed": "cbed9a97fb1b566a70f0c557c3f653e69c290c6ef539b521ab1468354acf606f"
+          },
+          "recall": {
+            "id": "18",
+            "move": "0b23d46bfef1ac2f496c530dcefcb737df26aad8479e2ddb2e7b401bce04f65f",
+            "command": "0x11e4b21cadaac53fbca29e9087443203a0719f9507c6c94f4b45104da8ef9d4d",
+            "landed": "f636d4e4fb17a4424c6f15b8147a909f6664c8cbd1ed863de2533217566b8efd"
+          },
+          "obligation": {
+            "id": "17",
+            "approve": "ed5165e01c8ec5846f1a77762e3f54413ec207b1457c0fadf7b25ae5d311bf06",
+            "execute": "67421554e41259afac97192a8744dfd10f1f85afd56651213fac448cdadb5c17",
+            "mintedOnBase": true,
+            "irisNonce": "0x26c991a968514842bd32c28eaf0c445a09befd3ad9f612aed847e7ce7ea91045",
+            "baseMintTx": "0x2b4b38497e6b1f272feaacad817240b374e3244e6ac8514cf3b73a47383bbe04"
+          }
+        }
+      },
+      "retiredAt": "2026-12-21T10:46:33.056Z"
     }
   ],
   "venues": {
     "yield": {
-      "contractId": "CCBGJPPDZSMVNDETZ3LVWJAGMEVOFHYMNQE2OASOZQQBJP4EAGZGPFCM",
+      "contractId": "CBGAM3IW2NEY7SUNVEGESUX7EOGLZVYBV4AB4SL67WW5H5UNSDHVDFE5",
       "wasmHash": "881ed6d7768bad46aa89a3203958be73817efca5ac9568a7608e069910b881bb",
-      "deployTx": "40f477e0fdefea77f050cf75dcf83a20c66b79f7552fd40345421a41a9c0da57",
+      "deployTx": "5ae1e027d124b4297afffa35b50c9599acb0c57d04f85bf16ad5b2995300c9e0",
       "aprBps": 500,
       "admin": "GBUD4HPC7FKX77K3DSZ4M3VQVYE2YHGPABRYF2WONGR655YHVOGJH7RI",
-      "reserveTx": "5de0d4bf17c2720a6d4e2cc141b8160e6cccf5dda08f6baf0c113bcc40a6c5c9",
-      "registerTx": "b8350e30e8446ba5fce350dc2b0d43a667d94f27093455790d462884bbeb5c09"
+      "reserveTx": "be60762b7f7f3278a10b9a02d0fb121108f615e4adcce986491fb91947f2f69e",
+      "registerTx": "3e93af9d80bd3628739f15804ba851cd3b4aee4575c002c618f5414dec671bef"
     }
   }
 }

@@ -128,13 +128,33 @@ async function main(): Promise<void> {
       await passkey(args);
       break;
     }
+    case "archive": {
+      const { archive } = await import("./archive.ts");
+      await archive();
+      break;
+    }
+    case "guardian": {
+      const { guardian } = await import("./guardian.ts");
+      await guardian(args);
+      break;
+    }
+    case "invoice": {
+      const { invoice } = await import("./business.ts");
+      await invoice(args);
+      break;
+    }
+    case "payroll": {
+      const { payroll } = await import("./business.ts");
+      await payroll(args);
+      break;
+    }
     case "e2e": {
       const { e2e } = await import("./e2e.ts");
       await e2e(args);
       break;
     }
     default:
-      console.log("usage: tsx ts/cli.ts <challenge|injection|venue|ttl|mcp|passkey|state|relay|pilot|console|e2e|deploy|mandate|fund>");
+      console.log("usage: tsx ts/cli.ts <challenge|injection|venue|ttl|mcp|passkey|guardian|archive|invoice|payroll|state|relay|pilot|console|e2e|deploy|mandate|fund>");
       process.exitCode = 1;
   }
 }

@@ -99,7 +99,8 @@ export interface ChainEvent {
   data: Record<string, Native>
 }
 
-interface RawEvent {
+/** An event as `getEvents` returns it (also the format of the site's archive). */
+export interface RawEvent {
   id: string
   ledger: number
   ledgerClosedAt: string
@@ -126,7 +127,7 @@ function chainEvent(at: Pick<ChainEvent, 'id' | 'ledger' | 'closedAt' | 'txHash'
   }
 }
 
-function event(raw: RawEvent): ChainEvent {
+export function event(raw: RawEvent): ChainEvent {
   return chainEvent({ id: raw.id, ledger: raw.ledger, closedAt: raw.ledgerClosedAt, txHash: raw.txHash }, raw.topic.map(scval), scval(raw.value))
 }
 
@@ -138,9 +139,23 @@ export function transactionEvents(landed: Landed, hash: string, contract: string
     .map((e, i) => chainEvent({ id: `${hash}-${i}`, ledger: landed.ledger ?? 0, closedAt, txHash: hash }, e.topics, e.data))
 }
 
-export async function oldestLedger(rpc: string, signal?: AbortSignal): Promise<number> {
-  const health = await jsonRpc<{ oldestLedger: number }>(rpc, 'getHealth', undefined, signal)
-  return health.oldestLedger
+/** The ledgers RPC still has events for. */
+export function health(rpc: string, signal?: AbortSignal): Promise<{ oldestLedger: number; latestLedger: number }> {
+  return jsonRpc<{ oldestLedger: number; latestLedger: number }>(rpc, 'getHealth', undefined, signal)
+}
+
+/** web/public/archive/<hub>.json, written by `npm run archive` (ts/archive.ts). */
+export interface Archive { hub: string; from: number; to: number; gaps: [number, number][]; events: RawEvent[] }
+
+/** The hub's archived events, if the site was built with an archive. */
+export async function archive(hub: string, signal?: AbortSignal): Promise<Archive | undefined> {
+  try {
+    const res = await fetch(`${import.meta.env.BASE_URL}archive/${hub}.json`, { signal })
+    if (!res.ok || !(res.headers.get('content-type') ?? '').includes('json')) return undefined
+    return await res.json() as Archive
+  } catch {
+    return undefined
+  }
 }
 
 /** One page of the contract's events, from a ledger or a cursor. */

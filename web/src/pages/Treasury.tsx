@@ -375,7 +375,8 @@ function Events({ events, history, since, readAt, pending, labels }: { events: R
   const [shown, setShown] = useState(PAGE)
   const lines = useMemo(() => {
     const atOnce = settledAtOnce(events)
-    return events.map(e => ({ e, line: describe(e, atOnce) })).reverse()
+    // Checkpoints are the graph's data points, not news.
+    return events.filter(e => e.name !== 'checkpoint').map(e => ({ e, line: describe(e, atOnce) })).reverse()
   }, [events])
   const visible = filter === 'all' ? lines : lines.filter(item => item.line.kind === filter)
   // Events that arrive while the page is open rise in, once. (Idempotent, so safe in render.)
@@ -390,7 +391,7 @@ function Events({ events, history, since, readAt, pending, labels }: { events: R
   return (
     <section className="panel" aria-labelledby="events-title">
       <div className="panel-head">
-        <h2 id="events-title">Events{first && <small>{events.length} since {dateUtc(Date.parse(first.closedAt) / 1000).split(',')[0]}{since !== undefined && since > HUB.ledger ? ', the RPC’s 7-day window' : ''}</small>}</h2>
+        <h2 id="events-title">Events{first && <small>{lines.length} since {dateUtc(Date.parse(first.closedAt) / 1000).split(',')[0]}{since !== undefined && since > HUB.ledger ? ', the RPC’s 7-day window' : ''}</small>}</h2>
         <div className="lm-filter" role="group" aria-label="Show">
           {FILTERS.map(f => (
             <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => { setFilter(f.id); setShown(PAGE) }}>{f.name}</button>

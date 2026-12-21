@@ -234,7 +234,8 @@ export async function deploy(args: string[], log: Log = console.log): Promise<vo
   if (fresh || !d.hub) await deployHub(ownerKey(), buildHub(log), log);
   d = loadDeployments();
   const hub = d.hub!.contractId;
-  const owner = await ownerSigner();
+  // Registering a pocket widens the perimeter: with a guardian, both keys sign.
+  const owner = await ownerSigner({ guardian: true });
   const m = loadMandate();
   for (const name of chains.length ? chains : ["arc"]) {
     if (m.venue(name)) {
@@ -254,7 +255,7 @@ export async function deploy(args: string[], log: Log = console.log): Promise<vo
 
 /** Re-apply mandate.json (owner only: the owner key, or the passkey once it owns the hub). */
 export async function applyMandate(log: Log = console.log): Promise<void> {
-  const owner = await ownerSigner();
+  const owner = await ownerSigner({ guardian: true });
   const m = loadMandate();
   const st = await state();
   const bands = st.pockets.map((p) => m.bandOf(p.name));

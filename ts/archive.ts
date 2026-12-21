@@ -1,0 +1,99 @@
+// Stellar RPC keeps contract events for about seven days. `npm run archive`
+// keeps them for good: every event of the current hub and of the retired ones
+// (deployments.json history), exactly as RPC returned them (XDR), in
+// web/public/archive/<hub>.json. The site loads the archive first and then
+// reads newer events from RPC, so it shows a hub's whole life. Anyone can
+// check an archived event against the ledger by its transaction hash.
+//
+// Run it at least once a week (the hosted agents run it every hour). A span
+// that had already left RPC's window when it ran is recorded in `gaps`.
+
+import fs from "node:fs";
+import path from "node:path";
+import { ROOT, loadDeployments, stellar } from "./config.ts";
+
+export const ARCHIVE_DIR = path.join(ROOT, "web/public/archive");
+
+/** One event as `getEvents` returns it, minus the fields the site does not read. */
+export interface RawEvent {
+  id: string;
+  ledger: number;
+  ledgerClosedAt: string;
+  txHash: string;
+  topic: string[];
+  value: string;
+}
+
+export interface Archive {
+  hub: string;
+  /** The hub's deploy ledger. */
+  from: number;
+  /** The last ledger read. */
+  to: number;
+  /** Ledger spans whose events had expired from RPC before they were archived. */
+  gaps: [number, number][];
+  events: RawEvent[];
+}
+
+async function rpc<T>(method: string, params?: unknown): Promise<T> {
+  const res = await fetch(stellar.rpc, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+  });
+  const body = (await res.json()) as { result?: T; error?: { message: string } };
+  if (body.error || !body.result) throw new Error(`${method}: ${body.error?.message ?? res.status}`);
+  return body.result;
+}
+
+const keep = (e: RawEvent): RawEvent => ({ id: e.id, ledger: e.ledger, ledgerClosedAt: e.ledgerClosedAt, txHash: e.txHash, topic: e.topic, value: e.value });
+
+/** Bring one hub's archive up to the latest ledger. */
+export async function archiveHub(hub: string, deployLedger: number): Promise<{ added: number; total: number; gap?: [number, number] }> {
+  fs.mkdirSync(ARCHIVE_DIR, { recursive: true });
+  const file = path.join(ARCHIVE_DIR, `${hub}.json`);
+  const archive: Archive = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : { hub, from: deployLedger, to: deployLedger - 1, gaps: [], events: [] };
+  const health = await rpc<{ oldestLedger: number; latestLedger: number }>("getHealth");
+  let start = Math.max(archive.to + 1, deployLedger);
+  if (start > health.latestLedger) return { added: 0, total: archive.events.length };
+  let gap: [number, number] | undefined;
+  if (start < health.oldestLedger) {
+    gap = [start, health.oldestLedger - 1];
+    archive.gaps.push(gap);
+    start = health.oldestLedger;
+  }
+  const filters = [{ type: "contract", contractIds: [hub] }];
+  const known = new Set(archive.events.map((e) => e.id));
+  let added = 0;
+  type Page = { events: RawEvent[]; cursor?: string; latestLedger: number };
+  let page = await rpc<Page>("getEvents", { startLedger: start, filters, pagination: { limit: 200 } });
+  for (;;) {
+    for (const e of page.events) {
+      if (known.has(e.id)) continue;
+      known.add(e.id);
+      archive.events.push(keep(e));
+      added++;
+    }
+    if (page.events.length < 200 || !page.cursor) break;
+    page = await rpc<Page>("getEvents", { filters, pagination: { limit: 200, cursor: page.cursor } });
+  }
+  archive.events.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  archive.to = page.latestLedger;
+  fs.writeFileSync(file, JSON.stringify(archive) + "\n");
+  return { added, total: archive.events.length, gap };
+}
+
+/** Every hub in deployments.json: the current one and the retired ones. */
+export function hubs(): { contractId: string; ledger: number }[] {
+  const d = loadDeployments();
+  const retired = ((d.history ?? []) as { hub: { contractId: string; ledger: number } }[]).map((h) => h.hub);
+  return [...retired, ...(d.hub ? [d.hub] : [])];
+}
+
+export async function archive(log: (line: string) => void = console.log): Promise<void> {
+  for (const h of hubs()) {
+    const r = await archiveHub(h.contractId, h.ledger);
+    const gap = r.gap ? ` (ledgers ${r.gap[0]}–${r.gap[1]} had already left RPC)` : "";
+    log(`archive: ${h.contractId.slice(0, 6)}… ${r.added} new, ${r.total} in all${gap}`);
+  }
+}

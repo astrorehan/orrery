@@ -114,6 +114,11 @@ export async function serve(port: number, agents: boolean, graceSecs = 0): Promi
     void new Relayer({ stellarKey: relayer, log }).start();
     void new Pilot(pilot, { log, graceSecs }).run(15_000);
     log(`relayer and Pilot started (Pilot every 15 s, grace ${graceSecs} s)`);
+    // RPC forgets events after about 7 days: keep every hub's events in web/public/archive.
+    const { archive } = await import("./archive.ts");
+    const keep = () => archive(() => {}).catch((err) => log(`archive: ${(err as Error).message.split("\n")[0]}`));
+    void keep();
+    setInterval(keep, 3_600_000);
   }
   http
     .createServer(async (req, res) => {

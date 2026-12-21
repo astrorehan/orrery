@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { toEventSelector } from "viem";
-import { sendingTxs, sendsMessage } from "../relayer.ts";
+import { sendingTxs, sendsMessage, tooWide } from "../relayer.ts";
 import type { ChainEvent } from "../stellar.ts";
 
 const ev = (txHash: string, name: string, topics: unknown[], data: Record<string, unknown>): ChainEvent => ({
@@ -38,4 +38,16 @@ test("only spoke logs that come with a CCTP message become jobs", () => {
   assert.ok(!sendsMessage(log("Payment(address,bytes32,uint256)")));
   assert.ok(!sendsMessage(log("Inbound(uint64,bool,uint256,uint256,uint256)")));
   assert.ok(!sendsMessage({ topics: [] }));
+});
+
+test("an RPC that refuses a wide log query is recognized", () => {
+  for (const m of [
+    "Request exceeds defined limit.",
+    "eth_getLogs block range is too large",
+    "query returned more than 10000 results",
+    "exceed maximum block range: 1000",
+  ])
+    assert.ok(tooWide(new Error(m)), m);
+  assert.ok(!tooWide(new Error("fetch failed")));
+  assert.ok(!tooWide(new Error("Invalid parameters")));
 });

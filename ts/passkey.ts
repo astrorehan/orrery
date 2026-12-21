@@ -17,7 +17,8 @@ import path from "node:path";
 import { SmartAccountKit, type StorageAdapter, type StoredCredential, type StoredSession } from "smart-account-kit";
 import { ensureStateDir, explorerTx, hubId, loadDeployments, recordEvidence, saveDeployments, STATE_DIR, stellar } from "./config.ts";
 import { state, transferOwnership } from "./hub.ts";
-import { localKey, ownerKey, server, type Keypair, type Signers, type xdr } from "./stellar.ts";
+import { guardianKeyFor } from "./guardian.ts";
+import { keyAuth, localKey, ownerKey, server, type Keypair, type Signers, type xdr } from "./stellar.ts";
 
 const FILE = path.join(STATE_DIR, "passkey.json");
 const STORE = path.join(STATE_DIR, "passkey-store.json");
@@ -280,12 +281,21 @@ export async function passkeySigners(source: Keypair): Promise<Signers> {
 }
 
 /** Whoever can sign for the hub's current owner: the owner key, or the passkey account. */
-export async function ownerSigner(): Promise<Keypair | Signers> {
-  const owner = (await state()).owner;
+/**
+ * The owner's signature: the owner key while it owns the hub, then the
+ * passkey. With `guardian`, the guardian co-signs too (when the hub has one),
+ * as every rule and perimeter change needs; payouts never ask for it.
+ */
+export async function ownerSigner(opts: { guardian?: boolean } = {}): Promise<Keypair | Signers> {
+  const st = await state();
   const key = ownerKey();
-  if (owner === key.publicKey()) return key;
-  if (owner === passkeyAccount()) return passkeySigners(key);
-  throw new Error(`the hub's owner is ${owner}; this machine holds neither its key nor its passkey`);
+  const extra = opts.guardian && st.guardian ? [keyAuth(await guardianKeyFor(st.guardian))] : [];
+  if (st.owner === key.publicKey()) return extra.length ? { source: key, auth: extra } : key;
+  if (st.owner === passkeyAccount()) {
+    const s = await passkeySigners(key);
+    return { ...s, auth: [...s.auth, ...extra] };
+  }
+  throw new Error(`the hub's owner is ${st.owner}; this machine holds neither its key nor its passkey`);
 }
 
 // ----------------------------------------------------------------------
@@ -321,7 +331,9 @@ async function adopt(): Promise<void> {
   if (st.owner !== key.publicKey()) throw new Error(`the hub's owner is ${st.owner}, not this machine's owner key`);
   // The current owner signs as the transaction source; the passkey signs for
   // the new owner, which must accept.
-  const r = await transferOwnership(await passkeySigners(key), saved.contractId);
+  const signers = await passkeySigners(key);
+  if (st.guardian) signers.auth.push(keyAuth(await guardianKeyFor(st.guardian)));
+  const r = await transferOwnership(signers, saved.contractId);
   console.log(`hub ${hubId()} now belongs to the passkey account ${saved.contractId} · ${explorerTx("stellar", r.hash)}`);
   const d = loadDeployments();
   if (d.hub) d.hub.owner = saved.contractId;
