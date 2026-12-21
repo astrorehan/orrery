@@ -13,10 +13,14 @@ function number(min: number, max: number) {
   return format
 }
 
-/** Stroops (7 decimals) as USDC: `99450550n` → `9.95`. Small values keep 4 decimals. */
+/**
+ * Stroops (7 decimals) as USDC: `99450550n` → `9.95`. Small values keep 4
+ * decimals, and dust all 7, so a value that is not zero never reads as zero.
+ */
 export function usdc(stroops: bigint, digits?: number): string {
   const value = Number(stroops) / Number(U)
-  const places = digits ?? (value !== 0 && Math.abs(value) < 0.1 ? 4 : 2)
+  const size = Math.abs(value)
+  const places = digits ?? (value === 0 || size >= 0.1 ? 2 : size >= 0.0001 ? 4 : 7)
   return number(places, places).format(value)
 }
 
@@ -25,8 +29,9 @@ export function usdcExact(stroops: bigint): string {
   return number(2, 7).format(Number(stroops) / Number(U))
 }
 
-/** D and gains are weighted stroops (stroops × basis points). */
-export const weighted = (value: bigint, digits?: number) => usdc(value / BPS, digits)
+/** D and gains are weighted stroops (stroops × basis points); below one stroop, still not zero. */
+export const weighted = (value: bigint, digits?: number) =>
+  value > 0n && value < BPS ? '< 0.0000001' : usdc(value / BPS, digits)
 
 /** A USDC balance with 6 decimals (EVM). */
 export const usdc6 = (units: bigint, digits?: number) => usdc(units * 10n, digits)

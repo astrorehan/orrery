@@ -227,6 +227,8 @@ export function cycleRun(): (CycleRun & { source: Source }) | undefined {
 export const vetoProof = () => proof('guardianDrill', 'vetoTx')
 /** The breaker drill: a flight nobody relayed, then a move on its rail refused with 408. */
 export const breakerProof = () => proof('breakerDrill', 'refused', run => run.refused?.tx)
+/** The breaker drill's account (a fresh one: it paid the vault, pushed, flagged and relayed). */
+export const breakerMover = (): string | undefined => newest('breakerDrill', 'mover')?.run.mover
 /** A standing order (payroll), signed once by the owner. */
 export const payrollProof = () => proof('payroll', 'approveTx')
 
