@@ -10,7 +10,7 @@
 //   npm run injection            an agent obeys a poisoned memo through MCP; the hub refuses
 //   npm run venue [-- payout]    the yield venue; `payout` shows a payout ahead pulling money out of it
 //   tsx ts/cli.ts mcp            the MCP server on stdio (for Claude, IDEs, agents)
-//   npm run ttl -- [days]        keep the hub's ledger entries alive (anyone may pay)
+//   npm run ttl -- [days|check]  keep the hub's ledger entries alive (anyone may pay)
 //   npm run passkey -- create    a passkey smart account (Smart Account Kit); `adopt` makes it the owner
 
 import { usdc7 } from "./cctp.ts";

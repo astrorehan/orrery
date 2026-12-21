@@ -156,7 +156,7 @@ The design, the experiments behind it and the bugs they found are in
 | Owner cycle: push, recall, payout to Base | `npm run e2e` | owner key, `EVM_KEY_FILE` |
 | Deploy hub, spokes and the mock venue | `npm run deploy -- --fresh arc base yield` | owner key, `EVM_KEY_FILE`, stellar CLI, Foundry |
 | Make a passkey the owner | `npm run passkey -- create`, then `adopt` | owner key |
-| Keep the hub's ledger entries alive (anyone may pay) | `npm run ttl -- 150` | |
+| Keep the hub's ledger entries alive (anyone may pay) | `npm run ttl -- 120`, `npm run ttl -- check` | |
 
 `npm run challenge` installs dependencies on first use. The relayer, Pilot and
 challenge use throwaway testnet accounts funded by friendbot (kept in

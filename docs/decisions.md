@@ -264,10 +264,13 @@ public endpoint. Any endpoint can be swapped in the chain file.
   whose TTL runs out. The hub extends what it writes to 30 days, but a
   pocket's record is written only when the mandate changes, so a quiet
   treasury would lose its pockets to the archive a month after the last
-  mandate. `npm run ttl -- 150` extends every entry the hub, the venue and
-  the owner's account read (28 entries, one transaction, no contract code
-  runs). It ran on hub v2 on 15 December, so the testnet treasury stays
-  readable until May 2027.
+  mandate. `npm run ttl -- 120` extends every entry the hub, the venue and
+  the owner's account read (28 entries, no contract code runs), and
+  `npm run ttl -- check` lists the days each has left. One transaction may
+  pay at most about 429 XLM, and extending the hub's 76 KB of code by
+  months costs more than that on testnet, so the script splits the batch
+  and extends a costly entry halfway first. It ran on hub v4 on
+  22 December: the testnet treasury stays readable until April 2027.
 
 - **Two agents doing the same public duty is normal.** When the e2e ran
   next to the hosted relayer, both delivered the same CCTP messages; the
