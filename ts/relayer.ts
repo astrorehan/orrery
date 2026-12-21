@@ -9,7 +9,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { type Hex } from "viem";
+import { toEventSelector, type Hex } from "viem";
 import { type PrivateKeyAccount } from "viem/accounts";
 import { Keypair } from "@stellar/stellar-sdk";
 import { STATE_DIR, chainByDomain, deployedSpokes, ensureStateDir, hubId, stellar, type EvmChain } from "./config.ts";
@@ -41,6 +41,18 @@ export function sendingTxs(evs: ChainEvent[]): Map<string, string> {
   }
   return out;
 }
+
+/**
+ * Spoke logs whose transaction sent a CCTP message: a receipt (pushes,
+ * reports and payments send one) or a recall's burn home. A payment within
+ * the report interval logs `Payment` alone and needs nobody.
+ */
+const SPOKE_SENDS = new Set<string>([
+  toEventSelector("Receipt(uint64,uint64,uint256,uint256,uint256)"),
+  toEventSelector("Recalled(uint64,uint256,uint256)"),
+]);
+
+export const sendsMessage = (log: { topics: readonly (string | null)[] }) => SPOKE_SENDS.has(log.topics[0] ?? "");
 
 interface Job {
   domain: number;
@@ -154,7 +166,7 @@ export class Relayer {
         while (from <= latest) {
           const to = from + 1999n < latest ? from + 1999n : latest;
           const logs = await client.getLogs({ address: spoke, fromBlock: from, toBlock: to });
-          for (const l of logs) if (l.transactionHash) this.watch(chain.domain, l.transactionHash, `${name} spoke`);
+          for (const l of logs) if (l.transactionHash && sendsMessage(l)) this.watch(chain.domain, l.transactionHash, `${name} spoke`);
           this.saved.blocks[name] = to.toString();
           from = to + 1n;
         }

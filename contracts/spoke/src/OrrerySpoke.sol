@@ -20,6 +20,10 @@ import {IERC20, IMessageTransmitterV2, ITokenMessengerV2} from "./interfaces.sol
 ///   and the hub's ledger sees every dollar. REPORT sends a receipt.
 /// - `report`: anyone can make the spoke tell the hub its balance (rate limited).
 ///
+/// Money may also come in from outside: `pay` takes a customer's payment with
+/// a reference (an invoice number, say) and logs both; a plain USDC transfer
+/// or a CCTP burn to the spoke works too. The hub counts it at the next receipt.
+///
 /// Every receipt is one snapshot, read in one transaction: sequence number,
 /// the flight id it answers, the balance, and two cumulative counters. The
 /// hub keeps the snapshot with the highest sequence number and derives money
@@ -62,6 +66,8 @@ contract OrrerySpoke {
     event Inbound(uint64 indexed id, bool fromHub, uint256 amount, uint256 maxFee, uint256 feeExecuted);
     event Recalled(uint64 indexed id, uint256 amount, uint256 maxFee);
     event Receipt(uint64 indexed seq, uint64 indexed id, uint256 balance, uint256 inMinTotal, uint256 outTotal);
+    /// A payment into the treasury, such as a customer settling an invoice.
+    event Payment(address indexed payer, bytes32 indexed ref, uint256 amount);
 
     error NotTransmitter();
     error NotHub();
@@ -71,6 +77,8 @@ contract OrrerySpoke {
     error TooSoon();
     error ApproveFailed();
     error ReceiveFailed();
+    error NothingToPay();
+    error PayFailed();
 
     constructor(
         IMessageTransmitterV2 transmitter_,
@@ -155,6 +163,22 @@ contract OrrerySpoke {
         if (lastReport != 0 && block.timestamp < lastReport + reportInterval) revert TooSoon();
         lastReport = block.timestamp;
         _receipt(0);
+    }
+
+    /// Pay the treasury: `amount` USDC moves from the caller (who approved it)
+    /// to the spoke, and `ref` stays in the log so the payee can match the
+    /// payment to its invoice. The hub counts the money at the spoke's next
+    /// receipt; this payment sends one unless a report went out less than
+    /// `reportInterval` ago.
+    function pay(uint256 amount, bytes32 ref) external {
+        if (amount == 0) revert NothingToPay();
+        // forge-lint: disable-next-line(block-timestamp)
+        bool tell = lastReport == 0 || block.timestamp >= lastReport + reportInterval;
+        if (tell) lastReport = block.timestamp;
+        emit Payment(msg.sender, ref, amount);
+        if (!usdc.transferFrom(msg.sender, address(this), amount)) revert PayFailed();
+        // USDC is Circle's token, fixed at deployment: the call above cannot reenter.
+        if (tell) _receipt(0);
     }
 
     /// Receipt body (114 bytes): version | kind | seq (8) | id (8) | balance (32) | inMinTotal (32) | outTotal (32).

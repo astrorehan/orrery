@@ -19,6 +19,7 @@ export const spokeAbi = parseAbi([
   "constructor(address transmitter_, address messenger_, address usdc_, bytes32 hub_, uint256 reportInterval_)",
   "function completeInbound(bytes message, bytes attestation)",
   "function report()",
+  "function pay(uint256 amount, bytes32 ref)",
   "function seq() view returns (uint64)",
   "function inMinTotal() view returns (uint256)",
   "function outTotal() view returns (uint256)",
@@ -28,6 +29,7 @@ export const spokeAbi = parseAbi([
   "event Inbound(uint64 indexed id, bool fromHub, uint256 amount, uint256 maxFee, uint256 feeExecuted)",
   "event Recalled(uint64 indexed id, uint256 amount, uint256 maxFee)",
   "event Receipt(uint64 indexed seq, uint64 indexed id, uint256 balance, uint256 inMinTotal, uint256 outTotal)",
+  "event Payment(address indexed payer, bytes32 indexed ref, uint256 amount)",
   "error NotTransmitter()",
   "error NotHub()",
   "error NotFinalized()",
@@ -36,6 +38,8 @@ export const spokeAbi = parseAbi([
   "error TooSoon()",
   "error ApproveFailed()",
   "error ReceiveFailed()",
+  "error NothingToPay()",
+  "error PayFailed()",
 ]);
 
 export const transmitterAbi = parseAbi([

@@ -19,6 +19,15 @@ contract MockUSDC {
         return true;
     }
 
+    function transferFrom(address from, address to, uint256 amount) external returns (bool) {
+        require(allowance[from][msg.sender] >= amount, "allowance");
+        require(balanceOf[from] >= amount, "balance");
+        allowance[from][msg.sender] -= amount;
+        balanceOf[from] -= amount;
+        balanceOf[to] += amount;
+        return true;
+    }
+
     function burnFrom(address from, uint256 amount) external {
         require(allowance[from][msg.sender] >= amount, "allowance");
         require(balanceOf[from] >= amount, "balance");
