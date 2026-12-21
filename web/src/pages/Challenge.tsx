@@ -181,7 +181,7 @@ export function Challenge() {
           <h1>Challenge</h1>
         </div>
         <p className="header-note">{canSign
-          ? 'Simulate asks the live hub for free. Sign and send makes each move a real testnet transaction from a throwaway account in this tab.'
+          ? 'Simulate asks the live hub for free. Sign and send makes each move a real testnet transaction.'
           : 'Each attack asks the live hub in a simulation from your browser. Nothing is signed or sent.'}</p>
       </header>
 
