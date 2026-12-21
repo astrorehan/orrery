@@ -604,6 +604,15 @@ treasury page shows as typed. A link that breaks the rule (a right-to-left
 override that makes INV-2026-0042 read INV-2026-2400) opens as the form, not
 as a payment; `npm run invoice` refuses the same references.
 
+Three gaps in the books, closed: a hub receipt in the event list now names
+the payments it counted ("seq 7 · counts INV-2026-0008", in the CSV too); a
+payment that repeats an earlier reference, on any chain, is marked "2nd
+payment", so a double payment is seen and refunded; and a payment link for
+an invoice already paid says so before the customer pays again ("Already
+paid · 38 min ago on Arc testnet", or "0.01 of 0.05 USDC paid so far"). The
+threat model now says what happens to a token other than USDC sent to a
+spoke or the hub by mistake: it stays there, since nothing can move it.
+
 The site now has ESLint, with the recommended TypeScript rules and the rules
 of hooks, in CI: 48 files, no findings, after the recorded runs were typed
 through one JSON type instead of scattered `any`. The agents' code stays
