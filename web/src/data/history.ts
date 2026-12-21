@@ -1,9 +1,10 @@
 // What the hub's events say, in the words the site uses: one line per event,
 // refusals per law, and who moved the treasury.
 
-import { MOCK_VENUES, chainLabel, lawCode, pocketInfo } from './config.ts'
+import { HISTORY, MOCK_VENUES, chainLabel, lawCode, pocketInfo } from './config.ts'
 import { dateUtc, duration, short, usdc, weighted } from './format.ts'
 import { big } from './model.ts'
+import { transferAmount } from './flows.ts'
 import type { ChainEvent } from './rpc.ts'
 
 export type Kind = 'move' | 'refusal' | 'payout' | 'system'
@@ -82,6 +83,16 @@ export function describe(e: ChainEvent, atOnce?: Set<string>): Line {
       return { kind: 'move', title: `Tips paid: ${usdc(big(d.amount))} USDC`, detail: 'Claimed by the mover', actor: String(e.topics[0]) }
     case 'redirected':
       return { kind: 'move', title: `Flight ${d.id} arrived in the vault`, detail: `Meant for ${name(d.intended)} · ${usdc(big(d.received))} USDC` }
+    case 'transfer': {
+      const from = String(e.topics[0] ?? '')
+      const retired = HISTORY.findIndex(h => h.hub.contractId === from)
+      return {
+        kind: 'move',
+        title: `${usdc(transferAmount(e))} USDC paid into the vault`,
+        detail: retired >= 0 ? `The last payout of hub v${retired + 1}` : 'Direct transfer',
+        actor: retired >= 0 ? undefined : from,
+      }
+    }
     case 'inflow':
       return { kind: 'move', title: `Inflow of ${usdc(big(d.amount))} USDC`, detail: `From ${chainLabel(Number(d.source_domain))}` }
     case 'forwarded':

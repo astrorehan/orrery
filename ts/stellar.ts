@@ -389,14 +389,32 @@ export interface ChainEvent {
   data: Record<string, unknown>;
 }
 
-/** Contract events from `startLedger` on (or after `cursor`). */
+/** A `getEvents` filter. */
+export interface EventFilter {
+  type: "contract";
+  contractIds: string[];
+  topics?: string[][];
+}
+
+/**
+ * USDC transfers into `to` (topics: "transfer", from, to, asset). Money that
+ * reaches the vault without a hub event: the first funding, donations, a
+ * retired hub's last payout, and a venue paying back a withdrawal.
+ */
+export function transfersInto(to: string): EventFilter {
+  const topic = [xdr.ScVal.scvSymbol("transfer").toXDR("base64"), "*", Address.fromString(to).toScVal().toXDR("base64"), "*"];
+  return { type: "contract", contractIds: [stellar.usdc], topics: [topic] };
+}
+
+/** Contract events from `startLedger` on (or after `cursor`), plus any `extra` filters. */
 export async function events(
   contractIds: string[],
   from: { startLedger: number } | { cursor: string },
   limit = 200,
+  extra: EventFilter[] = [],
 ): Promise<{ events: ChainEvent[]; cursor: string; latestLedger: number }> {
   const req = {
-    filters: [{ type: "contract" as const, contractIds }],
+    filters: [{ type: "contract" as const, contractIds }, ...extra],
     limit,
     ...("cursor" in from ? { cursor: from.cursor } : { startLedger: from.startLedger }),
   };

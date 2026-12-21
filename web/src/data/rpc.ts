@@ -3,7 +3,7 @@
 // cross-origin requests. Only signer.ts submits anything, through
 // sendTransaction below.
 
-import { contractEvent, invocation, scval, type Arg, type Native } from './xdr.ts'
+import { contractEvent, invocation, scval, transfersInto, type Arg, type Native } from './xdr.ts'
 import type { ChainEvent } from './model.ts'
 
 let id = 0
@@ -151,12 +151,12 @@ export async function archive(hub: string, signal?: AbortSignal): Promise<Archiv
   }
 }
 
-/** One page of the contract's events, from a ledger or a cursor. */
-export async function events(rpc: string, contract: string, from: { startLedger: number } | { cursor: string }, signal?: AbortSignal) {
+/** One page of the contract's events, from a ledger or a cursor; with `usdc`, USDC transfers into it too. */
+export async function events(rpc: string, contract: string, from: { startLedger: number } | { cursor: string }, signal?: AbortSignal, usdc?: string) {
   const limit = 200
   const params = {
     ...('startLedger' in from ? { startLedger: from.startLedger } : {}),
-    filters: [{ type: 'contract', contractIds: [contract] }],
+    filters: [{ type: 'contract', contractIds: [contract] }, ...(usdc ? [transfersInto(usdc, contract)] : [])],
     pagination: { limit, ...('cursor' in from ? { cursor: from.cursor } : {}) },
   }
   const page = await jsonRpc<EventPage>(rpc, 'getEvents', params, signal)

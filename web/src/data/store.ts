@@ -5,7 +5,7 @@
 // ledger on, so the history is complete within the RPC's retention window.
 
 import { useSyncExternalStore } from 'react'
-import { DATA_MODE, HUB, RPC, SPOKES } from './config.ts'
+import { DATA_MODE, HUB, RPC, SPOKES, VENUES, stellar } from './config.ts'
 import { fromConsole, fromNative, quoteFrom, type HubState, type Quote } from './model.ts'
 import { AuthError, ContractError, archive, erc20Balance, event, events as eventPage, health, simulate, type ChainEvent } from './rpc.ts'
 import type { Arg, Native } from './xdr.ts'
@@ -115,10 +115,14 @@ async function stateLoop(signal: AbortSignal) {
   }
 }
 
+/** A venue paying back a withdrawal: already in the books as a move. */
+const VENUE_ADDRESSES = new Set(VENUES.map(v => v.address))
+const fromVenue = (e: ChainEvent) => e.name === 'transfer' && VENUE_ADDRESSES.has(String(e.topics[0]))
+
 function addEvents(fresh: ChainEvent[]) {
   if (!fresh.length) return
   const known = new Set(snapshot.events.map(event => event.id))
-  const merged = snapshot.events.concat(fresh.filter(event => !known.has(event.id)))
+  const merged = snapshot.events.concat(fresh.filter(event => !known.has(event.id) && !fromVenue(event)))
   merged.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
   set({ events: merged.slice(-MAX_EVENTS) })
 }
@@ -137,19 +141,19 @@ async function eventLoop(signal: AbortSignal) {
         const covered = saved !== undefined && saved.to + 1 >= oldestLedger && !saved.gaps.length
         set({ since: covered ? HUB.ledger : rpcFrom })
         const start = Math.min(latestLedger, Math.max(rpcFrom, saved ? saved.to + 1 : 0))
-        let page = await eventPage(RPC, HUB.contractId, { startLedger: start }, signal)
+        let page = await eventPage(RPC, HUB.contractId, { startLedger: start }, signal, stellar.usdc)
         addEvents(page.events)
         while (page.full && page.cursor && !signal.aborted) {
-          page = await eventPage(RPC, HUB.contractId, { cursor: page.cursor }, signal)
+          page = await eventPage(RPC, HUB.contractId, { cursor: page.cursor }, signal, stellar.usdc)
           addEvents(page.events)
         }
         cursor = page.cursor
         set({ history: true })
       } else {
-        let page = await eventPage(RPC, HUB.contractId, { cursor }, signal)
+        let page = await eventPage(RPC, HUB.contractId, { cursor }, signal, stellar.usdc)
         addEvents(page.events)
         while (page.full && page.cursor && !signal.aborted) {
-          page = await eventPage(RPC, HUB.contractId, { cursor: page.cursor }, signal)
+          page = await eventPage(RPC, HUB.contractId, { cursor: page.cursor }, signal, stellar.usdc)
           addEvents(page.events)
         }
         if (page.cursor) cursor = page.cursor

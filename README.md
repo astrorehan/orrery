@@ -255,7 +255,7 @@ went through ([docs/progress.md](docs/progress.md#passkey-owner-15-december-1754
 ```
 cargo test                      # hub: 73 tests, about 100 s (laws, ledger, codec, venue, guardian, key recovery against a model, 24 random worlds, 10,000-action soak)
 cd contracts/spoke && forge test   # spoke: 18 tests including a 1,000-run fuzz
-npm run typecheck && npm test   # TypeScript: 32 tests (codec vectors, laws and error codes in parity with Rust, MCP protocol, software passkey, relayer filter, the treasury graph's numbers)
+npm run typecheck && npm test   # TypeScript: 35 tests (codec vectors, laws and error codes in parity with Rust, MCP protocol, software passkey, relayer filter, the treasury graph's numbers, the site's XDR against the SDK)
 ```
 
 GitHub Actions runs all three on every push

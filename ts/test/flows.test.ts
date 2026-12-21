@@ -146,3 +146,24 @@ test("balances: one point per checkpoint, grouped, then the live state", () => {
   assert.equal(points[1].live, true);
   assert.deepEqual([points[1].t, points[1].vault, points[1].spoke, points[1].venue], [100, 10n * U, 5n * U, 27n * U]);
 });
+
+// USDC sent straight to the hub: transfer events (topics: from, to, asset).
+const transfer = (t: number, from: string, data: Record<string, unknown>) => ev(t, "transfer", [from, "C_HUB", "USDC:G_ISSUER"], data);
+
+test("flows: USDC sent straight to the vault counts as paid in; a venue's payback does not", () => {
+  const more = [
+    ...events,
+    transfer(97, "G_FUNDER", { value: 40n * U }),
+    // A payee with a muxed id: the amount sits in a map.
+    transfer(98, "C_OLD_HUB", { amount: 4n * U, to_muxed_id: 7n }),
+    // The venue paying back the 1 USDC withdrawal, already counted as a move.
+    transfer(99, "C", { value: 1n * U }),
+  ];
+  const f = flows(more, hub(100, 27n * U));
+  assert.equal(f.direct, 44n * U);
+  assert.equal(f.paidIn.get("vault"), 1n * U + 44n * U);
+  assert.deepEqual([edge(f, CUSTOMERS, "vault")?.amount, edge(f, CUSTOMERS, "vault")?.count], [45n * U, 3]);
+  assert.equal(edge(f, "yield", "vault")?.amount, 1n * U);
+  // A window after them leaves them out.
+  assert.equal(flows(more, hub(100, 27n * U), 99.5).direct, 0n);
+});

@@ -372,6 +372,12 @@ public endpoint. Any endpoint can be swapped in the chain file.
 - **Agents stay on the hub they started with.** The relayer and the Pilot
   pin the hub at start, so deploying a new hub cannot take over half of a
   running agent's calls while the old hub still has money in flight.
+- **Money that arrives without a hub event is still shown.** The old hub's
+  payout, the first funding and any donation reach the vault as plain USDC
+  transfers, so the hub emits nothing. The site, the console and the archive
+  also ask RPC for USDC `transfer` events whose recipient is the hub, and
+  drop the ones a venue sends (a withdrawal, already counted as a move). The
+  Treasury Graph counts them as paid in.
 
 
 ## The yield venue

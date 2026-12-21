@@ -138,6 +138,24 @@ function writeArg(w: Writer, arg: Arg) {
   else w.u32(18).u32(0).u32(0).fixed(unstrkey(arg.address))
 }
 
+/** One argument as base64 XDR, e.g. a topic in a `getEvents` filter. */
+export function argBase64(arg: Arg): string {
+  const w = new Writer()
+  writeArg(w, arg)
+  return toBase64(w.done())
+}
+
+/**
+ * A `getEvents` filter for USDC transfers into `to`: money that reaches the
+ * hub with no event of its own (the first funding, donations, a retired hub's
+ * last payout, a venue paying back a withdrawal).
+ */
+export const transfersInto = (usdc: string, to: string) => ({
+  type: 'contract',
+  contractIds: [usdc],
+  topics: [[argBase64({ symbol: 'transfer' }), '*', argBase64({ address: to }), '*']],
+})
+
 export interface Invocation {
   source: string
   contract: string

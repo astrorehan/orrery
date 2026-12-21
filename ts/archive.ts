@@ -11,6 +11,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { ROOT, loadDeployments, stellar } from "./config.ts";
+import { transfersInto } from "./stellar.ts";
 
 export const ARCHIVE_DIR = path.join(ROOT, "web/public/archive");
 
@@ -32,6 +33,12 @@ export interface Archive {
   to: number;
   /** Ledger spans whose events had expired from RPC before they were archived. */
   gaps: [number, number][];
+  /**
+   * The first ledger from which USDC transfers into the hub are archived too
+   * (they carry no hub event: the first funding, donations, a retired hub's
+   * last payout). Absent in archives written before transfers were kept.
+   */
+  transfersFrom?: number;
   events: RawEvent[];
 }
 
@@ -65,25 +72,33 @@ export async function archiveHub(hub: string, deployLedger: number): Promise<{ a
     archive.gaps.push(gap);
     start = health.oldestLedger;
   }
-  const filters = [{ type: "contract", contractIds: [hub] }];
   const known = new Set(archive.events.map((e) => e.id));
   let added = 0;
   type Page = { events: RawEvent[]; cursor?: string; latestLedger: number };
-  let page = await rpc<Page>("getEvents", { startLedger: start, filters, pagination: { limit: 200 } });
-  for (;;) {
-    for (const e of page.events) {
-      if (known.has(e.id)) continue;
-      known.add(e.id);
-      archive.events.push(keep(e));
-      added++;
+  const read = async (startLedger: number, filters: unknown[]): Promise<Page> => {
+    let page = await rpc<Page>("getEvents", { startLedger, filters, pagination: { limit: 200 } });
+    for (;;) {
+      for (const e of page.events) {
+        if (known.has(e.id)) continue;
+        known.add(e.id);
+        archive.events.push(keep(e));
+        added++;
+      }
+      if (page.events.length < 200 || !page.cursor) return page;
+      page = await rpc<Page>("getEvents", { filters, pagination: { limit: 200, cursor: page.cursor } });
     }
-    if (page.events.length < 200 || !page.cursor) break;
-    page = await rpc<Page>("getEvents", { filters, pagination: { limit: 200, cursor: page.cursor } });
+  };
+  // An archive from before transfers were kept: add the ones RPC still has.
+  const backfill = archive.transfersFrom === undefined;
+  if (backfill) {
+    archive.transfersFrom = Math.max(archive.from, health.oldestLedger);
+    if (archive.transfersFrom < start) await read(archive.transfersFrom, [transfersInto(hub)]);
   }
+  const page = await read(start, [{ type: "contract", contractIds: [hub] }, transfersInto(hub)]);
   archive.events.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   // A quiet hub (a retired one) is rewritten about once a day, often enough
   // for `to` to stay inside RPC's window, so a quiet week is not a gap.
-  const quiet = !added && !gap && page.latestLedger - archive.to < LEDGERS_PER_DAY;
+  const quiet = !backfill && !added && !gap && page.latestLedger - archive.to < LEDGERS_PER_DAY;
   archive.to = page.latestLedger;
   if (!quiet) fs.writeFileSync(file, JSON.stringify(archive) + "\n");
   return { added, total: archive.events.length, gap };

@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { CODES, state } from "./hub.ts";
 import { deployedSpokes, hubId, loadDeployments, stellar } from "./config.ts";
 import { usdcBalance6 } from "./evm.ts";
-import { events, latestLedger, localKey, type ChainEvent } from "./stellar.ts";
+import { events, latestLedger, localKey, transfersInto, type ChainEvent } from "./stellar.ts";
 
 const feed: ChainEvent[] = [];
 const agentLog: string[] = [];
@@ -31,7 +31,7 @@ async function pollEvents(): Promise<void> {
   for (;;) {
     try {
       const from = cursor ? { cursor } : { startLedger: Math.max(1, (await latestLedger()) - 2000) };
-      const page = await events([hub], from);
+      const page = await events([hub], from, 200, [transfersInto(hub)]);
       feed.push(...page.events);
       if (feed.length > 400) feed.splice(0, feed.length - 400);
       cursor = page.cursor;

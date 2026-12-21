@@ -58,7 +58,7 @@ function eventIcon(e: ChainEvent): IconName {
     case 'moved': case 'forwarded': case 'redirected': case 'evacuated': return 'comet'
     case 'landed': case 'pocket': return 'orbit'
     case 'rejected': case 'frozen': case 'cancelled': return 'stop'
-    case 'tip_claimed': case 'inflow': return 'coins'
+    case 'tip_claimed': case 'inflow': case 'transfer': return 'coins'
     case 'obligation': return Number(e.data.left ?? 1) > 1 ? 'calendar' : 'clock'
     case 'paid': return 'plane'
     case 'vetoed': case 'guardian': case 'proposed': case 'withdrawn': return 'guardian'

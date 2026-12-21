@@ -25,6 +25,8 @@ export interface Flows {
   edges: Edge[]
   /** Money that reached the treasury from outside, per pocket it reached. */
   paidIn: Map<string, bigint>
+  /** Of that, USDC sent straight to the vault (no CCTP, no hub event): funding, donations, a retired hub's last payout. */
+  direct: bigint
   /** Payouts, per payee (a Stellar address, or "domain:address" for CCTP). */
   paidOut: Map<string, bigint>
   /** What CCTP payouts may spend on fees: the hub burns amount + max_fee. */
@@ -38,6 +40,9 @@ export interface Flows {
 }
 
 const time = (e: ChainEvent) => Date.parse(e.closedAt) / 1000
+
+/** A USDC `transfer` event's amount: an i128, or a map with `amount` when the payee is muxed. */
+export const transferAmount = (e: ChainEvent) => big(e.data.amount ?? e.data.value)
 
 export const sum = (values: Iterable<bigint>) => {
   let total = 0n
@@ -113,6 +118,9 @@ export function flows(events: ChainEvent[], state: HubState | undefined, since?:
   let moved = 0n
   let moves = 0
   let payoutFees = 0n
+  let direct = 0n
+  // A venue paying back a withdrawal is a move, already counted as one.
+  const venues = new Set((state?.pockets ?? []).flatMap(p => (p.kind.tag === 'Venue' ? [p.kind.address] : [])))
 
   for (const e of events) {
     if (!inWindow(e)) continue
@@ -151,6 +159,14 @@ export function flows(events: ChainEvent[], state: HubState | undefined, since?:
         add(vault, MOVERS, big(d.amount), at)
         tips += big(d.amount)
         break
+      case 'transfer': {
+        if (venues.has(String(e.topics[0]))) break
+        const amount = transferAmount(e)
+        add(CUSTOMERS, vault, amount, at)
+        paidIn.set(vault, (paidIn.get(vault) ?? 0n) + amount)
+        direct += amount
+        break
+      }
     }
   }
   for (const r of spokeInflows(events)) {
@@ -161,6 +177,7 @@ export function flows(events: ChainEvent[], state: HubState | undefined, since?:
   return {
     edges: [...edges.values()].sort((a, b) => (b.amount > a.amount ? 1 : b.amount < a.amount ? -1 : 0)),
     paidIn,
+    direct,
     paidOut,
     payoutFees,
     tips,

@@ -1,6 +1,6 @@
 // The Treasury Graph: where the money went (Flows) and the books over time
 // (Balances), both read from the hub's own events. Flows adds up moves,
-// payouts, tips and what customers paid in over a window; Balances draws the
+// payouts, tips and what was paid in from outside over a window; Balances draws the
 // checkpoints anyone can write to the ledger, then the live state.
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
@@ -32,7 +32,7 @@ export const SERIES: Record<Group, { name: string; color: string }> = {
 }
 const ORDER: Group[] = ['vault', 'venue', 'spoke']
 const OUTSIDE: Record<string, { name: string; icon: IconName }> = {
-  [CUSTOMERS]: { name: 'Customers', icon: 'coins' },
+  [CUSTOMERS]: { name: 'Paid in', icon: 'coins' },
   [PAYEES]: { name: 'Payees', icon: 'plane' },
   [MOVERS]: { name: 'Movers', icon: 'robot' },
 }
@@ -98,7 +98,7 @@ function FlowTotals({ flows: f }: { flows: Flows }) {
   const earned = f.earned.size ? sum(f.earned.values()) : undefined
   return (
     <div className="graph-totals">
-      <Total label="In" value={usdc(sum(f.paidIn.values()))} title="Paid in by customers, in USDC" />
+      <Total label="In" value={usdc(sum(f.paidIn.values()))} title="Paid in from outside the treasury, in USDC" />
       <Total label="Out" value={usdc(sum(f.paidOut.values()) + f.payoutFees)} title="Paid out to payees, with the fee budget of payouts to other chains, in USDC" />
       <Total label="Moved" value={usdc(f.moved)} title={`${f.moves} moves between pockets, in USDC`} />
       {earned !== undefined && <Total label="Interest" value={(earned >= 0n ? '+' : '') + usdc(earned)} title="Earned by the yield venue in this window, in USDC" />}
@@ -142,7 +142,7 @@ function useSize<T extends HTMLElement>() {
   return [ref, size] as const
 }
 
-/** Customers above the spokes, the vault below them, and where money leaves at the bottom. */
+/** What was paid in above the spokes, the vault below them, and where money leaves at the bottom. */
 function layout(state: HubState | undefined, w: number, h: number): Map<string, Node> {
   const nodes = new Map<string, Node>()
   if (!state || !w) return nodes
@@ -245,9 +245,9 @@ function FlowMap({ state, flows: f, reduced, history, onSelect }: { state?: HubS
   const nodeTip = (id: string) => {
     if (id === CUSTOMERS) return (
       <>
-        <b>Customers</b>
+        <b>Paid in</b>
         {f.paidIn.size ? [...f.paidIn].map(([pocket, amount]) => <span key={pocket} className="num">{usdc(amount)} USDC into {nameOf(pocket)}</span>) : <span>Nothing paid in</span>}
-        <small>From the spokes’ receipts</small>
+        <small>{f.direct > 0n ? `${usdc(f.direct)} of it sent straight to the vault; the rest from the spokes’ receipts` : 'From the spokes’ receipts'}</small>
       </>
     )
     if (id === PAYEES) return (
