@@ -94,7 +94,8 @@ const ARCHIVE = fileURLToPath(new URL("../web/public/archive/", import.meta.url)
 
 function webFile(url: string): string | undefined {
   if (!existsSync(join(WEB, "index.html"))) return undefined;
-  const path = decodeURIComponent(url.split("?")[0]);
+  let path: string;
+  try { path = decodeURIComponent(url.split("?")[0]); } catch { return undefined; }
   if (path.startsWith("/archive/")) {
     const saved = normalize(join(ARCHIVE, path.slice("/archive/".length)));
     if (saved.startsWith(ARCHIVE) && existsSync(saved) && statSync(saved).isFile()) return saved;
@@ -132,9 +133,11 @@ export async function serve(port: number, agents: boolean, graceSecs = 0): Promi
       const url = req.url ?? "/";
       try {
         if (url === "/api" || url === "/api/deployments") {
+          // The body first: a failed read must still be able to answer 500.
+          const body = url === "/api" ? await snapshotCached() : json(loadDeployments());
           // Read-only public data, so any origin may read it.
           res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*", "cache-control": "no-store" });
-          res.end(url === "/api" ? await snapshotCached() : json(loadDeployments()));
+          res.end(body);
           return;
         }
         const file = url === "/plain" ? undefined : webFile(url);
@@ -151,8 +154,10 @@ export async function serve(port: number, agents: boolean, graceSecs = 0): Promi
           res.end("not found");
         }
       } catch (err) {
-        res.writeHead(500, { "content-type": "text/plain" });
-        res.end((err as Error).message);
+        // This process also runs the relayer and the Pilot: a request must never take it down.
+        if (res.headersSent) return void res.destroy();
+        res.writeHead(500, { "content-type": "text/plain", "access-control-allow-origin": "*", "cache-control": "no-store" });
+        res.end((err as Error).message.split("\n")[0]);
       }
     })
     // Local only by default; HOST=0.0.0.0 to serve it to others (it is read-only).
