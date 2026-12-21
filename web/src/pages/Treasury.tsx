@@ -138,7 +138,7 @@ export function Treasury({ reduced }: { reduced: boolean }) {
 
       <Payouts state={state} offset={offset} />
 
-      <Received readAt={readAt} events={events} />
+      <Received readAt={readAt} events={events} history={history} />
 
       <Events events={events} history={history} since={since} readAt={readAt} pending={error ? pending : undefined} labels={labels} />
 
@@ -403,7 +403,7 @@ function PayoutRow({ o, state, offset }: { o: Obligation; state: HubState; offse
 const RECEIVED = 5
 
 /** Payments into the spokes, newest first, each with the reference its payer gave. */
-function Received({ readAt, events }: { readAt?: number; events: ChainEvent[] }) {
+function Received({ readAt, events, history }: { readAt?: number; events: ChainEvent[]; history: boolean }) {
   const received = useReceived()
   const [all, setAll] = useState(false)
   // Without the archive only the newest blocks were read: an empty list would say nothing true.
@@ -432,7 +432,7 @@ function Received({ readAt, events }: { readAt?: number; events: ChainEvent[] })
       {!list.length ? <p className="empty">Nothing yet.</p> : (
         <>
           <ul className="rows events">
-            {(all ? list : list.slice(0, RECEIVED)).map(p => <ReceivedRow key={`${p.spoke}:${p.tx}:${p.log}`} p={p} now={now} counted={counted(p)} />)}
+            {(all ? list : list.slice(0, RECEIVED)).map(p => <ReceivedRow key={`${p.spoke}:${p.tx}:${p.log}`} p={p} now={now} counted={counted(p)} history={history} />)}
           </ul>
           {!all && list.length > RECEIVED && (
             <button type="button" className="glass-button lm-rim show-more" onClick={() => setAll(true)}>
@@ -445,7 +445,7 @@ function Received({ readAt, events }: { readAt?: number; events: ChainEvent[] })
   )
 }
 
-function ReceivedRow({ p, now, counted }: { p: Payment; now: number; counted?: { at: number; tx: string } }) {
+function ReceivedRow({ p, now, counted, history }: { p: Payment; now: number; counted?: { at: number; tx: string }; history: boolean }) {
   const info = pocketInfo(p.spoke)
   const ref = refText(p.ref)
   return (
@@ -458,7 +458,7 @@ function ReceivedRow({ p, now, counted }: { p: Payment; now: number; counted?: {
         <small className="row-detail">
           <span className="nowrap">on {info.label}</span> · <span className="nowrap">from {short(p.payer, 6, 4)}</span>
           {counted ? <> · <span className="nowrap"><Tx hash={counted.tx}>counted in {duration(Math.max(0, counted.at - p.at))}</Tx></span></>
-            : typeof p.seq === 'number' && <> · <span className="nowrap">counting…</span></>}
+            : history && typeof p.seq === 'number' && <> · <span className="nowrap">counting…</span></>}
         </small>
       </span>
       <span className="event-meta">

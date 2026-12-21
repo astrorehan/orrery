@@ -164,10 +164,11 @@ export async function blockTime(rpc: string, block: number, signal?: AbortSignal
   return Number(BigInt(b.timestamp))
 }
 
-/** The logs of a mined transaction (empty while it is pending). */
+/** The logs of a mined transaction. A node that has no receipt for it lags behind, so that is an error, not "no logs". */
 export async function transactionLogs(rpc: string, hash: string, signal?: AbortSignal): Promise<{ address: string; topics: string[] }[]> {
   const receipt = await jsonRpc<{ logs: { address: string; topics: string[] }[] } | null>(rpc, 'eth_getTransactionReceipt', [hash], signal)
-  return receipt?.logs ?? []
+  if (!receipt) throw new Error(`no receipt yet for ${hash.slice(0, 10)}`)
+  return receipt.logs
 }
 
 /** The spoke's Payment logs in a block range (both ends included), minus any a reorg removed. */
