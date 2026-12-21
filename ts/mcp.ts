@@ -106,7 +106,16 @@ function parseMove(args: Record<string, unknown>): { from: string; to: string; a
       );
     }
   }
-  return { from, to, amount: parseUsdc(String(args.amount ?? "")) };
+  const text = String(args.amount ?? "");
+  let amount: bigint;
+  try {
+    amount = parseUsdc(text);
+  } catch {
+    throw new UserError(`${JSON.stringify(text)} is not a USDC amount: give a decimal string such as "2.5", with up to 7 decimals.`);
+  }
+  // Within i128, the hub's type; anything larger is no amount the hub could hold.
+  if (amount >= 2n ** 127n || amount < -(2n ** 127n)) throw new UserError(`${text} USDC is out of range.`);
+  return { from, to, amount };
 }
 
 /** A mistake in the call itself, reported to the client as a tool error. */
