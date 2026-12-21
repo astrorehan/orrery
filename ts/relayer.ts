@@ -122,6 +122,23 @@ interface Saved {
 
 export type Logger = (line: string) => void;
 
+/**
+ * Lets a repeated failure through once per `everyMs`, and whenever its text
+ * changes, so a flaky public RPC does not flood the log with retries.
+ */
+export class Quiet {
+  private last = new Map<string, { text: string; at: number }>();
+  constructor(private readonly everyMs = 10 * 60_000) {}
+
+  /** Whether to log `text`, a failure of `what`, now. */
+  ok(what: string, text: string, now = Date.now()): boolean {
+    const prev = this.last.get(what);
+    if (prev && prev.text === text && now - prev.at < this.everyMs) return false;
+    this.last.set(what, { text, at: now });
+    return true;
+  }
+}
+
 export interface RelayerOptions {
   stellarKey: Keypair;
   evm?: PrivateKeyAccount;
@@ -148,6 +165,13 @@ export class Relayer {
   private running = false;
   /** When this relayer last delivered a REPORT to each spoke. */
   private reported = new Map<string, number>();
+  private readonly quiet = new Quiet();
+
+  /** A failure that a retry handles: logged once per ten minutes while it repeats. */
+  private failed(what: string, err: unknown, suffix = ""): void {
+    const text = (err as Error).message.split("\n")[0];
+    if (this.quiet.ok(what, text)) this.log(`relayer: ${what}: ${text}${suffix}`);
+  }
 
   constructor(private readonly opts: RelayerOptions) {
     this.evm = opts.evm ?? evmAccount();
@@ -200,7 +224,7 @@ export class Relayer {
         this.save();
         if (page.events.length === 200) continue;
       } catch (err) {
-        this.log(`relayer: stellar events: ${(err as Error).message}`);
+        this.failed("stellar events", err);
       }
       await sleep(3000);
     }
@@ -243,7 +267,7 @@ export class Relayer {
         }
         this.save();
       } catch (err) {
-        this.log(`relayer: ${name} logs: ${(err as Error).message.split("\n")[0]}`);
+        this.failed(`${name} logs`, err);
       }
       await sleep(chain.slaSecs > 600 ? 15_000 : 4000);
     }
@@ -272,7 +296,7 @@ export class Relayer {
           job.answered = false;
           job.errors = (job.errors ?? 0) + 1;
           job.next = Date.now() + Math.min(300_000, 5000 * job.errors);
-          this.log(`relayer: ${short(job.tx)} (${job.why}): ${(err as Error).message.split("\n")[0]}; retrying`);
+          this.failed(`${short(job.tx)} (${job.why})`, err, "; retrying");
           this.save();
           continue;
         }
@@ -296,7 +320,7 @@ export class Relayer {
         } catch (err) {
           job.tries++;
           job.next = Date.now() + Math.min(60_000, 5000 * job.tries);
-          this.log(`relayer: ${short(job.tx)} (${job.why}): ${(err as Error).message.split("\n")[0]}; retrying`);
+          this.failed(`${short(job.tx)} (${job.why})`, err, "; retrying");
         }
         this.save();
       }

@@ -25,7 +25,7 @@ import {
 import { bestMove, moveLabel } from "./laws.ts";
 import { chat, llmConfig } from "./llm.ts";
 import { ContractError, RECEIVE_REFUSALS, TxFailed, ensureUsdcTrust } from "./stellar.ts";
-import type { Logger } from "./relayer.ts";
+import { Quiet, type Logger } from "./relayer.ts";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -58,6 +58,7 @@ export class Pilot {
    */
   private unseen = new Map<string, { since: number; seq: bigint; asked?: number }>();
   private lastLook = new Map<string, number>();
+  private readonly quiet = new Quiet();
   /** The last refusal logged for each due obligation, so a stuck one is logged once, not every tick. */
   private refused = new Map<bigint, number>();
   private open?: { key: string; since: number };
@@ -216,7 +217,9 @@ export class Pilot {
       try {
         await this.tick();
       } catch (err) {
-        this.log(`pilot: ${(err as Error).message.split("\n")[0]}`);
+        // Usually a busy public RPC ("preflight queue full"): the next tick retries.
+        const text = (err as Error).message.split("\n")[0];
+        if (this.quiet.ok("tick", text)) this.log(`pilot: ${text}`);
       }
       await sleep(intervalMs);
     }

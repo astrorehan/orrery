@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { toEventSelector } from "viem";
-import { FORWARD_GRACE_MS, dropJob, forwardAction, sendingTxs, sendsMessage, tooWide, type Job } from "../relayer.ts";
+import { FORWARD_GRACE_MS, Quiet, dropJob, forwardAction, sendingTxs, sendsMessage, tooWide, type Job } from "../relayer.ts";
 import type { ChainEvent } from "../stellar.ts";
 
 const ev = (txHash: string, name: string, topics: unknown[], data: Record<string, unknown>): ChainEvent => ({
@@ -79,4 +79,15 @@ test("a payout Circle does not forward is minted at the payee after the grace pe
   assert.equal(forwardAction(false, FORWARD_GRACE_MS, anyone), "mint");
   assert.equal(forwardAction(true, FORWARD_GRACE_MS * 10, anyone), "done", "minted late, by anyone");
   assert.equal(forwardAction(false, FORWARD_GRACE_MS, `0x${"0".repeat(24)}${"ab".repeat(20)}`), "done", "a burn that names its caller is not ours to complete");
+});
+
+test("a failure that repeats is logged once per window, and again when it changes", () => {
+  const quiet = new Quiet(600_000);
+  const t = 1_000_000;
+  assert.equal(quiet.ok("tick", "preflight queue full; retry later", t), true);
+  assert.equal(quiet.ok("tick", "preflight queue full; retry later", t + 15_000), false, "the next tick says the same");
+  assert.equal(quiet.ok("arc logs", "preflight queue full; retry later", t + 15_000), true, "another source");
+  assert.equal(quiet.ok("tick", "fetch failed", t + 30_000), true, "a different failure");
+  assert.equal(quiet.ok("tick", "fetch failed", t + 629_999), false);
+  assert.equal(quiet.ok("tick", "fetch failed", t + 630_000), true, "ten minutes later");
 });
