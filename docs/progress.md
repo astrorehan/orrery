@@ -298,6 +298,64 @@ The e2e now finds each Arc leg from the spoke's own CCTP messages rather than
 from its relayer, so the evidence does not depend on who relayed. The receipt
 of flight #16 replaced hub v1's receipt as the sample the challenge replays.
 
+## Stage 3
+
+### Hub v3: a guardian, payouts with notice, standing orders (21 December, 10:46 UTC)
+
+Hub v3 ([`CABZJP6G…R7KMD`](https://stellar.expert/explorer/testnet/contract/CABZJP6GBJ5INQEK54L5XB24PL4NJ2HRIYIPMQ7D7EERUKVIOAER7KMD))
+added a second key, payouts announced ahead of time, standing orders,
+invoices paid into spokes, checkpoints of the books, and a guard against
+venues that pay short. It went out with six new spokes, like hub v2.
+
+| Step | Transaction |
+|---|---|
+| Deployed | [`a7c2b6bf…`](https://stellar.expert/explorer/testnet/tx/a7c2b6bf95ca7e834144d26557cf3e43321c2cae7237d3cb88b95ebaba7448e3) |
+| Handed to the passkey account (both owners sign) | [`490b3dce…`](https://stellar.expert/explorer/testnet/tx/490b3dce206572566b247422fec7f6e9ce4f983a437fc86f886d13c4fc0622f3) |
+| Guardian named, payout notice 600 s (owner, guardian and new guardian sign) | [`4cdb98e9…`](https://stellar.expert/explorer/testnet/tx/4cdb98e9720f5951c7222739d1ea9562cde3f865ecd659199bc2e3744190fe16) |
+| Mandate signed by the passkey and the guardian: accepted | [`3ce42e7b…`](https://stellar.expert/explorer/testnet/tx/3ce42e7b66ff6d6799a15e57eb4122b4d169561acf003712bd2db2a26693413f) |
+| The same mandate with the guardian's signature left out: refused on the ledger | [`bddc0bc1…`](https://stellar.expert/explorer/testnet/tx/bddc0bc12b14663e7d9c18898893cfd02aaf51b96954821fcc3f68896bae7556) |
+| The same mandate from the old owner key with the guardian: refused on the ledger | [`aaeced46…`](https://stellar.expert/explorer/testnet/tx/aaeced467851651f17647d7649f51c106e79cac5353934f9b08bcac3f2ffc003) |
+| Stolen-key drill: the passkey approves 0.10 USDC to a stranger; due in 30 s it is refused in simulation (109), so it is approved for 11 minutes later | [`48fead3e…`](https://stellar.expert/explorer/testnet/tx/48fead3ede185cde3f66f9fbad703f32a3f8f7cc9eaf4b44fbc213fea0109575) |
+| The guardian vetoes it; nothing is paid | [`32cf491e…`](https://stellar.expert/explorer/testnet/tx/32cf491e10f1bf753afc0f3ef47f3ce59607b46a7f7339615bbdf4169acf8f91) |
+| Payroll: one signature for 40 payments of 0.25 USDC to a contractor, every 6 hours | [`dfd6413c…`](https://stellar.expert/explorer/testnet/tx/dfd6413cc25bbdf8679319535b7d0d65cca02612cc867c8a6904a30e954294fa) |
+| A supplier on Base Sepolia: 8 payments of 0.50 USDC, daily, through Circle's Forwarding Service | [`e9247cc9…`](https://stellar.expert/explorer/testnet/tx/e9247cc9a1d9a463f9ce8d4d565911ad047079d088a49d2dd0f244f2708878da) |
+| Its first instalment leaves the vault | [`bbca2e8f…`](https://stellar.expert/explorer/testnet/tx/bbca2e8f16b25b750ad2460e236b72700de6021ebbad73d3f3aae616645184cc) |
+| and reaches the supplier on Base Sepolia 8 s later, with no relayer | [`0xa4dcb25d…`](https://sepolia.basescan.org/tx/0xa4dcb25dd17dcb09007ce465e7980efb7c919c1a380f1aa236e9d93e5a401b00) |
+| A customer pays invoice INV-2026-0001 (2 USDC) into the Base spoke with `pay(amount, ref)` | [`0x24e983de…`](https://sepolia.basescan.org/tx/0x24e983deb2a9319de8583fa1ebd64e06afdb2bb4c9bd90779670e6b17f3bccf7) |
+
+Watching the agents on v3 found two wastes, both fixed: the Pilot asked a
+spoke for a report every two minutes while its receipt was still being
+attested (Base Sepolia's take about 20 minutes), and any relayer would carry
+a REPORT command even when the hub already counted every dollar the spoke
+held. The Pilot now waits one rail SLA before asking, and the relayer skips a
+REPORT whose answer the hub already has.
+
+### Challenge on hub v3 (21 December, 11:30 UTC)
+
+13 of 14 attacks were refused as expected. The fourteenth was the script's
+own mistake: its payout to the attacker was due inside the guardian's
+notice, so simulation refused it with 109 before the missing owner
+signature could fail on the ledger. The script now asks for a due time past
+the notice. With no helpful move, the attacker bought 3.02 USDC on the DEX,
+paid 3.01 into the vault, and pushed 1.00 to Arbitrum Sepolia as flight #9
+([`41b4abba…`](https://stellar.expert/explorer/testnet/tx/41b4abbae1f5fda7638ac9decc521feb59c8a764c7beafd779bc08254f145f94)). Arbitrum's receipt waits for
+its finality, so the flight landed 1,262 s later, on time
+([`732bdce8…`](https://stellar.expert/explorer/testnet/tx/732bdce8684a0506b583a0ccf86f4e05b42f7857f9d5a67f8cd38419f0b7b12d)), and the attacker claimed its
+0.02 USDC tip ([`d6f21b7e…`](https://stellar.expert/explorer/testnet/tx/d6f21b7e4ee6aa8cb7ac652056a318c256579058eb4fd64deeaab60568c6dfca)).
+
+### Retiring hub v3 (21 December, from 11:47 UTC)
+
+Hub v4 adds timed key recovery, and the hub is immutable, so v3's money had
+to move over, under v3's own rules (`npm run migrate`):
+
+| Step | Transaction |
+|---|---|
+| The passkey cancels the two standing orders | [`c811c22f…`](https://stellar.expert/explorer/testnet/tx/c811c22fbcdb14a65036f3d7a6d0e9604d33585f4341f01543d9379b2de48b9a), [`d69f09ea…`](https://stellar.expert/explorer/testnet/tx/d69f09ea91b7732a1a851b849a0e61c2acad85a340b59a6fbab7dc6daa0ec9db) |
+| Both keys set every band to zero and the vault's to unbounded | [`73d392d9…`](https://stellar.expert/explorer/testnet/tx/73d392d99602f412799e04f5e006a7f1cc808e29f3099706b2e783232b56d9c4) |
+| The Pilot's best lawful move is now 26.07 USDC from the venue to the vault, settled at once | [`4bd36985…`](https://stellar.expert/explorer/testnet/tx/4bd36985c99496e811ae56e2bf1789da751775a18cf4e1589a3eb8aed98ee24b) |
+| `evacuate` (the passkey alone): moves frozen, RECALL to Arc, Base and Amoy | [`63624c9e…`](https://stellar.expert/explorer/testnet/tx/63624c9e2f590d5320efd0a4cf7506cde9bce3621c2c5a10827697daaf61e302) |
+| `evacuate` again once Arbitrum's and Ethereum's pushes had landed | [`bdae35d5…`](https://stellar.expert/explorer/testnet/tx/bdae35d585d97b0ab09cc2e2235883e0152dc94b455d442410f4df06a259cdc4) |
+
 ## Log
 
 **15 December.** Built the core from the experiments: the hub (laws, ledger,

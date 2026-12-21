@@ -331,6 +331,48 @@ public endpoint. Any endpoint can be swapped in the chain file.
   `require_auth` on the old and the new owner, so the hub cannot be handed to
   an address that cannot sign, such as a typo.
 
+## The guardian and key recovery
+
+- **A second key for rules, a delay and a veto for money.** Hub v3 named a
+  guardian. Rule changes (mandate, pockets, re-arming a venue, ownership, the
+  guardian) need both keys. Payouts stay the owner's alone, so payroll does
+  not wait on a second person, but each must be approved `notice` seconds
+  before it is due, and the guardian can veto it until it is paid. A stolen
+  passkey can then neither change the rules nor pay itself quietly.
+- **Either key can be lost (hub v4).** With two keys and no way out, a lost
+  guardian froze the rules and let it veto every payout forever. Now one key
+  alone may propose a key change that waits out `recovery` (at least an hour,
+  and at least the notice, so the other key always has time to answer).
+- **The two proposals are not symmetric, on purpose.** The owner may replace
+  or drop the guardian, and the guardian cannot stop it. The guardian may
+  name a new owner, but the owner may withdraw that. So a stolen guardian key
+  can never take the hub, and a lost guardian costs at most the delay. The
+  price is honest: a passkey stolen outright (the owner has no copy) wins
+  after the delay unless the guardian and the owner rotate it first. No
+  two-key design can tell the real owner from a thief holding the same key;
+  this one makes the thief wait in public.
+- **Both keys overtake any proposal.** `set_guardian` and
+  `transfer_ownership` need both keys, act at once, and withdraw whatever
+  either key had proposed alone. Applying one proposal withdraws the other,
+  because one of the two keys has just changed.
+- **Anyone applies a due change.** The proposal was signed, public and timed
+  from the moment it was made; who submits the last transaction adds nothing.
+  A new key signs its own proposal, so a key change can never name an
+  address that cannot sign.
+
+## Moving to a new hub
+
+- **No upgrade path, so no migration power either.** The hub is immutable,
+  and a new version is a new contract with new spokes. `npm run migrate`
+  moves the money with powers the owner already has: both keys set every
+  band to zero, `evacuate` freezes moves and sends RECALL to every spoke,
+  and once everything has landed, the passkey approves one payout of the
+  vault to the new hub. It waits out the notice in public like any payout,
+  and the guardian can veto it.
+- **Agents stay on the hub they started with.** The relayer and the Pilot
+  pin the hub at start, so deploying a new hub cannot take over half of a
+  running agent's calls while the old hub still has money in flight.
+
 
 ## The yield venue
 

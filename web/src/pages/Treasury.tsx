@@ -320,7 +320,10 @@ function Payouts({ state, offset }: { state?: HubState; offset: number }) {
           <li key={String(o.id)} className="lm-activity">
             <span className="lm-day">
               <span className="row-title">{usdc(o.amount)} USDC to {o.payee.tag === 'Stellar' ? <span className="nowrap">{short(o.payee.address, 4, 4)}</span> : chainLabel(o.payee.domain)}</span>
-              <small className="row-detail">Obligation {String(o.id)} · due {dateUtc(Number(o.due))}</small>
+              <small className="row-detail">
+                {o.left > 1 && o.every > 0n ? `Standing order ${o.id} · ${o.left} left, every ${duration(Number(o.every))} · next ` : `Obligation ${o.id} · due `}
+                {dateUtc(Number(o.due))}{state.guardian && ' · the guardian may veto it'}
+              </small>
             </span>
             <span className="lm-total"><Countdown deadline={Number(o.due)} offset={offset} done="due: anyone can execute" /></span>
           </li>

@@ -253,7 +253,7 @@ went through ([docs/progress.md](docs/progress.md#passkey-owner-15-december-1754
 ## Tests
 
 ```
-cargo test                      # hub: 71 tests, about 100 s (laws, ledger, codec, venue, guardian and recovery, 24 random worlds, 10,000-action soak)
+cargo test                      # hub: 73 tests, about 100 s (laws, ledger, codec, venue, guardian, key recovery against a model, 24 random worlds, 10,000-action soak)
 cd contracts/spoke && forge test   # spoke: 18 tests including a 1,000-run fuzz
 npm run typecheck && npm test   # TypeScript: 32 tests (codec vectors, laws and error codes in parity with Rust, MCP protocol, software passkey, relayer filter, the treasury graph's numbers)
 ```
@@ -282,8 +282,15 @@ GitHub Actions runs all three on every push
 - **Unit** ([hub_unit.rs](contracts/hub/src/test/hub_unit.rs),
   [guard_unit.rs](contracts/hub/src/test/guard_unit.rs)): one scenario per
   rule and every error code at least once, including the guardian (two
-  signatures for rules, notice and veto for payouts), standing orders,
-  a venue that delivers less than it was paid (`206`), and checkpoints.
+  signatures for rules, notice and veto for payouts, timed recovery of either
+  key), standing orders, a venue that delivers less than it was paid
+  (`206`), and checkpoints.
+- **Keys** ([keys_props.rs](contracts/hub/src/test/keys_props.rs)): random
+  runs of proposals, withdrawals, applies, both-key changes and time jumps,
+  checked step by step against a model of the rules: the same answer, the
+  same owner, guardian, delays and proposals. Fixed-seed runs must reach every
+  outcome; deleting one line of the contract (a proposal not withdrawn when
+  the other key changes) makes them fail.
 - **Codec** ([codec.rs](contracts/hub/src/test/codec.rs)): two real messages
   from Circle's testnet attestation service, decoded and rebuilt byte for byte.
 - **Venue** ([venue_unit.rs](contracts/hub/src/test/venue_unit.rs)): the hub

@@ -14,7 +14,7 @@ Notes for AI agents, and for people, in two roles:
 
 | Part | Command | Notes |
 |---|---|---|
-| Hub tests | `cargo test -p orrery-hub` | 71 tests. The first build takes several minutes; after that, about two minutes. |
+| Hub tests | `cargo test -p orrery-hub` | 73 tests. The first build takes several minutes; after that, about two minutes. |
 | Hub wasm | `stellar contract build --manifest-path contracts/hub/Cargo.toml` | Writes `target/wasm32v1-none/release/orrery_hub.wasm` (about 76 KB) |
 | Mock venue tests | `cargo test -p orrery-venue-mock` | 3 tests |
 | Spoke tests | `cd contracts/spoke && forge test` | 18 tests, including a 1,000-run fuzz. Needs no network and no git submodules. |
