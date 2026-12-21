@@ -169,12 +169,15 @@ export class Pilot {
         continue;
       }
       if (Date.now() - (seen.asked ?? seen.since) < s.chain.slaSecs * 1000) continue;
-      seen.asked = Date.now();
       try {
         const r = await requestReport(this.key, s.name);
+        seen.asked = Date.now();
         this.log(`pilot: ${s.name} holds ${usdc7(onChain - p.book.bal)} USDC the hub has not counted after ${Math.round((Date.now() - seen.since) / 60_000)} min; report requested · stellar tx ${r.hash}`);
       } catch (err) {
+        // A busy RPC: the next look, a minute on, asks again. A refusal (413: someone
+        // asked less than a minute ago) means a report is on its way, so it counts.
         if (!(err instanceof ContractError)) throw err;
+        seen.asked = Date.now();
       }
     }
     await this.writeCheckpoint();
