@@ -435,6 +435,7 @@ live under its pockets.
 | `report()` spam | The caller pays gas | Rate limits on the spoke and on `request_report` |
 | A yield venue loses money, or reports a wrong balance | What is in that venue | Owner-approved venues only; the hub authorizes each deposit's exact transfer; the breaker refuses deposits once the rate falls below the hub's mark (`414`); withdrawals and `evacuate` still work |
 | A venue used as a bridge | None | Only the vault trades with a venue (`108`) |
+| A payer's reference made to pass for another invoice | A misleading line under Received | References with right-to-left overrides, zero-width or odd spaces, or bytes that are not UTF-8 show as hex; the amount and the payer are on chain |
 
 ## What is real, what is mocked, what is not done
 
@@ -470,6 +471,8 @@ Not done yet:
   the same server as the passkey, which shows the mechanism, not the
   separation.
 - A venue adapter for a real lending market (Blend on mainnet).
+- An invoice registry: a payment carries a reference, and the owner matches
+  it with what was billed; the hub does not know invoice amounts.
 - Mainnet. Nothing here has been audited.
 
 ## Repository
