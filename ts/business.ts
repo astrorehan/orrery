@@ -45,7 +45,7 @@ export async function invoice(args: string[]): Promise<void> {
   const account = evmAccount();
   if (!account) throw new Error("set EVM_KEY_FILE: the customer pays from that account");
   const amount = parseUsdc(amountText) / 10n; // 7 decimals on Stellar, 6 on EVM chains
-  if (ref.length > 32) throw new Error("a reference is at most 32 characters");
+  if (Buffer.byteLength(ref) > 32) throw new Error("a reference is at most 32 bytes (UTF-8), as on the payment page");
   const c = spoke.chain;
   const wallet = walletClient(c, account);
   const client = publicClient(c);
