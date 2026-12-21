@@ -156,8 +156,18 @@ export async function e2e(_args: string[]): Promise<void> {
       if (st.now >= due) break;
       await sleep(5000);
     }
-    const pay = await executeObligation(mover, obligationId);
-    say(`payout #${obligationId} executed by a non-owner at the due time · ${explorerTx("stellar", pay.hash)}`);
+    // Anyone may execute a due payout, so another keeper (the Pilot) may be first.
+    const payStart = await latestLedger();
+    let pay: { hash: string };
+    try {
+      pay = await executeObligation(mover, obligationId);
+      say(`payout #${obligationId} executed by a non-owner at the due time · ${explorerTx("stellar", pay.hash)}`);
+    } catch (err) {
+      const paid = await waitEvent((n, t) => n === "paid" && BigInt(t[0] as bigint) === obligationId, payStart - 20, 120).catch(() => undefined);
+      if (!paid) throw err;
+      pay = { hash: paid.txHash };
+      say(`payout #${obligationId} was executed by another keeper first · ${explorerTx("stellar", pay.hash)}`);
+    }
     let minted = false;
     for (let i = 0; i < 120 && !minted; i++) {
       await sleep(5000);
