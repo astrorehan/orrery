@@ -273,9 +273,9 @@ npm run verify                  # rebuilds every contract and compares it with t
 
 GitHub Actions runs the hub, spoke and TypeScript tests on every push
 ([tests.yml](.github/workflows/tests.yml)), and the site's before each deploy
-([pages.yml](.github/workflows/pages.yml)). The fork tests need each chain's
-RPC, and a mutation run takes about 80 minutes on two cores, so both run by
-hand.
+([pages.yml](.github/workflows/pages.yml)). The fork tests and
+`npm run verify` need each chain's RPC, and a mutation run takes about 80
+minutes on two cores, so these run by hand.
 
 - **Laws** ([laws_props.rs](contracts/hub/src/test/laws_props.rs)): every
   accepted move lowers D by exactly the gain it claims; fees and tips are paid
