@@ -1,7 +1,8 @@
 /* The payment page (Pay.tsx): one card in the middle of the page. */
 .page.pay { display: grid; place-items: start center; padding-top: clamp(24px, 6vh, 72px); }
-.pay-card { width: min(560px, 100%); display: grid; gap: 14px; justify-items: start; }
-.pay-card .eyebrow { margin-bottom: 0; }
+/* A size container: a long amount shrinks to fit the card instead of widening it. */
+.pay-card { width: min(560px, 100%); display: grid; gap: 14px; justify-items: start; container-type: inline-size; }
+.pay-card .eyebrow { margin-bottom: 0; max-width: 100%; overflow-wrap: anywhere; }
 .pay-amount, .pay-title {
   font-size: clamp(44px, 7vw, 64px);
   font-weight: 545;
@@ -9,6 +10,8 @@
   line-height: 1;
   text-shadow: 0 0 28px #8dd3ff59;
 }
+/* --chars is the amount's length: digits are about .56em wide at this tracking, and USDC takes 64px. */
+.pay-amount { font-size: min(clamp(44px, 7vw, 64px), calc((100cqi - 64px) / (var(--chars, 4) * .56))); max-width: 100%; overflow-wrap: anywhere; }
 .pay-amount small { margin-left: 10px; font-size: 18px; font-weight: 500; letter-spacing: -.01em; color: #cfe2ff; text-shadow: none; }
 .pay-to { margin-top: -6px; color: #cfe2ff; font-size: 15px; }
 

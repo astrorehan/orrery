@@ -7,6 +7,7 @@ import { contractEvent, invocation, scval, transfersInto, type Arg, type Native 
 import { chainEvent, event, type RawEvent } from './events.ts'
 import type { ChainEvent } from './model.ts'
 import { PAYMENT_TOPIC, type EvmLog, type PaymentArchive } from './payments.ts'
+import { RECEIPT_TOPIC } from './wallet.ts'
 
 let id = 0
 
@@ -164,16 +165,9 @@ export async function blockTime(rpc: string, block: number, signal?: AbortSignal
   return Number(BigInt(b.timestamp))
 }
 
-/** The logs of a mined transaction. A node that has no receipt for it lags behind, so that is an error, not "no logs". */
-export async function transactionLogs(rpc: string, hash: string, signal?: AbortSignal): Promise<{ address: string; topics: string[] }[]> {
-  const receipt = await jsonRpc<{ logs: { address: string; topics: string[] }[] } | null>(rpc, 'eth_getTransactionReceipt', [hash], signal)
-  if (!receipt) throw new Error(`no receipt yet for ${hash.slice(0, 10)}`)
-  return receipt.logs
-}
-
-/** The spoke's Payment logs in a block range (both ends included), minus any a reorg removed. */
-export async function paymentLogs(rpc: string, spoke: string, from: number, to: number, signal?: AbortSignal): Promise<EvmLog[]> {
-  const logs = await jsonRpc<(EvmLog & { removed?: boolean })[]>(rpc, 'eth_getLogs', [{ address: spoke, topics: [PAYMENT_TOPIC], fromBlock: `0x${from.toString(16)}`, toBlock: `0x${to.toString(16)}` }], signal)
+/** The spoke's Payment and Receipt logs in a block range (both ends included), minus any a reorg removed. */
+export async function spokeLogs(rpc: string, spoke: string, from: number, to: number, signal?: AbortSignal): Promise<EvmLog[]> {
+  const logs = await jsonRpc<(EvmLog & { removed?: boolean })[]>(rpc, 'eth_getLogs', [{ address: spoke, topics: [[PAYMENT_TOPIC, RECEIPT_TOPIC]], fromBlock: `0x${from.toString(16)}`, toBlock: `0x${to.toString(16)}` }], signal)
   return logs.filter(l => !l.removed && l.blockNumber && l.transactionHash)
 }
 

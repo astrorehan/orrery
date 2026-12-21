@@ -7,13 +7,13 @@
 //
 // Without an amount and a reference, the page makes such a link.
 
-import { useState, type FormEvent } from 'react'
+import { useState, type CSSProperties, type FormEvent } from 'react'
 import { ArrowRight, Check, Copy, Wallet } from 'lucide-react'
 import { ChainLogo } from '../components/ChainLogo.tsx'
 import { External, Tx } from '../components/Bits.tsx'
 import { CopyButton } from '../lumen/components/Copy.tsx'
 import { SPOKES, type PocketInfo } from '../data/config.ts'
-import { duration, usdc6 } from '../data/format.ts'
+import { duration, usdc6Exact } from '../data/format.ts'
 import { measured, median } from '../data/stats.ts'
 import { useTreasury } from '../data/store.ts'
 import { SELECTOR, allowanceData, approveData, balanceOfData, connect, injected, mined, parseUsdc6, payData, read, receiptLog, receiptSeq, rejected, send, switchChain } from '../data/wallet.ts'
@@ -56,6 +56,7 @@ function Payment({ amount6, reference, fixed }: { amount6: bigint; reference: st
   const wallet = injected()
   const spoke = fixed ?? chosen
   const busy = step.kind === 'busy'
+  const shown = usdc6Exact(amount6)
   const paid = step.kind === 'paid' ? step : undefined
 
   // The hub counts the payment with the receipt that carries it, once that chain is final.
@@ -72,7 +73,7 @@ function Payment({ amount6, reference, fixed }: { amount6: bigint; reference: st
       await switchChain(wallet, { chainId: spoke.chainId, label: spoke.label, rpc: spoke.rpc, explorer: spoke.explorer, gas: spoke.gas })
       const balance = await read(wallet, spoke.usdc, balanceOfData(from))
       if (balance < amount6) {
-        setStep({ kind: 'error', text: `This account holds ${usdc6(balance)} USDC on ${spoke.label}.`, faucet: true })
+        setStep({ kind: 'error', text: `This account holds ${usdc6Exact(balance)} USDC on ${spoke.label}.`, faucet: true })
         return
       }
       if (await read(wallet, spoke.usdc, allowanceData(from, spoke.address)) < amount6) {
@@ -95,7 +96,7 @@ function Payment({ amount6, reference, fixed }: { amount6: bigint; reference: st
   return (
     <section className="panel pay-card" aria-labelledby="pay-title">
       <p className="eyebrow">Invoice {reference}</p>
-      <h1 id="pay-title" className="pay-amount num">{usdc6(amount6)}<small>USDC</small></h1>
+      <h1 id="pay-title" className="pay-amount num" style={{ '--chars': shown.length } as CSSProperties}>{shown}<small>USDC</small></h1>
       <p className="pay-to">to the Orrery treasury</p>
 
       {!fixed && !paid && (

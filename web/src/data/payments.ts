@@ -25,10 +25,11 @@ export interface Payment {
   /** USDC with 6 decimals, as a decimal string. */
   amount6: string
   /**
-   * The sequence number of the receipt the payment's own transaction sent
-   * (the receipt that tells the hub), or null when it sent none: a report had
-   * gone out less than a minute before, so the spoke's next receipt counts it.
-   * Absent until the transaction has been read.
+   * The sequence number of the receipt that tells the hub: the spoke's first
+   * receipt after the payment. pay() sends one itself unless a report went
+   * out less than a minute before, and then the spoke's next receipt counts
+   * it. null while no receipt has followed in the blocks read; absent when
+   * that is not known (some blocks after the payment were not read).
    */
   seq?: number | null
 }
@@ -68,10 +69,33 @@ export function paymentOf(log: EvmLog, spoke: string, at: number): Payment | und
   }
 }
 
-/** The seq of the spoke's Receipt in a transaction's logs, or null if it has none. */
-export function receiptSeqIn(logs: { address: string; topics: string[] }[], spoke: string): number | null {
-  const log = logs.find(l => l.address.toLowerCase() === spoke.toLowerCase() && l.topics[0]?.toLowerCase() === RECEIPT_TOPIC)
-  return log ? Number(BigInt(log.topics[1])) : null
+/** A spoke's Receipt log: where it sits, and its sequence number. */
+export interface ReceiptMark {
+  block: number
+  log: number
+  seq: number
+}
+
+/** A Receipt log, decoded; undefined for any other log. */
+export function receiptOf(log: EvmLog): ReceiptMark | undefined {
+  if (log.topics.length !== 3 || log.topics[0].toLowerCase() !== RECEIPT_TOPIC) return undefined
+  return { block: Number(BigInt(log.blockNumber)), log: Number(BigInt(log.logIndex)), seq: Number(BigInt(log.topics[1])) }
+}
+
+/**
+ * Each payment into `spoke` still waiting for its receipt (seq null) gets the
+ * seq of the spoke's first receipt after it among `receipts`. The caller
+ * vouches that every block from such a payment up to the last of `receipts`'
+ * blocks was read, so no receipt in between is missing.
+ */
+export function withReceipts(payments: Payment[], spoke: string, receipts: ReceiptMark[]): Payment[] {
+  if (!receipts.length) return payments
+  const sorted = [...receipts].sort((x, y) => x.block - y.block || x.log - y.log)
+  return payments.map(p => {
+    if (p.spoke !== spoke || p.seq !== null) return p
+    const next = sorted.find(r => r.block > p.block || (r.block === p.block && r.log > p.log))
+    return next ? { ...p, seq: next.seq } : p
+  })
 }
 
 /**
@@ -91,7 +115,7 @@ export function mergePayments(a: Payment[], b: Payment[]): Payment[] {
   const seen = new Map<string, Payment>()
   for (const p of [...a, ...b]) {
     const known = seen.get(key(p))
-    if (!known || (known.seq === undefined && p.seq !== undefined)) seen.set(key(p), p)
+    if (!known || (typeof known.seq !== 'number' && typeof p.seq === 'number')) seen.set(key(p), p)
   }
   return [...seen.values()].sort((x, y) => x.at - y.at || x.block - y.block || x.log - y.log)
 }

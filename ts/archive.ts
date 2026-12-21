@@ -20,7 +20,8 @@ import { ROOT, deployedSpokes, loadDeployments, stellar } from "./config.ts";
 import { publicClient } from "./evm.ts";
 import { tooWide } from "./relayer.ts";
 import { transfersInto } from "./stellar.ts";
-import { PAYMENT_TOPIC, mergePayments, paymentOf, receiptSeqIn, type EvmLog, type Payment, type PaymentArchive } from "../web/src/data/payments.ts";
+import { PAYMENT_TOPIC, mergePayments, paymentOf, receiptOf, withReceipts, type EvmLog, type Payment, type PaymentArchive, type ReceiptMark } from "../web/src/data/payments.ts";
+import { RECEIPT_TOPIC } from "../web/src/data/wallet.ts";
 
 export const ARCHIVE_DIR = path.join(ROOT, "web/public/archive");
 
@@ -122,11 +123,14 @@ export function hubs(): { contractId: string; ledger: number }[] {
 
 export const PAYMENTS_FILE = path.join(ARCHIVE_DIR, "payments.json");
 
+/** How far behind each chain's head the archive stops (Base: about 2 minutes); the site reads the newest blocks itself. */
+const BEHIND = 64;
+
 /**
- * Bring the payments into every current spoke up to a few blocks behind its
+ * Bring the payments into every current spoke up to BEHIND blocks before its
  * chain's head (public RPCs balance requests over nodes that may lag, and a
- * lagging node returns no logs for blocks it has not seen). The first run
- * reads from each spoke's deploy block.
+ * lagging node returns no logs for blocks it has not seen; the archive never
+ * reads a block twice). The first run reads from each spoke's deploy block.
  */
 export async function archivePayments(log: (line: string) => void = console.log): Promise<{ added: number; total: number }> {
   const d = loadDeployments();
@@ -143,7 +147,8 @@ export async function archivePayments(log: (line: string) => void = console.log)
     if (!span || span.address !== address) span = archive.spokes[s.name] = { address, from: deployed, to: deployed - 1 };
     const client = publicClient(s.chain);
     try {
-      const latest = Number(await client.getBlockNumber()) - 5;
+      const latest = Number(await client.getBlockNumber()) - BEHIND;
+      const times = new Map<number, number>();
       // Ranges start wide and halve when an RPC refuses them (Arc takes 2,000 blocks, Base 50,000).
       let step = 10_000;
       let fine = 0;
@@ -152,7 +157,7 @@ export async function archivePayments(log: (line: string) => void = console.log)
         const to = Math.min(from + step - 1, latest);
         let logs: EvmLog[];
         try {
-          logs = (await client.request({ method: "eth_getLogs", params: [{ address: s.address, topics: [PAYMENT_TOPIC], fromBlock: toHex(from), toBlock: toHex(to) }] })) as EvmLog[];
+          logs = (await client.request({ method: "eth_getLogs", params: [{ address: s.address, topics: [[PAYMENT_TOPIC, RECEIPT_TOPIC]], fromBlock: toHex(from), toBlock: toHex(to) }] })) as EvmLog[];
         } catch (err) {
           if (!tooWide(err) || step <= 50) throw err;
           step = Math.max(50, Math.floor(step / 2));
@@ -160,23 +165,27 @@ export async function archivePayments(log: (line: string) => void = console.log)
           continue;
         }
         const found: Payment[] = [];
+        const receipts: ReceiptMark[] = [];
         for (const l of logs) {
-          const at = Number((await client.getBlock({ blockNumber: BigInt(l.blockNumber) })).timestamp);
+          const receipt = receiptOf(l);
+          if (receipt) {
+            receipts.push(receipt);
+            continue;
+          }
+          const block = Number(BigInt(l.blockNumber));
+          const at = times.get(block) ?? Number((await client.getBlock({ blockNumber: BigInt(block) })).timestamp);
+          times.set(block, at);
           const p = paymentOf(l, s.name, at);
-          if (p) found.push(p);
+          if (p) found.push({ ...p, seq: null });
         }
-        archive.payments = mergePayments(archive.payments, found);
+        // The blocks are read in order with no gap, so the spoke's first receipt
+        // after a payment is the one that told the hub.
+        archive.payments = withReceipts(mergePayments(archive.payments, found), s.name, receipts);
         span.to = to;
         if (++fine >= 10 && step < 50_000) {
           step = Math.min(50_000, step * 2);
           fine = 0;
         }
-      }
-      // Which receipt told the hub: the one the payment's own transaction sent, if any.
-      for (const p of archive.payments) {
-        if (p.spoke !== s.name || p.seq !== undefined) continue;
-        const receipt = await client.getTransactionReceipt({ hash: p.tx as `0x${string}` });
-        p.seq = receiptSeqIn(receipt.logs as { address: string; topics: string[] }[], s.address);
       }
     } catch (err) {
       log(`archive: payments into ${s.name} read up to block ${span.to}; ${(err as Error).message.split("\n")[0]}`);

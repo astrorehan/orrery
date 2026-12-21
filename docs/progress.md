@@ -563,8 +563,8 @@ A customer's invoice reference lived only in the spoke's log, on the spoke's
 own chain, so the owner could not see which invoice a payment settled. The
 treasury page now lists every payment into the spokes with its reference,
 payer and transaction ("Received", with a CSV for the books), and when the
-hub counted it: the receipt the payment's own transaction sent, matched by
-sequence number. `npm run archive` keeps the payments (the OP and Arbitrum
+hub counted it: the spoke's first receipt after the payment (its own,
+unless a report went out in the minute before), matched by sequence number. `npm run archive` keeps the payments (the OP and Arbitrum
 spokes share an address, so it tracks each spoke by name); the site adds the
 newest 2,000 blocks of each chain. A test invoice paid on Arc at 22:08 UTC
 appeared on the page within a minute, counted 12 s after its block. A

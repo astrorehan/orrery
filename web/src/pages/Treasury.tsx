@@ -8,7 +8,7 @@ import { Account, Code, Countdown, Tx, useLedgerNow } from '../components/Bits.t
 import { BandBar, PocketWindow, bandText, standingText } from '../components/Pocket.tsx'
 import { useRoute } from '../components/Shell.tsx'
 import { AGENT_ACCOUNTS, HUB, chainLabel, infoFor, lawCode, pocketInfo, stellarAccount } from '../data/config.ts'
-import { ago, clockUtc, dateUtc, duration, short, usdc, usdc6, weighted } from '../data/format.ts'
+import { ago, clockUtc, dateUtc, duration, short, usdc, usdc6, usdc6Exact, weighted } from '../data/format.ts'
 import { describe, eventsCsv, lastMove, movers, settledAtOnce, type Kind } from '../data/history.ts'
 import { csv, download } from '../data/csv.ts'
 import { books } from '../data/books.ts'
@@ -416,6 +416,7 @@ function Received({ readAt, events, history }: { readAt?: number; events: ChainE
     return e && { at: Date.parse(e.closedAt) / 1000, tx: e.txHash }
   }
   // A payment older than the hub events at hand may have been counted by one not loaded.
+  // (One no receipt has followed yet is not counted, whatever events are loaded.)
   const covered = events.length ? Date.parse(events[0].closedAt) / 1000 : Infinity
   return (
     <section className="panel" aria-labelledby="received-title">
@@ -455,12 +456,12 @@ function ReceivedRow({ p, now, counted, waiting }: { p: Payment; now: number; co
       <Icon3D name="invoice" size={34} className="event-icon" />
       <span className="event-text">
         <span className="row-title">
-          {usdc6(BigInt(p.amount6))} USDC · {ref ? <span className="nowrap">{ref}</span> : ref === '' ? 'no reference' : <span className="mono" title={p.ref}>{short(p.ref, 6, 4)}</span>}
+          {usdc6Exact(BigInt(p.amount6))} USDC · {ref ? <span className="nowrap">{ref}</span> : ref === '' ? 'no reference' : <span className="mono" title={p.ref}>{short(p.ref, 6, 4)}</span>}
         </span>
         <small className="row-detail">
           <span className="nowrap">on {info.label}</span> · <span className="nowrap">from {short(p.payer, 6, 4)}</span>
           {counted ? <> · <span className="nowrap"><Tx hash={counted.tx}>counted in {duration(Math.max(0, counted.at - p.at))}</Tx></span></>
-            : waiting && typeof p.seq === 'number' && <> · <span className="nowrap">counting…</span></>}
+            : (p.seq === null || (waiting && typeof p.seq === 'number')) && <> · <span className="nowrap">counting…</span></>}
         </small>
       </span>
       <span className="event-meta">

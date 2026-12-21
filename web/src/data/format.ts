@@ -25,8 +25,14 @@ export function usdc(stroops: bigint, digits?: number): string {
 }
 
 /** Every decimal there is, without trailing zeros: `10098500n` → `1.00985`. */
-export function usdcExact(stroops: bigint): string {
-  return number(2, 7).format(Number(stroops) / Number(U))
+export const usdcExact = (stroops: bigint) => exact(stroops, 7)
+
+/** Worked out on the integer, so no digit is lost to floating point however large the amount. */
+function exact(units: bigint, decimals: number): string {
+  const one = 10n ** BigInt(decimals)
+  const size = units < 0n ? -units : units
+  const fraction = (size % one).toString().padStart(decimals, '0').replace(/0+$/, '').padEnd(2, '0')
+  return `${units < 0n ? '-' : ''}${(size / one).toLocaleString('en-US')}.${fraction}`
 }
 
 /** Stroops as a plain decimal for files, with no grouping: `-20500000n` → `-2.05`. */
@@ -42,6 +48,9 @@ export const weighted = (value: bigint, digits?: number) =>
 
 /** A USDC balance with 6 decimals (EVM). */
 export const usdc6 = (units: bigint, digits?: number) => usdc(units * 10n, digits)
+
+/** An amount with 6 decimals (EVM) exactly, as an invoice states it: `10000n` → `0.01`, `1234567n` → `1.234567`. */
+export const usdc6Exact = (units: bigint) => exact(units, 6)
 
 export const short = (value: string, head = 4, tail = 4) =>
   value.length <= head + tail + 1 ? value : value.slice(0, head) + '…' + value.slice(-tail)

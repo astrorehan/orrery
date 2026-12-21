@@ -5,16 +5,22 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { encodeAbiParameters, encodeEventTopics, stringToHex, toEventSelector } from "viem";
-import { PAYMENT_TOPIC, archivedTo, countedBy, mergePayments, paymentOf, paymentRows, receiptSeqIn, refText, type EvmLog, type PaymentArchive } from "../../web/src/data/payments.ts";
+import { PAYMENT_TOPIC, archivedTo, countedBy, mergePayments, paymentOf, paymentRows, receiptOf, refText, withReceipts, type EvmLog, type PaymentArchive } from "../../web/src/data/payments.ts";
 import { csv } from "../../web/src/data/csv.ts";
 import { RECEIPT_TOPIC, ref32 } from "../../web/src/data/wallet.ts";
 import { spokeAbi } from "../evm.ts";
 
 const payer = "0x0000000000000000000000000000000000C0FFEE";
 
-function log(ref: `0x${string}`, amount: bigint, logIndex = 3): EvmLog {
+function log(ref: `0x${string}`, amount: bigint, logIndex = 3, block = 0x4bfc1a2): EvmLog {
   const topics = encodeEventTopics({ abi: spokeAbi, eventName: "Payment", args: { payer, ref } }) as string[];
-  return { address: "0x19803709a94b27ff9fbd8ebc3f5688d505078de5", topics, data: encodeAbiParameters([{ type: "uint256" }], [amount]), blockNumber: "0x4bfc1a2", transactionHash: "0xAB" + "cd".repeat(31), logIndex: `0x${logIndex.toString(16)}` };
+  return { address: "0x19803709a94b27ff9fbd8ebc3f5688d505078de5", topics, data: encodeAbiParameters([{ type: "uint256" }], [amount]), blockNumber: `0x${block.toString(16)}`, transactionHash: "0xAB" + "cd".repeat(31), logIndex: `0x${logIndex.toString(16)}` };
+}
+
+function receiptLog(seq: bigint, block: number, logIndex: number): EvmLog {
+  const topics = encodeEventTopics({ abi: spokeAbi, eventName: "Receipt", args: { seq, id: 0n } }) as string[];
+  const data = encodeAbiParameters([{ type: "uint256" }, { type: "uint256" }, { type: "uint256" }], [52_686_900n, 0n, 0n]);
+  return { address: "0x19803709a94b27ff9fbd8ebc3f5688d505078de5", topics, data, blockNumber: `0x${block.toString(16)}`, transactionHash: "0x" + "ef".repeat(32), logIndex: `0x${logIndex.toString(16)}` };
 }
 
 test("the topic is the event's keccak", () => {
@@ -66,25 +72,45 @@ test("merging keeps each payment once, oldest first, and what is known of its re
   assert.deepEqual(merged.map((p) => refText(p.ref)), ["B", "A"]);
   // The same log seen on another chain's spoke is another payment.
   assert.equal(mergePayments([a], [{ ...a, spoke: "base" }]).length, 2);
-  // A copy whose receipt has been read wins over one not read yet, in either order.
+  // A copy whose receipt is known wins over one still waiting or not known, in either order.
+  assert.equal(mergePayments([{ ...a, seq: null }], [{ ...a, seq: 7 }])[0].seq, 7);
+  assert.equal(mergePayments([{ ...a, seq: 7 }], [{ ...a, seq: null }])[0].seq, 7);
   assert.equal(mergePayments([a], [{ ...a, seq: 7 }])[0].seq, 7);
   assert.equal(mergePayments([{ ...a, seq: null }], [a])[0].seq, null);
 });
 
-test("a payment is counted by the first hub receipt at or after its own", () => {
-  const spoke = "0x19803709a94b27ff9fbd8ebc3f5688d505078de5";
-  const receipt = (seq: number, address = spoke) => ({ address, topics: [RECEIPT_TOPIC, `0x${seq.toString(16).padStart(64, "0")}`, "0x" + "00".repeat(32)] });
-  const transfer = { address: "0x3600000000000000000000000000000000000000", topics: ["0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"] };
-  assert.equal(receiptSeqIn([transfer, receipt(5)], spoke.toUpperCase().replace("0X", "0x")), 5);
-  assert.equal(receiptSeqIn([transfer, receipt(5, "0x98fcf83ea6e046fba1362dbd7383d9785fdfc742")], spoke), null);
-  assert.equal(receiptSeqIn([], spoke), null);
+test("a Receipt log decodes to its place and sequence number", () => {
+  assert.equal(RECEIPT_TOPIC, toEventSelector(spokeAbi.find((x) => x.type === "event" && x.name === "Receipt")!));
+  assert.deepEqual(receiptOf(receiptLog(6n, 79_700_000, 9)), { block: 79_700_000, log: 9, seq: 6 });
+  assert.equal(receiptOf(log(ref32("INV-1"), 1n)), undefined);
+  assert.equal(paymentOf(receiptLog(6n, 79_700_000, 9), "arc", 0), undefined);
+});
 
+test("a payment's receipt is the spoke's first after it: its own, or the next one", () => {
+  const at = (ref: string, block: number, index: number) => ({ ...paymentOf(log(ref32(ref), 1n, index, block), "arc", block)!, seq: null });
+  const own = at("OWN", 100, 2); // pay() sent a receipt right after its Payment log
+  const quiet = at("QUIET", 101, 0); // a report had just gone out: no receipt of its own
+  const later = at("LATER", 104, 5); // nothing has followed yet
+  const receipts = [receiptOf(receiptLog(4n, 100, 1))!, receiptOf(receiptLog(5n, 100, 3))!, receiptOf(receiptLog(6n, 103, 0))!];
+  const [a, b, c] = withReceipts([own, quiet, later], "arc", [...receipts].reverse());
+  assert.equal(a.seq, 5, "the receipt in its own transaction, not the one before it in the block");
+  assert.equal(b.seq, 6, "the spoke's next receipt");
+  assert.equal(c.seq, null, "still waiting");
+  // Only payments into this spoke that are waiting: a known or unknown receipt stays as it is.
+  const base = { ...quiet, spoke: "base" };
+  const [x, y, z] = withReceipts([base, { ...quiet, seq: 3 }, { ...quiet, seq: undefined }], "arc", receipts);
+  assert.equal(x.seq, null);
+  assert.equal(y.seq, 3);
+  assert.equal(z.seq, undefined);
+});
+
+test("a payment is counted by the first hub receipt at or after its own", () => {
   const p = { ...paymentOf(log(ref32("INV-1"), 10_000n), "arc", 1_000)!, seq: 5 };
   const hub = (name: string, pocket: string, seq: number, closedAt: string) => ({ name, topics: [pocket], data: { seq }, closedAt });
   const events = [hub("receipt", "arc", 4, "a"), hub("receipt", "base", 9, "b"), hub("moved", "arc", 9, "c"), hub("receipt", "arc", 6, "d"), hub("receipt", "arc", 5, "e")];
   assert.equal(countedBy(p, events)?.closedAt, "d", "the first event in the hub's order that covers seq 5");
   assert.equal(countedBy({ ...p, seq: 7 }, events), undefined, "not counted yet");
-  assert.equal(countedBy({ ...p, seq: null }, events), undefined, "no receipt of its own: not matched");
+  assert.equal(countedBy({ ...p, seq: null }, events), undefined, "no receipt has followed it yet");
   assert.equal(countedBy({ ...p, seq: undefined }, events), undefined);
 });
 
