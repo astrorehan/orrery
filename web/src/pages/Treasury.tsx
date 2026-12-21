@@ -61,7 +61,7 @@ function eventIcon(e: ChainEvent): IconName {
     case 'tip_claimed': case 'inflow': return 'coins'
     case 'obligation': return Number(e.data.left ?? 1) > 1 ? 'calendar' : 'clock'
     case 'paid': return 'plane'
-    case 'vetoed': case 'guardian': return 'guardian'
+    case 'vetoed': case 'guardian': case 'proposed': case 'withdrawn': return 'guardian'
     case 'rearmed': return 'planet'
     case 'quarantined': case 'unquarantined': return 'bolt'
     case 'receipt': case 'report_requested': case 'provisional': return 'antenna'
@@ -182,6 +182,17 @@ function Summary({ state, error }: { state?: HubState; error?: string }) {
         <div><dt>Tip budget today</dt><dd className="num">{usdc(state.budget.tip_left)}<small>of {usdc(p.tip_budget)}</small></dd></div>
       </dl>
       {state.frozen && <p className="frozen">The owner has frozen the hub: moves are refused with code 411.</p>}
+      {state.proposals.map(k => (
+        <p key={k.change} className="frozen key-change">
+          <Icon3D name="guardian" size={28} />
+          <span>
+            <b>{k.change === 'owner' ? 'New owner proposed by the guardian' : k.key ? 'New guardian proposed by the owner' : 'Guardian removal proposed by the owner'}</b>
+            {k.key && <> · <Account address={k.key} /></>}
+            {' · '}{k.at <= state.now ? 'anyone may apply it now' : `applies ${clockUtc(Number(k.at))}`}
+            {k.change === 'owner' && k.at > state.now && ' unless the owner withdraws it'}
+          </span>
+        </p>
+      ))}
     </section>
   )
 }

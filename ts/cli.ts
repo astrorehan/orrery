@@ -14,7 +14,7 @@
 //   npm run passkey -- create    a passkey smart account (Smart Account Kit); `adopt` makes it the owner
 
 import { usdc7 } from "./cctp.ts";
-import { deployedSpokes, loadDeployments } from "./config.ts";
+import { deployedSpokes, loadDeployments, pinHub } from "./config.ts";
 import { state, UNBOUNDED, type HubState } from "./hub.ts";
 
 export function printState(st: HubState, log = console.log): void {
@@ -81,12 +81,14 @@ async function main(): Promise<void> {
       break;
     }
     case "relay": {
+      pinHub();
       const { Relayer } = await import("./relayer.ts");
       const { localKey } = await import("./stellar.ts");
       await new Relayer({ stellarKey: await localKey("relayer") }).start();
       break;
     }
     case "pilot": {
+      pinHub();
       const { Pilot } = await import("./pilot.ts");
       const { localKey } = await import("./stellar.ts");
       const interval = /^\d+$/.test(args[0] ?? "") ? Number(args[0]) : 10;
@@ -94,6 +96,7 @@ async function main(): Promise<void> {
       break;
     }
     case "console": {
+      if (args.includes("--agents")) pinHub();
       const { serve } = await import("./console.ts");
       await serve(Number(process.env.PORT ?? 8787), args.includes("--agents"), flag(args, "--grace", 0));
       break;
@@ -148,13 +151,18 @@ async function main(): Promise<void> {
       await payroll(args);
       break;
     }
+    case "migrate": {
+      const { migrate } = await import("./migrate.ts");
+      await migrate(args);
+      break;
+    }
     case "e2e": {
       const { e2e } = await import("./e2e.ts");
       await e2e(args);
       break;
     }
     default:
-      console.log("usage: tsx ts/cli.ts <challenge|injection|venue|ttl|mcp|passkey|guardian|archive|invoice|payroll|state|relay|pilot|console|e2e|deploy|mandate|fund>");
+      console.log("usage: tsx ts/cli.ts <challenge|injection|venue|ttl|mcp|passkey|guardian|migrate|archive|invoice|payroll|state|relay|pilot|console|e2e|deploy|mandate|fund>");
       process.exitCode = 1;
   }
 }

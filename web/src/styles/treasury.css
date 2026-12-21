@@ -51,6 +51,8 @@
 .kpis dd { font-size: clamp(24px, 2.4vw, 32px); font-weight: 520; letter-spacing: -.045em; line-height: 1; }
 .kpis small { margin-left: 7px; font-size: 13px; font-weight: 450; letter-spacing: -.01em; color: #b9d3f5; }
 .frozen { grid-column: 1 / -1; padding: 14px 18px; border-radius: 16px; background: #fff; color: #123d84; font-weight: 520; }
+.key-change { display: flex; align-items: center; gap: 12px; font-weight: 450; }
+.key-change b { font-weight: 620; }
 
 .stage-panel { padding: 8px 12px 14px; overflow: hidden; }
 

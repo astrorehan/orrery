@@ -269,6 +269,24 @@ pub struct HubState {
     pub guardian: Option<Address>,
     /// Seconds a payout must be approved ahead of its due time (0 without a guardian).
     pub notice: u64,
+    /// Seconds a key change asked for by one key alone waits before it applies.
+    pub recovery: u64,
+    /// Pending key changes, at most one of each kind: the guardian's proposal
+    /// of a new owner (a lost passkey), and the owner's of a new guardian or
+    /// of none (a lost or hostile guardian).
+    pub proposals: Vec<Proposal>,
+}
+
+/// A key change one key asked for alone. It applies at `at`, after the
+/// recovery delay, unless it is withdrawn or both keys decide otherwise first.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Proposal {
+    /// `owner` or `guardian`: which key it replaces.
+    pub change: Symbol,
+    /// The new owner, or the new guardian (`None` removes the guardian).
+    pub key: Option<Address>,
+    pub at: u64,
 }
 
 /// One pocket in a checkpoint: what it counts, and its band at that moment.

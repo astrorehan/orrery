@@ -35,7 +35,7 @@ function pocket(index: number, name: string, kind: PocketKind, e: bigint): Pocke
 function hub(now: number, yieldE: bigint): HubState {
   return {
     now: BigInt(now), d: 7n, flights: [], obligations: [], frozen: false, tips_owed: 0n, vault_balance: 0n,
-    owner: "G", notice: 0n,
+    owner: "G", notice: 0n, recovery: 0n, proposals: [],
     params: { min_move: 0n, epsilon: 0n, kappa: 0n, fee_budget: 0n, tip_budget: 0n, tip_rate_ppm: 0n, tip_cap: 0n },
     budget: { day: 0n, fee_left: 0n, tip_left: 0n },
     pockets: [

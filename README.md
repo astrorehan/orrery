@@ -94,6 +94,7 @@ Refusals carry codes grouped by law: 1xx Perimeter, 2xx Conservation,
         │ approve_obligation, approve_standing_order, cancel_obligation, freeze, evacuate: owner
         │ set_mandate, register_spoke, register_venue, rearm_venue, set_guardian: owner and guardian
         │ veto: guardian
+        │ propose_guardian (owner) · propose_owner (guardian) · apply_proposal (anyone, after the delay)
         │ vault ⇄ yield venue on Stellar (same transaction, no fee)
    relayer (anyone) · Pilot (greedy agent) · console · challenge CLI
 ```
@@ -140,7 +141,8 @@ The design, the experiments behind it and the bugs they found are in
 | Pay a spoke as a customer, with an invoice reference | `npm run invoice -- base 2 INV-0001` | `EVM_KEY_FILE` |
 | A standing order (payroll, a supplier on another chain) | `npm run payroll -- base:0x… 0.5 86400 8 supplier` | the owner |
 | Proof that a payout reached another chain | `npm run payroll -- delivered supplier` | |
-| The guardian: status, veto, drills | `npm run guardian -- status`, `veto <id>`, `drill`, `prove` | the guardian key for `veto` |
+| The guardian: status, veto, drills | `npm run guardian -- status`, `veto <id>`, `drill`, `recovery-drill`, `prove` | the guardian key for `veto` |
+| Move the treasury to a new hub | `npm run migrate -- home`, then `pay` and `execute` | the owner, the guardian |
 | Keep the hub's events beyond RPC's 7 days | `npm run archive` | |
 | The yield venue; a payout ahead pulls money out of it | `npm run venue`, `npm run venue -- payout 3` | the owner for `payout` |
 | Console (pockets, D, flights, events, refusals) | `npm run console` then open http://localhost:8787 | |
@@ -232,6 +234,14 @@ it: `npm run guardian -- drill` does exactly that on testnet, and
 `npm run guardian -- prove` records a mandate change that each key alone
 failed to make on the ledger.
 
+Either key can be lost, so one key alone may ask for a key change that waits
+out a recovery delay (one hour on testnet, the least the hub accepts; a real
+treasury would choose days). The owner may replace or drop the guardian, and
+the guardian cannot stop it. The guardian may name a new owner, and the owner
+may withdraw that, so a stolen guardian key never takes the hub. Both keys
+together act at once and cancel what either proposed. Anyone applies a change
+once it is due. `npm run guardian -- recovery-drill` runs both on testnet.
+
 On a phone or a laptop the passkey would live in the platform authenticator.
 For these scripts a software authenticator stands in: a P-256 key in
 `.orrery/` that answers WebAuthn requests the way a platform authenticator
@@ -243,9 +253,9 @@ went through ([docs/progress.md](docs/progress.md#passkey-owner-15-december-1754
 ## Tests
 
 ```
-cargo test                      # hub: 66 tests, about 80 s (laws, ledger, codec, venue, guardian, 24 random worlds, 10,000-action soak)
+cargo test                      # hub: 71 tests, about 100 s (laws, ledger, codec, venue, guardian and recovery, 24 random worlds, 10,000-action soak)
 cd contracts/spoke && forge test   # spoke: 18 tests including a 1,000-run fuzz
-npm run typecheck && npm test   # TypeScript: 30 tests (codec vectors, laws parity with Rust, MCP protocol, software passkey, relayer filter, the treasury graph's numbers)
+npm run typecheck && npm test   # TypeScript: 32 tests (codec vectors, laws and error codes in parity with Rust, MCP protocol, software passkey, relayer filter, the treasury graph's numbers)
 ```
 
 GitHub Actions runs all three on every push
@@ -319,8 +329,9 @@ chain in [chains/](chains/). The testnet mandate (bands, routes, budgets) is
 | Donating to farm fees and tips | The donor loses | `2 * omega_max * (1/kappa + tip_rate) <= 1` (`501`) |
 | A stuck bridge | Delay | Deadlines, suspense, breaker (`flag_overdue`), `evacuate` |
 | Circle's attester compromised | Forged commands can only send spoke money home | Spokes burn home only; payouts leave from the hub to owner-approved obligations |
-| The owner's passkey is stolen | A payout the guardian does not veto | A passkey smart account, not a seed phrase; every payout waits `notice` in public and the guardian can veto it; rules need the guardian too |
-| The guardian key is stolen, lost or turns hostile | Payouts vetoed and rules frozen: money stuck, none lost | The guardian cannot move money or approve payouts; owner and guardian together replace it; a timed removal by the owner alone is not done |
+| The owner's passkey is stolen | The treasury, if neither key acts within the recovery delay | A passkey smart account, not a seed phrase; every payout waits `notice` in public and the guardian can veto it; rules need the guardian too; dropping the guardian waits out the recovery delay, while both keys replace the passkey at once |
+| The guardian key is stolen, lost or turns hostile | Payouts vetoed for up to the recovery delay: money delayed, none lost | The guardian cannot move money or approve payouts; the owner alone replaces it after the delay; a new owner the guardian names waits too, and the owner withdraws it |
+| Both keys are stolen | The treasury | Two people on two devices |
 | `report()` spam | The caller pays gas | Rate limits on the spoke and on `request_report` |
 | A yield venue loses money, or reports a wrong balance | What is in that venue | Owner-approved venues only; the hub authorizes each deposit's exact transfer; the breaker refuses deposits once the rate falls below the hub's mark (`414`); withdrawals and `evacuate` still work |
 | A venue used as a bridge | None | Only the vault trades with a venue (`108`) |
@@ -354,6 +365,9 @@ Not done yet:
 - The owner's passkey in a browser or on a phone: the scripts use a software
   authenticator. Spending limits on the owner's smart account (the hub's
   notice and the guardian's veto stand in for them).
+- A guardian held by someone else: on testnet the guardian is a plain key on
+  the same server as the passkey, which shows the mechanism, not the
+  separation.
 - A venue adapter for a real lending market (Blend on mainnet).
 - Mainnet. Nothing here has been audited.
 

@@ -93,6 +93,23 @@ where
     (sum, next)
 }
 
+/// The shortest recovery delay a hub with a guardian may have: a key change
+/// made by one key alone waits at least this long (and at least the notice).
+pub const MIN_RECOVERY: u64 = 3600;
+
+/// Notice and recovery delay. With a guardian, one key alone can replace the
+/// other only after `recovery`, which must be at least an hour and at least a
+/// payout's notice, so the other key always has time to answer.
+pub fn validate_keys(has_guardian: bool, notice: u64, recovery: u64) -> Result<(), Error> {
+    if notice > MAX_SECS || recovery > MAX_SECS {
+        return Err(Error::BadParams);
+    }
+    if has_guardian && recovery < notice.max(MIN_RECOVERY) {
+        return Err(Error::BadParams);
+    }
+    Ok(())
+}
+
 /// Bounds of a standing order: 2 to `MAX_INSTALMENTS` instalments, 60 s to
 /// 30 days apart. A one-off payout is `approve_obligation`.
 pub fn validate_schedule(every: u64, count: u32) -> Result<(), Error> {

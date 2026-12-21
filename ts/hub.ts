@@ -117,6 +117,21 @@ export interface HubState {
   guardian?: string;
   /** How far ahead of its due time a payout must be approved, in seconds. */
   notice: bigint;
+  /** How long a key change asked for by one key alone waits, in seconds. */
+  recovery: bigint;
+  /** Key changes waiting out the recovery delay: the owner's proposal first. */
+  proposals: Proposal[];
+}
+
+/**
+ * A key change asked for by one key alone. `change` is "owner" (the guardian
+ * names a new owner) or "guardian" (the owner replaces or, with no key,
+ * removes the guardian). Anyone may apply it from `at`.
+ */
+export interface Proposal {
+  change: "owner" | "guardian";
+  key?: string;
+  at: bigint;
 }
 
 export interface Quote {
@@ -260,6 +275,12 @@ export function decodeState(r: Raw): HubState {
     owner: String(r.owner),
     guardian: r.guardian ? String(r.guardian) : undefined,
     notice: big(r.notice ?? 0),
+    recovery: big(r.recovery ?? 0),
+    proposals: ((r.proposals ?? []) as Raw[]).map((p) => ({
+      change: String(p.change) as Proposal["change"],
+      key: p.key ? String(p.key) : undefined,
+      at: big(p.at),
+    })),
   };
 }
 
@@ -284,8 +305,8 @@ export async function moveFunds(mover: Keypair, from: string, to: string, amount
 
 export const hubCall = (signer: Signer, method: string, args: xdr.ScVal[], id = hubId()) => invoke(signer, id, method, args);
 
-export const settleInbound = (kp: Keypair, message: Uint8Array, attestation: Uint8Array) =>
-  hubCall(kp, "settle_inbound", [sv.bytes(message), sv.bytes(attestation)]);
+export const settleInbound = (kp: Keypair, message: Uint8Array, attestation: Uint8Array, id = hubId()) =>
+  hubCall(kp, "settle_inbound", [sv.bytes(message), sv.bytes(attestation)], id);
 export const flagOverdue = (kp: Keypair, flightId: bigint) => hubCall(kp, "flag_overdue", [sv.u64(flightId)]);
 export const executeObligation = (kp: Keypair, obligationId: bigint) => hubCall(kp, "execute_obligation", [sv.u64(obligationId)]);
 export const requestReport = (kp: Keypair, pocket: string) => hubCall(kp, "request_report", [sv.sym(pocket)]);
@@ -298,9 +319,23 @@ export const approveStandingOrder = (owner: Signer, p: Payee, amount: bigint, ma
 export const cancelObligation = (owner: Signer, obligationId: bigint) => hubCall(owner, "cancel_obligation", [sv.u64(obligationId)]);
 /** The guardian strikes an approved payout before it is paid. */
 export const veto = (guardian: Signer, obligationId: bigint) => hubCall(guardian, "veto", [sv.u64(obligationId)]);
-/** Names (or, with undefined, removes) the second key, and the payout notice in seconds. */
-export const setGuardian = (signers: Signer, guardian: string | undefined, notice: bigint) =>
-  hubCall(signers, "set_guardian", [guardian ? sv.address(guardian) : xdr.ScVal.scvVoid(), sv.u64(notice)]);
+/**
+ * Both keys: names (or, with undefined, removes) the second key, the payout
+ * notice and the recovery delay, in seconds. A new guardian signs too.
+ */
+export const setGuardian = (signers: Signer, guardian: string | undefined, notice: bigint, recovery: bigint) =>
+  hubCall(signers, "set_guardian", [guardian ? sv.address(guardian) : xdr.ScVal.scvVoid(), sv.u64(notice), sv.u64(recovery)]);
+/** The owner alone: replace (or, with undefined, remove) a guardian once the recovery delay has passed. */
+export const proposeGuardian = (owner: Signer, guardian: string | undefined) =>
+  hubCall(owner, "propose_guardian", [guardian ? sv.address(guardian) : xdr.ScVal.scvVoid()]);
+/** The guardian alone: name a new owner once the recovery delay has passed, unless the owner withdraws it. */
+export const proposeOwner = (guardian: Signer, newOwner: string) => hubCall(guardian, "propose_owner", [sv.address(newOwner)]);
+/** The owner strikes a waiting key change. */
+export const withdrawProposal = (owner: Signer, change: Proposal["change"]) => hubCall(owner, "withdraw_proposal", [sv.sym(change)]);
+/** Anyone: carry out a key change whose delay has passed. */
+export const applyProposal = (kp: Signer, change: Proposal["change"]) => hubCall(kp, "apply_proposal", [sv.sym(change)]);
+/** The owner: freeze moves, empty every venue into the vault and recall every spoke's landed money. Returns the flight ids. */
+export const evacuate = (owner: Signer) => hubCall(owner, "evacuate", []);
 /** Accepts a venue's loss: the breaker's mark drops to the venue's current rate. */
 export const rearmVenue = (signers: Signer, pocket: string) => hubCall(signers, "rearm_venue", [sv.sym(pocket)]);
 /** Anyone may write the balances into the ledger, at most once every 15 minutes. */
@@ -331,6 +366,8 @@ export const CODES: Record<number, [law: string, name: string]> = {
   108: ["Perimeter", "VenueRoute"],
   109: ["Perimeter", "NoticeTooShort"],
   110: ["Perimeter", "NoGuardian"],
+  111: ["Perimeter", "NoProposal"],
+  112: ["Perimeter", "TooEarly"],
   201: ["Conservation", "UnknownSender"],
   202: ["Conservation", "BadMessage"],
   203: ["Conservation", "UnknownFlight"],
@@ -351,6 +388,7 @@ export const CODES: Record<number, [law: string, name: string]> = {
   411: ["Capacity", "Frozen"],
   412: ["Capacity", "Unfunded"],
   413: ["Capacity", "RateLimited"],
+  414: ["Capacity", "VenueImpaired"],
   501: ["Mandate", "DonationRule"],
   502: ["Mandate", "LeadTooShort"],
   503: ["Mandate", "BadBand"],

@@ -2,7 +2,7 @@
 // refusals per law, and who moved the treasury.
 
 import { MOCK_VENUES, chainLabel, lawCode, pocketInfo } from './config.ts'
-import { duration, short, usdc, weighted } from './format.ts'
+import { dateUtc, duration, short, usdc, weighted } from './format.ts'
 import { big } from './model.ts'
 import type { ChainEvent } from './rpc.ts'
 
@@ -104,7 +104,14 @@ export function describe(e: ChainEvent, atOnce?: Set<string>): Line {
     case 'guardian':
       return d.guardian
         ? { kind: 'system', title: 'Guardian set', detail: `Rule changes need two keys · payouts need ${duration(Number(d.notice))} notice` }
-        : { kind: 'system', title: 'Guardian removed', detail: 'By the owner and the guardian' }
+        : { kind: 'system', title: 'Guardian removed', detail: 'Rule changes need only the owner' }
+    case 'proposed': {
+      const at = dateUtc(Number(d.at))
+      if (id(e) === 'owner') return { kind: 'system', title: 'New owner proposed', detail: `By the guardian alone · applies ${at} unless the owner withdraws it` }
+      return { kind: 'system', title: d.key ? 'New guardian proposed' : 'Guardian removal proposed', detail: `By the owner alone · applies ${at}` }
+    }
+    case 'withdrawn':
+      return { kind: 'system', title: `${id(e) === 'owner' ? 'Owner' : 'Guardian'} change withdrawn`, detail: 'By the owner, or overtaken by a newer key change' }
     case 'rearmed':
       return { kind: 'system', title: `${name(e.topics[0])} re-armed`, detail: 'Both keys accepted the venue’s loss' }
     case 'checkpoint':

@@ -212,3 +212,33 @@ export function invoiceRun(): { tx: string; spoke: string; ref: string; amount: 
   const found = newest('invoice', 'tx')
   return found && { tx: found.run.tx, spoke: found.run.spoke, ref: found.run.ref, amount: found.run.amount, source: found.source }
 }
+
+/** The guardian as named on the current hub: its key, the payout notice and the recovery delay, in seconds. */
+export function guardianRun(): { guardian: string; notice: number; recovery?: number; setTx?: string; source: Source } | undefined {
+  const found = newest('guardian', 'guardian')
+  if (!found) return undefined
+  const r = found.run
+  return { guardian: r.guardian, notice: Number(r.notice), recovery: r.recovery === undefined ? undefined : Number(r.recovery), setTx: r.setTx, source: found.source }
+}
+
+export interface RecoveryRun {
+  at: string
+  recovery: string
+  /** The guardian alone proposed a new owner; applying it early was refused; the owner withdrew it. */
+  takeover?: { newOwner: string; proposeTx: string; tooEarly: number; withdrawTx: string }
+  /** The owner alone replaced the guardian, after the recovery delay. */
+  replace?: { oldGuardian: string; newGuardian: string; proposeTx: string; tooEarly: number; appliesAt: string; applyTx?: string; appliedAt?: string }
+  source: Source
+}
+
+/** The recovery drill: neither key alone takes the hub at once, and a lost guardian does not lock it. */
+export function recoveryRun(): RecoveryRun | undefined {
+  const found = newest('recoveryDrill', 'takeover')
+  return found && { ...found.run, source: found.source }
+}
+
+/** The move from the previous hub: its vault paid to this one, as a payout with notice. */
+export function migrationRun(): { from: string; to: string; amount: string; approveTx: string; executeTx?: string; source: Source } | undefined {
+  const found = newest('migration', 'approveTx')
+  return found && { ...found.run, source: found.source }
+}

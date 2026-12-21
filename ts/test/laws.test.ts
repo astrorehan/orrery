@@ -61,6 +61,8 @@ function demo(): HubState {
     vault_balance: 400_000n * U,
     owner: "",
     notice: 0n,
+    recovery: 0n,
+    proposals: [],
   };
 }
 

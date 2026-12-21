@@ -31,6 +31,10 @@ pub enum Error {
     NoticeTooShort = 109,
     /// There is no guardian to veto, or to remove.
     NoGuardian = 110,
+    /// No key change of this kind is waiting.
+    NoProposal = 111,
+    /// A key change asked for by one key alone waits out the recovery delay.
+    TooEarly = 112,
 
     // --- 2xx Conservation: every unit is at rest or in flight with a deadline.
     /// A CCTP message from a domain/sender that is not a registered spoke.

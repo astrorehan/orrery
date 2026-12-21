@@ -4,7 +4,7 @@
 //! budgets, name and spoke indexes, quarantine bits). Persistent storage holds
 //! per-pocket records, the bounded flight and obligation lists, and tips.
 
-use crate::types::{Book, Budget, Flight, Obligation, Params, Pocket, SpokeAddr};
+use crate::types::{Book, Budget, Flight, Obligation, Params, Pocket, Proposal, SpokeAddr};
 use soroban_sdk::{contracttype, Address, BytesN, Env, Map, Symbol, Vec};
 
 /// About 7 days of ledgers: extend when TTL drops below this.
@@ -42,6 +42,12 @@ pub enum Key {
     Notice,
     /// Ledger time of the last checkpoint.
     Checkpoint,
+    /// Seconds a key change made by one key alone waits.
+    Recovery,
+    /// The guardian's proposal of a new owner.
+    ProposedOwner,
+    /// The owner's proposal of a new guardian (or of none).
+    ProposedGuardian,
 }
 
 fn inst<T: soroban_sdk::TryFromVal<Env, soroban_sdk::Val>>(env: &Env, k: &Key) -> Option<T> {
@@ -226,6 +232,23 @@ pub fn notice(env: &Env) -> u64 {
 }
 pub fn set_notice(env: &Env, secs: u64) {
     put_inst(env, &Key::Notice, &secs)
+}
+pub fn recovery(env: &Env) -> u64 {
+    inst(env, &Key::Recovery).unwrap_or(0)
+}
+pub fn set_recovery(env: &Env, secs: u64) {
+    put_inst(env, &Key::Recovery, &secs)
+}
+/// The pending change of the owner (`owner == true`) or of the guardian.
+pub fn proposal(env: &Env, owner: bool) -> Option<Proposal> {
+    inst(env, if owner { &Key::ProposedOwner } else { &Key::ProposedGuardian })
+}
+pub fn set_proposal(env: &Env, owner: bool, p: &Option<Proposal>) {
+    let k = if owner { Key::ProposedOwner } else { Key::ProposedGuardian };
+    match p {
+        Some(p) => put_inst(env, &k, p),
+        None => env.storage().instance().remove(&k),
+    }
 }
 pub fn last_checkpoint(env: &Env) -> u64 {
     inst(env, &Key::Checkpoint).unwrap_or(0)

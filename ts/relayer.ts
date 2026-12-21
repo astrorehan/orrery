@@ -294,7 +294,7 @@ export class Relayer {
       this.log(`relayer: ${name} REPORT skipped: one is already on its way`);
       return false;
     }
-    const [st, onChain] = await Promise.all([hubState(), usdcBalance6(chain, address)]);
+    const [st, onChain] = await Promise.all([hubState(this.hub), usdcBalance6(chain, address)]);
     const counted = st.pockets.find((p) => p.name === name)?.book.bal;
     if (counted !== undefined && onChain * 10n === counted) {
       this.log(`relayer: ${name} REPORT skipped: the hub already counts all ${usdc6(onChain)} USDC it holds`);
@@ -331,7 +331,8 @@ export class Relayer {
     }
     const burn = parseBurn(m.message);
     if (!burn || burn.mintRecipient !== this.hub32) return undefined;
-    const r = await settleInbound(this.opts.stellarKey, bytes(m.message), bytes(m.attestation));
+    // The hub this relayer was started for, even if deployments.json has moved on to a new one.
+    const r = await settleInbound(this.opts.stellarKey, bytes(m.message), bytes(m.attestation), this.hub);
     this.log(`relayer: hub ← ${from} burn of ${usdc6(burn.amount6)} USDC${burn.hookId ? ` for flight #${burn.hookId}` : ""} settled · stellar tx ${r.hash}`);
     return r.hash;
   }

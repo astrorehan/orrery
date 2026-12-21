@@ -278,15 +278,17 @@ impl Hub {
         Ok(())
     }
 
-    /// Name a guardian (or remove it with `None`) and set the payout notice.
-    /// The owner, the current guardian and the new guardian all sign, so a
-    /// stolen owner key can neither drop the guardian nor shorten the notice,
-    /// and the hub cannot be given a guardian that cannot sign.
-    pub fn set_guardian(env: Env, guardian: Option<Address>, notice: u64) -> Result<(), Error> {
+    /// Name a guardian (or remove it with `None`), and set the payout notice
+    /// and the recovery delay. The owner, the current guardian and the new
+    /// guardian all sign, so a stolen owner key can neither drop the guardian
+    /// nor shorten the notice, and the hub cannot be given a guardian that
+    /// cannot sign. A decision of both keys overtakes any pending proposal.
+    pub fn set_guardian(env: Env, guardian: Option<Address>, notice: u64, recovery: u64) -> Result<(), Error> {
         let owner = require_rules_auth(&env);
-        if notice > laws::MAX_SECS || guardian.as_ref() == Some(&owner) {
+        if guardian.as_ref() == Some(&owner) {
             return Err(Error::BadParams);
         }
+        laws::validate_keys(guardian.is_some(), notice, recovery)?;
         if let Some(g) = &guardian {
             if storage::guardian(&env).as_ref() != Some(g) {
                 g.require_auth();
@@ -294,7 +296,76 @@ impl Hub {
         }
         storage::set_guardian(&env, &guardian);
         storage::set_notice(&env, notice);
+        storage::set_recovery(&env, recovery);
+        withdraw_all(&env);
         events::GuardianSet { guardian, notice }.publish(&env);
+        storage::bump_instance(&env);
+        Ok(())
+    }
+
+    /// The owner alone asks to replace the guardian, or to remove it (`None`):
+    /// for a guardian that is lost, or vetoes everything. It applies after the
+    /// recovery delay, and the guardian cannot stop it; with the guardian's
+    /// signature, `set_guardian` does it at once. A new guardian signs here.
+    pub fn propose_guardian(env: Env, guardian: Option<Address>) -> Result<u64, Error> {
+        let owner = storage::owner(&env);
+        owner.require_auth();
+        let current = storage::guardian(&env).ok_or(Error::NoGuardian)?;
+        if guardian.as_ref() == Some(&owner) || guardian.as_ref() == Some(&current) {
+            return Err(Error::BadParams);
+        }
+        if let Some(g) = &guardian {
+            g.require_auth();
+        }
+        Ok(propose(&env, false, guardian))
+    }
+
+    /// The guardian alone asks to replace the owner: for a passkey that is
+    /// lost. It applies after the recovery delay unless the owner withdraws
+    /// it, so a stolen guardian key cannot take the hub. The new owner signs.
+    pub fn propose_owner(env: Env, new_owner: Address) -> Result<u64, Error> {
+        let guardian = storage::guardian(&env).ok_or(Error::NoGuardian)?;
+        guardian.require_auth();
+        if new_owner == guardian || new_owner == storage::owner(&env) {
+            return Err(Error::BadParams);
+        }
+        new_owner.require_auth();
+        Ok(propose(&env, true, Some(new_owner)))
+    }
+
+    /// The owner withdraws a pending key change (`owner` or `guardian`): its
+    /// own, or the guardian's proposal to replace it, which proves the owner
+    /// still holds its key. The guardian cannot withdraw the owner's.
+    pub fn withdraw_proposal(env: Env, change: Symbol) -> Result<(), Error> {
+        storage::owner(&env).require_auth();
+        let of_owner = change_kind(&env, &change)?;
+        if storage::proposal(&env, of_owner).is_none() {
+            return Err(Error::NoProposal);
+        }
+        storage::set_proposal(&env, of_owner, &None);
+        events::Withdrawn { change }.publish(&env);
+        Ok(())
+    }
+
+    /// Apply a key change whose delay has passed. Anyone may call it: the
+    /// change was public, and signed, from the moment it was proposed.
+    pub fn apply_proposal(env: Env, change: Symbol) -> Result<(), Error> {
+        let of_owner = change_kind(&env, &change)?;
+        let p = storage::proposal(&env, of_owner).ok_or(Error::NoProposal)?;
+        if env.ledger().timestamp() < p.at {
+            return Err(Error::TooEarly);
+        }
+        storage::set_proposal(&env, of_owner, &None);
+        // The other key's proposal goes too: one of the two keys is now replaced.
+        withdraw_all(&env);
+        if of_owner {
+            let owner = p.key.ok_or(Error::NoProposal)?;
+            storage::set_owner(&env, &owner);
+            events::OwnerChanged { owner }.publish(&env);
+        } else {
+            storage::set_guardian(&env, &p.key);
+            events::GuardianSet { guardian: p.key, notice: storage::notice(&env) }.publish(&env);
+        }
         storage::bump_instance(&env);
         Ok(())
     }
@@ -392,6 +463,7 @@ impl Hub {
             new_owner.require_auth();
         }
         storage::set_owner(&env, &new_owner);
+        withdraw_all(&env);
         events::OwnerChanged { owner: new_owner }.publish(&env);
         Ok(())
     }
@@ -737,6 +809,16 @@ impl Hub {
             owner: storage::owner(&env),
             guardian: storage::guardian(&env),
             notice: storage::notice(&env),
+            recovery: storage::recovery(&env),
+            proposals: {
+                let mut v = Vec::new(&env);
+                for of_owner in [true, false] {
+                    if let Some(p) = storage::proposal(&env, of_owner) {
+                        v.push_back(p);
+                    }
+                }
+                v
+            },
         }
     }
 
@@ -1095,6 +1177,37 @@ fn require_rules_auth(env: &Env) -> Address {
         }
     }
     owner
+}
+
+/// Record a key change asked for by one key alone, due after the recovery delay.
+fn propose(env: &Env, of_owner: bool, key: Option<Address>) -> u64 {
+    let at = env.ledger().timestamp().saturating_add(storage::recovery(env));
+    let change = if of_owner { symbol_short!("owner") } else { symbol_short!("guardian") };
+    storage::set_proposal(env, of_owner, &Some(Proposal { change: change.clone(), key: key.clone(), at }));
+    events::Proposed { change, key, at }.publish(env);
+    storage::bump_instance(env);
+    at
+}
+
+/// `owner` → true, `guardian` → false.
+fn change_kind(env: &Env, change: &Symbol) -> Result<bool, Error> {
+    if *change == Symbol::new(env, "owner") {
+        Ok(true)
+    } else if *change == Symbol::new(env, "guardian") {
+        Ok(false)
+    } else {
+        Err(Error::NoProposal)
+    }
+}
+
+/// Drop both pending key changes (a decision of both keys, or an applied one, overtakes them).
+fn withdraw_all(env: &Env) {
+    for (of_owner, change) in [(true, symbol_short!("owner")), (false, symbol_short!("guardian"))] {
+        if storage::proposal(env, of_owner).is_some() {
+            storage::set_proposal(env, of_owner, &None);
+            events::Withdrawn { change }.publish(env);
+        }
+    }
 }
 
 /// Record an approved payout (validated here) and announce it.

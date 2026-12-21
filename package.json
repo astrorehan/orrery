@@ -18,6 +18,7 @@
     "mcp": "tsx ts/cli.ts mcp",
     "passkey": "tsx ts/cli.ts passkey",
     "guardian": "tsx ts/cli.ts guardian",
+    "migrate": "tsx ts/cli.ts migrate",
     "archive": "tsx ts/cli.ts archive",
     "invoice": "tsx ts/cli.ts invoice",
     "payroll": "tsx ts/cli.ts payroll",

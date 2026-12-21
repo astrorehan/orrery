@@ -134,6 +134,16 @@ export function hubId(): string {
   return id;
 }
 
+/**
+ * Keep a long-running agent on the hub that was live when it started: a new
+ * hub deployed meanwhile must not take over half of its calls. Restart the
+ * agent to serve the new hub.
+ */
+export function pinHub(): string {
+  process.env.ORRERY_HUB ??= hubId();
+  return process.env.ORRERY_HUB;
+}
+
 /** Spokes that are both configured and deployed, keyed by pocket name. */
 export function deployedSpokes(): { name: string; chain: EvmChain; address: `0x${string}` }[] {
   const d = loadDeployments();

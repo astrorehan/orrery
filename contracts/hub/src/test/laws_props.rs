@@ -373,6 +373,19 @@ fn standing_order_numbers() {
     assert_eq!(at(0, 25_000), (507, None));
 }
 
+/// With a guardian, a key change made by one key alone waits at least an
+/// hour and at least a payout's notice; without one, nothing waits.
+#[test]
+fn recovery_bounds() {
+    assert_eq!(validate_keys(false, 0, 0), Ok(()));
+    assert_eq!(validate_keys(true, 600, 3_600), Ok(()));
+    assert_eq!(validate_keys(true, 600, 3_599), Err(Error::BadParams));
+    assert_eq!(validate_keys(true, 7_200, 3_600), Err(Error::BadParams));
+    assert_eq!(validate_keys(true, 7_200, 7_200), Ok(()));
+    assert_eq!(validate_keys(false, MAX_SECS + 1, 0), Err(Error::BadParams));
+    assert_eq!(validate_keys(true, 600, MAX_SECS + 1), Err(Error::BadParams));
+}
+
 #[test]
 fn the_donation_rule_needs_its_factor_of_two() {
     let params = Params {

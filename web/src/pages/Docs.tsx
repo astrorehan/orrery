@@ -5,7 +5,7 @@ import { ChainLogo } from '../components/ChainLogo.tsx'
 import { AGENT_ACCOUNTS, CODES, HISTORY, HUB, HUB_VERSION, REPO, SPOKES, VAULT, VENUES, stellarAccount, stellarTx, txUrl } from '../data/config.ts'
 import { LAWS } from '../data/codes.ts'
 import { dateUtc, duration, short } from '../data/format.ts'
-import { mandateProof, oldKeyProof, onHub, passkeyRun, venueRun } from '../data/evidence.ts'
+import { guardianRun, mandateProof, migrationRun, oldKeyProof, onHub, passkeyRun, recoveryRun, vetoProof, venueRun } from '../data/evidence.ts'
 import '../styles/docs.css'
 
 const SECTIONS = [
@@ -15,7 +15,7 @@ const SECTIONS = [
   { id: 'agents', title: 'Move the treasury' },
   { id: 'mcp', title: 'MCP server' },
   { id: 'architecture', title: 'How it fits together' },
-  { id: 'owner', title: 'The owner' },
+  { id: 'owner', title: 'The keys' },
   { id: 'deployments', title: 'Deployments' },
   { id: 'api', title: 'Console API' },
   { id: 'threats', title: 'Threat model' },
@@ -62,6 +62,12 @@ export function Docs({ section }: { section?: string }) {
   const oldKey = oldKeyProof()
   const venue = VENUES[0]
   const venueCover = venueRun()
+  const guard = guardianRun()
+  const veto = vetoProof()
+  const recovery = recoveryRun()
+  const migration = migrationRun()
+  const notice = guard ? duration(guard.notice) : 'the notice'
+  const delay = guard?.recovery ? duration(guard.recovery) : 'the recovery delay'
 
   useEffect(() => {
     if (!section) return
@@ -173,17 +179,29 @@ export function Docs({ section }: { section?: string }) {
             <p>State stays bounded: 16 pockets, 24 flights, 32 obligations, so a mover can never make a check more expensive. A law check costs 1.1–1.7 million CPU instructions on testnet, under 0.5% of a transaction’s limit.</p>
           </Section>
 
-          <Section id="owner" title="The owner">
-            <p>The testnet hub’s owner is a passkey: an OpenZeppelin smart account, deployed with Smart Account Kit, whose only signer is a WebAuthn (secp256r1) credential. Every owner call (the mandate, spoke registration, payouts) carries a WebAuthn signature that the account checks on chain. For the project’s scripts a software authenticator stands in for a device.</p>
-            <p>Only the owner can call <code>set_mandate</code> (bands and budgets), <code>set_route</code>, <code>register_spoke</code>, <code>register_venue</code>, <code>approve_obligation</code>, <code>cancel_obligation</code>, <code>unquarantine</code>, <code>freeze</code> and <code>evacuate</code>. <code>transfer_ownership</code> needs both the old and the new owner to sign.</p>
-            {passkey && (
-              <dl className="facts doc-facts">
-                <div><dt>Owner account</dt><dd><External href={stellarAccount(passkey.account)} className="mono">{short(passkey.account, 6, 6)}</External></dd></div>
-                {passkey.transferTx && <div><dt>Handed over{onHub(passkey.source, ', ')}</dt><dd><External href={stellarTx(passkey.transferTx)} className="mono">{short(passkey.transferTx, 6, 4)}</External></dd></div>}
-                {mandate && <div><dt>Mandate signed by the passkey{onHub(mandate.source, ', ')}</dt><dd><External href={stellarTx(mandate.tx)} className="mono">{short(mandate.tx, 6, 4)}</External></dd></div>}
-                {oldKey && <div><dt>Old owner key refused{onHub(oldKey.source, ', ')}</dt><dd><External href={stellarTx(oldKey.tx)} className="mono">{short(oldKey.tx, 6, 4)}</External></dd></div>}
-              </dl>
-            )}
+          <Section id="owner" title="The keys">
+            <p>The owner is a passkey: an OpenZeppelin smart account whose only signer is a WebAuthn credential, checked on chain. The guardian is a second key, held by someone else. On testnet a software authenticator stands in for the device, and the guardian key sits on the same server: that shows the mechanism, not the separation.</p>
+            <div className="doc-table" tabIndex={0} role="region" aria-label="Who may do what">
+              <table className="table wrap">
+                <thead><tr><th scope="col">Who</th><th scope="col">May</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">Owner</th><td>Approve and cancel payouts, which wait {notice} in public; <code>freeze</code>, <code>evacuate</code>, <code>unquarantine</code>, <code>set_route</code></td></tr>
+                  <tr><th scope="row">Owner and guardian</th><td>The mandate, new pockets, re-arming a venue, a new owner, the guardian itself</td></tr>
+                  <tr><th scope="row">Guardian</th><td><code>veto</code> any payout before it is paid</td></tr>
+                  <tr><th scope="row">One key, after {delay}</th><td>The owner replaces or drops the guardian, which cannot stop it. The guardian names a new owner, unless the owner withdraws it.</td></tr>
+                  <tr><th scope="row">Anyone</th><td>Moves, keeper duties, and applying a key change once it is due</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <dl className="facts doc-facts">
+              {passkey && <div><dt>Owner</dt><dd><External href={stellarAccount(passkey.account)} className="mono">{short(passkey.account, 6, 6)}</External></dd></div>}
+              {guard && <div><dt>Guardian{onHub(guard.source, ', ')}</dt><dd><External href={stellarAccount(guard.guardian)} className="mono">{short(guard.guardian, 6, 6)}</External></dd></div>}
+              {mandate && <div><dt>Mandate, both keys{onHub(mandate.source, ', ')}</dt><dd><External href={stellarTx(mandate.tx)} className="mono">{short(mandate.tx, 6, 4)}</External></dd></div>}
+              {oldKey && <div><dt>Old owner key refused{onHub(oldKey.source, ', ')}</dt><dd><External href={stellarTx(oldKey.tx)} className="mono">{short(oldKey.tx, 6, 4)}</External></dd></div>}
+              {veto && <div><dt>Payout vetoed{onHub(veto.source, ', ')}</dt><dd><External href={stellarTx(veto.tx)} className="mono">{short(veto.tx, 6, 4)}</External></dd></div>}
+              {recovery?.takeover && <div><dt>Guardian’s takeover withdrawn{onHub(recovery.source, ', ')}</dt><dd><External href={stellarTx(recovery.takeover.withdrawTx)} className="mono">{short(recovery.takeover.withdrawTx, 6, 4)}</External></dd></div>}
+              {recovery?.replace?.applyTx && <div><dt>Lost guardian replaced{onHub(recovery.source, ', ')}</dt><dd><External href={stellarTx(recovery.replace.applyTx)} className="mono">{short(recovery.replace.applyTx, 6, 4)}</External></dd></div>}
+            </dl>
           </Section>
 
           <Section id="deployments" title="Deployments">
@@ -221,6 +239,9 @@ export function Docs({ section }: { section?: string }) {
                 <span key={h.hub.contractId}>Hub v{i + 1} (<External href={stellarAccount(h.hub.contractId)} className="mono">{short(h.hub.contractId, 5, 4)}</External>) was retired{h.retiredAt ? ` ${dateUtc(Date.parse(h.retiredAt) / 1000)}` : ''}; its spokes and recorded runs stay in the file’s <code>history</code>. </span>
               ))}</p>
             )}
+            {migration?.executeTx && (
+              <p>The previous hub’s money came over as one of its own payouts, approved by the passkey, open to the guardian’s veto for {notice}, then <External href={stellarTx(migration.executeTx)} className="mono">paid</External> to this hub.</p>
+            )}
             {(AGENT_ACCOUNTS.relayer || AGENT_ACCOUNTS.pilot) && (
               <p>The project’s own agents move and relay as anyone could, from throwaway testnet accounts with no power over the treasury:{AGENT_ACCOUNTS.relayer && <> the relayer <Account address={AGENT_ACCOUNTS.relayer} /></>}{AGENT_ACCOUNTS.relayer && AGENT_ACCOUNTS.pilot && ' and'}{AGENT_ACCOUNTS.pilot && <> the Pilot <Account address={AGENT_ACCOUNTS.pilot} /></>}.</p>
             )}
@@ -253,7 +274,9 @@ export function Docs({ section }: { section?: string }) {
                   <tr><th scope="row">A venue loses money</th><td>Loss of what sits in that venue</td><td>Only the owner registers venues; its band and cap limit what goes in; the breaker refuses new money once the share rate falls (414); <code>evacuate</code></td></tr>
                   <tr><th scope="row">A stuck bridge</th><td>Delay</td><td>Deadlines, suspense, the breaker (<code>flag_overdue</code>), <code>evacuate</code></td></tr>
                   <tr><th scope="row">Circle’s attester compromised</th><td>Forged commands can only send spoke money home</td><td>Spokes burn home only; payouts leave from the hub to owner-approved obligations</td></tr>
-                  <tr><th scope="row">The owner’s passkey</th><td>Fake obligations</td><td>A passkey smart account, not a seed phrase; spending limits, timelocks and guardians are not done</td></tr>
+                  <tr><th scope="row">The owner’s passkey is stolen</th><td>The treasury, if neither key acts within {delay}</td><td>Payouts wait {notice} in public and the guardian vetoes them; rules need both keys; dropping the guardian waits {delay}, while both keys replace the passkey at once</td></tr>
+                  <tr><th scope="row">The guardian is lost or hostile</th><td>Payouts vetoed for up to {delay}: money delayed, none lost</td><td>The guardian cannot move or approve money; the owner alone replaces it after {delay}; a new owner it names waits too, and the owner withdraws it</td></tr>
+                  <tr><th scope="row">Both keys stolen</th><td>The treasury</td><td>Two people, two devices</td></tr>
                   <tr><th scope="row"><code>report()</code> spam</th><td>The caller pays gas</td><td>Rate limits on the spoke and on <code>request_report</code></td></tr>
                 </tbody>
               </table>
@@ -263,7 +286,7 @@ export function Docs({ section }: { section?: string }) {
           <Section id="status" title="Real, mocked, not done">
             <p><b>Real, on testnet:</b> the hub on Stellar; spokes on {SPOKES.map(s => s.label).join(', ')}; Circle’s CCTP V2 contracts and attestation service (sandbox); Circle’s Forwarding Service for payouts; the OpenZeppelin smart account and WebAuthn verifier that own the hub; the testnet DEX the challenge buys USDC on.</p>
             <p><b>Mocked:</b> {venue?.mock && <>the yield venue, a contract that pays a fixed {venue.aprBps !== undefined ? `${venue.aprBps / 100}% APR` : 'rate'} from a reserve and whose admin can only cut the rate, to show the breaker. </>}The contract tests replace CCTP with mock contracts. The owner’s passkey is a software authenticator, not a device.</p>
-            <p><b>Not done:</b> a spoke on Avalanche Fuji is configured but not deployed. The LLM parts (the Pilot’s explanations, the injection demo’s model mode) have not been run with an LLM key yet; nothing depends on them, because the LLM never decides anything the hub has not checked. Spending limits, timelocks and guardians for the owner are not done. No audit.</p>
+            <p><b>Not done:</b> a spoke on Avalanche Fuji is configured but not deployed. The guardian is a plain key on the project’s server, not someone else’s device. No audit.</p>
             <p>Source and full write-ups: <External href={REPO}>GitHub</External>.</p>
           </Section>
         </article>

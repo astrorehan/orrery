@@ -9,7 +9,7 @@
 
 use super::world::*;
 use crate::errors::Error;
-use crate::{Band, Payee, Route, BPS, CHECKPOINT_INTERVAL};
+use crate::{Band, Payee, Proposal, Route, BPS, CHECKPOINT_INTERVAL};
 use orrery_venue_mock::{MockVenue, MockVenueClient};
 use soroban_sdk::testutils::{Address as _, Events as _, MockAuth, MockAuthInvoke};
 use soroban_sdk::xdr::ScVal;
@@ -79,7 +79,7 @@ fn without_a_guardian_nothing_changes() {
 fn a_payout_waits_out_the_notice_and_the_guardian_can_veto_it() {
     let mut w = World::demo();
     let guardian = Address::generate(&w.env);
-    w.hub.set_guardian(&Some(guardian.clone()), &3600);
+    w.hub.set_guardian(&Some(guardian.clone()), &3600, &3600);
     assert_eq!(names(&w), ["guardian"]);
     let st = w.state();
     assert_eq!((st.guardian, st.notice), (Some(guardian.clone()), 3600));
@@ -116,10 +116,10 @@ fn with_a_guardian_the_rules_and_the_perimeter_need_both_keys() {
     let env = &w.env;
     let guardian = Address::generate(env);
     // Naming a guardian takes its own signature too: no guardian that cannot sign.
-    sign_only(&w, &[&w.owner], "set_guardian", (Some(guardian.clone()), 600u64).into_val(env));
-    assert!(w.hub.try_set_guardian(&Some(guardian.clone()), &600).is_err());
-    sign_only(&w, &[&w.owner, &guardian], "set_guardian", (Some(guardian.clone()), 600u64).into_val(env));
-    w.hub.set_guardian(&Some(guardian.clone()), &600);
+    sign_only(&w, &[&w.owner], "set_guardian", (Some(guardian.clone()), 600u64, 3600u64).into_val(env));
+    assert!(w.hub.try_set_guardian(&Some(guardian.clone()), &600, &3600).is_err());
+    sign_only(&w, &[&w.owner, &guardian], "set_guardian", (Some(guardian.clone()), 600u64, 3600u64).into_val(env));
+    w.hub.set_guardian(&Some(guardian.clone()), &600, &3600);
 
     // The mandate: the owner alone is not enough.
     let b = bands(&w);
@@ -139,8 +139,8 @@ fn with_a_guardian_the_rules_and_the_perimeter_need_both_keys() {
     w.hub.register_spoke(&s, &100, &a, &nb, &r);
 
     // Dropping the guardian, or the handover of the treasury.
-    sign_only(&w, &[&w.owner], "set_guardian", (Option::<Address>::None, 0u64).into_val(env));
-    assert!(w.hub.try_set_guardian(&None, &0).is_err(), "a stolen owner key cannot drop the guardian");
+    sign_only(&w, &[&w.owner], "set_guardian", (Option::<Address>::None, 0u64, 0u64).into_val(env));
+    assert!(w.hub.try_set_guardian(&None, &0, &0).is_err(), "a stolen owner key cannot drop the guardian at once");
     let heir = Address::generate(env);
     sign_only(&w, &[&w.owner, &heir], "transfer_ownership", (heir.clone(),).into_val(env));
     assert!(w.hub.try_transfer_ownership(&heir).is_err());
@@ -162,17 +162,143 @@ fn with_a_guardian_the_rules_and_the_perimeter_need_both_keys() {
 fn the_guardian_is_a_second_key() {
     let w = World::demo();
     let guardian = Address::generate(&w.env);
-    assert_eq!(code(w.hub.try_set_guardian(&Some(w.owner.clone()), &600)), Error::BadParams as u32);
-    assert_eq!(code(w.hub.try_set_guardian(&Some(guardian.clone()), &(31 * 24 * 3600))), Error::BadParams as u32);
-    w.hub.set_guardian(&Some(guardian.clone()), &600);
+    assert_eq!(code(w.hub.try_set_guardian(&Some(w.owner.clone()), &600, &3600)), Error::BadParams as u32);
+    assert_eq!(code(w.hub.try_set_guardian(&Some(guardian.clone()), &(31 * 24 * 3600), &(31 * 24 * 3600))), Error::BadParams as u32);
+    w.hub.set_guardian(&Some(guardian.clone()), &600, &3600);
     assert_eq!(code(w.hub.try_transfer_ownership(&guardian)), Error::BadParams as u32);
     // Both keys may replace the guardian, change the notice, or drop it.
     let other = Address::generate(&w.env);
-    w.hub.set_guardian(&Some(other.clone()), &1200);
+    w.hub.set_guardian(&Some(other.clone()), &1200, &3600);
     assert_eq!(w.state().notice, 1200);
-    w.hub.set_guardian(&None, &0);
+    w.hub.set_guardian(&None, &0, &0);
     let st = w.state();
     assert_eq!((st.guardian, st.notice), (None, 0));
+}
+
+// ----------------------------------------------------------------------
+// Recovery: one key alone replaces the other, after a public delay
+// ----------------------------------------------------------------------
+
+/// A guardian, a 10-minute notice and a one-hour recovery delay.
+fn guarded(w: &World) -> Address {
+    let guardian = Address::generate(&w.env);
+    w.hub.set_guardian(&Some(guardian.clone()), &600, &3600);
+    guardian
+}
+
+#[test]
+fn the_owner_alone_drops_a_lost_guardian_after_the_delay() {
+    let mut w = World::demo();
+    let lost = guarded(&w);
+    let env = w.env.clone();
+    assert_eq!(code(w.hub.try_propose_guardian(&Some(lost.clone()))), Error::BadParams as u32);
+    assert_eq!(code(w.hub.try_propose_guardian(&Some(w.owner.clone()))), Error::BadParams as u32);
+    // The owner alone signs: the lost guardian cannot sign anything.
+    sign_only(&w, &[&w.owner], "propose_guardian", (Option::<Address>::None,).into_val(&env));
+    let at = w.hub.propose_guardian(&None);
+    w.env.mock_all_auths();
+    assert_eq!(at, w.now() + 3600);
+    assert_eq!(names(&w), ["proposed"]);
+    let st = w.state();
+    assert_eq!(st.proposals, Vec::from_array(&env, [Proposal { change: symbol_short!("guardian"), key: None, at }]));
+    assert_eq!(st.guardian, Some(lost.clone()), "the guardian stays until the delay has passed");
+    assert_eq!(code(w.hub.try_apply_proposal(&symbol_short!("guardian"))), Error::TooEarly as u32);
+    // The guardian cannot stop it: a hostile guardian is not a lock on the treasury.
+    sign_only(&w, &[&lost], "withdraw_proposal", (symbol_short!("guardian"),).into_val(&env));
+    assert!(w.hub.try_withdraw_proposal(&symbol_short!("guardian")).is_err());
+    w.advance(3600);
+    // Anyone may apply it, with no signature at all.
+    w.env.set_auths(&[]);
+    w.hub.apply_proposal(&symbol_short!("guardian"));
+    w.env.mock_all_auths();
+    assert_eq!(names(&w), ["guardian"]);
+    let st = w.state();
+    assert_eq!((st.guardian, st.proposals.len()), (None, 0));
+    assert_eq!(code(w.hub.try_apply_proposal(&symbol_short!("guardian"))), Error::NoProposal as u32);
+    w.check();
+}
+
+#[test]
+fn the_guardian_alone_replaces_a_lost_owner_unless_the_owner_objects() {
+    let mut w = World::demo();
+    let guardian = guarded(&w);
+    let heir = Address::generate(&w.env);
+    let env = w.env.clone();
+    sign_only(&w, &[&w.owner, &heir], "propose_owner", (heir.clone(),).into_val(&env));
+    assert!(w.hub.try_propose_owner(&heir).is_err(), "only the guardian proposes a new owner");
+    sign_only(&w, &[&guardian], "propose_owner", (heir.clone(),).into_val(&env));
+    assert!(w.hub.try_propose_owner(&heir).is_err(), "the new owner must sign: no owner that cannot sign");
+    w.env.mock_all_auths();
+    assert_eq!(code(w.hub.try_propose_owner(&guardian)), Error::BadParams as u32);
+    assert_eq!(code(w.hub.try_propose_owner(&w.owner.clone())), Error::BadParams as u32);
+
+    // A stolen guardian key names a thief: the owner, who still has the passkey, withdraws it.
+    let thief = Address::generate(&env);
+    w.hub.propose_owner(&thief);
+    sign_only(&w, &[&w.owner], "withdraw_proposal", (symbol_short!("owner"),).into_val(&env));
+    w.hub.withdraw_proposal(&symbol_short!("owner"));
+    w.env.mock_all_auths();
+    assert_eq!(names(&w), ["withdrawn"]);
+    w.advance(3600);
+    assert_eq!(code(w.hub.try_apply_proposal(&symbol_short!("owner"))), Error::NoProposal as u32);
+
+    // A lost passkey: the owner never answers, and the heir takes over after the delay.
+    w.hub.propose_owner(&heir);
+    w.advance(3599);
+    assert_eq!(code(w.hub.try_apply_proposal(&symbol_short!("owner"))), Error::TooEarly as u32);
+    w.advance(1);
+    w.hub.apply_proposal(&symbol_short!("owner"));
+    assert_eq!(names(&w), ["owner"]);
+    let st = w.state();
+    assert_eq!((st.owner, st.guardian, st.proposals.len()), (heir, Some(guardian), 0));
+    w.check();
+}
+
+#[test]
+fn both_keys_overtake_what_one_key_proposed() {
+    let w = World::demo();
+    let guardian = guarded(&w);
+    // A thief with the passkey asks to drop the guardian; the real owner and
+    // the guardian move the hub to a fresh passkey at once.
+    w.hub.propose_guardian(&None);
+    let fresh = Address::generate(&w.env);
+    w.hub.transfer_ownership(&fresh);
+    assert_eq!(names(&w), ["withdrawn", "owner"]);
+    let st = w.state();
+    assert_eq!((st.owner, st.guardian.clone(), st.proposals.len()), (fresh, Some(guardian.clone()), 0));
+    w.advance(3600);
+    assert_eq!(code(w.hub.try_apply_proposal(&symbol_short!("guardian"))), Error::NoProposal as u32);
+
+    // set_guardian with both keys overtakes the guardian's own proposal too.
+    let heir = Address::generate(&w.env);
+    w.hub.propose_owner(&heir);
+    w.hub.set_guardian(&Some(guardian.clone()), &600, &7200);
+    assert_eq!(w.state().proposals.len(), 0);
+
+    // Applying one proposal drops the other: one of the two keys is replaced.
+    w.hub.propose_owner(&heir);
+    w.hub.propose_guardian(&None);
+    w.advance(7200);
+    w.hub.apply_proposal(&symbol_short!("guardian"));
+    assert_eq!(names(&w), ["withdrawn", "guardian"]);
+    assert_eq!(w.state().proposals.len(), 0);
+}
+
+#[test]
+fn the_recovery_delay_is_at_least_an_hour_and_the_notice() {
+    let w = World::demo();
+    let g = Address::generate(&w.env);
+    assert_eq!(code(w.hub.try_set_guardian(&Some(g.clone()), &600, &1800)), Error::BadParams as u32);
+    assert_eq!(code(w.hub.try_set_guardian(&Some(g.clone()), &7200, &3600)), Error::BadParams as u32);
+    assert_eq!(code(w.hub.try_set_guardian(&Some(g.clone()), &600, &(31 * 24 * 3600))), Error::BadParams as u32);
+    w.hub.set_guardian(&Some(g.clone()), &7200, &7200);
+    assert_eq!(w.state().recovery, 7200);
+    // Without a guardian there is nothing to recover, and nothing to propose.
+    w.hub.set_guardian(&None, &0, &0);
+    assert_eq!(code(w.hub.try_propose_guardian(&None)), Error::NoGuardian as u32);
+    assert_eq!(code(w.hub.try_propose_owner(&g)), Error::NoGuardian as u32);
+    assert_eq!(code(w.hub.try_withdraw_proposal(&symbol_short!("owner"))), Error::NoProposal as u32);
+    assert_eq!(code(w.hub.try_apply_proposal(&Symbol::new(&w.env, "nonsense"))), Error::NoProposal as u32);
 }
 
 // ----------------------------------------------------------------------
@@ -372,7 +498,7 @@ fn both_keys_rearm_a_venue_after_a_loss() {
     assert_eq!(code(w.hub.try_rearm_venue(&sym(&w.env, "arc"))), Error::UnknownPocket as u32);
 
     let guardian = Address::generate(&w.env);
-    w.hub.set_guardian(&Some(guardian.clone()), &600);
+    w.hub.set_guardian(&Some(guardian.clone()), &600, &3600);
     sign_only(&w, &[&w.owner], "rearm_venue", (y.clone(),).into_val(&w.env));
     assert!(w.hub.try_rearm_venue(&y).is_err(), "accepting a loss is a rule change");
     sign_only(&w, &[&w.owner, &guardian], "rearm_venue", (y.clone(),).into_val(&w.env));

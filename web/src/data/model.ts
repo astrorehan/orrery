@@ -81,6 +81,19 @@ export interface HubState {
   guardian?: string
   /** Seconds of notice a payout needs before its due time (hub v3). */
   notice: bigint
+  /** Seconds a key change asked for by one key alone waits (hub v4). */
+  recovery: bigint
+  /** Key changes waiting out the recovery delay (hub v4). */
+  proposals: Proposal[]
+}
+
+/** A key change one key asked for: "owner" by the guardian, "guardian" by the owner. */
+export interface Proposal {
+  change: 'owner' | 'guardian'
+  /** The new key; none means the guardian is to be removed. */
+  key?: string
+  /** From when anyone may apply it, unix seconds. */
+  at: bigint
 }
 
 /** One hub event, decoded: its name, the topics after the name, and its data map. */
@@ -166,6 +179,12 @@ function common(r: Raw, pockets: Pocket[], flights: Flight[], obligations: Oblig
     owner: String(r.owner),
     guardian: r.guardian ? String(r.guardian) : undefined,
     notice: big(r.notice ?? 0),
+    recovery: big(r.recovery ?? 0),
+    proposals: ((r.proposals ?? []) as Raw[]).map(p => ({
+      change: String(p.change) as Proposal['change'],
+      key: p.key ? String(p.key) : undefined,
+      at: big(p.at),
+    })),
   }
 }
 

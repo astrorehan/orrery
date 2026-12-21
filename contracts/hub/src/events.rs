@@ -218,6 +218,23 @@ pub struct Provisional {
     pub finality: u32,
 }
 
+/// One key asked to replace the other (`change` is `owner` or `guardian`).
+/// It applies at `at` unless it is withdrawn first.
+#[contractevent(topics = ["proposed"], data_format = "map")]
+pub struct Proposed {
+    #[topic]
+    pub change: Symbol,
+    pub key: Option<Address>,
+    pub at: u64,
+}
+
+/// A pending key change was withdrawn, or overtaken by a decision of both keys.
+#[contractevent(topics = ["withdrawn"], data_format = "map")]
+pub struct Withdrawn {
+    #[topic]
+    pub change: Symbol,
+}
+
 #[contractevent(topics = ["owner"], data_format = "map")]
 pub struct OwnerChanged {
     pub owner: Address,
