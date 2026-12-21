@@ -92,11 +92,11 @@ Refusals carry codes grouped by law: 1xx Perimeter, 2xx Conservation,
  │  vault = the hub's USDC           │ ◄───────────────── │  report() (rate limited)     │
  │                                   │  receipts, burns   │                              │
  └───────────────────────────────────┘                    └──────────────────────────────┘
-        ▲ move_funds, quote_move, settle_inbound, execute_obligation, flag_overdue, checkpoint: anyone
-        │ approve_obligation, approve_standing_order, cancel_obligation, freeze, evacuate: owner
-        │ set_mandate, register_spoke, register_venue, rearm_venue, set_guardian: owner and guardian
+        ▲ move_funds, quote_move, settle_inbound, execute_obligation, flag_overdue, request_report, checkpoint: anyone
+        │ approve_obligation, approve_standing_order, cancel_obligation, set_route, unquarantine, freeze, evacuate: owner
+        │ set_mandate, register_spoke, register_venue, rearm_venue, set_guardian, transfer_ownership: owner and guardian
         │ veto: guardian
-        │ propose_guardian (owner) · propose_owner (guardian) · apply_proposal (anyone, after the delay)
+        │ propose_guardian, withdraw_proposal (owner) · propose_owner (guardian) · apply_proposal (anyone, after the delay)
         │ vault ⇄ yield venue on Stellar (same transaction, no fee)
    relayer (anyone) · Pilot (greedy agent) · console · challenge CLI
 ```
