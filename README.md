@@ -459,6 +459,13 @@ standing order's instalment 8 s), the
 OpenZeppelin smart account and WebAuthn verifier that own the hub, and the
 testnet DEX that the challenge buys USDC on.
 
+Stellar testnet is reset two to four times a year, announced at least two
+weeks ahead; Stellar's [networks page](https://developers.stellar.org/docs/learn/networks)
+lists none for the rest of 2026 and none yet for 2027 (as of 22 December). A
+reset would wipe the hub, its USDC and Circle's contracts on Stellar testnet;
+[web/public/archive](web/public/archive) keeps every event, with its
+transaction hash.
+
 Mocked: the yield venue, the authenticator, and CCTP in tests. On testnet
 the venue is [contracts/venue-mock](contracts/venue-mock/src/lib.rs), which
 pays a fixed 5% a year from a reserve its deployer funded: Blend's and
