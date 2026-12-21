@@ -19,7 +19,7 @@ Notes for AI agents, and for people, in two roles:
 | Mock venue tests | `cargo test -p orrery-venue-mock` | 3 tests |
 | Spoke tests | `cd contracts/spoke && forge test` | 18 tests, including a 1,000-run fuzz. Needs no network and no git submodules. |
 | Spoke lint | `cd contracts/spoke && forge lint` | Expected: no findings |
-| TypeScript | `npm run typecheck && npm test` | 39 tests: the codec, parity of the laws and the error codes with Rust (venue rules included), the MCP protocol, the relayer's filter, the treasury graph's numbers, the measured flight times, the site's XDR against the SDK and its amounts |
+| TypeScript | `npm run typecheck && npm test` | 40 tests: the codec, parity of the laws and the error codes with Rust (venue rules included), the MCP protocol, the relayer's filter and how long it waits for Circle, the treasury graph's numbers, the measured flight times, the site's XDR against the SDK and its amounts |
 
 GitHub Actions runs the tests above on every push
 ([.github/workflows/tests.yml](.github/workflows/tests.yml)).

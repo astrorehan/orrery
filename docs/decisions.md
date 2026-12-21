@@ -281,6 +281,13 @@ public endpoint. Any endpoint can be swapped in the chain file.
   first, so neither reports these as errors. A crowd of relayers and keepers
   costs nothing but fees.
 
+- **The relayer waits out Circle.** A transaction that Circle's attestation
+  service still does not know after 6 hours sent no message, and is dropped.
+  A message Circle lists as pending, or a lookup Circle does not answer, is
+  retried for up to 7 days, backing off to every 5 minutes: an outage of the
+  attestation service must not turn into a flight nobody relays. Each lookup
+  times out after 30 s, so one hung request cannot stall the others.
+
 ## MCP and the injection demo
 
 - **The MCP server checks types, not policy.** It parses pocket names and

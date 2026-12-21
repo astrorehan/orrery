@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { toEventSelector } from "viem";
-import { sendingTxs, sendsMessage, tooWide } from "../relayer.ts";
+import { dropJob, sendingTxs, sendsMessage, tooWide, type Job } from "../relayer.ts";
 import type { ChainEvent } from "../stellar.ts";
 
 const ev = (txHash: string, name: string, topics: unknown[], data: Record<string, unknown>): ChainEvent => ({
@@ -50,4 +50,16 @@ test("an RPC that refuses a wide log query is recognized", () => {
     assert.ok(tooWide(new Error(m)), m);
   assert.ok(!tooWide(new Error("fetch failed")));
   assert.ok(!tooWide(new Error("Invalid parameters")));
+});
+
+test("a job survives an outage of Circle's attestation service, not an unknown transaction", () => {
+  const H = 3_600_000;
+  const job = (fields: Partial<Job>): Job => ({ domain: 27, tx: "ab", seen: 0, next: 0, tries: 0, why: "moved", ...fields });
+  assert.equal(dropJob(job({ answered: true }), 5 * H), false, "too early to tell");
+  assert.equal(dropJob(job({ answered: true }), 6 * H + 1), true, "Circle answers and knows no message: the transaction sent none");
+  assert.equal(dropJob(job({ answered: false }), 6 * H + 1), false, "Circle does not answer: keep waiting");
+  assert.equal(dropJob(job({}), 6 * H + 1), false, "never answered (a saved job from before the outage)");
+  assert.equal(dropJob(job({ answered: true, known: true }), 6 * H + 1), false, "a pending message is waited for");
+  assert.equal(dropJob(job({ answered: true, known: true }), 7 * 24 * H + 1), true, "but not forever");
+  assert.equal(dropJob(job({ answered: false }), 7 * 24 * H + 1), true);
 });

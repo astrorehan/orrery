@@ -15,12 +15,14 @@ import { Keypair } from "@stellar/stellar-sdk";
 import { STATE_DIR, chainByDomain, deployedSpokes, ensureStateDir, hubId, stellar, type EvmChain } from "./config.ts";
 import { KIND_REPORT, STELLAR_DOMAIN, evmTo32, isForwarded, parseBurn, parseCommand, parseHeader, parseReceipt, usdc6, bytes, type Header } from "./cctp.ts";
 import { evmAccount, nonceUsed, publicClient, spokeAbi, transmitterAbi, usdcBalance6, walletClient } from "./evm.ts";
-import { attested, type Attested } from "./iris.ts";
+import { lookup, type Attested, type Lookup } from "./iris.ts";
 import { settleInbound, state as hubState } from "./hub.ts";
 import { contract32, events, invoke, latestLedger, simulate, sv, type ChainEvent } from "./stellar.ts";
 
-/** A transaction that has not produced an attested message after this long is dropped. */
-const JOB_TTL_MS = 6 * 3600 * 1000;
+/** A transaction Circle still knows no message of after this long sent none: dropped. */
+const UNKNOWN_TTL_MS = 6 * 3600 * 1000;
+/** The longest a job is kept, even while Circle is down or its messages stay pending. */
+const JOB_TTL_MS = 7 * 86_400 * 1000;
 
 /** Hub events whose transaction sent CCTP messages that need a relayer. */
 const SENDS = new Set(["moved", "forwarded", "report_requested", "evacuated"]);
@@ -63,13 +65,31 @@ export function tooWide(err: unknown): boolean {
   return /exceeds? (the )?(defined )?limit|block range|range (is )?too (large|wide)|too many (blocks|results)|query returned more than|max(imum)? (block )?range/i.test(text);
 }
 
-interface Job {
+export interface Job {
   domain: number;
   tx: string;
   seen: number;
   next: number;
   tries: number;
   why: string;
+  /** Circle has listed a message of this transaction (pending or attested). */
+  known?: boolean;
+  /** Circle answered the last lookup (an outage is not an answer). */
+  answered?: boolean;
+  /** Lookups in a row that Circle did not answer. */
+  errors?: number;
+}
+
+/**
+ * Whether to give up on a job. Attestations take minutes, at most about half
+ * an hour on slow chains, so a transaction Circle still does not know after
+ * 6 h sent no message. A known message, or an attestation service that does
+ * not answer, is waited for up to 7 days: dropping it would leave a flight
+ * for a manual relay.
+ */
+export function dropJob(job: Job, now: number): boolean {
+  const age = now - job.seen;
+  return age > JOB_TTL_MS || (age > UNKNOWN_TTL_MS && !job.known && job.answered === true);
 }
 
 interface Saved {
@@ -217,21 +237,34 @@ export class Relayer {
       const now = Date.now();
       for (const job of [...this.saved.jobs]) {
         if (job.next > now) continue;
-        if (now - job.seen > JOB_TTL_MS) {
-          // Attestations take minutes, at most about half an hour on slow chains.
+        if (dropJob(job, now)) {
           this.saved.jobs = this.saved.jobs.filter((j) => j !== job);
-          this.log(`relayer: ${short(job.tx)} (${job.why}): no CCTP message after 6 h; dropped`);
+          this.log(`relayer: ${short(job.tx)} (${job.why}): ${job.known ? "not attested after 7 days" : "no CCTP message"}; dropped`);
           this.save();
           continue;
         }
+        let found: Lookup;
         try {
-          const msgs = await attested(job.domain, job.tx);
-          if (!msgs) {
+          found = await lookup(job.domain, job.tx);
+        } catch (err) {
+          // Circle is down or slow: back off up to 5 minutes, and keep the job.
+          job.answered = false;
+          job.errors = (job.errors ?? 0) + 1;
+          job.next = Date.now() + Math.min(300_000, 5000 * job.errors);
+          this.log(`relayer: ${short(job.tx)} (${job.why}): ${(err as Error).message.split("\n")[0]}; retrying`);
+          this.save();
+          continue;
+        }
+        job.answered = true;
+        job.errors = 0;
+        job.known ||= found.state !== "unknown";
+        try {
+          if (found.state !== "attested") {
             job.tries++;
             job.next = Date.now() + Math.min(30_000, 2000 + job.tries * 1000);
             continue;
           }
-          for (const m of msgs) await this.deliver(m);
+          for (const m of found.messages) await this.deliver(m);
           this.saved.jobs = this.saved.jobs.filter((j) => j !== job);
           this.saved.done.push(`${job.domain}:${job.tx}`);
         } catch (err) {
