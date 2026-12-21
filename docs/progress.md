@@ -97,8 +97,8 @@ friendbot account,
 | Pay out an obligation the owner never approved | 105 Perimeter: UnknownObligation | none: refused in simulation |
 | Open the breaker on a flight that is not late | 203 Conservation: UnknownFlight | none: refused in simulation |
 | Present Arc's incoming burn to the hub to mint it here | 205 Conservation: WrongRecipient | none: refused in simulation |
-| Replay a real spoke receipt Circle already delivered | Circle error 6908 | none: refused in simulation |
-| Raise the balance inside a real receipt, keep Circle's signature | Circle error 6002 | none: refused in simulation |
+| Replay a real spoke receipt Circle already delivered | Circle 6908 NonceAlreadyUsed | none: refused in simulation |
+| Raise the balance inside a real receipt, keep Circle's signature | Circle 6002 SignerNotAttester | none: refused in simulation |
 
 Then the honest move. The treasury was balanced (D = 0), so the attacker
 bought 1.02 USDC on the testnet DEX and paid 1.01 USDC into the vault, which

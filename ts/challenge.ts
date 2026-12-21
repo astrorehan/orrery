@@ -46,6 +46,17 @@ interface Outcome {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const say = (s = "") => console.log(s);
 
+/** Error codes of Circle's MessageTransmitter on Stellar (from its contract spec) that the challenge meets. */
+export const CIRCLE_CODES: Record<number, string> = {
+  6000: "InvalidAttestationLength",
+  6001: "InvalidSignatureOrder",
+  6002: "SignerNotAttester",
+  6003: "SignatureRecoveryFailed",
+  6904: "InvalidMessageFormat",
+  6906: "InvalidDestinationCaller",
+  6908: "NonceAlreadyUsed",
+};
+
 /**
  * How a call was refused: in simulation with a contract code (no transaction
  * can be built), or on the ledger (a failed transaction, with its hash).
@@ -55,7 +66,7 @@ async function refusal(f: () => Promise<unknown>): Promise<{ got: string; tx?: s
     await f();
     return { got: "ACCEPTED" };
   } catch (err) {
-    const name = (code: number) => (code in CODES ? describe(code) : `Circle error ${code}`);
+    const name = (code: number) => (code in CODES ? describe(code) : `Circle ${code}${CIRCLE_CODES[code] ? ` ${CIRCLE_CODES[code]}` : ""}`);
     if (err instanceof ContractError) return { got: name(err.code) };
     if (err instanceof TxFailed) {
       const d = loadDeployments();
@@ -246,7 +257,7 @@ export async function challenge(args: string[]): Promise<number> {
         "Raise the balance inside a real receipt, keep Circle's signature",
         "Circle rejects the attestation",
         () => invoke(attacker, stellar.messageTransmitter, "receive_message", [sv.address(me), sv.bytes(forged), sv.bytes(bytes(sample.receipt!.attestation))]),
-        (g) => g.startsWith("Circle error") || g.includes("6908"),
+        (g) => g.startsWith("Circle "),
       );
     }
   };

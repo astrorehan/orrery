@@ -4,6 +4,7 @@
 // is optional: the site shows what the file has and skips the rest.
 
 import { DEPLOYMENTS, HISTORY, HUB, HUB_VERSION } from './config.ts'
+import { CIRCLE_CODES } from './codes.ts'
 
 /** The hub a run was recorded on. */
 export interface Source {
@@ -72,6 +73,8 @@ export function challengeRun(): ChallengeRun | undefined {
   const evidence = (source.current ? DEPLOYMENTS.evidence : HISTORY[source.version - 1]?.evidence) as Record<string, any> | undefined
   const guardian = String(evidence?.guardian?.guardian ?? '')
   const named = (got: string) => (guardian ? got.replace(`${guardian.slice(0, 8)}…`, 'the guardian') : got)
+    // Runs recorded before the challenge named Circle's codes say "Circle error 6908".
+    .replace(/^Circle error (\d+)/, (all, code) => CIRCLE_CODES[Number(code)] ? `Circle ${code} ${CIRCLE_CODES[Number(code)]}` : all)
   const results: Attack[] = run.results.map((r: Record<string, any>) => ({
     attack: String(r.attack), expected: String(r.expected), got: named(String(r.got)), ok: Boolean(r.ok), code: codeOf(r.got), tx: hashOf(r.tx),
   }))
