@@ -10,6 +10,7 @@ import { erc20Abi, evmAccount, publicClient, spokeAbi, walletClient } from "./ev
 import { approveStandingOrder, state, type Payee } from "./hub.ts";
 import { ownerSigner } from "./passkey.ts";
 import { cannotReceiveUsdc, ensureUsdcTrust, events, latestLedger, localKey, type ChainEvent } from "./stellar.ts";
+import { refProblem } from "../web/src/data/payments.ts";
 
 /** What Circle's Forwarding Service may charge to deliver a payout to another chain (it quotes about 0.05). */
 const FORWARD_FEE = 1_000_000n;
@@ -51,7 +52,10 @@ export async function invoice(argv: string[]): Promise<void> {
   const account = evmAccount();
   if (!account) throw new Error("set EVM_KEY_FILE: the customer pays from that account");
   const amount = parseUsdc(amountText) / 10n; // 7 decimals on Stellar, 6 on EVM chains
-  if (Buffer.byteLength(ref) > 32) throw new Error("a reference is at most 32 bytes (UTF-8), as on the payment page");
+  const problem = refProblem(ref);
+  // Escaped, so a direction override in the reference cannot reorder the message itself.
+  const shown = ref.replace(/[^\x20-\x7e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+  if (problem) throw new Error(`reference "${shown}": ${problem.toLowerCase()}, as on the payment page`);
   const c = spoke.chain;
   const wallet = walletClient(c, account);
   const client = publicClient(c);
