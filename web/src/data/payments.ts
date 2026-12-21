@@ -108,6 +108,29 @@ export function countedBy<E extends { name: string; topics: unknown[]; data: Rec
   return events.find(e => e.name === 'receipt' && String(e.topics[0]) === p.spoke && Number(e.data.seq) >= seq)
 }
 
+/** A reference as a short label: its text, "a payment with no reference", or the start of its hex. */
+export function refLabel(ref: string): string {
+  const text = refText(ref)
+  return text === undefined ? `${ref.slice(0, 10)}…` : text || 'a payment with no reference'
+}
+
+/**
+ * For each hub receipt event (by id), the payments it counted, as labels,
+ * oldest first: what turns "receipt seq 7" into "counts INV-2026-0008".
+ */
+export function countedRefs<E extends { id: string; name: string; topics: unknown[]; data: Record<string, unknown> }>(payments: Payment[], events: E[]): Map<string, string[]> {
+  const out = new Map<string, string[]>()
+  for (const p of payments) {
+    const e = countedBy(p, events)
+    if (e) out.set(e.id, [...(out.get(e.id) ?? []), refLabel(p.ref)])
+  }
+  return out
+}
+
+/** "counts INV-1", "counts INV-1 and INV-2", "counts 3 payments". */
+export const countsText = (labels: string[]) =>
+  `counts ${labels.length === 1 ? labels[0] : labels.length === 2 ? `${labels[0]} and ${labels[1]}` : `${labels.length} payments`}`
+
 const key = (p: Payment) => `${p.spoke}:${p.tx}:${p.log}`
 
 /** Both lists in one, each payment once, oldest first. */

@@ -12,7 +12,7 @@ import { ago, clockUtc, dateUtc, duration, short, usdc, usdc6, usdc6Exact, weigh
 import { describe, eventsCsv, lastMove, movers, settledAtOnce, type Kind } from '../data/history.ts'
 import { csv, download } from '../data/csv.ts'
 import { books } from '../data/books.ts'
-import { countedBy, paymentRows, refText, type Payment } from '../data/payments.ts'
+import { countedBy, countedRefs, countsText, paymentRows, refText, type Payment } from '../data/payments.ts'
 import { useReceived } from '../data/received.ts'
 import { bestMove } from '../data/laws.ts'
 import { U, counted, standing, type HubState, type Obligation, type Pocket, type Quote } from '../data/model.ts'
@@ -84,6 +84,8 @@ export function Treasury({ reduced }: { reduced: boolean }) {
   const route = useRoute()
   const selected = route[1] ? decodeURIComponent(route[1]) : null
   const { state, balances, events, history, since, offset, readAt, agents, source, error } = useTreasury()
+  const received = useReceived()
+  const counts = useMemo(() => countedRefs(received?.payments ?? [], events), [received, events])
   // What the panels say until the first read lands.
   const pending = error ? 'Waiting for testnet…' : 'Reading the hub…'
   const mover = useMoverAddress()
@@ -138,9 +140,9 @@ export function Treasury({ reduced }: { reduced: boolean }) {
 
       <Payouts state={state} offset={offset} />
 
-      <Received readAt={readAt} events={events} history={history} />
+      <Received received={received} readAt={readAt} events={events} history={history} />
 
-      <Events events={events} history={history} since={since} readAt={readAt} pending={error ? pending : undefined} labels={labels} />
+      <Events events={events} history={history} since={since} readAt={readAt} pending={error ? pending : undefined} labels={labels} counts={counts} />
 
       <Movers events={events} history={history} labels={labels} />
 
@@ -403,8 +405,7 @@ function PayoutRow({ o, state, offset }: { o: Obligation; state: HubState; offse
 const RECEIVED = 5
 
 /** Payments into the spokes, newest first, each with the reference its payer gave. */
-function Received({ readAt, events, history }: { readAt?: number; events: ChainEvent[]; history: boolean }) {
-  const received = useReceived()
+function Received({ received, readAt, events, history }: { received: ReturnType<typeof useReceived>; readAt?: number; events: ChainEvent[]; history: boolean }) {
   const [all, setAll] = useState(false)
   // Without the archive only the newest blocks were read: an empty list would say nothing true.
   if (!received || (!received.complete && !received.payments.length)) return null
@@ -540,14 +541,18 @@ function NextMove({ state, pending }: { state?: HubState; pending: string }) {
   )
 }
 
-function Events({ events, history, since, readAt, pending, labels }: { events: ReturnType<typeof useTreasury>['events']; history: boolean; since?: number; readAt?: number; pending?: string; labels: Map<string, string> }) {
+function Events({ events, history, since, readAt, pending, labels, counts }: { events: ReturnType<typeof useTreasury>['events']; history: boolean; since?: number; readAt?: number; pending?: string; labels: Map<string, string>; counts: Map<string, string[]> }) {
   const [filter, setFilter] = useState<'all' | Kind>('all')
   const [shown, setShown] = useState(PAGE)
   const lines = useMemo(() => {
     const atOnce = settledAtOnce(events)
-    // Checkpoints are the graph's data points, not news.
-    return events.filter(e => e.name !== 'checkpoint').map(e => ({ e, line: describe(e, atOnce) })).reverse()
-  }, [events])
+    // Checkpoints are the graph's data points, not news. A receipt names the payments it counted.
+    return events.filter(e => e.name !== 'checkpoint').map(e => {
+      const line = describe(e, atOnce)
+      const refs = counts.get(e.id)
+      return { e, line: refs ? { ...line, detail: `${line.detail} · ${countsText(refs)}` } : line }
+    }).reverse()
+  }, [events, counts])
   const visible = filter === 'all' ? lines : lines.filter(item => item.line.kind === filter)
   // Events that arrive while the page is open rise in, once. (Idempotent, so safe in render.)
   const known = useRef<Set<string> | null>(null)

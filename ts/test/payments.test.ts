@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { encodeAbiParameters, encodeEventTopics, stringToHex, toEventSelector } from "viem";
-import { PAYMENT_TOPIC, archivedTo, countedBy, mergePayments, paymentOf, paymentRows, receiptOf, refProblem, refText, withReceipts, type EvmLog, type PaymentArchive } from "../../web/src/data/payments.ts";
+import { PAYMENT_TOPIC, archivedTo, countedBy, countedRefs, countsText, mergePayments, paymentOf, paymentRows, receiptOf, refProblem, refText, withReceipts, type EvmLog, type PaymentArchive } from "../../web/src/data/payments.ts";
 import { csv } from "../../web/src/data/csv.ts";
 import { RECEIPT_TOPIC, ref32 } from "../../web/src/data/wallet.ts";
 import { spokeAbi } from "../evm.ts";
@@ -152,5 +152,19 @@ test("a payment link takes only references the treasury page shows as typed", ()
   for (const bad of ["INV\u202e1", "INV\u200b1", "INV\t1", "INV\u00a01", " INV-1", "INV-1\u0000"]) {
     assert.equal(refProblem(bad), "Visible characters and plain spaces only", JSON.stringify(bad));
   }
+});
+
+test("a hub receipt names the payments it counted", () => {
+  const pay = (ref: string, seq: number | null, index: number) => ({ ...paymentOf(log(ref32(ref), 1n, index), "arc", 1_000)!, seq });
+  const receipt = (id: string, pocket: string, seq: number) => ({ id, name: "receipt", topics: [pocket], data: { seq } });
+  const events = [receipt("r6", "arc", 6), receipt("b7", "base", 7), receipt("r7", "arc", 7)];
+  const payments = [pay("INV-7", 6, 1), pay("INV-8", 7, 2), { ...pay("", 7, 3) }, pay("INV-9", null, 4)];
+  const counts = countedRefs(payments, events);
+  assert.deepEqual(counts.get("r6"), ["INV-7"]);
+  assert.deepEqual(counts.get("r7"), ["INV-8", "a payment with no reference"]);
+  assert.equal(counts.get("b7"), undefined, "another spoke's receipt counts none of them");
+  assert.equal(countsText(["INV-7"]), "counts INV-7");
+  assert.equal(countsText(["INV-8", "a payment with no reference"]), "counts INV-8 and a payment with no reference");
+  assert.equal(countsText(["a", "b", "c"]), "counts 3 payments");
 });
 
