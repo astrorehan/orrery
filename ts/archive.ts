@@ -6,8 +6,9 @@
 // check an archived event against the ledger by its transaction hash.
 //
 // Run it at least once a week (the hosted agents run it every hour, and so
-// does the Pages workflow before it builds the site). A span that had already
-// left RPC's window when it ran is recorded in `gaps`.
+// does the Pages workflow before it builds the site, starting from the
+// archive its last run left: see seedArchive). A span that had already left
+// RPC's window when it ran is recorded in `gaps`.
 //
 // It also keeps every payment into the current spokes, with its reference (an
 // invoice number), in web/public/archive/payments.json: the reference is only
@@ -195,7 +196,51 @@ export async function archivePayments(log: (line: string) => void = console.log)
   return { added: archive.payments.length - before, total: archive.payments.length };
 }
 
-export async function archive(log: (line: string) => void = console.log): Promise<void> {
+/**
+ * Take from an earlier copy of the archive whatever it read further. The
+ * Pages workflow keeps each run's archive for the next run, so a week with no
+ * commit leaves no gap even though RPC forgets events after about seven days.
+ * A hub's file read to a later ledger replaces this one (both are append-only
+ * from the hub's deploy ledger); payments are merged, and each spoke counts
+ * as read up to the later block of the two, if both name the same address.
+ */
+export function seedArchive(dir: string, into = ARCHIVE_DIR, log: (line: string) => void = console.log): void {
+  if (!fs.existsSync(dir)) return;
+  fs.mkdirSync(into, { recursive: true });
+  for (const name of fs.readdirSync(dir)) {
+    const seedFile = path.join(dir, name);
+    const ownFile = path.join(into, name);
+    let seed: unknown;
+    try {
+      seed = JSON.parse(fs.readFileSync(seedFile, "utf8"));
+    } catch {
+      continue; // not an archive file
+    }
+    const own = fs.existsSync(ownFile) ? JSON.parse(fs.readFileSync(ownFile, "utf8")) : undefined;
+    if (name === "payments.json") {
+      const from = seed as PaymentArchive;
+      const mine: PaymentArchive = own ?? { spokes: {}, payments: [] };
+      const same = new Set<string>();
+      for (const [spoke, span] of Object.entries(from.spokes)) {
+        const had = mine.spokes[spoke];
+        if (had && had.address !== span.address) continue;
+        same.add(spoke);
+        if (!had || span.to > had.to) mine.spokes[spoke] = span;
+      }
+      mine.payments = mergePayments(mine.payments, from.payments.filter((p) => same.has(p.spoke)));
+      fs.writeFileSync(ownFile, JSON.stringify(mine) + "\n");
+      continue;
+    }
+    const hub = seed as Archive;
+    if (!/^C[A-Z2-7]{55}\.json$/.test(name) || hub.hub !== name.slice(0, -5) || !Array.isArray(hub.events)) continue;
+    if (own && (own as Archive).to >= hub.to) continue;
+    fs.copyFileSync(seedFile, ownFile);
+    log(`archive: ${name.slice(0, 6)}… taken from the earlier copy, read to ledger ${hub.to}`);
+  }
+}
+
+export async function archive(log: (line: string) => void = console.log, seed?: string): Promise<void> {
+  if (seed) seedArchive(seed, ARCHIVE_DIR, log);
   for (const h of hubs()) {
     const r = await archiveHub(h.contractId, h.ledger);
     const gap = r.gap ? ` (ledgers ${r.gap[0]}–${r.gap[1]} had already left RPC)` : "";

@@ -135,8 +135,18 @@ async function main(): Promise<void> {
       break;
     }
     case "archive": {
-      const { archive } = await import("./archive.ts");
-      await archive();
+      const { archive, seedArchive } = await import("./archive.ts");
+      // --seed <dir>: first take whatever an earlier copy of the archive read
+      // further; --seed-only <dir>: only that, with no network.
+      const only = args.indexOf("--seed-only");
+      if (only >= 0) {
+        if (!args[only + 1]) throw new Error("--seed-only needs a directory");
+        seedArchive(args[only + 1]);
+        break;
+      }
+      const at = args.indexOf("--seed");
+      if (at >= 0 && !args[at + 1]) throw new Error("--seed needs a directory");
+      await archive(console.log, at >= 0 ? args[at + 1] : undefined);
       break;
     }
     case "drill": {

@@ -282,7 +282,7 @@ cd contracts/spoke && forge test   # spoke: 18 tests including a 1,000-run fuzz
 npm run fork-test               # the deployed spokes on forks of their chains, against Circle's real CCTP V2 contracts: 7 tests each
 cargo mutants -p orrery-hub -f contracts/hub/src/laws.rs -f contracts/hub/src/ledger.rs   # 292 of 301 mutants caught; the 9 left are equivalent
 (cd web && npm run lint && npm test) # the site: ESLint (with the rules of hooks), then 18 tests (its own copy of the laws at the same edges, its error codes and XDR)
-npm run typecheck && npm test   # TypeScript: 70 tests (codec vectors, laws and error codes in parity with Rust, MCP protocol, software passkey, the relayer's filter, its patience with Circle, its fallback for unforwarded payouts and its quiet retries, the treasury graph's numbers, measured flight times, the site's XDR against the SDK, its amounts, its payment transactions and the payments it lists (references that could mislead shown as hex, the receipt that counted each), its CSV export, the books against the chains, and the verifier's wasm and bytecode checks)
+npm run typecheck && npm test   # TypeScript: 75 tests (codec vectors, laws and error codes in parity with Rust, MCP protocol, software passkey, the relayer's filter, its patience with Circle, its fallback for unforwarded payouts and its quiet retries, the treasury graph's numbers, measured flight times, the site's XDR against the SDK, its amounts, its payment transactions and the payments it lists (references that could mislead shown as hex, the receipt that counted each), its CSV export, the books against the chains, the archive each Pages run hands to the next, and the verifier's wasm and bytecode checks)
 npm run verify                  # rebuilds every contract and compares it with testnet: all 8 are this source
 ```
 
@@ -371,7 +371,9 @@ and hub v4 timed key recovery (both 21 December). Hub v3's money moved to v4
 under v3's own rules: bands to zero, `evacuate`, then one payout with notice
 (`npm run migrate`). Retired hubs and their runs are kept under `history`,
 and their events in [web/public/archive](web/public/archive), which the
-hosted agents and the Pages workflow bring up to date every hour.
+hosted agents and the Pages workflow bring up to date every hour. The
+workflow also keeps each run's archive for the next (`--seed`), so the
+public site stays whole after RPC's seven days even with no commit.
 `npm run verify` rebuilds the contracts and compares them with what is
 deployed: the hub and the venue byte for byte (the wasm records the
 toolchain, rustc 1.100.1 and stellar CLI 30.0.1, and another one gives other

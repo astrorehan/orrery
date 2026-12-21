@@ -48,13 +48,39 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             web/package-lock.json
-      # Public RPCs only, no key. If one is down, the site ships the committed archive.
+      - run: npm ci
+        working-directory: .
+      # The archive the last run left: RPC forgets events after about seven
+      # days, so without it a week with no commit would leave a gap. Whichever
+      # copy read further wins, file by file (no network in this step).
+      - name: Restore the last run's archive
+        uses: actions/cache/restore@v4
+        with:
+          path: .archive-last
+          key: archive-${{ github.run_id }}
+          restore-keys: archive-
+      - name: Take what it read further
+        id: seed
+        working-directory: .
+        continue-on-error: true
+        run: npm run archive -- --seed-only .archive-last
+      # Public RPCs only, no key. If one is down, the site ships what it has.
       - name: Update the archive
         working-directory: .
         continue-on-error: true
         # A run takes seconds; an RPC that hangs must not hold the deploy for hours.
         timeout-minutes: 10
-        run: npm ci && npm run archive
+        run: npm run archive
+      # Only after a good seed: a copy that missed it must not replace the last one.
+      - name: Keep this run's archive for the next
+        if: steps.seed.outcome == 'success'
+        working-directory: .
+        run: rm -rf .archive-last && cp -r web/public/archive .archive-last
+      - if: steps.seed.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: .archive-last
+          key: archive-${{ github.run_id }}
       - run: npm ci
       - run: npm test
       - run: npm run build
