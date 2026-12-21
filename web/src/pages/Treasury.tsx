@@ -415,6 +415,8 @@ function Received({ readAt, events, history }: { readAt?: number; events: ChainE
     const e = countedBy(p, events)
     return e && { at: Date.parse(e.closedAt) / 1000, tx: e.txHash }
   }
+  // A payment older than the hub events at hand may have been counted by one not loaded.
+  const covered = events.length ? Date.parse(events[0].closedAt) / 1000 : Infinity
   return (
     <section className="panel" aria-labelledby="received-title">
       <div className="panel-head">
@@ -432,7 +434,7 @@ function Received({ readAt, events, history }: { readAt?: number; events: ChainE
       {!list.length ? <p className="empty">Nothing yet.</p> : (
         <>
           <ul className="rows events">
-            {(all ? list : list.slice(0, RECEIVED)).map(p => <ReceivedRow key={`${p.spoke}:${p.tx}:${p.log}`} p={p} now={now} counted={counted(p)} history={history} />)}
+            {(all ? list : list.slice(0, RECEIVED)).map(p => <ReceivedRow key={`${p.spoke}:${p.tx}:${p.log}`} p={p} now={now} counted={counted(p)} waiting={history && p.at >= covered} />)}
           </ul>
           {!all && list.length > RECEIVED && (
             <button type="button" className="glass-button lm-rim show-more" onClick={() => setAll(true)}>
@@ -445,7 +447,7 @@ function Received({ readAt, events, history }: { readAt?: number; events: ChainE
   )
 }
 
-function ReceivedRow({ p, now, counted, history }: { p: Payment; now: number; counted?: { at: number; tx: string }; history: boolean }) {
+function ReceivedRow({ p, now, counted, waiting }: { p: Payment; now: number; counted?: { at: number; tx: string }; waiting: boolean }) {
   const info = pocketInfo(p.spoke)
   const ref = refText(p.ref)
   return (
@@ -458,7 +460,7 @@ function ReceivedRow({ p, now, counted, history }: { p: Payment; now: number; co
         <small className="row-detail">
           <span className="nowrap">on {info.label}</span> · <span className="nowrap">from {short(p.payer, 6, 4)}</span>
           {counted ? <> · <span className="nowrap"><Tx hash={counted.tx}>counted in {duration(Math.max(0, counted.at - p.at))}</Tx></span></>
-            : history && typeof p.seq === 'number' && <> · <span className="nowrap">counting…</span></>}
+            : waiting && typeof p.seq === 'number' && <> · <span className="nowrap">counting…</span></>}
         </small>
       </span>
       <span className="event-meta">
