@@ -37,11 +37,17 @@ async function payeeOf(text: string): Promise<{ payee: Payee; maxFee: bigint; la
   return { payee: { tag: "Stellar", address: kp.publicKey() }, maxFee: 0n, label: `${text} (${kp.publicKey()}, a demo account)` };
 }
 
-/** `npm run invoice -- <spoke> <usdc> [reference]`: the EVM key pays a spoke, as a customer would. */
-export async function invoice(args: string[]): Promise<void> {
+/**
+ * `npm run invoice -- <spoke> <usdc> [reference] [--record]`: the EVM key pays
+ * a spoke, as a customer would. `--record` keeps the payment as this hub's
+ * invoice evidence, in place of the one recorded before.
+ */
+export async function invoice(argv: string[]): Promise<void> {
+  const record = argv.includes("--record");
+  const args = argv.filter((a) => a !== "--record");
   const [name, amountText, ref = `INV-${new Date().toISOString().slice(0, 10)}-${Math.floor(Math.random() * 9000 + 1000)}`] = args;
   const spoke = deployedSpokes().find((s) => s.name === name);
-  if (!spoke || !amountText) throw new Error(`usage: npm run invoice -- <${deployedSpokes().map((s) => s.name).join("|")}> <usdc> [reference]`);
+  if (!spoke || !amountText) throw new Error(`usage: npm run invoice -- <${deployedSpokes().map((s) => s.name).join("|")}> <usdc> [reference] [--record]`);
   const account = evmAccount();
   if (!account) throw new Error("set EVM_KEY_FILE: the customer pays from that account");
   const amount = parseUsdc(amountText) / 10n; // 7 decimals on Stellar, 6 on EVM chains
@@ -59,7 +65,7 @@ export async function invoice(args: string[]): Promise<void> {
   const receipt = await client.waitForTransactionReceipt({ hash, timeout: 180_000 });
   if (receipt.status !== "success") throw new Error(`payment ${hash} failed`);
   console.log(`paid ${amountText} USDC into the ${name} spoke for ${ref} · ${explorerTx(name, hash)}`);
-  recordEvidence("invoice", { at: new Date().toISOString(), spoke: name, amount: amountText, ref, tx: hash });
+  if (record) recordEvidence("invoice", { at: new Date().toISOString(), spoke: name, amount: amountText, ref, tx: hash });
 }
 
 /**

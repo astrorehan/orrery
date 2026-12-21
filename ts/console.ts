@@ -89,9 +89,16 @@ const TYPES: Record<string, string> = {
   ".txt": "text/plain; charset=utf-8",
 };
 
+/** The archive the agents rewrite every hour, served fresh rather than as of the last build. */
+const ARCHIVE = fileURLToPath(new URL("../web/public/archive/", import.meta.url));
+
 function webFile(url: string): string | undefined {
   if (!existsSync(join(WEB, "index.html"))) return undefined;
   const path = decodeURIComponent(url.split("?")[0]);
+  if (path.startsWith("/archive/")) {
+    const saved = normalize(join(ARCHIVE, path.slice("/archive/".length)));
+    if (saved.startsWith(ARCHIVE) && existsSync(saved) && statSync(saved).isFile()) return saved;
+  }
   const file = normalize(join(WEB, path));
   if (!file.startsWith(WEB) && file + sep !== WEB) return undefined;
   if (existsSync(file) && statSync(file).isFile()) return file;

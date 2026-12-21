@@ -130,6 +130,10 @@ Refusals carry codes grouped by law: 1xx Perimeter, 2xx Conservation,
   money without anyone asking. The site makes a payment link for an invoice
   (`#/pay`); the customer picks the chain that holds their USDC and pays with
   their own wallet. A link paid on Arc was counted by the hub 15 s later.
+  The treasury page lists every payment with its reference and payer
+  ("Received"), read from each spoke's logs. A reference that could pass for
+  another (not UTF-8, right-to-left overrides, zero-width or odd spaces)
+  shows as hex.
 - **Venue** (vault ⇄ venue): money the vault and the spokes do not need
   earns yield in an owner-approved venue on Stellar. A move into or out of it
   completes in one transaction, with no fee, and only the vault trades with
@@ -156,7 +160,7 @@ The design, the experiments behind it and the bugs they found are in
 | Proof that a payout reached another chain | `npm run payroll -- delivered supplier` | |
 | The guardian: status, veto, drills | `npm run guardian -- status`, `veto <id>`, `drill`, `recovery-drill`, `prove` | the guardian key for `veto` |
 | Move the treasury to a new hub | `npm run migrate -- home`, then `pay` and `execute` | the owner, the guardian |
-| Keep the hub's events beyond RPC's 7 days | `npm run archive` | |
+| Keep the hub's events beyond RPC's 7 days, and every payment into the spokes with its reference | `npm run archive` | |
 | Flight times per rail, refusals per law, every hub | `npm run stats` | |
 | A flight nobody relays: the breaker, live | `npm run drill -- outage arc` | every relayer stopped, `EVM_KEY_FILE`, the owner |
 | A payout to an account that cannot receive USDC yet, live | `npm run drill -- payee` | the owner |
@@ -274,7 +278,7 @@ cd contracts/spoke && forge test   # spoke: 18 tests including a 1,000-run fuzz
 npm run fork-test               # the deployed spokes on forks of their chains, against Circle's real CCTP V2 contracts: 7 tests each
 cargo mutants -p orrery-hub -f contracts/hub/src/laws.rs -f contracts/hub/src/ledger.rs   # 292 of 301 mutants caught; the 9 left are equivalent
 (cd web && npm test)            # the site: 17 tests (its own copy of the laws at the same edges, its error codes and XDR)
-npm run typecheck && npm test   # TypeScript: 56 tests (codec vectors, laws and error codes in parity with Rust, MCP protocol, software passkey, the relayer's filter, its patience with Circle, its fallback for unforwarded payouts and its quiet retries, the treasury graph's numbers, measured flight times, the site's XDR against the SDK, its amounts, its payment transactions, its CSV export, the books against the chains, and the verifier's wasm and bytecode checks)
+npm run typecheck && npm test   # TypeScript: 61 tests (codec vectors, laws and error codes in parity with Rust, MCP protocol, software passkey, the relayer's filter, its patience with Circle, its fallback for unforwarded payouts and its quiet retries, the treasury graph's numbers, measured flight times, the site's XDR against the SDK, its amounts, its payment transactions and the payments it lists (references that could mislead shown as hex), its CSV export, the books against the chains, and the verifier's wasm and bytecode checks)
 npm run verify                  # rebuilds every contract and compares it with testnet: all 8 are this source
 ```
 

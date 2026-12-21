@@ -12,6 +12,8 @@ import { ago, clockUtc, dateUtc, duration, short, usdc, usdc6, weighted } from '
 import { describe, eventsCsv, lastMove, movers, settledAtOnce, type Kind } from '../data/history.ts'
 import { download } from '../data/csv.ts'
 import { books } from '../data/books.ts'
+import { refText, type Payment } from '../data/payments.ts'
+import { useReceived } from '../data/received.ts'
 import { bestMove } from '../data/laws.ts'
 import { U, counted, standing, type HubState, type Obligation, type Pocket, type Quote } from '../data/model.ts'
 import { ContractError, type ChainEvent } from '../data/rpc.ts'
@@ -135,6 +137,8 @@ export function Treasury({ reduced }: { reduced: boolean }) {
       </div>
 
       <Payouts state={state} offset={offset} />
+
+      <Received readAt={readAt} />
 
       <Events events={events} history={history} since={since} readAt={readAt} pending={error ? pending : undefined} labels={labels} />
 
@@ -392,6 +396,57 @@ function PayoutRow({ o, state, offset }: { o: Obligation; state: HubState; offse
         {code !== undefined && <small className="row-detail waiting">{CANNOT_RECEIVE[code] ?? <><Code code={code} plain /> {lawCode(code).meaning}</>}</small>}
       </span>
       <span className="lm-total">{code !== undefined ? 'Waiting' : <Countdown deadline={Number(o.due)} offset={offset} done="due: anyone can execute" />}</span>
+    </li>
+  )
+}
+
+const RECEIVED = 5
+
+/** Payments into the spokes, newest first, each with the reference its payer gave. */
+function Received({ readAt }: { readAt?: number }) {
+  const payments = useReceived()
+  const [all, setAll] = useState(false)
+  if (!payments) return null
+  const list = [...payments].reverse()
+  const now = (readAt ?? Date.now()) / 1000
+  return (
+    <section className="panel" aria-labelledby="received-title">
+      <div className="panel-head">
+        <h2 id="received-title">Received <small>by invoice reference</small></h2>
+        <div className="lm-filter"><a href="#/pay">Payment link</a></div>
+      </div>
+      {!list.length ? <p className="empty">Nothing yet.</p> : (
+        <>
+          <ul className="rows events">
+            {(all ? list : list.slice(0, RECEIVED)).map(p => <ReceivedRow key={`${p.spoke}:${p.tx}:${p.log}`} p={p} now={now} />)}
+          </ul>
+          {!all && list.length > RECEIVED && (
+            <button type="button" className="glass-button lm-rim show-more" onClick={() => setAll(true)}>
+              Show all <small className="muted">{list.length - RECEIVED} more</small>
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+
+function ReceivedRow({ p, now }: { p: Payment; now: number }) {
+  const info = pocketInfo(p.spoke)
+  const ref = refText(p.ref)
+  return (
+    <li className="event">
+      <Icon3D name="invoice" size={34} className="event-icon" />
+      <span className="event-text">
+        <span className="row-title">
+          {usdc6(BigInt(p.amount6))} USDC · {ref ? <span className="nowrap">{ref}</span> : ref === '' ? 'no reference' : <span className="mono" title={p.ref}>{short(p.ref, 6, 4)}</span>}
+        </span>
+        <small className="row-detail"><span className="nowrap">on {info.label}</span> · <span className="nowrap">from {short(p.payer, 6, 4)}</span></small>
+      </span>
+      <span className="event-meta">
+        <time dateTime={new Date(p.at * 1000).toISOString()} title={dateUtc(p.at)}>{ago(now - p.at)}</time>
+        <Tx hash={p.tx} pocket={p.spoke} />
+      </span>
     </li>
   )
 }

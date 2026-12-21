@@ -7,11 +7,19 @@
 //
 // Run it at least once a week (the hosted agents run it every hour). A span
 // that had already left RPC's window when it ran is recorded in `gaps`.
+//
+// It also keeps every payment into the current spokes, with its reference (an
+// invoice number), in web/public/archive/payments.json: the reference is only
+// in the spoke's own log, on its own chain.
 
 import fs from "node:fs";
 import path from "node:path";
-import { ROOT, loadDeployments, stellar } from "./config.ts";
+import { toHex } from "viem";
+import { ROOT, deployedSpokes, loadDeployments, stellar } from "./config.ts";
+import { publicClient } from "./evm.ts";
+import { tooWide } from "./relayer.ts";
 import { transfersInto } from "./stellar.ts";
+import { PAYMENT_TOPIC, mergePayments, paymentOf, type EvmLog, type Payment, type PaymentArchive } from "../web/src/data/payments.ts";
 
 export const ARCHIVE_DIR = path.join(ROOT, "web/public/archive");
 
@@ -111,10 +119,72 @@ export function hubs(): { contractId: string; ledger: number }[] {
   return [...retired, ...(d.hub ? [d.hub] : [])];
 }
 
+export const PAYMENTS_FILE = path.join(ARCHIVE_DIR, "payments.json");
+
+/**
+ * Bring the payments into every current spoke up to a few blocks behind its
+ * chain's head (public RPCs balance requests over nodes that may lag, and a
+ * lagging node returns no logs for blocks it has not seen). The first run
+ * reads from each spoke's deploy block.
+ */
+export async function archivePayments(log: (line: string) => void = console.log): Promise<{ added: number; total: number }> {
+  const d = loadDeployments();
+  const archive: PaymentArchive = fs.existsSync(PAYMENTS_FILE) ? JSON.parse(fs.readFileSync(PAYMENTS_FILE, "utf8")) : { spokes: {}, payments: [] };
+  const before = archive.payments.length;
+  const save = () => {
+    fs.mkdirSync(ARCHIVE_DIR, { recursive: true });
+    fs.writeFileSync(PAYMENTS_FILE, JSON.stringify(archive) + "\n");
+  };
+  for (const s of deployedSpokes()) {
+    const address = s.address.toLowerCase();
+    const deployed = Number(d.spokes[s.name].block);
+    let span = archive.spokes[s.name];
+    if (!span || span.address !== address) span = archive.spokes[s.name] = { address, from: deployed, to: deployed - 1 };
+    const client = publicClient(s.chain);
+    try {
+      const latest = Number(await client.getBlockNumber()) - 5;
+      // Ranges start wide and halve when an RPC refuses them (Arc takes 2,000 blocks, Base 50,000).
+      let step = 10_000;
+      let fine = 0;
+      while (span.to < latest) {
+        const from = span.to + 1;
+        const to = Math.min(from + step - 1, latest);
+        let logs: EvmLog[];
+        try {
+          logs = (await client.request({ method: "eth_getLogs", params: [{ address: s.address, topics: [PAYMENT_TOPIC], fromBlock: toHex(from), toBlock: toHex(to) }] })) as EvmLog[];
+        } catch (err) {
+          if (!tooWide(err) || step <= 50) throw err;
+          step = Math.max(50, Math.floor(step / 2));
+          fine = 0;
+          continue;
+        }
+        const found: Payment[] = [];
+        for (const l of logs) {
+          const at = Number((await client.getBlock({ blockNumber: BigInt(l.blockNumber) })).timestamp);
+          const p = paymentOf(l, s.name, at);
+          if (p) found.push(p);
+        }
+        archive.payments = mergePayments(archive.payments, found);
+        span.to = to;
+        if (++fine >= 10 && step < 50_000) {
+          step = Math.min(50_000, step * 2);
+          fine = 0;
+        }
+      }
+    } catch (err) {
+      log(`archive: payments into ${s.name} read up to block ${span.to}; ${(err as Error).message.split("\n")[0]}`);
+    }
+    save();
+  }
+  return { added: archive.payments.length - before, total: archive.payments.length };
+}
+
 export async function archive(log: (line: string) => void = console.log): Promise<void> {
   for (const h of hubs()) {
     const r = await archiveHub(h.contractId, h.ledger);
     const gap = r.gap ? ` (ledgers ${r.gap[0]}–${r.gap[1]} had already left RPC)` : "";
     log(`archive: ${h.contractId.slice(0, 6)}… ${r.added} new, ${r.total} in all${gap}`);
   }
+  const p = await archivePayments(log);
+  log(`archive: payments into the spokes, ${p.added} new, ${p.total} in all`);
 }

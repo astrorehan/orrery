@@ -1,11 +1,12 @@
 // JSON-RPC calls from the browser: Soroban RPC for the hub and its events,
-// and eth_call for spoke balances. Every endpoint here is public and allows
-// cross-origin requests. Only signer.ts submits anything, through
-// sendTransaction below.
+// and eth_call and eth_getLogs for the spokes' balances and payments. Every
+// endpoint here is public and allows cross-origin requests. Only signer.ts
+// submits anything, through sendTransaction below.
 
 import { contractEvent, invocation, scval, transfersInto, type Arg, type Native } from './xdr.ts'
 import { chainEvent, event, type RawEvent } from './events.ts'
 import type { ChainEvent } from './model.ts'
+import { PAYMENT_TOPIC, type EvmLog, type PaymentArchive } from './payments.ts'
 
 let id = 0
 
@@ -141,6 +142,34 @@ export async function events(rpc: string, contract: string, from: { startLedger:
 }
 
 /** A USDC balance on an EVM chain, in 6-decimal units. */
+/** web/public/archive/payments.json: every payment into the spokes, written by `npm run archive`. */
+export async function paymentArchive(signal?: AbortSignal): Promise<PaymentArchive | undefined> {
+  try {
+    const res = await fetch(`${import.meta.env.BASE_URL}archive/payments.json`, { signal })
+    if (!res.ok || !(res.headers.get('content-type') ?? '').includes('json')) return undefined
+    return await res.json() as PaymentArchive
+  } catch {
+    return undefined
+  }
+}
+
+export async function blockNumber(rpc: string, signal?: AbortSignal): Promise<number> {
+  return Number(BigInt(await jsonRpc<string>(rpc, 'eth_blockNumber', [], signal)))
+}
+
+/** A block's time (unix seconds). */
+export async function blockTime(rpc: string, block: number, signal?: AbortSignal): Promise<number> {
+  const b = await jsonRpc<{ timestamp: string } | null>(rpc, 'eth_getBlockByNumber', [`0x${block.toString(16)}`, false], signal)
+  if (!b) throw new Error(`block ${block} not found`)
+  return Number(BigInt(b.timestamp))
+}
+
+/** The spoke's Payment logs in a block range (both ends included), minus any a reorg removed. */
+export async function paymentLogs(rpc: string, spoke: string, from: number, to: number, signal?: AbortSignal): Promise<EvmLog[]> {
+  const logs = await jsonRpc<(EvmLog & { removed?: boolean })[]>(rpc, 'eth_getLogs', [{ address: spoke, topics: [PAYMENT_TOPIC], fromBlock: `0x${from.toString(16)}`, toBlock: `0x${to.toString(16)}` }], signal)
+  return logs.filter(l => !l.removed && l.blockNumber && l.transactionHash)
+}
+
 export async function erc20Balance(rpc: string, token: string, holder: string, signal?: AbortSignal): Promise<bigint> {
   const data = '0x70a08231' + holder.replace(/^0x/, '').toLowerCase().padStart(64, '0')
   const result = await jsonRpc<string>(rpc, 'eth_call', [{ to: token, data }, 'latest'], signal)
