@@ -94,9 +94,10 @@ async function sequence(address: string, onStage: (stage: Stage) => void): Promi
   let entry = await ledgerEntry(RPC, key)
   if (!entry) {
     onStage('funding')
-    const response = await fetch(`${FRIENDBOT}/?addr=${address}`)
+    const response = await fetch(`${FRIENDBOT}/?addr=${address}`).catch(() => undefined)
+    if (!response) throw new Error('Friendbot did not answer, so the account has no XLM for fees. Try again in a minute, or simulate.')
     // 400 is friendbot's answer for an account that already exists.
-    if (!response.ok && response.status !== 400) throw new Error(`Friendbot did not fund the account (HTTP ${response.status}). Try again in a minute.`)
+    if (!response.ok && response.status !== 400) throw new Error(`Friendbot did not fund the account (HTTP ${response.status}). Try again in a minute, or simulate.`)
     for (let i = 0; i < 20 && !entry; i++) {
       await sleep(1000)
       entry = await ledgerEntry(RPC, key)
