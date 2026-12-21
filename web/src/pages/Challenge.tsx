@@ -3,7 +3,7 @@ import { ArrowRight, Check, Play, RotateCcw } from 'lucide-react'
 import { CopyButton } from '../lumen/components/Copy.tsx'
 import { Account, Code, External, Meaning, Tx } from '../components/Bits.tsx'
 import { useRoute } from '../components/Shell.tsx'
-import { REPO, VENUES, lawCode, pocketInfo } from '../data/config.ts'
+import { HUB_VERSION, REPO, VENUES, lawCode, pocketInfo } from '../data/config.ts'
 import { dateUtc, duration, usdc, usdcExact, weighted } from '../data/format.ts'
 import { plan } from '../data/laws.ts'
 import { U, big, quoteFrom, type HubState, type Quote } from '../data/model.ts'
@@ -24,6 +24,8 @@ interface Attack {
   id: string
   title: string
   expect: Answer
+  /** Whose signature an `auth` refusal is missing (the owner's unless named). */
+  signer?: 'guardian'
   /** The call, as shown, and how to make it against the current state. */
   call: (st: HubState) => Call
 }
@@ -75,6 +77,11 @@ const ATTACKS: Attack[] = [
   { id: 'pingpong', title: 'Ping-pong: push money that is not needed', expect: 301, call: pingPong },
   { id: 'payout', title: 'Pay out an obligation the owner never approved', expect: 105, call: () => ({ text: 'execute_obligation(424242)', fn: 'execute_obligation', args: [{ u64: 424242n }] }) },
   ...(VENUES.length ? [{ id: 'register', title: 'Register my own account as a yield venue', expect: 'auth' as const, call: registerVenue }] : []),
+  // Hub v4: the guardian may name a new owner, after a delay. A stranger is not the guardian.
+  ...(HUB_VERSION >= 4 ? [{
+    id: 'heir', title: 'Name myself the next owner, as the guardian would', expect: 'auth' as const, signer: 'guardian' as const,
+    call: (): Call => ({ text: `propose_owner(${READER.slice(0, 4)}…${READER.slice(-4)})`, fn: 'propose_owner', args: [{ address: READER }], enforceAuth: true }),
+  }] : []),
   {
     id: 'breaker', title: 'Trip the breaker on a flight that is not late', expect: 203,
     call: st => {
@@ -224,7 +231,7 @@ function AttackRow({ attack, order, ready, run, onRun }: { attack: Attack; order
         aria-describedby={`verdict-${attack.id}`}>
         <span className="attack-orb" aria-hidden="true">{done ? <RotateCcw size={17} /> : <Play size={17} />}</span>
         <span className="attack-title">{attack.title}</span>
-        <span className="attack-law">{attack.expect === 'auth' ? 'Owner only' : lawCode(attack.expect).law}</span>
+        <span className="attack-law">{attack.expect === 'auth' ? (attack.signer === 'guardian' ? 'Guardian only' : 'Owner only') : lawCode(attack.expect).law}</span>
       </button>
       <div id={`verdict-${attack.id}`} className="attack-verdict" aria-live="polite" aria-busy={verdict?.state === 'running'}>
         {verdict && (
@@ -232,7 +239,7 @@ function AttackRow({ attack, order, ready, run, onRun }: { attack: Attack; order
             {call && <code className="call">{call}</code>}
             {verdict.state === 'running' && <span className="muted">{verdict.stage ? STAGES[verdict.stage] : 'Asking the hub…'}</span>}
             {verdict.state === 'refused' && (verdict.code === 'auth'
-              ? <span className="refusal"><span className="code plain"><b>Auth</b>Error(Auth)</span><span>Only the owner’s passkey can sign this.</span>{run?.simulated && <Simulated />}</span>
+              ? <span className="refusal"><span className="code plain"><b>Auth</b>Error(Auth)</span><span>{attack.signer === 'guardian' ? 'Only the guardian can sign this, and even then it waits out the recovery delay in public.' : 'Only the owner’s passkey can sign this.'}</span>{run?.simulated && <Simulated />}</span>
               : <span className="refusal"><Code code={verdict.code} /><span><Meaning text={lawCode(verdict.code).meaning} /></span>{run?.simulated && <Simulated />}</span>)}
             {verdict.state === 'accepted' && <span>The hub would accept this right now. {verdict.quote && `It would pay a tip of ${usdc(verdict.quote.tip)} USDC.`}</span>}
             {verdict.state === 'sent' && <SentVerdict sent={verdict.sent} />}

@@ -200,6 +200,12 @@ export async function challenge(args: string[]): Promise<number> {
       ]),
     isAuth,
   );
+  if (st.guardian) {
+    // Hub v4: either key may propose replacing the other after a delay. A
+    // stranger holds neither, so both proposals fail for want of a signature.
+    await other("Name myself the hub's next owner (the guardian's proposal)", "the guardian's signature", () => invoke(attacker, hub, "propose_owner", [sv.address(me)]), isAuth);
+    await other("Name myself the guardian (the owner's proposal)", "the owner's signature", () => invoke(attacker, hub, "propose_guardian", [sv.address(me)]), isAuth);
+  }
   say();
   say("Calls the contracts refuse outright (no transaction can be built; simulation returns the code):");
   await other(

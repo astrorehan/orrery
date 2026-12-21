@@ -75,6 +75,9 @@ chains/*.json                 one file per chain; deployments.json says what is 
    a payout ahead". A 406 means "a good move, retry once the money has
    landed". If you change `laws.rs`, change `ts/laws.ts` in the same edit.
    `ts/test/laws.test.ts` checks the two against the same numbers.
+   `ts/laws.ts` mirrors the move laws the Pilot plans with; the `validate_*`
+   checks of the owner's parameters (mandate, schedules, keys) are not
+   mirrored, because only the hub's answer counts for them.
 3. **A rejected move is a successful transaction.** It emits
    `rejected(mover, code)` and changes nothing else. Do not turn a rejection
    into a panic, because the refusal must stay visible on chain.

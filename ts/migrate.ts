@@ -18,7 +18,7 @@
 // ORRERY_HUB. After the new hub is deployed, point ORRERY_HUB at the old one;
 // `pay` sends to the hub in deployments.json.
 
-import { explorerTx, hubId, loadDeployments, recordEvidence } from "./config.ts";
+import { explorerTx, hubId, loadDeployments, recordEvidence, saveDeployments } from "./config.ts";
 import { usdc7 } from "./cctp.ts";
 import { loadMandate } from "./deploy.ts";
 import { approveObligation, cancelObligation, evacuate, executeObligation, setMandate, state, UNBOUNDED, VAULT, type HubState } from "./hub.ts";
@@ -36,6 +36,26 @@ function outside(st: HubState): string[] {
   return [...left, ...st.flights.map((f) => `flight #${f.id} ${usdc7(f.amount)}`)];
 }
 
+type Evidence = Record<string, unknown>;
+
+/** A hub's own evidence: the current hub's, or a retired one's under `history`. */
+function evidenceOn(hub: string, key: string): Evidence {
+  const d = loadDeployments();
+  if (d.hub?.contractId === hub) return (d.evidence[key] ?? {}) as Evidence;
+  const old = (d.history ?? []).find((h) => (h as { hub?: { contractId?: string } }).hub?.contractId === hub) as { evidence?: Evidence } | undefined;
+  return ((old?.evidence ?? {})[key] ?? {}) as Evidence;
+}
+
+/** Record a run on the hub it ran on, even after a newer hub took its place in deployments.json. */
+function recordOn(hub: string, key: string, value: unknown): void {
+  const d = loadDeployments();
+  if (d.hub?.contractId === hub) return recordEvidence(key, value);
+  const old = (d.history ?? []).find((h) => (h as { hub?: { contractId?: string } }).hub?.contractId === hub) as { evidence?: Evidence } | undefined;
+  if (!old) throw new Error(`hub ${hub} is not in deployments.json`);
+  (old.evidence ??= {})[key] = value;
+  saveDeployments(d);
+}
+
 /** The vault's own money: its USDC less the tips movers may still claim. */
 const spendable = (st: HubState) => st.vault_balance - st.tips_owed;
 
@@ -48,7 +68,7 @@ function status(st: HubState): void {
 
 async function home(st: HubState): Promise<void> {
   const owner = await ownerSigner();
-  const prev = (loadDeployments().evidence.retire ?? {}) as Record<string, unknown>;
+  const prev = evidenceOn(hubId(), "retire");
   for (const o of st.obligations) {
     const r = await cancelObligation(owner, o.id);
     console.log(`cancelled payout #${o.id} · ${explorerTx("stellar", r.hash)}`);
@@ -67,10 +87,13 @@ async function home(st: HubState): Promise<void> {
   const e = await evacuate(owner);
   const ids = (e.result as bigint[]).map(String);
   console.log(`evacuated: moves frozen, venues emptied${ids.length ? `, recalls ${ids.map((i) => `#${i}`).join(", ")}` : ""} · ${explorerTx("stellar", e.hash)}`);
-  const left = outside(await state());
-  if (left.length) console.log(`still outside: ${left.join(", ")}. Money in flight must land first; then run home again.`);
+  const after = await state();
+  const left = outside(after);
+  // A spoke whose push had not landed holds money evacuate could not recall yet.
+  const stuck = after.pockets.some((p) => p.index !== VAULT && p.kind.tag === "Spoke" && p.e > 0n);
+  if (left.length) console.log(`still outside: ${left.join(", ")}. Once it has landed: ${stuck ? "run home again" : "npm run migrate -- pay"}.`);
   const evacuations = [...((prev.evacuations as unknown[]) ?? []), { tx: e.hash, recalls: ids }];
-  recordEvidence("retire", { ...prev, at: prev.at ?? new Date().toISOString(), mandateTx, evacuations });
+  recordOn(hubId(), "retire", { ...prev, at: prev.at ?? new Date().toISOString(), mandateTx, evacuations });
 }
 
 async function pay(st: HubState, to: string): Promise<void> {
@@ -83,6 +106,7 @@ async function pay(st: HubState, to: string): Promise<void> {
   console.log(`payout #${r.result} of ${usdc7(amount)} USDC to ${to}, due ${new Date(Number(due) * 1000).toISOString()} · ${explorerTx("stellar", r.hash)}`);
   console.log(st.guardian ? `it waits ${st.notice} s in public; the guardian may veto it` : "the hub has no guardian");
   recordEvidence("migration", { from: hubId(), to, amount: String(amount), obligation: String(r.result), approveTx: r.hash, due: String(due) });
+  recordOn(hubId(), "retire", { ...evidenceOn(hubId(), "retire"), to, payoutApproveTx: r.hash });
 }
 
 async function execute(st: HubState): Promise<void> {
@@ -99,6 +123,7 @@ async function execute(st: HubState): Promise<void> {
   console.log(`paid ${usdc7(o.amount)} USDC to the new hub · ${explorerTx("stellar", r.hash)}`);
   const prev = (d.evidence.migration ?? {}) as Record<string, unknown>;
   recordEvidence("migration", { ...prev, executeTx: r.hash, paidAt: new Date().toISOString() });
+  recordOn(hubId(), "retire", { ...evidenceOn(hubId(), "retire"), payoutTx: r.hash });
 }
 
 export async function migrate(args: string[]): Promise<void> {
