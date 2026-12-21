@@ -386,6 +386,57 @@ fn recovery_bounds() {
     assert_eq!(validate_keys(true, 600, MAX_SECS + 1), Err(Error::BadParams));
 }
 
+/// The limits the docs, the site and ts/hub.ts state, at their exact edges:
+/// "no upper limit" is -1 and nothing else, and a band's lead time and SLA, a
+/// payout's notice, the recovery delay and the gap between two instalments
+/// are at most 30 days. (Mutation testing found these edges unpinned.)
+#[test]
+fn documented_limits_hold_at_their_edges() {
+    assert_eq!(UNBOUNDED, -1);
+    let ceiling = |hi: i128| Band { lo: 0, hi, floor: 0, weight_bps: BPS, lead_secs: 0, sla_secs: 60 };
+    assert_eq!(deviation(&ceiling(-1), 1_000 * U, 0), 0, "no upper limit");
+    assert_eq!(deviation(&ceiling(1), 5, 0), 4, "a ceiling of one stroop is a ceiling");
+    assert_eq!(hi_eff(&ceiling(1), 10), 11);
+
+    const DAYS_30: u64 = 2_592_000;
+    assert_eq!(MAX_SECS, DAYS_30);
+    let timed = |lead_secs: u64, sla_secs: u64| Band { lo: 0, hi: UNBOUNDED, floor: 0, weight_bps: BPS, lead_secs, sla_secs };
+    assert_eq!(validate_band(&timed(DAYS_30, DAYS_30), false), Ok(()));
+    assert_eq!(validate_band(&timed(DAYS_30 + 1, 60), false), Err(Error::BadBand));
+    assert_eq!(validate_band(&timed(0, DAYS_30 + 1), false), Err(Error::BadBand));
+    assert_eq!(validate_keys(false, DAYS_30, 0), Ok(()));
+    assert_eq!(validate_keys(true, 600, DAYS_30), Ok(()));
+    assert_eq!(validate_keys(true, DAYS_30, DAYS_30), Ok(()));
+    assert_eq!(validate_schedule(DAYS_30, 2), Ok(()));
+    assert_eq!(validate_schedule(DAYS_30 + 1, 2), Err(Error::BadSchedule));
+    assert_eq!(validate_schedule(60, 10_000), Ok(()));
+    assert_eq!(validate_schedule(59, 2), Err(Error::BadSchedule));
+    assert_eq!(validate_schedule(60, 10_001), Err(Error::BadSchedule));
+    assert_eq!(validate_schedule(60, 1), Err(Error::BadSchedule));
+
+    // A move must be worth making: no dust, and no free move that changes nothing.
+    let params = Params { min_move: 1, epsilon: 1, kappa: 1, fee_budget: 0, tip_budget: 0, tip_rate_ppm: 0, tip_cap: 0 };
+    assert_eq!(validate_params(&params), Ok(()));
+    assert_eq!(validate_params(&Params { min_move: 0, ..params.clone() }), Err(Error::BadParams));
+    assert_eq!(validate_params(&Params { epsilon: 0, ..params.clone() }), Err(Error::BadParams));
+}
+
+/// A flight is late only after its deadline: at the deadline itself its money
+/// still counts, as `flag_overdue` (204 until then) and landing (`on_time`)
+/// agree.
+#[test]
+fn a_flight_is_late_only_after_its_deadline() {
+    let env = quiet_env();
+    let none = |_: u32| false;
+    let push = |deadline| flight(&env, 1, Stage::Push, VAULT, 1, 10 * U, 0, 0, deadline);
+    // The push is in the spoke's counters already: counted in e, not landed in w.
+    let base = (10 * U, 0);
+    let at = ledger::balances(1, base, [push(NOW)], NOW, none);
+    assert_eq!((at.e, at.suspense), (10 * U, 0));
+    let after = ledger::balances(1, base, [push(NOW - 1)], NOW, none);
+    assert_eq!((after.e, after.suspense), (0, 10 * U));
+}
+
 #[test]
 fn the_donation_rule_needs_its_factor_of_two() {
     let params = Params {
@@ -516,6 +567,9 @@ fn the_check_order_is_part_of_the_interface() {
     assert_eq!(ok(&p, &q, 0, 0), Err(Error::BadAmount));
     assert_eq!(ok(&p, &q, 5 * U, 0), Err(Error::BelowMinMove));
     assert_eq!(ok(&p, &q, 400 * U, 2 * U), Err(Error::FeeOverBudget));
+    // The day's fee budget may be spent to its last stroop, and not one past it.
+    assert!(ok(&p, &q, 400 * U, params.fee_budget).is_ok());
+    assert_eq!(ok(&p, &q, 400 * U, params.fee_budget + 1), Err(Error::FeeOverBudget));
     assert_eq!(ok(&p, &q, 990 * U, 0), Err(Error::BelowFloor));
     let calm = Side { e: 100 * U, w: 100 * U, ..p.clone() };
     let full = Side { e: 600 * U, w: 600 * U, ..q.clone() };
@@ -524,4 +578,31 @@ fn the_check_order_is_part_of_the_interface() {
     assert_eq!(ok(&p, &soon, 400 * U, 0), Err(Error::TooSlow));
     let flying = Side { w: 100 * U, ..p.clone() };
     assert_eq!(ok(&flying, &q, 400 * U, 0), Err(Error::NotLanded));
+}
+
+/// Each move law at its exact edge, where `<` and `<=` part ways. (Mutation
+/// testing found these edges unpinned by the random tests.)
+#[test]
+fn the_move_laws_hold_at_their_exact_edges() {
+    let params = Params { min_move: 10 * U, epsilon: U, kappa: 10, fee_budget: U, tip_budget: 0, tip_rate_ppm: 0, tip_cap: 0 };
+    let band = |lo, hi| Band { lo, hi, floor: 50 * U, weight_bps: BPS, lead_secs: 0, sla_secs: 600 };
+    let ok = |p: &Side, q: &Side, credit, fee| check_move(&params, params.fee_budget, NOW, p, q, credit, fee);
+
+    // Convergence: a gain of exactly max(epsilon, kappa * fee) is enough.
+    let calm = Side { band: band(0, 100 * U), e: 100 * U, w: 100 * U, owed: 0, next_due: None, backlog: 0 };
+    let short_by = |gap: i128| Side { band: band(500 * U, UNBOUNDED), e: 500 * U - gap, w: 500 * U - gap, owed: 0, next_due: None, backlog: 0 };
+    let exact = ok(&calm, &short_by(U), 10 * U, 0).expect("a gain of exactly epsilon");
+    assert_eq!((exact.gain, exact.required), (U * BPS, U * BPS));
+    assert_eq!(ok(&calm, &short_by(U - 1), 10 * U, 0), Err(Error::NoImprovement));
+
+    // Timing: arriving exactly when the payout is due is in time.
+    let p = Side { band: band(0, 100 * U), e: 1_000 * U, w: 1_000 * U, owed: 0, next_due: None, backlog: 0 };
+    let due_in = |secs: u64| Side { next_due: Some(NOW + secs), ..short_by(500 * U) };
+    assert!(ok(&p, &due_in(1_200), 400 * U, 0).is_ok(), "both SLAs, to the second");
+    assert_eq!(ok(&p, &due_in(1_199), 400 * U, 0), Err(Error::TooSlow));
+
+    // Landed money must cover the credit and the fee, down to the floor.
+    let landed = |w: i128| Side { w, ..p.clone() };
+    assert!(ok(&landed(451 * U), &short_by(500 * U), 400 * U, U).is_ok());
+    assert_eq!(ok(&landed(451 * U - 1), &short_by(500 * U), 400 * U, U), Err(Error::NotLanded));
 }
