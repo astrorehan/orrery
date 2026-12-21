@@ -211,7 +211,11 @@ export class Pilot {
       if (/non-existent|MissingValue/.test(msg)) {
         this.noCheckpoints = true;
         this.log("pilot: this hub writes no checkpoints");
-      } else this.log(`pilot: checkpoint: ${msg.split("\n")[0]}`);
+      } else {
+        // Usually a busy RPC: try again in a minute rather than leave a gap in the graph's history.
+        this.lastCheckpoint = Date.now() - CHECKPOINT_EVERY_MS + 60_000;
+        this.log(`pilot: checkpoint: ${msg.split("\n")[0]}`);
+      }
     }
   }
 
