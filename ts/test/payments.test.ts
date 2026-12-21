@@ -5,7 +5,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { encodeAbiParameters, encodeEventTopics, stringToHex, toEventSelector } from "viem";
-import { PAYMENT_TOPIC, archivedTo, mergePayments, paymentOf, refText, type EvmLog, type PaymentArchive } from "../../web/src/data/payments.ts";
+import { PAYMENT_TOPIC, archivedTo, mergePayments, paymentOf, paymentRows, refText, type EvmLog, type PaymentArchive } from "../../web/src/data/payments.ts";
+import { csv } from "../../web/src/data/csv.ts";
 import { ref32 } from "../../web/src/data/wallet.ts";
 import { spokeAbi } from "../evm.ts";
 
@@ -21,13 +22,13 @@ test("the topic is the event's keccak", () => {
 });
 
 test("a Payment log decodes to its payer, reference and amount", () => {
-  const p = paymentOf(log(stringToHex("INV-2026-0005", { size: 32 }), 250_000n), "arc", 1_766_336_210);
+  const p = paymentOf(log(stringToHex("INV-2026-0005", { size: 32 }), 250_000n), "arc", 1_797_872_210);
   assert.deepEqual(p, {
     spoke: "arc",
     block: 0x4bfc1a2,
     tx: "0xab" + "cd".repeat(31),
     log: 3,
-    at: 1_766_336_210,
+    at: 1_797_872_210,
     payer: payer.toLowerCase(),
     ref: ref32("INV-2026-0005"),
     amount6: "250000",
@@ -74,4 +75,19 @@ test("the archive's progress is per spoke, not per address", () => {
   // A spoke deployed again under the same name starts over.
   assert.equal(archivedTo(archive, "op", "0x0000000000000000000000000000000000000001"), 0);
   assert.equal(archivedTo(undefined, "op", shared), 0);
+});
+
+test("the books get every payment, newest first, with references that cannot run as formulas", () => {
+  const a = paymentOf(log(ref32("INV-2026-0005"), 250_000n, 1), "arc", 1_797_872_210)!;
+  const b = paymentOf(log(ref32("=HYPERLINK(1)"), 2_000_000n, 2), "base", 1_797_872_300)!;
+  const c = paymentOf(log(ref32("INV-\u202E1"), 10_000n, 3), "arc", 1_797_872_400)!;
+  const rows = paymentRows([a, b, c], (s) => ({ arc: "Arc testnet", base: "Base Sepolia" })[s]!);
+  assert.deepEqual(rows[0], ["Time (UTC)", "Chain", "Reference", "USDC", "Payer", "Transaction"]);
+  assert.deepEqual(rows.slice(1).map((r) => [r[0], r[1], r[2], r[3]]), [
+    ["2026-12-21 17:00:00", "Arc testnet", ref32("INV-\u202E1"), "0.01"],
+    ["2026-12-21 16:58:20", "Base Sepolia", "=HYPERLINK(1)", "2"],
+    ["2026-12-21 16:56:50", "Arc testnet", "INV-2026-0005", "0.25"],
+  ]);
+  assert.equal(rows[1][4], payer.toLowerCase());
+  assert.match(csv(rows), /,'=HYPERLINK\(1\),/);
 });

@@ -10,9 +10,9 @@ import { useRoute } from '../components/Shell.tsx'
 import { AGENT_ACCOUNTS, HUB, chainLabel, infoFor, lawCode, pocketInfo, stellarAccount } from '../data/config.ts'
 import { ago, clockUtc, dateUtc, duration, short, usdc, usdc6, weighted } from '../data/format.ts'
 import { describe, eventsCsv, lastMove, movers, settledAtOnce, type Kind } from '../data/history.ts'
-import { download } from '../data/csv.ts'
+import { csv, download } from '../data/csv.ts'
 import { books } from '../data/books.ts'
-import { refText, type Payment } from '../data/payments.ts'
+import { paymentRows, refText, type Payment } from '../data/payments.ts'
 import { useReceived } from '../data/received.ts'
 import { bestMove } from '../data/laws.ts'
 import { U, counted, standing, type HubState, type Obligation, type Pocket, type Quote } from '../data/model.ts'
@@ -413,7 +413,15 @@ function Received({ readAt }: { readAt?: number }) {
     <section className="panel" aria-labelledby="received-title">
       <div className="panel-head">
         <h2 id="received-title">Received <small>by invoice reference</small></h2>
-        <div className="lm-filter"><a href="#/pay">Payment link</a></div>
+        <div className="lm-filter">
+          <a href="#/pay">Payment link</a>
+          {list.length > 0 && (
+            <button type="button" className="csv-button" title="Download these payments as CSV"
+              onClick={() => download(`orrery-received-${new Date().toISOString().slice(0, 10)}.csv`, csv(paymentRows(payments, s => pocketInfo(s).label)))}>
+              <Download size={14} aria-hidden="true" />CSV
+            </button>
+          )}
+        </div>
       </div>
       {!list.length ? <p className="empty">Nothing yet.</p> : (
         <>

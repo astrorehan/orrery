@@ -97,3 +97,25 @@ export function refText(ref: string): string | undefined {
   if (/[\p{C}\p{Zl}\p{Zp}]|[^\S ]/u.test(text) || text !== text.trim()) return undefined
   return text
 }
+
+/** USDC with 6 decimals as a plain decimal, e.g. 0.25. */
+const plain6 = (amount6: string) => {
+  const v = BigInt(amount6)
+  const frac = (v % 1_000_000n).toString().padStart(6, '0').replace(/0+$/, '')
+  return `${v / 1_000_000n}${frac ? `.${frac}` : ''}`
+}
+
+/** Payments as rows for the books (see csv.ts): newest first, full addresses and hashes, references as the page shows them. */
+export function paymentRows(payments: Payment[], chainOf: (spoke: string) => string): string[][] {
+  return [
+    ['Time (UTC)', 'Chain', 'Reference', 'USDC', 'Payer', 'Transaction'],
+    ...[...payments].reverse().map(p => [
+      new Date(p.at * 1000).toISOString().replace('T', ' ').slice(0, 19),
+      chainOf(p.spoke),
+      refText(p.ref) ?? p.ref,
+      plain6(p.amount6),
+      p.payer,
+      p.tx,
+    ]),
+  ]
+}

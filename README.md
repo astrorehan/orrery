@@ -123,8 +123,8 @@ Refusals carry codes grouped by law: 1xx Perimeter, 2xx Conservation,
   page says why the payout waits, and the next keeper pays it once the payee
   can receive (`npm run drill -- payee`); `npm run payroll` refuses such a
   payee up front. The treasury page exports every event,
-  or only the payouts, as CSV for the books, with full payee addresses and
-  transaction hashes.
+  or only the payouts, and the payments received, as CSV for the books, with
+  full addresses and transaction hashes.
 - **Invoices**: a customer pays any spoke with `pay(amount, ref)`, which logs
   the invoice reference and sends the hub a receipt, so the hub counts the
   money without anyone asking. The site makes a payment link for an invoice
@@ -278,7 +278,7 @@ cd contracts/spoke && forge test   # spoke: 18 tests including a 1,000-run fuzz
 npm run fork-test               # the deployed spokes on forks of their chains, against Circle's real CCTP V2 contracts: 7 tests each
 cargo mutants -p orrery-hub -f contracts/hub/src/laws.rs -f contracts/hub/src/ledger.rs   # 292 of 301 mutants caught; the 9 left are equivalent
 (cd web && npm test)            # the site: 17 tests (its own copy of the laws at the same edges, its error codes and XDR)
-npm run typecheck && npm test   # TypeScript: 61 tests (codec vectors, laws and error codes in parity with Rust, MCP protocol, software passkey, the relayer's filter, its patience with Circle, its fallback for unforwarded payouts and its quiet retries, the treasury graph's numbers, measured flight times, the site's XDR against the SDK, its amounts, its payment transactions and the payments it lists (references that could mislead shown as hex), its CSV export, the books against the chains, and the verifier's wasm and bytecode checks)
+npm run typecheck && npm test   # TypeScript: 62 tests (codec vectors, laws and error codes in parity with Rust, MCP protocol, software passkey, the relayer's filter, its patience with Circle, its fallback for unforwarded payouts and its quiet retries, the treasury graph's numbers, measured flight times, the site's XDR against the SDK, its amounts, its payment transactions and the payments it lists (references that could mislead shown as hex), its CSV export, the books against the chains, and the verifier's wasm and bytecode checks)
 npm run verify                  # rebuilds every contract and compares it with testnet: all 8 are this source
 ```
 
