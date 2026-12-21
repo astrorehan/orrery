@@ -82,8 +82,10 @@ const MIN_LOG_SPAN = 50n;
 
 /** An RPC's way of saying the block range was too wide. */
 export function tooWide(err: unknown): boolean {
+  // HTTP 413: the gateway found the answer too big, which a narrower range fixes too.
+  if ((err as { status?: number })?.status === 413) return true;
   const text = `${(err as Error)?.message ?? ""} ${(err as { details?: string })?.details ?? ""}`;
-  return /exceeds? (the )?(defined )?limit|block range|range (is )?too (large|wide)|too many (blocks|results)|query returned more than|max(imum)? (block )?range/i.test(text);
+  return /exceeds? (the )?(defined )?limit|block range|range (is )?too (large|wide)|too many (blocks|results)|query returned more than|max(imum)? (block )?range|(entity|payload|response) (is )?too large/i.test(text);
 }
 
 export interface Job {

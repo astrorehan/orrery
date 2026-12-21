@@ -46,8 +46,12 @@ test("an RPC that refuses a wide log query is recognized", () => {
     "eth_getLogs block range is too large",
     "query returned more than 10000 results",
     "exceed maximum block range: 1000",
+    "Request Entity Too Large",
   ])
     assert.ok(tooWide(new Error(m)), m);
+  // viem's error for an HTTP 413 answer (seen from OP Sepolia's public RPC).
+  assert.ok(tooWide(Object.assign(new Error("HTTP request failed.\n\nStatus: 413"), { status: 413, details: '"Request Entity Too Large"' })));
+  assert.ok(!tooWide(Object.assign(new Error("HTTP request failed.\n\nStatus: 429"), { status: 429 })), "rate limited is not too wide");
   assert.ok(!tooWide(new Error("fetch failed")));
   assert.ok(!tooWide(new Error("Invalid parameters")));
 });
