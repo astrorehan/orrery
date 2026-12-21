@@ -573,6 +573,29 @@ or odd spaces, bytes that are not UTF-8) shows as hex. `npm run invoice` no
 longer overwrites the recorded payment-link evidence unless given
 `--record`.
 
+`pay()` sends no receipt when the spoke reported less than a minute before,
+and the Received list then showed such a payment as never counted. It now
+takes the spoke's first receipt after the payment, its own or the next, read
+in the same `eth_getLogs` as the payments. Live at 22:49 UTC: INV-2026-0007
+and INV-2026-0008 paid on Arc 8 s apart. The first carried receipt seq 6 and
+was counted 12 s after its block; the second carried none. Five minutes later
+the Pilot saw 0.01 USDC the hub had not counted and asked for a report
+(stellar tx 69d4bf2d…), the relayer delivered it (arc tx 0x0cc470de…), and
+receipt seq 7 reached the hub (stellar tx fab7a6fd…): counted 7 min after
+paying, and the page said so.
+
+The same evening the hosted agents went down for ten seconds: a dashboard
+asked `/api` while a hub read failed, the console had already sent its
+headers, and the second `writeHead` threw out of the request handler, which
+ended the process that also runs the relayer and the Pilot. systemd restarted
+it. The console now reads before it answers, and a failed read is a 500.
+
+Two display bugs: a payment link for 1.234567 USDC showed "1.23", and one
+for 99,999,999,999.999999 showed "100,000,000,000.00", because amounts went
+through floating point; exact amounts are now worked out on the integer, and
+a long amount shrinks to fit a phone instead of being cut off. And "5 h 60
+min ago" now reads "6 h ago".
+
 GitHub Pages now rebuilds every hour, bringing the archive up to date first,
 so the public site lists new events and payments without a commit; CI runs
 the site's tests on every push too.

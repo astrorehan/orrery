@@ -131,6 +131,8 @@ Refusals carry codes grouped by law: 1xx Perimeter, 2xx Conservation,
   money without anyone asking. The site makes a payment link for an invoice
   (`#/pay`); the customer picks the chain that holds their USDC and pays with
   their own wallet. A link paid on Arc was counted by the hub 12 s after its block.
+  A payment within a minute of the spoke's last receipt sends none; the Pilot
+  asks for a report once one SLA has passed (on Arc, counted 7 min after paying).
   The treasury page lists every payment with its reference and payer
   ("Received"), read from each spoke's logs. A reference that could pass for
   another (not UTF-8, right-to-left overrides, zero-width or odd spaces)
@@ -403,9 +405,10 @@ finality: seconds on Arc and Amoy, Ethereum's finality on Sepolia and the
 rollups. The one late flight is the [breaker drill](docs/progress.md#the-breaker-live-21-december-1607-utc),
 left unrelayed on purpose. In all: 53 moves accepted (15 of them into or out
 of the venue, settled in the same transaction), 148 refused on chain (59
-Perimeter, 31 Convergence, 58 Capacity), 11 payouts paid, 2 vetoed. Three
-invoice payments into the spokes were counted by the hub 12 s (both on Arc)
-and 19 min (Base, its finality) after their blocks.
+Perimeter, 31 Convergence, 58 Capacity), 11 payouts paid, 2 vetoed. Five
+invoice payments into the spokes were counted by the hub a median 12 s after
+their blocks on Arc, 19 min on Base (its finality), and 7 min for one paid
+within a minute of another, which had to wait for the report the Pilot asked for.
 
 `npm run books` compares what the hub counts with what each chain holds. At
 rest every pocket matches its own contract to the stroop: each spoke's USDC

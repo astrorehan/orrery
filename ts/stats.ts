@@ -99,7 +99,13 @@ export async function stats(args: string[]): Promise<void> {
   console.log(`Orrery on Stellar testnet, measured from the chain: ${all.length} hubs, ${day(total.from)} to ${day(total.to)} UTC\n`);
   for (const line of table(total)) console.log(line);
   if (payments.length) {
-    const part = payments.map((p) => `${p.spoke} ${p.paid}${p.counted.length ? ` (counted ${p.counted.length === 1 ? "in" : "in a median"} ${secs(median(p.counted))} after the block)` : ""}`);
+    // The slowest too: a payment made within a minute of a report waits for the spoke's next receipt.
+    const part = payments.map((p) => {
+      const n = p.counted.length;
+      if (!n) return `${p.spoke} ${p.paid} (none counted yet)`;
+      const spread = n === 1 ? `in ${secs(p.counted[0])}` : `in a median ${secs(median(p.counted))}, at most ${secs(p.counted[n - 1])},`;
+      return `${p.spoke} ${p.paid} (counted ${spread} after the block${p.paid > n ? `; ${p.paid - n} not yet` : ""})`;
+    });
     console.log(`  payments into the spokes, by reference: ${part.join(", ")}`);
   }
   console.log("");
