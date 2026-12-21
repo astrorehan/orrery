@@ -4,7 +4,8 @@
 const FORMULA = /^[=+@\t\r]|^-(?!\d+(\.\d+)?$)/
 
 export function csvCell(raw: string): string {
-  const v = FORMULA.test(raw) ? `'${raw}` : raw
+  const text = raw.replaceAll('\u00a0', ' ') // the site's no-break spaces, plain in a file
+  const v = FORMULA.test(text) ? `'${text}` : text
   return /[",\r\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v
 }
 

@@ -11,6 +11,7 @@ test("cells are quoted only when they must be", () => {
   assert.equal(csvCell('a "quote"'), '"a ""quote"""');
   assert.equal(csvCell("two\nlines"), '"two\nlines"');
   assert.equal(csv([["a", "b"], ["1", "2"]]), "a,b\r\n1,2\r\n");
+  assert.equal(csvCell("landed in 2\u00a0min"), "landed in 2 min", "no-break spaces become plain");
 });
 
 test("a cell never reads as a formula, but a negative amount stays a number", () => {

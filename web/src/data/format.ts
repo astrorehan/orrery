@@ -48,16 +48,17 @@ export const short = (value: string, head = 4, tail = 4) =>
 
 export const shortHash = (hash: string) => hash.startsWith('0x') ? hash.slice(0, 10) + '…' : hash.slice(0, 8) + '…'
 
+/** Seconds in words, e.g. `1 h 5 min`. No-break spaces keep a duration on one line. */
 export function duration(seconds: number): string {
   const s = Math.max(0, Math.round(seconds))
-  if (s < 60) return s + ' s'
-  if (s < 3600) return Math.round(s / 60) + ' min'
+  if (s < 60) return s + '\u00a0s'
+  if (s < 3600) return Math.round(s / 60) + '\u00a0min'
   if (s < 86_400) {
     const h = Math.floor(s / 3600)
     const m = Math.round((s % 3600) / 60)
-    return m ? `${h} h ${m} min` : `${h} h`
+    return m ? `${h}\u00a0h\u00a0${m}\u00a0min` : `${h}\u00a0h`
   }
-  return Math.round(s / 86_400) + ' d'
+  return Math.round(s / 86_400) + '\u00a0d'
 }
 
 export const ago = (seconds: number) => seconds < 5 ? 'just now' : duration(seconds) + ' ago'
