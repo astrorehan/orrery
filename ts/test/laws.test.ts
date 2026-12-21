@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { BPS, U, UNBOUNDED, type Band, type HubState, type PocketView, type Route } from "../hub.ts";
-import { bestMove, checkMove, owedAndNextDue, plan, wholeUnits, type Due } from "../laws.ts";
+import { bestMove, checkMove, owedAndNextDue, plan, wholeUnits, type Due, type Side } from "../laws.ts";
 
 const band = (lo: number, hi: number, floor = 0, weight = 1, sla = 0): Band => ({
   lo: BigInt(lo) * U,
@@ -107,6 +107,25 @@ test("time rules: 407 for a payout ahead, 406 for money still in flight", () => 
   // Its last instalment, overdue: nothing is ahead, so the same move is quoted.
   st.obligations = [{ id: 2n, payee: { tag: "Stellar", address: "" }, amount: U, max_fee: 0n, due: st.now - 3_000n, every: 3_600n, left: 1 }];
   assert.equal(typeof plan(st, 2, 0, 10_000n * U), "object");
+});
+
+test("each move law at its exact edge, with the numbers of laws_props.rs", () => {
+  const params = { min_move: 10n * U, epsilon: U, kappa: 10n, fee_budget: U, tip_budget: 0n, tip_rate_ppm: 0n, tip_cap: 0n };
+  const b = (lo: bigint, hi: bigint): Band => ({ lo, hi, floor: 50n * U, weight_bps: BPS, lead_secs: 0n, sla_secs: 600n });
+  const NOW = 1_000_000n;
+  const ok = (p: Side, q: Side, credit: bigint, fee: bigint) => checkMove(params, params.fee_budget, NOW, p, q, credit, fee);
+  const calm: Side = { band: b(0n, 100n * U), e: 100n * U, w: 100n * U, owed: 0n, backlog: 0n };
+  const shortBy = (gap: bigint): Side => ({ band: b(500n * U, UNBOUNDED), e: 500n * U - gap, w: 500n * U - gap, owed: 0n, backlog: 0n });
+  assert.deepEqual(ok(calm, shortBy(U), 10n * U, 0n), { gain: U * BPS, required: U * BPS }, "a gain of exactly epsilon is enough");
+  assert.equal(ok(calm, shortBy(U - 1n), 10n * U, 0n), 301);
+  const p: Side = { band: b(0n, 100n * U), e: 1_000n * U, w: 1_000n * U, owed: 0n, backlog: 0n };
+  const dueIn = (secs: bigint): Side => ({ ...shortBy(500n * U), nextDue: NOW + secs });
+  assert.equal(typeof ok(p, dueIn(1_200n), 400n * U, 0n), "object", "arriving exactly when due is in time");
+  assert.equal(ok(p, dueIn(1_199n), 400n * U, 0n), 407);
+  assert.equal(typeof ok({ ...p, w: 451n * U }, shortBy(500n * U), 400n * U, U), "object", "landed money down to the floor");
+  assert.equal(ok({ ...p, w: 451n * U - 1n }, shortBy(500n * U), 400n * U, U), 406);
+  assert.equal(typeof ok(p, shortBy(500n * U), 400n * U, U), "object", "the fee budget to its last stroop");
+  assert.equal(ok(p, shortBy(500n * U), 400n * U, U + 1n), 403);
 });
 
 test("the backlog is absorbed before a credit counts", () => {
