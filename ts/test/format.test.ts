@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { usdc, usdc6Exact, usdcExact, weighted } from "../../web/src/data/format.ts";
+import { duration, usdc, usdc6Exact, usdcExact, weighted } from "../../web/src/data/format.ts";
 
 test("usdc keeps the decimals a value needs", () => {
   assert.equal(usdc(0n), "0.00");
@@ -33,5 +33,17 @@ test("an invoice's amount reads exactly as invoiced", () => {
   assert.equal(usdc6Exact(123_456_789_012_123_457n), "123,456,789,012.123457");
   assert.equal(usdcExact(-1_234_567_890_123_456_789n), "-123,456,789,012.3456789");
   assert.equal(usdcExact(10_098_500n), "1.00985");
+});
+
+test("a duration never reads 60 min", () => {
+  const d = (seconds: number) => duration(seconds).replace(/\u00a0/g, " ");
+  assert.equal(d(12), "12 s");
+  assert.equal(d(59.6), "1 min");
+  assert.equal(d(90), "2 min");
+  assert.equal(d(3_570), "1 h", "59.5 min");
+  assert.equal(d(5 * 3600 + 59 * 60 + 40), "6 h");
+  assert.equal(d(3600 + 30 * 60), "1 h 30 min");
+  assert.equal(d(86_370), "1 d", "23 h 59.5 min");
+  assert.equal(d(3 * 86_400), "3 d");
 });
 

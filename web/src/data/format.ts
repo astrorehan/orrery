@@ -61,10 +61,12 @@ export const shortHash = (hash: string) => hash.startsWith('0x') ? hash.slice(0,
 export function duration(seconds: number): string {
   const s = Math.max(0, Math.round(seconds))
   if (s < 60) return s + '\u00a0s'
-  if (s < 3600) return Math.round(s / 60) + '\u00a0min'
-  if (s < 86_400) {
-    const h = Math.floor(s / 3600)
-    const m = Math.round((s % 3600) / 60)
+  // Whole minutes first, then hours: 5 h 59.6 min reads 6 h, never 5 h 60 min.
+  const minutes = Math.round(s / 60)
+  if (minutes < 60) return minutes + '\u00a0min'
+  if (minutes < 1440) {
+    const h = Math.floor(minutes / 60)
+    const m = minutes % 60
     return m ? `${h}\u00a0h\u00a0${m}\u00a0min` : `${h}\u00a0h`
   }
   return Math.round(s / 86_400) + '\u00a0d'
