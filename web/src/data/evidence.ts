@@ -229,6 +229,8 @@ export const vetoProof = () => proof('guardianDrill', 'vetoTx')
 export const breakerProof = () => proof('breakerDrill', 'refused', run => run.refused?.tx)
 /** The breaker drill's account (a fresh one: it paid the vault, pushed, flagged and relayed). */
 export const breakerMover = (): string | undefined => newest('breakerDrill', 'mover')?.run.mover
+/** The payee drill: a payout to an account with no USDC trustline waited, then a keeper paid it. */
+export const payeeProof = () => proof('payeeDrill', 'paid', run => run.paid?.tx)
 /** A standing order (payroll), signed once by the owner. */
 export const payrollProof = () => proof('payroll', 'approveTx')
 

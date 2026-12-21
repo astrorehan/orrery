@@ -319,7 +319,7 @@ function Payouts({ state, offset }: { state?: HubState; offset: number }) {
   if (!state || !list.length) return null
   return (
     <section className="panel" aria-labelledby="payouts-title">
-      <div className="panel-head"><h2 id="payouts-title">Payouts ahead <small>approved by the owner</small></h2></div>
+      <div className="panel-head"><h2 id="payouts-title">Payouts ahead <small>approved by the owner{state.guardian && ', open to the guardian’s veto'}</small></h2></div>
       <ul className="rows">
         {list.map(o => <PayoutRow key={String(o.id)} o={o} state={state} offset={offset} />)}
       </ul>
@@ -357,8 +357,10 @@ function PayoutRow({ o, state, offset }: { o: Obligation; state: HubState; offse
       <span className="lm-day">
         <span className="row-title">{usdc(o.amount)} USDC to {o.payee.tag === 'Stellar' ? <span className="nowrap">{short(o.payee.address, 4, 4)}</span> : chainLabel(o.payee.domain)}</span>
         <small className="row-detail">
-          {o.left > 1 && o.every > 0n ? `Standing order ${o.id} · ${o.left} left, every ${duration(Number(o.every))} · next ` : `Obligation ${o.id} · due `}
-          {dateUtc(Number(o.due))}{state.guardian && ' · the guardian may veto it'}
+          {(o.left > 1 && o.every > 0n
+            ? [`Standing order ${o.id}`, `${o.left} left, every ${duration(Number(o.every))}`, `next ${dateUtc(Number(o.due))}`]
+            : [`Obligation ${o.id}`, `due ${dateUtc(Number(o.due))}`]
+          ).map((part, i, all) => <span key={i}><span className="nowrap">{part}{i < all.length - 1 && ' ·'}</span>{i < all.length - 1 && ' '}</span>)}
         </small>
         {code !== undefined && <small className="row-detail waiting">{CANNOT_RECEIVE[code] ?? <><Code code={code} plain /> {lawCode(code).meaning}</>}</small>}
       </span>

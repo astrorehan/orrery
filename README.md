@@ -117,7 +117,12 @@ Refusals carry codes grouped by law: 1xx Perimeter, 2xx Conservation,
   Service, so Circle mints at the payee with no relayer (a supplier on Base
   Sepolia was paid 8 s after the vault sent it). Every payout is announced at
   least `notice` seconds (10 minutes on testnet) before it is due, and the
-  guardian can veto it in that time. The treasury page exports every event,
+  guardian can veto it in that time. A payee that cannot receive USDC yet (a
+  Stellar account with no USDC trustline) does not lose its payout: the USDC
+  contract refuses the transfer, the money stays in the vault, the treasury
+  page says why the payout waits, and the next keeper pays it once the payee
+  can receive (`npm run drill -- payee`); `npm run payroll` refuses such a
+  payee up front. The treasury page exports every event,
   or only the payouts, as CSV for the books, with full payee addresses and
   transaction hashes.
 - **Invoices**: a customer pays any spoke with `pay(amount, ref)`, which logs
@@ -153,6 +158,7 @@ The design, the experiments behind it and the bugs they found are in
 | Keep the hub's events beyond RPC's 7 days | `npm run archive` | |
 | Flight times per rail, refusals per law, every hub | `npm run stats` | |
 | A flight nobody relays: the breaker, live | `npm run drill -- outage arc` | every relayer stopped, `EVM_KEY_FILE`, the owner |
+| A payout to an account that cannot receive USDC yet, live | `npm run drill -- payee` | the owner |
 | The yield venue; a payout ahead pulls money out of it | `npm run venue`, `npm run venue -- payout 3` | the owner for `payout` |
 | Console (pockets, D, flights, events, refusals) | `npm run console` then open http://localhost:8787 | |
 | Console with relayer and Pilot in one process | `npm run console -- --agents` | `EVM_KEY_FILE` to relay to EVM chains |
@@ -346,7 +352,8 @@ and the transactions of the testnet runs under `evidence`: `passkey` (the
 handover to the passkey, and the two-key proof), `guardian` and
 `guardianDrill` (a payout vetoed), `recoveryDrill` (a key replaced after the
 delay), `migration`, `payroll` and `supplier` (standing orders,
-and a payout delivered on Base), `invoice`, `challenge` and others.
+and a payout delivered on Base), `breakerDrill`, `payeeDrill`, `invoice`,
+`challenge` and others.
 `samples` holds real CCTP messages that the challenge replays. The hub is
 immutable, so new laws mean a new hub with new spokes: hub v2 added the venue
 (15 December), hub v3 the guardian, standing orders, invoices and checkpoints,
@@ -404,6 +411,7 @@ Perimeter, 29 Convergence, 55 Capacity), 9 payouts paid, 2 vetoed.
 | Grabbing money in transit between spokes | None | The second hop leaves in the same transaction |
 | Donating to farm fees and tips | The donor loses | `2 * omega_max * (1/kappa + tip_rate) <= 1` (`501`) |
 | A stuck bridge, or no relayer | Delay | Deadlines, suspense, breaker (`flag_overdue`), `evacuate`; anyone can relay late ([drill](docs/progress.md#the-breaker-live-21-december-1607-utc)) |
+| A payee cannot receive USDC (no trustline) | That payout waits | The USDC contract refuses the transfer, so nothing leaves; the vault keeps the money, the site says why, and the next keeper pays it once the payee can receive ([drill](docs/progress.md#a-payee-that-cannot-receive-usdc-21-december-2059-utc)) |
 | Circle's Forwarding Service down | A payout to another chain is late | Payout burns name no destination caller: after 10 minutes the relayer mints it at the payee itself (fork-tested) |
 | Circle's attester compromised | Forged commands can only send spoke money home | Spokes burn home only; payouts leave from the hub to owner-approved obligations |
 | The owner's passkey is stolen | The treasury, if neither key acts within the recovery delay | A passkey smart account, not a seed phrase; every payout waits `notice` in public and the guardian can veto it; rules need the guardian too; dropping the guardian waits out the recovery delay, while both keys replace the passkey at once |

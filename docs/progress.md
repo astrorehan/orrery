@@ -422,6 +422,18 @@ made a lawful push to Arc and nobody relayed it.
 | The flight lands late, with no tip | [`07303fe2…`](https://stellar.expert/explorer/testnet/tx/07303fe2e5625492542f24766b69f435fc5e4f8cd55a827a1dfc68754b3c7c76) |
 | The owner's passkey closes the breaker | [`51819265…`](https://stellar.expert/explorer/testnet/tx/51819265fc6304a618f463b13595ae2df6f46212086fe08930b4d4fa823c2bf6) |
 
+### A payee that cannot receive USDC (21 December, 20:59 UTC)
+
+`npm run drill -- payee --hold 180`. A payout to a fresh Stellar account
+with no USDC trustline.
+
+| Step | Transaction |
+|---|---|
+| The owner's passkey approves obligation #17, 0.01 USDC to the account, due in 630 s | [`fdf0f9ed…`](https://stellar.expert/explorer/testnet/tx/fdf0f9ed67dcd45e4267185bfbf66dd64e8863fb458c132d7d8dab7b008fa812) |
+| Due: `execute_obligation(17)` fails for anyone with the USDC contract's error #13 (no trustline). Nothing leaves; the vault still counts 0.26 USDC owed. The hosted Pilot logs it once; the treasury page shows the payout "Waiting: the payee has no USDC trustline" | (simulated, and in the Pilot's log) |
+| The payee adds a USDC trustline | [`32aec547…`](https://stellar.expert/explorer/testnet/tx/32aec5476e3c3e9da622032e68884083286f2c522172163b1c342bf41aea729c) |
+| The hosted Pilot pays it, 19 s later | [`f6bbbc61…`](https://stellar.expert/explorer/testnet/tx/f6bbbc614e74af81c0a132fa22551ae5d649184a5da6277fc27cee1705368ae9) |
+
 ## Log
 
 **15 December.** Built the core from the experiments: the hub (laws, ledger,
@@ -523,7 +535,7 @@ the relayer now mints a payout at its payee if Circle has not 10 minutes
 after it was paid. A seventh fork test has a stranger do exactly that through
 Circle's real contracts, on every deployed chain.
 
-**22 December.** `npm run verify` rebuilds every contract and compares it
+`npm run verify` rebuilds every contract and compares it
 with testnet. The hub and the venue are the deployed wasm byte for byte: a
 Soroban build records its toolchain in the wasm (rustc 1.100.1, stellar CLI
 30.0.1) and no local path. Each spoke was created from exactly the bytecode
@@ -531,6 +543,16 @@ this source compiles to, with Circle's contracts on its chain, this hub and a
 60 s report interval, and the code at its address is that bytecode with those
 values. All 8 match. Tampering with a local build, one byte of a spoke or the
 recorded Rust version, makes it fail and name the toolchain.
+
+A payout to a Stellar account with no USDC trustline cannot be paid: the
+USDC contract refuses the transfer. The hub needed no change, since a failed
+transfer moves nothing and the obligation stays, but the tools did. The Pilot
+logged the same refusal at every tick, as a bare "13"; it now says once that the
+payee cannot receive USDC. The treasury page showed "due: anyone can
+execute" forever; it now simulates `execute_obligation` for each due payout
+and shows why one waits. `npm run payroll` refuses such a payee before the
+owner signs. A drill ran it live: the payout waited, the payee added a
+trustline, and the Pilot paid it 19 s later (Stage 3 table).
 
 An accessibility scan (axe-core, every page at 1280 and 390 px wide) found
 one issue: the treasury graph's nodes were named "Arc4.26", not starting with

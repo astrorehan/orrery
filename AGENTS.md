@@ -66,7 +66,7 @@ ts/business.ts                invoices, standing orders (payroll), proof that a 
 ts/migrate.ts                 moves the treasury to a new hub: evacuate, then one payout with notice
 ts/archive.ts                 keeps the hub's events beyond RPC's 7-day window (web/public/archive)
 ts/stats.ts                   flight times per rail and refusals per law, measured from every hub's events
-ts/drill.ts                   the breaker, live: a flight nobody relays (npm run drill -- outage)
+ts/drill.ts                   live drills: a flight nobody relays (outage), a payee with no USDC trustline (payee)
 ts/forktest.ts                runs contracts/spoke/test/Fork.t.sol against every deployed spoke
 ts/verify.ts                  rebuilds every contract and compares it with what is deployed
 chains/*.json                 one file per chain; deployments.json says what is live

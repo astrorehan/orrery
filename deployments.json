@@ -931,6 +931,23 @@
         "spokeTx": "0xd00ac8be27c1a71b9ae7352866c29b6c0831561b3f862fd8cf21211c890d5eda"
       },
       "liftTx": "51819265fc6304a618f463b13595ae2df6f46212086fe08930b4d4fa823c2bf6"
+    },
+    "payeeDrill": {
+      "at": "2026-12-21T20:59:24.918Z",
+      "payee": "GDMCROU3HJ5W3MAVHTAAZDJ2QQMDCOJLBLJHSXLJWZ4WTONYIW6GBEJ4",
+      "amount": "0.01",
+      "approveTx": "fdf0f9ed67dcd45e4267185bfbf66dd64e8863fb458c132d7d8dab7b008fa812",
+      "id": "17",
+      "refused": {
+        "code": 13,
+        "owed": "0.26"
+      },
+      "trustTx": "32aec5476e3c3e9da622032e68884083286f2c522172163b1c342bf41aea729c",
+      "paid": {
+        "tx": "f6bbbc614e74af81c0a132fa22551ae5d649184a5da6277fc27cee1705368ae9",
+        "byKeeper": true,
+        "seconds": 19
+      }
     }
   },
   "hub": {
