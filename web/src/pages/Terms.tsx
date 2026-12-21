@@ -8,7 +8,7 @@ export function Terms() {
     <main id="main" className="page docs legal" tabIndex={-1}>
       <header className="page-header">
         <div>
-          <p className="eyebrow">Effective 16 December 2026</p>
+          <p className="eyebrow">Effective 22 December 2026</p>
           <h1>Terms</h1>
         </div>
       </header>
