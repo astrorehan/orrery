@@ -189,10 +189,7 @@ export async function simulate<T = unknown>(contractId: string, method: string, 
 }
 
 /** Any funded testnet account works as the source of a simulation. */
-let READER = "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7";
-export function setReader(publicKey: string): void {
-  READER = publicKey;
-}
+const READER = "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7";
 
 /** Signs the auth entries of one address the transaction source cannot sign for (a smart account). */
 export interface AuthSigner {
@@ -505,9 +502,4 @@ export async function buyUsdc(kp: Keypair, amount: string, maxXlm = "200"): Prom
 /** The 32-byte CCTP address of a Soroban contract (its contract id hash). */
 export function contract32(contractId: string): `0x${string}` {
   return `0x${Buffer.from(Address.fromString(contractId).toBuffer()).toString("hex")}`;
-}
-
-/** A Soroban contract id from its 32-byte CCTP address. */
-export function contractFrom32(word32: string): string {
-  return Address.contract(Buffer.from(word32.replace(/^0x/, ""), "hex")).toString();
 }

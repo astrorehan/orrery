@@ -81,6 +81,21 @@
 .missing h1 { font-size: clamp(64px, 10vw, 140px); line-height: 1; letter-spacing: -.07em; font-weight: 500; text-shadow: 0 0 21px #b3e8ff80, 0 0 51px #89c9ff87; }
 .missing p { font-size: 17px; color: #cfe2ff; }
 
+/* On a phone a text table reads as one card per row: the row's name, then each cell under its column's name. */
+@media (max-width: 690px) {
+  .doc-table:has(.table.wrap) { overflow-x: visible; padding: 2px 16px; }
+  .doc-table .table.wrap, .doc-table .table.wrap :is(tbody, tr, th, td) { display: block; }
+  .doc-table .table.wrap thead { display: none; }
+  .doc-table .table.wrap tr { padding: 13px 0; }
+  .doc-table .table.wrap :is(th, td) { min-width: 0; padding: 0; }
+  .doc-table .table.wrap td { margin-top: 7px; }
+  .doc-table .table.wrap td::before { content: attr(data-label); display: block; font-size: 12px; color: #a9c6ee; }
+  /* Deployments: the pocket, its chain and its contract; the rest is in deployments.json. */
+  .deploy-table :is(th, td):is(:nth-child(3), :nth-child(5), :nth-child(6)) { display: none; }
+  .deploy-table :is(th, td) { padding-inline: 6px; }
+  .deploy-table .with-logo { white-space: normal; }
+}
+
 @media (max-width: 900px) {
   .docs-layout { grid-template-columns: minmax(0, 1fr); }
   .docs-nav { position: static; }

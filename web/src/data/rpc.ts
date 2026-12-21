@@ -183,10 +183,3 @@ export async function erc20Balance(rpc: string, token: string, holder: string, s
   return BigInt(result === '0x' ? 0 : result)
 }
 
-/** Ledger close time of a transaction, from Horizon (unix seconds). */
-export async function transactionTime(horizon: string, hash: string, signal?: AbortSignal): Promise<number> {
-  const response = await fetch(`${horizon.replace(/\/$/, '')}/transactions/${hash}`, { signal })
-  if (!response.ok) throw new Error(`transaction ${hash.slice(0, 8)}: HTTP ${response.status}`)
-  const body = await response.json() as { created_at: string }
-  return Date.parse(body.created_at) / 1000
-}

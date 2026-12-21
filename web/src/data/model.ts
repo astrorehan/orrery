@@ -122,8 +122,6 @@ export const big = (value: unknown): bigint => {
 export const hex = (value: unknown): string =>
   value instanceof Uint8Array ? '0x' + toHex(value) : String(value ?? '')
 
-/** A 32-byte CCTP address as a 20-byte EVM address when it is one. */
-export const evmAddress = (value: string) => value.length === 66 && /^0x0{24}/.test(value) ? '0x' + value.slice(26) : value
 
 const band = (r: Raw): Band => ({ lo: big(r.lo), hi: big(r.hi), floor: big(r.floor), weight_bps: big(r.weight_bps), lead_secs: big(r.lead_secs), sla_secs: big(r.sla_secs) })
 const route = (r: Raw): Route => ({ max_fee_out: big(r.max_fee_out), max_fee_home: big(r.max_fee_home), cap: big(r.cap) })

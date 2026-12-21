@@ -152,14 +152,14 @@ export function Docs({ section }: { section?: string }) {
               <table className="table wrap">
                 <thead><tr><th scope="col">Call</th><th scope="col">When</th><th scope="col">Effect</th></tr></thead>
                 <tbody>
-                  <tr><th scope="row"><code>settle_inbound</code></th><td>A spoke burned home</td><td>Mints to the hub, lands the flight, sends a spoke-to-spoke second hop</td></tr>
-                  <tr><th scope="row"><code>receive_message</code> on Stellar</th><td>A spoke sent a receipt</td><td>Delivers the receipt to the hub</td></tr>
-                  <tr><th scope="row"><code>completeInbound</code> on a spoke</th><td>The hub pushed to a spoke</td><td>Mints to the spoke and answers with a receipt</td></tr>
-                  <tr><th scope="row"><code>receiveMessage</code> on EVM</th><td>The hub sent RECALL or REPORT</td><td>The spoke burns home, or reports</td></tr>
-                  <tr><th scope="row"><code>receiveMessage</code> on EVM</th><td>A payout is not forwarded in 10 min</td><td>Mints it at the payee</td></tr>
-                  <tr><th scope="row"><code>execute_obligation</code></th><td>A payout is due and funded</td><td>Pays the payee; other chains through Circle’s Forwarding Service</td></tr>
-                  <tr><th scope="row"><code>flag_overdue</code></th><td>A flight is past its deadline</td><td>Quarantines that rail: the circuit breaker</td></tr>
-                  <tr><th scope="row"><code>request_report</code></th><td>A spoke’s balance looks stale</td><td>Asks the spoke for a fresh receipt, at most once per 60 s</td></tr>
+                  <tr><th scope="row"><code>settle_inbound</code></th><td data-label="When">A spoke burned home</td><td data-label="Effect">Mints to the hub, lands the flight, sends a spoke-to-spoke second hop</td></tr>
+                  <tr><th scope="row"><code>receive_message</code> on Stellar</th><td data-label="When">A spoke sent a receipt</td><td data-label="Effect">Delivers the receipt to the hub</td></tr>
+                  <tr><th scope="row"><code>completeInbound</code> on a spoke</th><td data-label="When">The hub pushed to a spoke</td><td data-label="Effect">Mints to the spoke and answers with a receipt</td></tr>
+                  <tr><th scope="row"><code>receiveMessage</code> on EVM</th><td data-label="When">The hub sent RECALL or REPORT</td><td data-label="Effect">The spoke burns home, or reports</td></tr>
+                  <tr><th scope="row"><code>receiveMessage</code> on EVM</th><td data-label="When">A payout is not forwarded in 10 min</td><td data-label="Effect">Mints it at the payee</td></tr>
+                  <tr><th scope="row"><code>execute_obligation</code></th><td data-label="When">A payout is due and funded</td><td data-label="Effect">Pays the payee; other chains through Circle’s Forwarding Service</td></tr>
+                  <tr><th scope="row"><code>flag_overdue</code></th><td data-label="When">A flight is past its deadline</td><td data-label="Effect">Quarantines that rail: the circuit breaker</td></tr>
+                  <tr><th scope="row"><code>request_report</code></th><td data-label="When">A spoke’s balance looks stale</td><td data-label="Effect">Asks the spoke for a fresh receipt, at most once per 60 s</td></tr>
                 </tbody>
               </table>
             </div>
@@ -191,11 +191,11 @@ export function Docs({ section }: { section?: string }) {
               <table className="table wrap">
                 <thead><tr><th scope="col">Who</th><th scope="col">May</th></tr></thead>
                 <tbody>
-                  <tr><th scope="row">Owner</th><td>Approve and cancel payouts, which wait {notice} in public; <code>freeze</code>, <code>evacuate</code>, <code>unquarantine</code>, <code>set_route</code></td></tr>
-                  <tr><th scope="row">Owner and guardian</th><td>The mandate, new pockets, re-arming a venue, a new owner, the guardian itself</td></tr>
-                  <tr><th scope="row">Guardian</th><td><code>veto</code> any payout before it is paid</td></tr>
-                  <tr><th scope="row">One key, after {delay}</th><td>The owner replaces or drops the guardian, which cannot stop it. The guardian names a new owner, unless the owner withdraws it.</td></tr>
-                  <tr><th scope="row">Anyone</th><td>Moves, keeper duties, and applying a key change once it is due</td></tr>
+                  <tr><th scope="row">Owner</th><td data-label="May">Approve and cancel payouts, which wait {notice} in public; <code>freeze</code>, <code>evacuate</code>, <code>unquarantine</code>, <code>set_route</code></td></tr>
+                  <tr><th scope="row">Owner and guardian</th><td data-label="May">The mandate, new pockets, re-arming a venue, a new owner, the guardian itself</td></tr>
+                  <tr><th scope="row">Guardian</th><td data-label="May"><code>veto</code> any payout before it is paid</td></tr>
+                  <tr><th scope="row">One key, after {delay}</th><td data-label="May">The owner replaces or drops the guardian, which cannot stop it. The guardian names a new owner, unless the owner withdraws it.</td></tr>
+                  <tr><th scope="row">Anyone</th><td data-label="May">Moves, keeper duties, and applying a key change once it is due</td></tr>
                 </tbody>
               </table>
             </div>
@@ -213,7 +213,7 @@ export function Docs({ section }: { section?: string }) {
           <Section id="deployments" title="Deployments">
             <p>From <External href={`${REPO}/blob/main/deployments.json`}>deployments.json</External>. All on testnets. <code>npm run verify</code> rebuilds each contract from this source and compares it with the one on chain.</p>
             <div className="doc-table" tabIndex={0} role="region" aria-label="Deployments table">
-              <table className="table">
+              <table className="table deploy-table">
                 <thead><tr><th scope="col">Pocket</th><th scope="col">Chain</th><th scope="col">Domain</th><th scope="col">Contract</th><th scope="col">Settles within</th><th scope="col">Deployed</th></tr></thead>
                 <tbody>
                   <tr>
@@ -268,25 +268,25 @@ export function Docs({ section }: { section?: string }) {
               <table className="table wrap">
                 <thead><tr><th scope="col">Threat</th><th scope="col">Worst case</th><th scope="col">Defense</th></tr></thead>
                 <tbody>
-                  <tr><th scope="row">A malicious mover (anyone)</th><td>A move that helps, but not optimally</td><td>Laws 1–3, <code>min_move</code>, daily fee budget</td></tr>
-                  <tr><th scope="row">An agent’s key or prompt is compromised</th><td>Same as above</td><td>The key carries no extra power; the chain refuses with the law’s code</td></tr>
-                  <tr><th scope="row">Fake or replayed receipts</th><td>None</td><td>Only Circle’s MessageTransmitter can deliver; source domain and sender must be a registered spoke; nonces are single use</td></tr>
-                  <tr><th scope="row">Receipts out of order or held back</th><td>None</td><td>Cumulative counters and highest sequence; money in flight valued at <code>amount − max_fee</code>; backlog rule</td></tr>
-                  <tr><th scope="row">Moving money that has not landed</th><td>None</td><td>Capacity uses landed money (406)</td></tr>
-                  <tr><th scope="row">Covering a payout with money that arrives late</th><td>None</td><td>407 TooSlow; late money leaves the count (suspense)</td></tr>
-                  <tr><th scope="row">Grabbing money in transit between spokes</th><td>None</td><td>The second hop leaves in the same transaction</td></tr>
-                  <tr><th scope="row">Donating to farm fees and tips</th><td>The donor loses</td><td>The mandate must satisfy <code>2 × ω<sub>max</sub> × (1/κ + tip rate) ≤ 1</code>, or it is refused (501)</td></tr>
-                  <tr><th scope="row">Using a venue as a bridge</th><td>None</td><td>Only the vault trades with a venue (108)</td></tr>
-                  <tr><th scope="row">A venue loses money</th><td>Loss of what sits in that venue</td><td>Only the owner registers venues; its band and cap limit what goes in; the breaker refuses new money once the share rate falls (414); <code>evacuate</code></td></tr>
-                  <tr><th scope="row">A stuck bridge, or no relayer</th><td>Delay</td><td>Deadlines, suspense, the breaker (<code>flag_overdue</code>), <code>evacuate</code>; anyone relays late{breaker && <> (<External href={stellarTx(breaker.tx)}>drill: 408</External>{onHub(breaker.source, ', ')})</>}</td></tr>
-                  <tr><th scope="row">A payee cannot receive USDC</th><td>That payout waits</td><td>The USDC contract refuses the transfer, so nothing leaves and the vault keeps the money; the site says why; the next keeper pays once the payee adds a trustline{payee && <> (<External href={stellarTx(payee.tx)}>drill</External>{onHub(payee.source, ', ')})</>}</td></tr>
-                  <tr><th scope="row">Circle’s Forwarding Service down</th><td>A payout to another chain is late</td><td>Payout burns name no destination caller: after 10 min the relayer mints it at the payee itself</td></tr>
-                  <tr><th scope="row">Circle’s attester compromised</th><td>Forged commands can only send spoke money home</td><td>Spokes burn home only; payouts leave from the hub to owner-approved obligations</td></tr>
-                  <tr><th scope="row">The owner’s passkey is stolen</th><td>The treasury, if neither key acts within {delay}</td><td>Payouts wait {notice} in public and the guardian vetoes them; rules need both keys; dropping the guardian waits {delay}, while both keys replace the passkey at once</td></tr>
-                  <tr><th scope="row">The guardian is lost or hostile</th><td>Payouts vetoed for up to {delay}: money delayed, none lost</td><td>The guardian cannot move or approve money; the owner alone replaces it after {delay}; a new owner it names waits too, and the owner withdraws it</td></tr>
-                  <tr><th scope="row">Both keys stolen</th><td>The treasury</td><td>Two people, two devices</td></tr>
-                  <tr><th scope="row">A payer’s reference made to pass for another invoice</th><td>A misleading line under Received</td><td>References with right-to-left overrides, zero-width or odd spaces, or bytes that are not UTF-8 show as hex; the amount and the payer are on chain</td></tr>
-                  <tr><th scope="row"><code>report()</code> spam</th><td>The caller pays gas</td><td>Rate limits on the spoke and on <code>request_report</code></td></tr>
+                  <tr><th scope="row">A malicious mover (anyone)</th><td data-label="Worst case">A move that helps, but not optimally</td><td data-label="Defense">Laws 1–3, <code>min_move</code>, daily fee budget</td></tr>
+                  <tr><th scope="row">An agent’s key or prompt is compromised</th><td data-label="Worst case">Same as above</td><td data-label="Defense">The key carries no extra power; the chain refuses with the law’s code</td></tr>
+                  <tr><th scope="row">Fake or replayed receipts</th><td data-label="Worst case">None</td><td data-label="Defense">Only Circle’s MessageTransmitter can deliver; source domain and sender must be a registered spoke; nonces are single use</td></tr>
+                  <tr><th scope="row">Receipts out of order or held back</th><td data-label="Worst case">None</td><td data-label="Defense">Cumulative counters and highest sequence; money in flight valued at <code>amount − max_fee</code>; backlog rule</td></tr>
+                  <tr><th scope="row">Moving money that has not landed</th><td data-label="Worst case">None</td><td data-label="Defense">Capacity uses landed money (406)</td></tr>
+                  <tr><th scope="row">Covering a payout with money that arrives late</th><td data-label="Worst case">None</td><td data-label="Defense">407 TooSlow; late money leaves the count (suspense)</td></tr>
+                  <tr><th scope="row">Grabbing money in transit between spokes</th><td data-label="Worst case">None</td><td data-label="Defense">The second hop leaves in the same transaction</td></tr>
+                  <tr><th scope="row">Donating to farm fees and tips</th><td data-label="Worst case">The donor loses</td><td data-label="Defense">The mandate must satisfy <code>2 × ω<sub>max</sub> × (1/κ + tip rate) ≤ 1</code>, or it is refused (501)</td></tr>
+                  <tr><th scope="row">Using a venue as a bridge</th><td data-label="Worst case">None</td><td data-label="Defense">Only the vault trades with a venue (108)</td></tr>
+                  <tr><th scope="row">A venue loses money</th><td data-label="Worst case">Loss of what sits in that venue</td><td data-label="Defense">Only the owner registers venues; its band and cap limit what goes in; the breaker refuses new money once the share rate falls (414); <code>evacuate</code></td></tr>
+                  <tr><th scope="row">A stuck bridge, or no relayer</th><td data-label="Worst case">Delay</td><td data-label="Defense">Deadlines, suspense, the breaker (<code>flag_overdue</code>), <code>evacuate</code>; anyone relays late{breaker && <> (<External href={stellarTx(breaker.tx)}>drill: 408</External>{onHub(breaker.source, ', ')})</>}</td></tr>
+                  <tr><th scope="row">A payee cannot receive USDC</th><td data-label="Worst case">That payout waits</td><td data-label="Defense">The USDC contract refuses the transfer, so nothing leaves and the vault keeps the money; the site says why; the next keeper pays once the payee adds a trustline{payee && <> (<External href={stellarTx(payee.tx)}>drill</External>{onHub(payee.source, ', ')})</>}</td></tr>
+                  <tr><th scope="row">Circle’s Forwarding Service down</th><td data-label="Worst case">A payout to another chain is late</td><td data-label="Defense">Payout burns name no destination caller: after 10 min the relayer mints it at the payee itself</td></tr>
+                  <tr><th scope="row">Circle’s attester compromised</th><td data-label="Worst case">Forged commands can only send spoke money home</td><td data-label="Defense">Spokes burn home only; payouts leave from the hub to owner-approved obligations</td></tr>
+                  <tr><th scope="row">The owner’s passkey is stolen</th><td data-label="Worst case">The treasury, if neither key acts within {delay}</td><td data-label="Defense">Payouts wait {notice} in public and the guardian vetoes them; rules need both keys; dropping the guardian waits {delay}, while both keys replace the passkey at once</td></tr>
+                  <tr><th scope="row">The guardian is lost or hostile</th><td data-label="Worst case">Payouts vetoed for up to {delay}: money delayed, none lost</td><td data-label="Defense">The guardian cannot move or approve money; the owner alone replaces it after {delay}; a new owner it names waits too, and the owner withdraws it</td></tr>
+                  <tr><th scope="row">Both keys stolen</th><td data-label="Worst case">The treasury</td><td data-label="Defense">Two people, two devices</td></tr>
+                  <tr><th scope="row">A payer’s reference made to pass for another invoice</th><td data-label="Worst case">A misleading line under Received</td><td data-label="Defense">References with right-to-left overrides, zero-width or odd spaces, or bytes that are not UTF-8 show as hex; the amount and the payer are on chain</td></tr>
+                  <tr><th scope="row"><code>report()</code> spam</th><td data-label="Worst case">The caller pays gas</td><td data-label="Defense">Rate limits on the spoke and on <code>request_report</code></td></tr>
                 </tbody>
               </table>
             </div>
@@ -297,11 +297,11 @@ export function Docs({ section }: { section?: string }) {
               <table className="table wrap">
                 <thead><tr><th scope="col">Suite</th><th scope="col">Tests</th><th scope="col">What they pin down</th></tr></thead>
                 <tbody>
-                  <tr><th scope="row">Hub, Rust</th><td className="num">{__TESTS__.hub}</td><td>Each law at its exact edge, the ledger, the codec against Circle’s bytes, the venue, key recovery against a model, random worlds and a 10,000-action soak</td></tr>
-                  <tr><th scope="row">Spoke, Foundry</th><td className="num">{__TESTS__.spoke}</td><td>Every command and receipt, with a 1,000-run fuzz</td></tr>
-                  <tr><th scope="row">Fork, Foundry</th><td className="num">{__TESTS__.fork} per spoke</td><td>Each deployed spoke against Circle’s real CCTP V2 contracts, on a fork of its chain</td></tr>
-                  <tr><th scope="row">TypeScript</th><td className="num">{__TESTS__.ts}</td><td>The Pilot’s laws in parity with Rust, the relayer’s decisions, MCP, the site’s XDR and payments</td></tr>
-                  <tr><th scope="row">This site</th><td className="num">{__TESTS__.site}</td><td>Its own copy of the laws at the same edges, its error codes and its XDR</td></tr>
+                  <tr><th scope="row">Hub, Rust</th><td data-label="Tests" className="num">{__TESTS__.hub}</td><td data-label="What they pin down">Each law at its exact edge, the ledger, the codec against Circle’s bytes, the venue, key recovery against a model, random worlds and a 10,000-action soak</td></tr>
+                  <tr><th scope="row">Spoke, Foundry</th><td data-label="Tests" className="num">{__TESTS__.spoke}</td><td data-label="What they pin down">Every command and receipt, with a 1,000-run fuzz</td></tr>
+                  <tr><th scope="row">Fork, Foundry</th><td data-label="Tests" className="num">{__TESTS__.fork} per spoke</td><td data-label="What they pin down">Each deployed spoke against Circle’s real CCTP V2 contracts, on a fork of its chain</td></tr>
+                  <tr><th scope="row">TypeScript</th><td data-label="Tests" className="num">{__TESTS__.ts}</td><td data-label="What they pin down">The Pilot’s laws in parity with Rust, the relayer’s decisions, MCP, the site’s XDR and payments</td></tr>
+                  <tr><th scope="row">This site</th><td data-label="Tests" className="num">{__TESTS__.site}</td><td data-label="What they pin down">Its own copy of the laws at the same edges, its error codes and its XDR</td></tr>
                 </tbody>
               </table>
             </div>

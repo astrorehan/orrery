@@ -462,10 +462,4 @@ function describeCommand(body: Uint8Array): string {
 }
 
 /** Run until stopped (`npm run relay`). */
-export async function runRelayer(stellarKey: Keypair, log?: Logger): Promise<Relayer> {
-  const r = new Relayer({ stellarKey, log });
-  void r.start();
-  return r;
-}
-
 export { sleep };

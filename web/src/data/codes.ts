@@ -47,9 +47,3 @@ export function parseCodes(source: string): LawCode[] {
   }
   return out.sort((a, b) => a.code - b.code)
 }
-
-/** Readable name: `NoImprovement` → `No improvement`. */
-export function humanName(name: string): string {
-  const words = name.replace(/([a-z])([A-Z])/g, '$1 $2').split(' ')
-  return words.map((word, i) => i === 0 ? word : word.toLowerCase()).join(' ')
-}

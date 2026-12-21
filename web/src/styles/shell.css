@@ -274,10 +274,6 @@
 .scroll-thumb[data-active] { opacity: .78; }
 .scroll-thumb:hover, .scroll-thumb[data-drag] { width: 9px; opacity: 1; }
 .scroll-thumb[data-drag] { cursor: grabbing; }
-.scroll-area { position: relative; }
-.scroll-area > .scroll-thumb { position: absolute; z-index: 3; }
-.scroll-area > .scroll-thumb[data-axis="x"] { top: auto; bottom: 3px; left: 0; right: auto; width: auto; height: 6px; min-height: 0; min-width: 36px; }
-.scroll-area > .scroll-thumb[data-axis="x"]:hover, .scroll-area > .scroll-thumb[data-axis="x"][data-drag] { width: auto; height: 9px; }
 @media (hover: none) {
   .scroll-thumb { cursor: default; }
 }

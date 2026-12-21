@@ -197,16 +197,6 @@ const proof = (key: string, field: string, pick = (run: any) => run[field]): Pro
 export const mandateProof = () => proof('passkey', 'mandateTx') ?? proof('mandate', 'tx')
 /** The old owner key, refused after the handover. */
 export const oldKeyProof = () => proof('passkey', 'oldKeyRefusedTx')
-/** A payout to Base, minted by Circle's Forwarding Service. */
-export const payoutProof = () => proof('e2e', 'obligation', run => run.obligation?.baseMintTx)
-
-export interface CycleRun {
-  at: string
-  push?: { id: string; move: string; complete?: string; landed?: string }
-  recall?: { id: string; move: string; command?: string; landed?: string }
-  obligation?: { id: string; approve: string; execute: string; baseMintTx?: string }
-}
-
 export interface VenueRun {
   at: string
   obligation?: { id: string; amount: string; approveTx?: string; payTx?: string }
@@ -218,11 +208,6 @@ export interface VenueRun {
 /** A payout covered from the yield venue: the money came back in one transaction, then paid out. */
 export function venueRun(): VenueRun | undefined {
   const found = newest('venue', 'move')
-  return found && { ...found.run, source: found.source }
-}
-
-export function cycleRun(): (CycleRun & { source: Source }) | undefined {
-  const found = newest('e2e')
   return found && { ...found.run, source: found.source }
 }
 

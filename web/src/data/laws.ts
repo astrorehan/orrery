@@ -171,18 +171,3 @@ export function bestMove(st: HubState): Candidate | undefined {
   }
   return best
 }
-
-/**
- * A move that the given law code refuses in this state, for the challenge's
- * ready-made attacks. Tries the pairs and amounts that usually hit the code.
- */
-export function findRefused(st: HubState, code: number): { from: number; to: number; amount: bigint } | undefined {
-  const sizes = [st.params.min_move * 5n, st.params.min_move * 10n, st.params.min_move * 2n]
-  for (const p of st.pockets) {
-    for (const q of st.pockets) {
-      if (p.index === q.index) continue
-      for (const amount of sizes) if (plan(st, p.index, q.index, amount) === code) return { from: p.index, to: q.index, amount }
-    }
-  }
-  return undefined
-}
