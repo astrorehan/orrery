@@ -625,6 +625,15 @@ GitHub Pages now rebuilds every hour, bringing the archive up to date first,
 so the public site lists new events and payments without a commit; CI runs
 the site's tests on every push too.
 
+Three places where the agents wrote a step down as done before it was done,
+so a busy RPC cost far more than the failed call: the relayer counted a
+report as delivered before delivering it, and the Pilot counted its request
+for a report as sent before the hub had it, so either failure waited a whole
+SLA (40 minutes on Base) for the next try; and a checkpoint lost the same way
+left a 30-minute gap in the graph's history. Each is now tried again within
+a minute, and an RPC that answers HTTP 413 (too much to return) gets a
+narrower block range instead of failing that chain's read every round.
+
 ## Next
 
 - A spoke on Avalanche Fuji (no AVAX: its faucets need mainnet activity or a
