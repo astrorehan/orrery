@@ -12,12 +12,13 @@ import { ArrowRight, Check, Copy, Wallet } from 'lucide-react'
 import { ChainLogo } from '../components/ChainLogo.tsx'
 import { External, Tx } from '../components/Bits.tsx'
 import { CopyButton } from '../lumen/components/Copy.tsx'
-import { SPOKES, type PocketInfo } from '../data/config.ts'
-import { duration, usdc6Exact } from '../data/format.ts'
+import { SPOKES, pocketInfo, type PocketInfo } from '../data/config.ts'
+import { ago, duration, usdc6Exact } from '../data/format.ts'
 import { refProblem } from '../data/payments.ts'
+import { useReceived } from '../data/received.ts'
 import { measured, median } from '../data/stats.ts'
 import { useTreasury } from '../data/store.ts'
-import { SELECTOR, allowanceData, approveData, balanceOfData, connect, injected, mined, parseUsdc6, payData, read, receiptLog, receiptSeq, rejected, send, switchChain } from '../data/wallet.ts'
+import { SELECTOR, allowanceData, approveData, balanceOfData, connect, injected, mined, parseUsdc6, payData, read, receiptLog, receiptSeq, ref32, rejected, send, switchChain } from '../data/wallet.ts'
 import '../styles/pay.css'
 
 const FAUCET = 'https://faucet.circle.com'
@@ -59,6 +60,12 @@ function Payment({ amount6, reference, fixed }: { amount6: bigint; reference: st
   const busy = step.kind === 'busy'
   const shown = usdc6Exact(amount6)
   const paid = step.kind === 'paid' ? step : undefined
+  // Payments already made with this reference, on any chain: a customer about to pay twice is told.
+  const received = useReceived()
+  const ref = ref32(reference)
+  const before = paid ? [] : (received?.payments ?? []).filter(p => p.ref === ref)
+  const paidSoFar = before.reduce((sum, p) => sum + BigInt(p.amount6), 0n)
+  const latest = before.at(-1)
 
   // The hub counts the payment with the receipt that carries it, once that chain is final.
   const counted = paid && events.find(e => e.name === 'receipt' && String(e.topics[0]) === paid.spoke.name && BigInt(String(e.data.seq)) >= paid.seq)
@@ -110,6 +117,13 @@ function Payment({ amount6, reference, fixed }: { amount6: bigint; reference: st
         </div>
       )}
       {fixed && <p className="pay-fixed"><ChainLogo info={fixed} size={20} />on {fixed.label}</p>}
+
+      {latest && (
+        <p className="pay-prior" role="status">
+          {paidSoFar >= amount6 ? 'Already paid' : `${usdc6Exact(paidSoFar)} of ${shown} USDC paid so far`}
+          {' · '}<span className="nowrap">{before.length > 1 ? 'the last ' : ''}{ago(Date.now() / 1000 - latest.at)} on {pocketInfo(latest.spoke).label}</span> · <Tx hash={latest.tx} pocket={latest.spoke} />
+        </p>
+      )}
 
       {paid ? (
         <div className="pay-done" aria-live="polite">

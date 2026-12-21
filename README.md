@@ -136,7 +136,8 @@ Refusals carry codes grouped by law: 1xx Perimeter, 2xx Conservation,
   The treasury page lists every payment with its reference and payer
   ("Received"), read from each spoke's logs. A reference that could pass for
   another (not UTF-8, right-to-left overrides, zero-width or odd spaces)
-  shows as hex.
+  shows as hex. A second payment of the same invoice is marked there, and a
+  link for an invoice already paid says so before the customer pays again.
 - **Venue** (vault ⇄ venue): money the vault and the spokes do not need
   earns yield in an owner-approved venue on Stellar. A move into or out of it
   completes in one transaction, with no fee, and only the vault trades with
