@@ -4,12 +4,12 @@
 // money where the bands want it, and anyone pays each instalment when due.
 
 import { parseAbiItem, stringToHex } from "viem";
-import { deployedSpokes, evmChain, explorerTx, loadDeployments, recordEvidence } from "./config.ts";
+import { deployedSpokes, evmChain, explorerTx, hubId, loadDeployments, recordEvidence } from "./config.ts";
 import { evmTo32, parseUsdc, usdc7 } from "./cctp.ts";
 import { erc20Abi, evmAccount, publicClient, spokeAbi, walletClient } from "./evm.ts";
 import { approveStandingOrder, state, type Payee } from "./hub.ts";
 import { ownerSigner } from "./passkey.ts";
-import { ensureUsdcTrust, events, latestLedger, localKey, type ChainEvent } from "./stellar.ts";
+import { cannotReceiveUsdc, ensureUsdcTrust, events, latestLedger, localKey, type ChainEvent } from "./stellar.ts";
 
 /** What Circle's Forwarding Service may charge to deliver a payout to another chain (it quotes about 0.05). */
 const FORWARD_FEE = 1_000_000n;
@@ -25,7 +25,12 @@ async function payeeOf(text: string): Promise<{ payee: Payee; maxFee: bigint; la
     const c = evmChain(evm[1]);
     return { payee: { tag: "Cctp", to: { domain: c.domain, address: Buffer.from(evmTo32(evm[2]).slice(2), "hex") } }, maxFee: FORWARD_FEE, label: `${evm[2]} on ${c.name}` };
   }
-  if (/^[GC][A-Z2-7]{55}$/.test(text)) return { payee: { tag: "Stellar", address: text }, maxFee: 0n, label: text };
+  if (/^[GC][A-Z2-7]{55}$/.test(text)) {
+    // Every instalment would fail on chain, and keep its money waiting in the vault.
+    const why = await cannotReceiveUsdc(text, hubId());
+    if (why) throw new Error(`${text} cannot receive USDC: ${why}. Approve the order once it can.`);
+    return { payee: { tag: "Stellar", address: text }, maxFee: 0n, label: text };
+  }
   if (!/^[a-z][a-z0-9-]{1,20}$/.test(text)) throw new Error(`not a payee: ${text}`);
   const kp = await localKey(text);
   await ensureUsdcTrust(kp);

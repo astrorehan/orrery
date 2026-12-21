@@ -454,6 +454,29 @@ export async function usdcBalance(address: string): Promise<bigint> {
   }
 }
 
+/** Codes of the Stellar Asset Contract that mean an address cannot be credited. */
+export const RECEIVE_REFUSALS: Record<number, string> = {
+  6: "its account does not exist",
+  11: "its USDC trustline is not authorized",
+  13: "it has no USDC trustline (or no account)",
+};
+
+/**
+ * Why the USDC contract would refuse to credit `address`, or undefined when it
+ * would not: a free simulation of a 1-stroop transfer from `from` (which must
+ * hold USDC). A payout to such a payee fails until the payee fixes it.
+ */
+export async function cannotReceiveUsdc(address: string, from: string): Promise<string | undefined> {
+  try {
+    await simulate(stellar.usdc, "transfer", [sv.address(from), sv.address(address), sv.i128(1n)]);
+    return undefined;
+  } catch (err) {
+    if (err instanceof ContractError && RECEIVE_REFUSALS[err.code]) return RECEIVE_REFUSALS[err.code];
+    if (err instanceof ContractError && err.code === 10) return undefined; // `from` holds no USDC: no answer
+    throw err;
+  }
+}
+
 /** Add a USDC trustline unless the account has one (needed to receive tips). Returns the tx hash if one was sent. */
 export async function ensureUsdcTrust(kp: Keypair): Promise<string | undefined> {
   const res = await fetch(`${stellar.horizon}/accounts/${kp.publicKey()}`);

@@ -24,7 +24,7 @@ import {
 } from "./hub.ts";
 import { bestMove, moveLabel } from "./laws.ts";
 import { chat, llmConfig } from "./llm.ts";
-import { ContractError, TxFailed, ensureUsdcTrust } from "./stellar.ts";
+import { ContractError, RECEIVE_REFUSALS, TxFailed, ensureUsdcTrust } from "./stellar.ts";
 import type { Logger } from "./relayer.ts";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -58,6 +58,8 @@ export class Pilot {
    */
   private unseen = new Map<string, { since: number; seq: bigint; asked?: number }>();
   private lastLook = new Map<string, number>();
+  /** The last refusal logged for each due obligation, so a stuck one is logged once, not every tick. */
+  private refused = new Map<bigint, number>();
   private open?: { key: string; since: number };
   private trusted = false;
   private lastCheckpoint = 0;
@@ -135,9 +137,14 @@ export class Pilot {
           continue;
         }
         if (!(err instanceof ContractError)) throw err;
-        this.log(`pilot: obligation #${o.id} is due but refused with ${describe(err.code)}`);
+        if (this.refused.get(o.id) === err.code) continue;
+        this.refused.set(o.id, err.code);
+        // Codes under 100 come from the USDC contract, not the hub: the payee cannot be credited.
+        const why = RECEIVE_REFUSALS[err.code] ? `its payee cannot receive USDC: ${RECEIVE_REFUSALS[err.code]}` : `refused with ${describe(err.code)}`;
+        this.log(`pilot: obligation #${o.id} is due but ${why}`);
       }
     }
+    for (const id of this.refused.keys()) if (!st.obligations.some((o) => o.id === id)) this.refused.delete(id);
     // A customer paid a spoke. pay() sends its own receipt, and a receipt
     // from a slow chain takes as long as a move on its rail (Base: about 20
     // minutes to attest). So the Pilot waits one SLA for that receipt, and one

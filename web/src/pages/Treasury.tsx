@@ -4,7 +4,7 @@ import { Chip } from '../lumen/components/Glass.tsx'
 import { TreasuryGraph } from '../components/TreasuryGraph.tsx'
 import { Icon3D, type IconName } from '../components/Icon3D.tsx'
 import { ChainLogo } from '../components/ChainLogo.tsx'
-import { Account, Code, Countdown, Tx } from '../components/Bits.tsx'
+import { Account, Code, Countdown, Tx, useLedgerNow } from '../components/Bits.tsx'
 import { BandBar, PocketWindow, bandText, standingText } from '../components/Pocket.tsx'
 import { useRoute } from '../components/Shell.tsx'
 import { AGENT_ACCOUNTS, HUB, chainLabel, infoFor, lawCode, pocketInfo, stellarAccount } from '../data/config.ts'
@@ -12,9 +12,9 @@ import { ago, clockUtc, dateUtc, duration, short, usdc, usdc6, weighted } from '
 import { describe, eventsCsv, lastMove, movers, settledAtOnce, type Kind } from '../data/history.ts'
 import { download } from '../data/csv.ts'
 import { bestMove } from '../data/laws.ts'
-import { U, counted, standing, type HubState, type Pocket, type Quote } from '../data/model.ts'
+import { U, counted, standing, type HubState, type Obligation, type Pocket, type Quote } from '../data/model.ts'
 import { ContractError, type ChainEvent } from '../data/rpc.ts'
-import { askHub, useTreasury } from '../data/store.ts'
+import { askHub, simulateHub, useTreasury } from '../data/store.ts'
 import { measured, median, type Rail } from '../data/stats.ts'
 import { canSign, useMoverAddress } from '../data/signer.ts'
 import { breakerMover, challengeRun, injectionRun, passkeyRun, venueRun } from '../data/evidence.ts'
@@ -321,20 +321,49 @@ function Payouts({ state, offset }: { state?: HubState; offset: number }) {
     <section className="panel" aria-labelledby="payouts-title">
       <div className="panel-head"><h2 id="payouts-title">Payouts ahead <small>approved by the owner</small></h2></div>
       <ul className="rows">
-        {list.map(o => (
-          <li key={String(o.id)} className="lm-activity">
-            <span className="lm-day">
-              <span className="row-title">{usdc(o.amount)} USDC to {o.payee.tag === 'Stellar' ? <span className="nowrap">{short(o.payee.address, 4, 4)}</span> : chainLabel(o.payee.domain)}</span>
-              <small className="row-detail">
-                {o.left > 1 && o.every > 0n ? `Standing order ${o.id} · ${o.left} left, every ${duration(Number(o.every))} · next ` : `Obligation ${o.id} · due `}
-                {dateUtc(Number(o.due))}{state.guardian && ' · the guardian may veto it'}
-              </small>
-            </span>
-            <span className="lm-total"><Countdown deadline={Number(o.due)} offset={offset} done="due: anyone can execute" /></span>
-          </li>
-        ))}
+        {list.map(o => <PayoutRow key={String(o.id)} o={o} state={state} offset={offset} />)}
       </ul>
     </section>
+  )
+}
+
+/** Codes of the USDC contract (not the hub's) that mean a payee cannot be credited. */
+const CANNOT_RECEIVE: Record<number, string> = { 6: 'The payee’s account does not exist', 11: 'The payee’s USDC trustline is not authorized', 13: 'The payee has no USDC trustline' }
+
+/**
+ * Why a due payout is still waiting, from a free simulation of
+ * `execute_obligation` at each refresh; undefined while anyone could pay it.
+ */
+function useWaiting(id: bigint, due: boolean, refresh: bigint): number | undefined {
+  const [code, setCode] = useState<number>()
+  useEffect(() => {
+    if (!due) {
+      setCode(undefined)
+      return
+    }
+    const ctl = new AbortController()
+    simulateHub('execute_obligation', [{ u64: id }], false, ctl.signal)
+      .then(r => setCode(r instanceof ContractError ? r.code : undefined), () => {})
+    return () => ctl.abort()
+  }, [id, due, refresh])
+  return code
+}
+
+function PayoutRow({ o, state, offset }: { o: Obligation; state: HubState; offset: number }) {
+  const due = useLedgerNow(offset) >= Number(o.due)
+  const code = useWaiting(o.id, due, state.now)
+  return (
+    <li className="lm-activity">
+      <span className="lm-day">
+        <span className="row-title">{usdc(o.amount)} USDC to {o.payee.tag === 'Stellar' ? <span className="nowrap">{short(o.payee.address, 4, 4)}</span> : chainLabel(o.payee.domain)}</span>
+        <small className="row-detail">
+          {o.left > 1 && o.every > 0n ? `Standing order ${o.id} · ${o.left} left, every ${duration(Number(o.every))} · next ` : `Obligation ${o.id} · due `}
+          {dateUtc(Number(o.due))}{state.guardian && ' · the guardian may veto it'}
+        </small>
+        {code !== undefined && <small className="row-detail waiting">{CANNOT_RECEIVE[code] ?? <><Code code={code} plain /> {lawCode(code).meaning}</>}</small>}
+      </span>
+      <span className="lm-total">{code !== undefined ? 'Waiting' : <Countdown deadline={Number(o.due)} offset={offset} done="due: anyone can execute" />}</span>
+    </li>
   )
 }
 
