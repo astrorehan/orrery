@@ -3,13 +3,13 @@
 // The hub sees each payment at the spoke's next receipt; the Pilot moves the
 // money where the bands want it, and anyone pays each instalment when due.
 
-import { stringToHex } from "viem";
-import { deployedSpokes, evmChain, explorerTx, recordEvidence } from "./config.ts";
+import { parseAbiItem, stringToHex } from "viem";
+import { deployedSpokes, evmChain, explorerTx, loadDeployments, recordEvidence } from "./config.ts";
 import { evmTo32, parseUsdc, usdc7 } from "./cctp.ts";
 import { erc20Abi, evmAccount, publicClient, spokeAbi, walletClient } from "./evm.ts";
 import { approveStandingOrder, state, type Payee } from "./hub.ts";
 import { ownerSigner } from "./passkey.ts";
-import { ensureUsdcTrust, localKey } from "./stellar.ts";
+import { ensureUsdcTrust, events, latestLedger, localKey, type ChainEvent } from "./stellar.ts";
 
 /** What Circle's Forwarding Service may charge to deliver a payout to another chain (it quotes about 0.05). */
 const FORWARD_FEE = 1_000_000n;
@@ -63,6 +63,7 @@ export async function invoice(args: string[]): Promise<void> {
  * The first instalment is due once the guardian's notice (plus a minute) has passed.
  */
 export async function payroll(args: string[]): Promise<void> {
+  if (args[0] === "delivered") return delivered(args[1]);
   const [who, amountText, everyText, countText, key = "payroll"] = args;
   if (!who || !amountText || !everyText || !countText) throw new Error("usage: npm run payroll -- <G… | chain:0x… | demo name> <usdc> <every seconds> <count> [evidence key]");
   const st = await state();
@@ -74,4 +75,53 @@ export async function payroll(args: string[]): Promise<void> {
   const r = await approveStandingOrder(await ownerSigner(), payee, amount, maxFee, first, every, count);
   console.log(`standing order #${r.result}: ${usdc7(amount)} USDC to ${label}, ${count} times, every ${every} s, from ${new Date(Number(first) * 1000).toISOString()} · ${explorerTx("stellar", r.hash)}`);
   recordEvidence(key, { at: new Date().toISOString(), id: String(r.result), payee: label, amount: amountText, maxFee: usdc7(maxFee), every: everyText, count, approveTx: r.hash });
+}
+
+const TRANSFER = parseAbiItem("event Transfer(address indexed from, address indexed to, uint256 value)");
+
+/**
+ * `npm run payroll -- delivered [evidence key]`: proof that a standing order
+ * to another chain reached its payee. It takes the hub's latest `paid` event
+ * for the order, finds the USDC that reached the payee on its chain after it,
+ * and records both transactions with the time between them.
+ */
+async function delivered(key = "supplier"): Promise<void> {
+  const d = loadDeployments();
+  const order = d.evidence[key] as { id: string; payee: string } | undefined;
+  const to = order && /^(0x[0-9a-fA-F]{40}) on ([a-z]+)$/.exec(order.payee);
+  if (!order || !to || !d.hub) throw new Error(`evidence "${key}" is not a standing order to an EVM chain`);
+  const [, address, chainName] = to;
+
+  // The order's instalments, from the hub's events still in RPC's window.
+  const latest = await latestLedger();
+  let page = await events([d.hub.contractId], { startLedger: Math.max(d.hub.ledger, latest - 100_000) });
+  const paid: ChainEvent[] = [];
+  for (;;) {
+    paid.push(...page.events.filter((e) => e.name === "paid" && String(e.topics[0]) === order.id));
+    if (page.events.length < 200) break;
+    page = await events([d.hub.contractId], { cursor: page.cursor });
+  }
+  const last = paid.at(-1);
+  if (!last) throw new Error(`order #${order.id} has no paid instalment in RPC's window yet`);
+  const sentAt = Date.parse(last.closedAt) / 1000;
+
+  // The mint to the payee after it, searched backwards from the head.
+  const chain = evmChain(chainName);
+  const client = publicClient(chain);
+  const head = await client.getBlockNumber();
+  for (let end = head; end > 0n; end -= 2000n) {
+    const fromBlock = end > 1999n ? end - 1999n : 0n;
+    const logs = await client.getLogs({ address: chain.usdc as `0x${string}`, event: TRANSFER, args: { to: address as `0x${string}` }, fromBlock, toBlock: end });
+    for (const log of logs.reverse()) {
+      const at = Number((await client.getBlock({ blockNumber: log.blockNumber })).timestamp);
+      if (at < sentAt) continue;
+      const received = usdc7((log.args.value ?? 0n) * 10n);
+      console.log(`order #${order.id}: paid on Stellar ${last.closedAt}, ${received} USDC reached ${address} on ${chain.label} ${Math.round(at - sentAt)} s later · ${explorerTx(chainName, log.transactionHash)}`);
+      recordEvidence(key, { ...order, delivered: { paidTx: last.txHash, tx: log.transactionHash, received, seconds: Math.round(at - sentAt), instalments: paid.length } });
+      return;
+    }
+    const first = Number((await client.getBlock({ blockNumber: fromBlock })).timestamp);
+    if (first < sentAt) break;
+  }
+  throw new Error(`no USDC reached ${address} on ${chain.label} after the payout of ${last.closedAt} yet; CCTP may still be attesting`);
 }

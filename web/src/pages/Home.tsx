@@ -12,7 +12,7 @@ import { HUB, HUB_VERSION, SPOKES, VENUES, pocketInfo, stellarAccount } from '..
 import { duration, weighted } from '../data/format.ts'
 import { landings, lastMove, refusals } from '../data/history.ts'
 import { useTreasury } from '../data/store.ts'
-import { challengeRun, injectionRun, invoiceRun, mandateProof, oldKeyProof, onHub, payrollProof, venueRun, vetoProof, type Proof } from '../data/evidence.ts'
+import { challengeRun, deliveryRun, injectionRun, invoiceRun, mandateProof, oldKeyProof, onHub, payrollProof, venueRun, vetoProof, type Proof } from '../data/evidence.ts'
 import '../styles/home.css'
 
 const LAWS = [
@@ -74,11 +74,15 @@ export function Home({ reduced }: { reduced: boolean }) {
   const current = { version: HUB_VERSION, current: true, hub: HUB.contractId }
   const paid = [...events].reverse().find(e => e.name === 'paid')
   const invoice = invoiceRun()
+  const delivery = deliveryRun()
   const venue = VENUES[0]
   const vrun = venueRun()
   const owner: { art: OwnerArtKind; title: string; line: string; found?: Proof; pocket?: string; proof: string }[] = [
     { art: 'mandate', title: 'Bands, not trades', line: 'The owner signs a target band for each pocket and daily budgets. Movers do the rest.', found: mandateProof(), proof: 'Mandate' },
-    {
+    delivery ? {
+      art: 'calendar', title: 'Payroll on any chain', line: 'One signature covers every instalment, to Stellar or to any CCTP chain.',
+      found: delivery, pocket: delivery.chain, proof: `Paid on ${pocketInfo(delivery.chain).short} ${delivery.seconds} s after it left the vault`,
+    } : {
       art: 'calendar', title: 'Payroll on a schedule', line: 'One signature covers every instalment, and each is in the vault before it is due.',
       found: paid ? { tx: paid.txHash, source: current } : payrollProof(), proof: paid ? 'Last instalment paid' : 'Standing order',
     },

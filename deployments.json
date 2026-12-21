@@ -91,7 +91,14 @@
       "maxFee": "0.10",
       "every": "86400",
       "count": 8,
-      "approveTx": "e9247cc9a1d9a463f9ce8d4d565911ad047079d088a49d2dd0f244f2708878da"
+      "approveTx": "e9247cc9a1d9a463f9ce8d4d565911ad047079d088a49d2dd0f244f2708878da",
+      "delivered": {
+        "paidTx": "bbca2e8f16b25b750ad2460e236b72700de6021ebbad73d3f3aae616645184cc",
+        "tx": "0xa4dcb25dd17dcb09007ce465e7980efb7c919c1a380f1aa236e9d93e5a401b00",
+        "received": "0.50",
+        "seconds": 8,
+        "instalments": 1
+      }
     },
     "invoice": {
       "at": "2026-12-21T11:00:24.647Z",
