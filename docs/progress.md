@@ -510,6 +510,19 @@ A payment link (`#/pay`) lets a customer pay an invoice into any spoke with
 their own wallet: approve, then `pay(amount, ref)`. It was paid through the
 page on Arc and the hub counted the money 15 s later (Stage 3 table).
 
+Mutation testing (`cargo mutants` on `laws.rs` and `ledger.rs`, 304 mutants)
+caught 281 of 301 at first. Of the 20 survivors, 11 were edges no test
+reached exactly, such as a gain of exactly the required amount, landed money
+exactly at the floor, or a flight at its deadline; new tests pin each one, in
+Rust and in the TypeScript copy of the laws, and a second run caught all 11.
+The other 9 change no answer ([docs/mutation.json](mutation.json)).
+
+Payouts to other chains relied on Circle's Forwarding Service alone, and the
+relayer did not even watch them. Their burns name no destination caller, so
+the relayer now mints a payout at its payee if Circle has not 10 minutes
+after it was paid. A seventh fork test has a stranger do exactly that through
+Circle's real contracts, on every deployed chain.
+
 ## Next
 
 - A spoke on Avalanche Fuji (no AVAX: its faucets need mainnet activity or a
