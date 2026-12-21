@@ -5,8 +5,9 @@
 // reads newer events from RPC, so it shows a hub's whole life. Anyone can
 // check an archived event against the ledger by its transaction hash.
 //
-// Run it at least once a week (the hosted agents run it every hour). A span
-// that had already left RPC's window when it ran is recorded in `gaps`.
+// Run it at least once a week (the hosted agents run it every hour, and so
+// does the Pages workflow before it builds the site). A span that had already
+// left RPC's window when it ran is recorded in `gaps`.
 //
 // It also keeps every payment into the current spokes, with its reference (an
 // invoice number), in web/public/archive/payments.json: the reference is only

@@ -1,5 +1,7 @@
 # Builds the web app with testnet data read in the browser and publishes it
-# to GitHub Pages.
+# to GitHub Pages. Every hour it also brings the archive up to date first
+# (the hub's events, which RPC forgets after about 7 days, and the payments
+# into the spokes), so the site stays complete without a commit.
 name: Pages
 
 on:
@@ -18,6 +20,8 @@ on:
       # web/test/laws.test.ts checks the web's copy of the laws against it.
       - ts/laws.ts
       - .github/workflows/pages.yml
+  schedule:
+    - cron: "17 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -41,7 +45,14 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            web/package-lock.json
+      # Public RPCs only, no key. If one is down, the site ships the committed archive.
+      - name: Update the archive
+        working-directory: .
+        continue-on-error: true
+        run: npm ci && npm run archive
       - run: npm ci
       - run: npm test
       - run: npm run build

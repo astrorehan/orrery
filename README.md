@@ -365,7 +365,8 @@ immutable, so new laws mean a new hub with new spokes: hub v2 added the venue
 and hub v4 timed key recovery (both 21 December). Hub v3's money moved to v4
 under v3's own rules: bands to zero, `evacuate`, then one payout with notice
 (`npm run migrate`). Retired hubs and their runs are kept under `history`,
-and their events in [web/public/archive](web/public/archive).
+and their events in [web/public/archive](web/public/archive), which the
+hosted agents and the Pages workflow bring up to date every hour.
 `npm run verify` rebuilds the contracts and compares them with what is
 deployed: the hub and the venue byte for byte (the wasm records the
 toolchain, rustc 1.100.1 and stellar CLI 30.0.1, and another one gives other
