@@ -406,9 +406,10 @@ DeFindex's testnet deployments use their own USDC rather than Circle's, so
 they cannot hold this treasury's money. The hub talks to any contract with
 `deposit`, `withdraw`, `balance` and `rate`. The owner's passkey is a
 software authenticator, not a device. The world tests replace CCTP with a
-mock transmitter and model the spokes in Rust; the Foundry tests use mock
-CCTP contracts. The codec test checks that the mock writes the same bytes as
-Circle.
+mock transmitter and model the spokes in Rust; the Foundry unit tests use
+mock CCTP contracts, and the fork tests (`npm run fork-test`) run each
+deployed spoke against Circle's real ones. The codec test checks that the
+mock writes the same bytes as Circle.
 
 Not done yet:
 - A spoke on Avalanche Fuji is configured (`chains/fuji.json`, CCTP settings

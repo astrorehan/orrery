@@ -236,9 +236,9 @@ export function Docs({ section }: { section?: string }) {
               </table>
             </div>
             {HISTORY.length > 0 && (
-              <p>This is hub v{HUB_VERSION}, deployed {dateUtc(Date.parse(HUB.deployedAt) / 1000)}. {HISTORY.map((h, i) => (
-                <span key={h.hub.contractId}>Hub v{i + 1} (<External href={stellarAccount(h.hub.contractId)} className="mono">{short(h.hub.contractId, 5, 4)}</External>) was retired{h.retiredAt ? ` ${dateUtc(Date.parse(h.retiredAt) / 1000)}` : ''}; its spokes and recorded runs stay in the file’s <code>history</code>. </span>
-              ))}</p>
+              <p>This is hub v{HUB_VERSION}, deployed {dateUtc(Date.parse(HUB.deployedAt) / 1000)}. Retired: {HISTORY.map((h, i) => (
+                <span key={h.hub.contractId}>{i > 0 && ', '}v{i + 1} (<External href={stellarAccount(h.hub.contractId)} className="mono">{short(h.hub.contractId, 5, 4)}</External>){h.retiredAt && ` on ${dateUtc(Date.parse(h.retiredAt) / 1000).split(',')[0]}`}</span>
+              ))}. Their spokes and recorded runs stay in the file’s <code>history</code>.</p>
             )}
             {migration?.executeTx && (
               <p>The previous hub’s money came over as one of its own payouts, approved by the passkey, open to the guardian’s veto for {notice}, then <External href={stellarTx(migration.executeTx)} className="mono">paid</External> to this hub.</p>
@@ -286,7 +286,7 @@ export function Docs({ section }: { section?: string }) {
 
           <Section id="status" title="Real, mocked, not done">
             <p><b>Real, on testnet:</b> the hub on Stellar; spokes on {SPOKES.map(s => s.label).join(', ')}; Circle’s CCTP V2 contracts and attestation service (sandbox); Circle’s Forwarding Service for payouts; the OpenZeppelin smart account and WebAuthn verifier that own the hub; the testnet DEX the challenge buys USDC on.</p>
-            <p><b>Mocked:</b> {venue?.mock && <>the yield venue, a contract that pays a fixed {venue.aprBps !== undefined ? `${venue.aprBps / 100}% APR` : 'rate'} from a reserve and whose admin can only cut the rate, to show the breaker. </>}The contract tests replace CCTP with mock contracts. The owner’s passkey is a software authenticator, not a device.</p>
+            <p><b>Mocked:</b> {venue?.mock && <>the yield venue, a contract that pays a fixed {venue.aprBps !== undefined ? `${venue.aprBps / 100}% APR` : 'rate'} from a reserve and whose admin can only cut the rate, to show the breaker. </>}The hub’s contract tests replace CCTP with mock contracts; the spoke’s fork tests run against Circle’s real ones. The owner’s passkey is a software authenticator, not a device.</p>
             <p><b>Not done:</b> a spoke on Avalanche Fuji is configured but not deployed. The guardian is a plain key on the project’s server, not someone else’s device. No audit.</p>
             <p>Source and full write-ups: <External href={REPO}>GitHub</External>.</p>
           </Section>
