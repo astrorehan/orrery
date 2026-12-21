@@ -50,7 +50,7 @@ export function Home({ reduced }: { reduced: boolean }) {
 
   const run = challengeRun()
   const injection = injectionRun()
-  const { onTime } = landings(events)
+  const { landed, onTime } = landings(events)
   const byLaw = refusals(events)
   const window7 = since !== undefined && since > HUB.ledger
 
@@ -60,7 +60,7 @@ export function Home({ reduced }: { reduced: boolean }) {
       link: 'Try it', color: 'blue', art: ICONS.shield, actionIcon: ArrowRight, href: '#/challenge',
     },
     {
-      title: 'Moves landed', label: window7 ? 'Last 7 days' : 'Since deploy', value: history ? onTime : '—', unit: 'on time',
+      title: 'Moves landed', label: window7 ? 'Last 7 days' : 'Since deploy', value: history ? onTime : '—', unit: history && landed > onTime ? `of ${landed} on time` : 'on time',
       link: 'Watch live', color: 'indigo', art: ICONS.orbit, actionIcon: ArrowRight, href: '#/treasury',
     },
     {
@@ -149,7 +149,7 @@ export function Home({ reduced }: { reduced: boolean }) {
                   <span className="law-meta">
                     <Chip tone="glass">{item.law}xx</Chip>
                     {/* Conservation refuses inside settle_inbound and flag_overdue, never as a rejected move: its proof is flights that landed in time. */}
-                    {history && <small>{item.law === 2 ? `${onTime} landed on time` : `${byLaw.get(item.law) ?? 0} refused on chain`}</small>}
+                    {history && <small>{item.law === 2 ? `${onTime} of ${landed} landed on time` : `${byLaw.get(item.law) ?? 0} refused on chain`}</small>}
                   </span>
                 </span>
               </div>
