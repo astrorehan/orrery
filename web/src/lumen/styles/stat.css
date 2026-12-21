@@ -58,6 +58,19 @@
   animation: lm-dot .5s var(--lm-pop) calc(var(--delay) + .18s) backwards;
   box-shadow: inset 0 0 2.8cqw #fff5, 0 0 6cqw color-mix(in srgb, var(--tint), transparent 33%);
 }
+/* Orrery: a glossy 3D picture sits in the notch instead of the orb. */
+.lm-stat > .lm-stat-art {
+  position: absolute;
+  top: -3.6cqw;
+  right: -2.4cqw;
+  width: 23cqw;
+  aspect-ratio: 1;
+  pointer-events: none;
+  filter: drop-shadow(0 2.2cqw 2.6cqw #06216e59);
+  animation: lm-dot .5s var(--lm-pop) calc(var(--delay) + .18s) backwards;
+  transition: transform var(--lm-move) var(--lm-out);
+}
+.lm-stat:hover > .lm-stat-art, .lm-stat:focus-visible > .lm-stat-art { transform: translateY(-1.2cqw) rotate(-4deg); }
 .lm-stat-heading {
   position: absolute;
   display: grid;

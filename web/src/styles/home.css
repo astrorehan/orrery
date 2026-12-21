@@ -225,83 +225,47 @@
   .law-art { height: 176px; }
 }
 
+.section-icon { display: block; margin-bottom: 14px; filter: drop-shadow(0 10px 14px #00144a66); }
 .owner-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.owner-list[data-count="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .owner-card {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(150px, 42%) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
   overflow: hidden;
   border-radius: var(--lm-round-lg);
   background: linear-gradient(160deg, #0d2f8a8c, #061b5999);
   box-shadow: var(--lm-highlight), var(--lm-shadow);
   --lm-rim: linear-gradient(160deg, #ffffff73, #ffffff14 45%, #cce6ff33);
 }
-.owner-text { display: grid; align-content: center; gap: 10px; padding: 24px 24px 24px 22px; }
-.owner-card h3 { font-size: 20px; font-weight: 540; letter-spacing: -.04em; line-height: 1.2; }
-.owner-card p { font-size: 15px; line-height: 1.5; color: #d3e5ff; }
+.owner-text { display: grid; align-content: start; gap: 8px; padding: 20px 22px 22px; }
+.owner-card h3 { font-size: 19px; font-weight: 540; letter-spacing: -.04em; line-height: 1.2; }
+.owner-card p { font-size: 14.5px; line-height: 1.5; color: #d3e5ff; }
 .owner-proof { margin-top: 2px; font-size: 13.5px; }
 
-/* The owner pictures (OwnerArt.tsx). */
+/* The owner pictures (OwnerArt.tsx): a glossy icon on Lumen's grid stage. */
 .owner-art {
   position: relative;
   display: grid;
   place-items: center;
-  min-height: 196px;
-  border-right: 1px solid #ffffff1f;
+  min-height: 176px;
+  border-bottom: 1px solid #ffffff1f;
   background:
-    linear-gradient(#ffffff2e, #ffffff2e) 50% 0 / 1px 100% no-repeat,
-    linear-gradient(#ffffff2e, #ffffff2e) 0 50% / 100% 1px no-repeat,
-    radial-gradient(ellipse 70% 70% at 50% 45%, #5aa2ff38, transparent 72%);
+    linear-gradient(#ffffff26, #ffffff26) 50% 0 / 1px 100% no-repeat,
+    linear-gradient(#ffffff26, #ffffff26) 0 50% / 100% 1px no-repeat,
+    radial-gradient(ellipse 60% 62% at 50% 48%, #5aa2ff40, transparent 72%);
 }
-.art-paper {
-  position: relative;
-  display: grid;
-  gap: 9px;
-  width: min(150px, 78%);
-  padding: 13px 14px 16px;
-  border-radius: 14px;
-  background: linear-gradient(160deg, #fff, #e8f2ff 60%, #d3e5fb);
-  color: var(--lm-ink);
-  box-shadow: inset 0 1px 0 #fff, 0 12px 28px #00154959, 0 2px 5px #04154324;
-  transform: rotate(-4deg);
+.owner-art .icon3d {
+  width: 112px;
+  height: 112px;
+  filter: drop-shadow(0 14px 18px #00144a66);
+  transition: transform var(--lm-move) var(--lm-out);
 }
-.art-paper b { font-size: 12px; font-weight: 620; letter-spacing: -.01em; }
-.art-paper-row { display: flex; align-items: center; gap: 8px; height: 16px; }
-.art-paper-row .chain-logo { box-shadow: 0 0 0 1px #d5e2f3; }
-.art-paper-row i { display: block; height: 6px; border-radius: 9px; background: #206bea8c; box-shadow: 0 0 0 1px #206bea26; }
-.art-seal { position: absolute; right: -14px; bottom: -14px; --orb: 38px; }
-.art-due { position: relative; width: 112px; }
-.art-due-coin { position: absolute; right: -16px; bottom: -6px; }
-.art-due-coin i { position: absolute; right: -3px; top: -3px; display: grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: var(--lm-positive); color: #062b16; box-shadow: 0 0 0 2px #fff; }
-.art-passkey { position: relative; --orb: 76px; }
-.art-passkey .lm-orb { box-shadow: var(--lm-highlight), 0 0 24px #77bdff73, 0 0 60px #528dff40; }
-.art-oldkey {
-  position: absolute;
-  right: -30px;
-  bottom: -8px;
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: linear-gradient(#fff, #edf3fc);
-  color: #3f5683;
-  box-shadow: 0 4px 12px #0b2a6b4d;
-}
-.art-oldkey svg { opacity: .8; }
-.art-oldkey::after { content: ""; position: absolute; width: 24px; height: 1.8px; border-radius: 2px; background: #1a63ca; transform: rotate(45deg); box-shadow: 0 0 0 1.5px #f6f9fe; }
-.art-venue { display: grid; justify-items: center; gap: 16px; }
-.art-planet {
-  position: relative;
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 28%, #fff, #b8d6ff 30%, #6f8ff0 62%, #4057c9);
-  box-shadow: inset -6px -8px 16px #2a3d9e80, 0 0 26px #8fb6ffa6;
-}
-.art-planet i { position: absolute; left: -26px; right: -26px; top: 50%; height: 22px; border-radius: 50%; border: 1.5px solid #e4efffcc; border-bottom-color: #e4efff33; transform: translateY(-50%) rotate(-14deg); }
+.owner-card:hover .owner-art .icon3d { transform: translateY(-4px) rotate(-3deg); }
 .art-apr {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  white-space: nowrap;
   display: inline-flex;
   align-items: baseline;
   gap: 6px;
@@ -314,18 +278,17 @@
   box-shadow: inset 0 0 0 1px #ffffffd9, 0 4px 10px #0b2a6b3d;
 }
 .art-apr i { font-style: normal; font-size: 9.5px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: #5266ea; }
-@media (max-width: 900px) {
-  .owner-list { grid-template-columns: 1fr; }
+@media (max-width: 980px) {
+  .owner-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 600px) {
-  .owner-list[data-count="4"] { grid-template-columns: 1fr; }
+  .owner-list { grid-template-columns: 1fr; }
+  .owner-card { grid-template-rows: none; grid-template-columns: 112px minmax(0, 1fr); }
+  .owner-art { min-height: 0; border-bottom: 0; border-right: 1px solid #ffffff1f; }
+  .owner-art .icon3d { width: 76px; height: 76px; }
+  .art-apr { right: auto; left: 50%; bottom: 8px; transform: translateX(-50%); padding: 3px 8px; font-size: 10.5px; }
+  .art-apr i { display: none; }
+  .owner-text { padding: 16px 18px; }
 }
-@media (max-width: 1100px) and (min-width: 601px) {
-  .owner-list[data-count="4"] .owner-card { grid-template-columns: 1fr; }
-  .owner-list[data-count="4"] .owner-art { border-right: 0; border-bottom: 1px solid #ffffff1f; min-height: 176px; }
-}
-@media (max-width: 430px) {
-  .owner-card { grid-template-columns: 1fr; }
-  .owner-art { border-right: 0; border-bottom: 1px solid #ffffff1f; min-height: 172px; }
-  .owner-text { padding: 20px; }
-}
+
+

@@ -1,0 +1,38 @@
+// Orrery's glossy icons: modelled in code and rendered with Blender
+// (art/render.py, see art/README.md), 256 px WebP on a transparent background.
+// Decorative unless given `alt`: the text next to each one says what it means.
+
+import antenna from '../assets/3d/antenna.webp'
+import bolt from '../assets/3d/bolt.webp'
+import calendar from '../assets/3d/calendar.webp'
+import chart from '../assets/3d/chart.webp'
+import clock from '../assets/3d/clock.webp'
+import coins from '../assets/3d/coins.webp'
+import comet from '../assets/3d/comet.webp'
+import graph from '../assets/3d/graph.webp'
+import guardian from '../assets/3d/guardian.webp'
+import invoice from '../assets/3d/invoice.webp'
+import key from '../assets/3d/key.webp'
+import logo from '../assets/3d/logo.webp'
+import mandate from '../assets/3d/mandate.webp'
+import orbit from '../assets/3d/orbit.webp'
+import passkey from '../assets/3d/passkey.webp'
+import planet from '../assets/3d/planet.webp'
+import plane from '../assets/3d/plane.webp'
+import robot from '../assets/3d/robot.webp'
+import shield from '../assets/3d/shield.webp'
+import stop from '../assets/3d/stop.webp'
+import vault from '../assets/3d/vault.webp'
+
+export const ICONS = {
+  antenna, bolt, calendar, chart, clock, coins, comet, graph, guardian, invoice, key,
+  logo, mandate, orbit, passkey, planet, plane, robot, shield, stop, vault,
+} as const
+export type IconName = keyof typeof ICONS
+
+export function Icon3D({ name, size = 48, className = '', alt = '' }: { name: IconName; size?: number; className?: string; alt?: string }) {
+  return (
+    <img className={`icon3d ${className}`.trim()} src={ICONS[name]} width={size} height={size} alt={alt}
+      aria-hidden={alt ? undefined : true} loading="lazy" decoding="async" draggable={false} />
+  )
+}

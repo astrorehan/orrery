@@ -189,3 +189,14 @@ export function cycleRun(): (CycleRun & { source: Source }) | undefined {
   const found = newest('e2e')
   return found && { ...found.run, source: found.source }
 }
+
+/** The stolen-key drill: a payout approved with the owner's key, vetoed by the guardian. */
+export const vetoProof = () => proof('guardianDrill', 'vetoTx')
+/** A standing order (payroll), signed once by the owner. */
+export const payrollProof = () => proof('payroll', 'approveTx')
+
+/** A customer's payment into a spoke, with its invoice reference (an EVM transaction). */
+export function invoiceRun(): { tx: string; spoke: string; ref: string; amount: string; source: Source } | undefined {
+  const found = newest('invoice', 'tx')
+  return found && { tx: found.run.tx, spoke: found.run.spoke, ref: found.run.ref, amount: found.run.amount, source: found.source }
+}

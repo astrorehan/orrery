@@ -12,3 +12,7 @@ node_modules/
 .env.*
 *.key
 *.pem
+
+# Icon proofs (art/render.py --proof) and its Python environment
+art/.proofs/
+.venv-art/

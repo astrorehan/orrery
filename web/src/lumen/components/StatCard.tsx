@@ -11,7 +11,9 @@ export interface Metric {
   unit: string
   link: string
   color: 'blue' | 'indigo' | 'aqua'
-  icon: LucideIcon
+  /** Lumen's orb with a line icon, or (Orrery) a glossy 3D picture in the notch. */
+  icon?: LucideIcon
+  art?: string
   actionIcon: LucideIcon
 }
 
@@ -22,7 +24,7 @@ interface StatCardProps {
 }
 
 export function StatCard({ metric, order = 0, onInspect }: StatCardProps) {
-  const { title, label, value, unit, link, icon: Icon, actionIcon: Action, color } = metric
+  const { title, label, value, unit, link, icon: Icon, art, actionIcon: Action, color } = metric
   return (
     <button type="button" className={`lm-stat lm-stat-${color}`}
       style={{ '--order': order } as CSSProperties} onClick={onInspect}>
@@ -38,7 +40,8 @@ export function StatCard({ metric, order = 0, onInspect }: StatCardProps) {
         </span>
         <span className="lm-stat-action"><Chip tone="paper"><Action />{link}</Chip></span>
       </span>
-      <Orb tone="accent"><Icon /></Orb>
+      {art ? <img className="lm-stat-art" src={art} alt="" aria-hidden="true" draggable={false} />
+        : Icon && <Orb tone="accent"><Icon /></Orb>}
     </button>
   )
 }

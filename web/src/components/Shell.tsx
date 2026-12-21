@@ -3,15 +3,10 @@ import { BookOpen, CodeXml, Orbit, Swords, Vault } from 'lucide-react'
 import { REPO } from '../data/config.ts'
 import { clockUtc } from '../data/format.ts'
 import { useTreasury } from '../data/store.ts'
+import logo from '../assets/3d/logo.webp'
 
 export function Mark() {
-  return (
-    <svg className="brand-mark" viewBox="0 0 38 38" fill="none" aria-hidden="true">
-      <ellipse cx="19" cy="19" rx="16.4" ry="7.1" transform="rotate(-24 19 19)" stroke="currentColor" strokeWidth="2.3" opacity=".55" />
-      <circle cx="19" cy="19" r="6.7" fill="currentColor" />
-      <circle cx="34" cy="12.3" r="3.3" fill="currentColor" opacity=".9" />
-    </svg>
-  )
+  return <img className="brand-mark" src={logo} width={34} height={34} alt="" aria-hidden="true" draggable={false} />
 }
 
 export const pages = [

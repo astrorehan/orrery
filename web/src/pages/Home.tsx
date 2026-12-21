@@ -1,17 +1,18 @@
 import { useState } from 'react'
-import { ArrowRight, KeyRound, Route, ShieldCheck } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { Chip, SlideButton } from '../lumen/components/Glass.tsx'
 import { StatCard, type Metric } from '../lumen/components/StatCard.tsx'
 import { CopyButton } from '../lumen/components/Copy.tsx'
 import { Orrery } from '../components/Orrery.tsx'
 import { LawArt } from '../components/LawArt.tsx'
 import { OwnerArt, type OwnerArtKind } from '../components/OwnerArt.tsx'
+import { ICONS, Icon3D } from '../components/Icon3D.tsx'
 import { Code, Tx } from '../components/Bits.tsx'
-import { HUB, HUB_VERSION, SPOKES, VENUES, stellarAccount } from '../data/config.ts'
+import { HUB, HUB_VERSION, SPOKES, VENUES, pocketInfo, stellarAccount } from '../data/config.ts'
 import { duration, weighted } from '../data/format.ts'
 import { landings, lastMove, refusals } from '../data/history.ts'
 import { useTreasury } from '../data/store.ts'
-import { challengeRun, injectionRun, mandateProof, oldKeyProof, onHub, payoutProof, venueRun, type Proof } from '../data/evidence.ts'
+import { challengeRun, injectionRun, invoiceRun, mandateProof, oldKeyProof, onHub, payrollProof, venueRun, vetoProof, type Proof } from '../data/evidence.ts'
 import '../styles/home.css'
 
 const LAWS = [
@@ -56,35 +57,45 @@ export function Home({ reduced }: { reduced: boolean }) {
   const metrics: (Metric & { href: string })[] = [
     {
       title: 'Attacks refused', label: `Last challenge${onHub(run?.source, ', ')}`, value: run?.refused ?? 0, unit: `of ${run?.total ?? 0}`,
-      link: 'Try it', color: 'blue', icon: ShieldCheck, actionIcon: ArrowRight, href: '#/challenge',
+      link: 'Try it', color: 'blue', art: ICONS.shield, actionIcon: ArrowRight, href: '#/challenge',
     },
     {
       title: 'Moves landed', label: window7 ? 'Last 7 days' : 'Since deploy', value: history ? onTime : '—', unit: 'on time',
-      link: 'Watch live', color: 'indigo', icon: Route, actionIcon: ArrowRight, href: '#/treasury',
+      link: 'Watch live', color: 'indigo', art: ICONS.orbit, actionIcon: ArrowRight, href: '#/treasury',
     },
     {
       title: 'Admin keys', label: 'Spokes', value: 0, unit: `on ${SPOKES.length} chains`,
-      link: 'How', color: 'aqua', icon: KeyRound, actionIcon: ArrowRight, href: '#/docs/architecture',
+      link: 'How', color: 'aqua', art: ICONS.key, actionIcon: ArrowRight, href: '#/docs/architecture',
     },
   ]
 
   const off = state ? state.d : undefined
   const last = lastMove(events)
+  const current = { version: HUB_VERSION, current: true, hub: HUB.contractId }
+  const paid = [...events].reverse().find(e => e.name === 'paid')
+  const invoice = invoiceRun()
+  const venue = VENUES[0]
+  const vrun = venueRun()
   const owner: { art: OwnerArtKind; title: string; line: string; found?: Proof; pocket?: string; proof: string }[] = [
-    { art: 'mandate', title: 'Set bands, not trades', line: 'The owner signs a target band for each pocket, and daily budgets. Movers do the rest.', found: mandateProof(), proof: 'Mandate' },
-    { art: 'payout', title: 'Payouts land before they are due', line: 'An approved payout pulls money to its chain ahead of time. Late money is refused (407).', found: payoutProof(), pocket: 'base', proof: 'Paid on Base' },
+    { art: 'mandate', title: 'Bands, not trades', line: 'The owner signs a target band for each pocket and daily budgets. Movers do the rest.', found: mandateProof(), proof: 'Mandate' },
+    {
+      art: 'calendar', title: 'Payroll on a schedule', line: 'One signature covers every instalment, and each is in the vault before it is due.',
+      found: paid ? { tx: paid.txHash, source: current } : payrollProof(), proof: paid ? 'Last instalment paid' : 'Standing order',
+    },
+    {
+      art: 'invoice', title: 'Get paid on any chain', line: 'Customers pay any spoke, with an invoice number. The hub counts it.',
+      found: invoice, pocket: invoice?.spoke, proof: invoice ? `${invoice.ref} on ${pocketInfo(invoice.spoke).label}` : '',
+    },
+    {
+      art: 'guardian', title: 'Two keys for the rules', line: `Rule changes need a guardian too. Payouts wait ${duration(Number(state?.notice ?? 600n))}, and it can veto them.`,
+      found: vetoProof(), proof: 'A payout vetoed',
+    },
     { art: 'passkey', title: 'A passkey, not a seed phrase', line: 'The owner is a WebAuthn smart account. The old owner key was refused on chain.', found: oldKeyProof(), proof: 'Old key refused' },
-    ...VENUES.slice(0, 1).map(venue => {
-      const run = venueRun()
-      return {
-        art: 'venue' as const,
-        title: 'Idle cash earns, behind a breaker',
-        line: `Spare money earns in a venue the owner approved${venue.mock ? ' (a mock on testnet)' : ''}. If its rate falls, deposits stop (414).`,
-        found: run?.move ? { tx: run.move.tx, source: run.source }
-          : venue.registerTx ? { tx: venue.registerTx, source: { version: HUB_VERSION, current: true, hub: HUB.contractId } } : undefined,
-        proof: run?.move ? 'Brought back for a payout' : 'Venue registered',
-      }
-    }),
+    ...(venue ? [{
+      art: 'planet' as const, title: 'Idle cash earns', line: `Spare money earns in a venue${venue.mock ? ' (a mock on testnet)' : ''}. If its rate falls, deposits stop (414).`,
+      found: vrun?.move ? { tx: vrun.move.tx, source: vrun.source } : venue.registerTx ? { tx: venue.registerTx, source: current } : undefined,
+      proof: vrun?.move ? 'Brought back for a payout' : 'Venue registered',
+    }] : []),
   ]
   return (
     <main id="main" className="home" tabIndex={-1}>
@@ -146,9 +157,8 @@ export function Home({ reduced }: { reduced: boolean }) {
         <header className="section-head">
           <p className="eyebrow">For the owner</p>
           <h2 id="owner-title">Write the rules once. Keep the keys out of it.</h2>
-          <p>For a business with USDC on several chains: cash where payouts happen, idle cash earning, and no bot key that can empty it.</p>
         </header>
-        <ul className="owner-list" data-count={owner.length}>
+        <ul className="owner-list">
           {owner.map(({ art, title, line, found, pocket, proof }) => (
             <li key={title} className="owner-card lm-rim">
               <OwnerArt kind={art} />
@@ -164,6 +174,7 @@ export function Home({ reduced }: { reduced: boolean }) {
 
       <section className="home-section agents" aria-labelledby="agents-title">
         <div className="agents-copy">
+          <Icon3D name="robot" size={72} className="section-icon" />
           <p className="eyebrow">For agents</p>
           <h2 id="agents-title">Move it. Get paid.</h2>
           <p>Any Stellar account can call <code>move_funds</code>. No API key, sign-up or permission: the hub decides.</p>
@@ -191,6 +202,7 @@ export function Home({ reduced }: { reduced: boolean }) {
       {injection && (
         <section className="home-section injection" aria-labelledby="injection-title">
           <header className="section-head">
+            <Icon3D name="stop" size={64} className="section-icon" />
             <p className="eyebrow">Prompt injection</p>
             <h2 id="injection-title">A hijacked agent is still just a mover.</h2>
             <p>An agent obeyed a poisoned memo through the real MCP server{onHub(injection.source, ', on ')}. No USDC left the treasury.</p>
