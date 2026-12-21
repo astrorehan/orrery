@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ArrowRight, Check } from 'lucide-react'
 import { Chip } from '../lumen/components/Glass.tsx'
 import { TreasuryGraph } from '../components/TreasuryGraph.tsx'
@@ -174,7 +174,7 @@ function Summary({ state, error }: { state?: HubState; error?: string }) {
     <section className="summary" aria-label="Summary">
       <div className="target lm-rim">
         <span className="target-label">Distance from target, D</span>
-        <strong className="target-value num">{weighted(state.d)}</strong>
+        <strong className="target-value num" style={{ '--chars': weighted(state.d).length } as CSSProperties}>{weighted(state.d)}</strong>
         {state.d === 0n
           ? <Chip tone="positive"><Check size={14} aria-hidden="true" />Every pocket in band</Chip>
           : <Chip tone="paper">{off} of {state.pockets.length} pockets off band</Chip>}

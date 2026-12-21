@@ -13,6 +13,7 @@
   gap: 10px;
   min-height: 210px;
   padding: 26px 30px;
+  container-type: inline-size;
   border-radius: var(--lm-round-lg);
   background: linear-gradient(156deg, #94d0ff, #478ee8);
   box-shadow: var(--lm-highlight), var(--lm-glow);
@@ -30,7 +31,8 @@
 }
 .target-label { font-size: 14px; font-weight: 520; color: #eef7ff; letter-spacing: -.015em; }
 .target-value {
-  font-size: clamp(64px, 7.4vw, 104px);
+  /* Long values (D is often a few millionths) shrink to fit the card. */
+  font-size: min(clamp(64px, 7.4vw, 104px), calc(100cqi / (var(--chars, 4) * .6)));
   line-height: .9;
   font-weight: 480;
   letter-spacing: -.06em;
