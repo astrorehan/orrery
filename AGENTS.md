@@ -18,6 +18,7 @@ Notes for AI agents, and for people, in two roles:
 | Hub wasm | `stellar contract build --manifest-path contracts/hub/Cargo.toml` | Writes `target/wasm32v1-none/release/orrery_hub.wasm` (about 76 KB) |
 | Mock venue tests | `cargo test -p orrery-venue-mock` | 3 tests |
 | Spoke tests | `cd contracts/spoke && forge test` | 18 tests, including a 1,000-run fuzz. Needs no network and no git submodules. |
+| Spoke fork tests | `npm run fork-test -- [spoke]` | 6 tests per deployed spoke, on a fork of its chain, against Circle's real CCTP V2 contracts. Needs each chain's public RPC; skipped by plain `forge test`. |
 | Spoke lint | `cd contracts/spoke && forge lint` | Expected: no findings |
 | TypeScript | `npm run typecheck && npm test` | 40 tests: the codec, parity of the laws and the error codes with Rust (venue rules included), the MCP protocol, the relayer's filter and how long it waits for Circle, the treasury graph's numbers, the measured flight times, the site's XDR against the SDK and its amounts |
 
@@ -63,6 +64,7 @@ ts/migrate.ts                 moves the treasury to a new hub: evacuate, then on
 ts/archive.ts                 keeps the hub's events beyond RPC's 7-day window (web/public/archive)
 ts/stats.ts                   flight times per rail and refusals per law, measured from every hub's events
 ts/drill.ts                   the breaker, live: a flight nobody relays (npm run drill -- outage)
+ts/forktest.ts                runs contracts/spoke/test/Fork.t.sol against every deployed spoke
 chains/*.json                 one file per chain; deployments.json says what is live
 ```
 

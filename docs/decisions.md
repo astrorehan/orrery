@@ -198,6 +198,18 @@ charged for a push.
 interface are enough, the build needs no git submodules or network, and the
 tests run offline.
 
+**Fork tests swap Circle's attesters, nothing else.** The unit tests use mock
+CCTP contracts, which can only agree with what we believe Circle does.
+`test/Fork.t.sol` runs against the deployed spoke and Circle's deployed
+contracts on a fork of each chain. A real attestation cannot be made for a new
+message, so the test has Circle's attester manager enable two keys of its
+own, on the fork only, and signs as the hub's messages would be signed. The
+transmitter's signature checks, nonces, the TokenMessengerV2 handler, the
+minter's token mapping for Stellar and USDC itself stay as deployed, so a
+wrong offset, version or finality in our messages fails there. On Arc, USDC
+is the native token, moved by a precompile that a fork cannot run, so the
+three tests that move USDC skip there; Arc's live runs cover it.
+
 ## Tooling
 
 **Dependencies are optimized in dev and test builds** (`opt-level = 2` for

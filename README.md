@@ -259,11 +259,13 @@ went through ([docs/progress.md](docs/progress.md#passkey-owner-15-december-1754
 ```
 cargo test                      # hub: 73 tests, about 100 s (laws, ledger, codec, venue, guardian, key recovery against a model, 24 random worlds, a soak of 5 × 2,000 actions)
 cd contracts/spoke && forge test   # spoke: 18 tests including a 1,000-run fuzz
+npm run fork-test               # the deployed spokes on forks of their chains, against Circle's real CCTP V2 contracts: 6 tests each
 npm run typecheck && npm test   # TypeScript: 40 tests (codec vectors, laws and error codes in parity with Rust, MCP protocol, software passkey, the relayer's filter and its patience with Circle, the treasury graph's numbers, measured flight times, the site's XDR against the SDK and its amounts)
 ```
 
-GitHub Actions runs all three on every push
-([tests.yml](.github/workflows/tests.yml)).
+GitHub Actions runs the first, second and last on every push
+([tests.yml](.github/workflows/tests.yml)); the fork tests need each chain's
+RPC and are skipped there.
 
 - **Laws** ([laws_props.rs](contracts/hub/src/test/laws_props.rs)): every
   accepted move lowers D by exactly the gain it claims; fees and tips are paid
@@ -297,6 +299,18 @@ GitHub Actions runs all three on every push
   the other key changes) makes them fail.
 - **Codec** ([codec.rs](contracts/hub/src/test/codec.rs)): two real messages
   from Circle's testnet attestation service, decoded and rebuilt byte for byte.
+- **Fork** ([Fork.t.sol](contracts/spoke/test/Fork.t.sol)): each deployed
+  spoke on a fork of its chain, with Circle's MessageTransmitterV2,
+  TokenMessengerV2, TokenMinterV2 and USDC as deployed. Only the attesters
+  differ: Circle's attester manager enables two keys of the test, on the fork
+  alone, so it can sign what the hub would send. A push is minted and answered
+  with a receipt, a RECALL burns home with the hub as recipient and caller, a
+  REPORT answers, a customer pays; Circle's own code refuses a replay
+  (`Nonce already used`), a tampered or forged attestation (`Invalid
+  signature: not attester`), and the spoke a command not from the hub. All 6
+  pass on Ethereum Sepolia, OP, Arbitrum, Base and Polygon Amoy; on Arc,
+  whose USDC is the native token moved by a precompile a fork cannot run, the
+  3 tests that move USDC are skipped.
 - **Venue** ([venue_unit.rs](contracts/hub/src/test/venue_unit.rs)): the hub
   against the real mock venue contract, with only the mover's signature
   mocked, so the hub's own authorization of the USDC transfer is checked;

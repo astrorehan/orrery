@@ -12,6 +12,7 @@
 //   tsx ts/cli.ts mcp            the MCP server on stdio (for Claude, IDEs, agents)
 //   npm run ttl -- [days|check]  keep the hub's ledger entries alive (anyone may pay)
 //   npm run passkey -- create    a passkey smart account (Smart Account Kit); `adopt` makes it the owner
+//   npm run fork-test -- [spoke] the deployed spokes on forks, against Circle's real CCTP contracts
 
 import { usdc7 } from "./cctp.ts";
 import { deployedSpokes, loadDeployments, pinHub } from "./config.ts";
@@ -141,6 +142,11 @@ async function main(): Promise<void> {
       process.exitCode = await drill(args);
       break;
     }
+    case "fork-test": {
+      const { forkTest } = await import("./forktest.ts");
+      process.exitCode = await forkTest(args);
+      break;
+    }
     case "stats": {
       const { stats } = await import("./stats.ts");
       await stats(args);
@@ -172,7 +178,7 @@ async function main(): Promise<void> {
       break;
     }
     default:
-      console.log("usage: tsx ts/cli.ts <challenge|injection|venue|ttl|mcp|passkey|guardian|migrate|archive|stats|drill|invoice|payroll|state|relay|pilot|console|e2e|deploy|mandate|fund>");
+      console.log("usage: tsx ts/cli.ts <challenge|injection|venue|ttl|mcp|passkey|guardian|migrate|archive|stats|drill|fork-test|invoice|payroll|state|relay|pilot|console|e2e|deploy|mandate|fund>");
       process.exitCode = 1;
   }
 }

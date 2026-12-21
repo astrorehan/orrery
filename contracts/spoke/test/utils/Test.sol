@@ -16,6 +16,19 @@ interface Vm {
     function expectRevert(bytes calldata revertData) external;
     function expectEmit(bool checkTopic1, bool checkTopic2, bool checkTopic3, bool checkData, address emitter) external;
     function assume(bool condition) external pure;
+    // Fork tests (test/Fork.t.sol)
+    function createSelectFork(string calldata urlOrAlias) external returns (uint256 forkId);
+    function envOr(string calldata name, string calldata defaultValue) external view returns (string memory value);
+    function envOr(string calldata name, bytes32 defaultValue) external view returns (bytes32 value);
+    function envOr(string calldata name, bool defaultValue) external view returns (bool value);
+    function envAddress(string calldata name) external view returns (address value);
+    function skip(bool skipTest) external;
+    function startPrank(address msgSender) external;
+    function stopPrank() external;
+    function recordLogs() external;
+    function getRecordedLogs() external returns (Log[] memory logs);
+    function addr(uint256 privateKey) external pure returns (address keyAddr);
+    function sign(uint256 privateKey, bytes32 digest) external pure returns (uint8 v, bytes32 r, bytes32 s);
 }
 
 /// Minimal test base: assertions revert with the values that differ.
