@@ -29,6 +29,11 @@ export interface Measured {
   /** Payouts paid (each instalment counts), and payouts the guardian vetoed. */
   paid: number
   vetoed: number
+  /**
+   * Seconds from each instalment's due time to its payment, smallest first.
+   * Only hubs from v3 on put the due time in the event.
+   */
+  paidAfter: number[]
   /** Unix seconds of the first and last event counted. */
   from?: number
   to?: number
@@ -48,6 +53,7 @@ export function measured(events: ChainEvent[], vault = 'vault'): Measured {
   let quarantines = 0
   let paid = 0
   let vetoed = 0
+  const paidAfter: number[] = []
   for (const e of events) {
     switch (e.name) {
       case 'moved':
@@ -80,15 +86,19 @@ export function measured(events: ChainEvent[], vault = 'vault'): Measured {
       case 'quarantined':
         quarantines++
         break
-      case 'paid':
+      case 'paid': {
         paid++
+        const due = e.data.due === undefined ? NaN : Number(e.data.due)
+        if (due > 0) paidAfter.push(Math.max(0, Math.round(time(e) - due)))
         break
+      }
       case 'vetoed':
         vetoed++
         break
     }
   }
   for (const r of rails.values()) r.seconds.sort((a, b) => a - b)
+  paidAfter.sort((a, b) => a - b)
   const order = { out: 0, home: 1, across: 2 }
   return {
     moves: moves.size,
@@ -99,6 +109,7 @@ export function measured(events: ChainEvent[], vault = 'vault'): Measured {
     quarantines,
     paid,
     vetoed,
+    paidAfter,
     from: events.length ? time(events[0]) : undefined,
     to: events.length ? time(events[events.length - 1]) : undefined,
   }
@@ -108,7 +119,7 @@ export function measured(events: ChainEvent[], vault = 'vault'): Measured {
 export function combine(all: Measured[]): Measured {
   const rails = new Map<string, Rail>()
   const refused = new Map<number, number>()
-  const out: Measured = { moves: 0, atOnce: 0, rails: [], refused, late: 0, quarantines: 0, paid: 0, vetoed: 0 }
+  const out: Measured = { moves: 0, atOnce: 0, rails: [], refused, late: 0, quarantines: 0, paid: 0, vetoed: 0, paidAfter: [] }
   for (const m of all) {
     out.moves += m.moves
     out.atOnce += m.atOnce
@@ -116,6 +127,7 @@ export function combine(all: Measured[]): Measured {
     out.quarantines += m.quarantines
     out.paid += m.paid
     out.vetoed += m.vetoed
+    out.paidAfter = [...out.paidAfter, ...m.paidAfter].sort((a, b) => a - b)
     for (const [law, n] of m.refused) refused.set(law, (refused.get(law) ?? 0) + n)
     for (const r of m.rails) {
       const key = `${r.way}:${r.rail}`

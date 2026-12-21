@@ -407,10 +407,14 @@ finality: seconds on Arc and Amoy, Ethereum's finality on Sepolia and the
 rollups. The one late flight is the [breaker drill](docs/progress.md#the-breaker-live-21-december-1607-utc),
 left unrelayed on purpose. In all: 53 moves accepted (15 of them into or out
 of the venue, settled in the same transaction), 148 refused on chain (59
-Perimeter, 31 Convergence, 58 Capacity), 11 payouts paid, 2 vetoed. Five
-invoice payments into the spokes were counted by the hub a median 12 s after
-their blocks on Arc, 19 min on Base (its finality), and 7 min for one paid
-within a minute of another, which had to wait for the report the Pilot asked for.
+Perimeter, 31 Convergence, 58 Capacity), 11 payouts paid, 2 vetoed. The 8
+payouts whose events carry their due time (hubs v3 and v4) were paid a median
+10 s after they fell due; the slowest, 3 min, waited for a payee with no USDC
+trustline to add one ([drill](docs/progress.md#a-payee-that-cannot-receive-usdc-21-december-2059-utc)).
+Five invoice payments into the spokes were counted by the hub a median 12 s
+after their blocks on Arc, 19 min on Base (its finality), and 7 min for one
+paid within a minute of another, which had to wait for the report the Pilot
+asked for.
 
 `npm run books` compares what the hub counts with what each chain holds. At
 rest every pocket matches its own contract to the stroop: each spoke's USDC

@@ -59,6 +59,7 @@
 .stage-panel { padding: 8px 12px 14px; overflow: hidden; }
 
 .band-key { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: #b9d3f5; }
+.panel-stat { font-size: 13px; color: #b9d3f5; font-variant-numeric: tabular-nums; }
 .band-key i { display: inline-block; }
 .key-band { width: 22px; height: 6px; border-radius: 9px; background: #d8ecff80; }
 .key-floor { width: 2px; height: 11px; margin-left: 9px; border-radius: 2px; background: #ffffffb3; }

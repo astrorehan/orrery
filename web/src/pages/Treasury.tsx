@@ -86,6 +86,7 @@ export function Treasury({ reduced }: { reduced: boolean }) {
   const { state, balances, events, history, since, offset, readAt, agents, source, error } = useTreasury()
   const received = useReceived()
   const counts = useMemo(() => countedRefs(received?.payments ?? [], events), [received, events])
+  const m = useMemo(() => measured(events), [events])
   // What the panels say until the first read lands.
   const pending = error ? 'Waiting for testnet…' : 'Reading the hub…'
   const mover = useMoverAddress()
@@ -138,7 +139,7 @@ export function Treasury({ reduced }: { reduced: boolean }) {
         <NextMove state={state} pending={pending} />
       </div>
 
-      <Payouts state={state} offset={offset} />
+      <Payouts state={state} offset={offset} paidAfter={history ? m.paidAfter : []} />
 
       <Received received={received} readAt={readAt} events={events} history={history} />
 
@@ -146,7 +147,7 @@ export function Treasury({ reduced }: { reduced: boolean }) {
 
       <Movers events={events} history={history} labels={labels} />
 
-      <FlightTimes events={events} history={history} />
+      <FlightTimes m={m} history={history} />
 
       {agents && agents.length > 0 && (
         <section className="panel" aria-labelledby="agents-title">
@@ -347,12 +348,20 @@ function Route({ from, to }: { from: string; to: string }) {
   return <span className="route" aria-hidden="true"><ChainLogo info={pocketInfo(from)} size={30} /><ChainLogo info={pocketInfo(to)} size={30} /></span>
 }
 
-function Payouts({ state, offset }: { state?: HubState; offset: number }) {
+function Payouts({ state, offset, paidAfter }: { state?: HubState; offset: number; paidAfter: number[] }) {
   const list = state?.obligations ?? []
   if (!state || !list.length) return null
+  const typical = median(paidAfter)
   return (
     <section className="panel" aria-labelledby="payouts-title">
-      <div className="panel-head"><h2 id="payouts-title">Payouts ahead <small>approved by the owner{state.guardian && ', open to the guardian’s veto'}</small></h2></div>
+      <div className="panel-head">
+        <h2 id="payouts-title">Payouts ahead <small>approved by the owner{state.guardian && ', open to the guardian’s veto'}</small></h2>
+        {typical !== undefined && (
+          <p className="panel-stat" title={`Measured from the hub’s events: from each instalment’s due time to its payment. Slowest ${duration(paidAfter[paidAfter.length - 1])}.`}>
+            {paidAfter.length} paid, a median {duration(typical)} after due
+          </p>
+        )}
+      </div>
       <ul className="rows">
         {list.map(o => <PayoutRow key={String(o.id)} o={o} state={state} offset={offset} />)}
       </ul>
@@ -388,7 +397,7 @@ function PayoutRow({ o, state, offset }: { o: Obligation; state: HubState; offse
   return (
     <li className="lm-activity">
       <span className="lm-day">
-        <span className="row-title">{usdc(o.amount)} USDC to {o.payee.tag === 'Stellar' ? <span className="nowrap">{short(o.payee.address, 4, 4)}</span> : chainLabel(o.payee.domain)}</span>
+        <span className="row-title"><span>{usdc(o.amount)} USDC to {o.payee.tag === 'Stellar' ? <span className="nowrap">{short(o.payee.address, 4, 4)}</span> : chainLabel(o.payee.domain)}</span></span>
         <small className="row-detail">
           {(o.left > 1 && o.every > 0n
             ? [`Standing order ${o.id}`, `${o.left} left, every ${duration(Number(o.every))}`, `next ${dateUtc(Number(o.due))}`]
@@ -613,8 +622,7 @@ function Events({ events, history, since, readAt, pending, labels, counts }: { e
 }
 
 /** How long flights took to land, per rail, measured from this hub's events. */
-function FlightTimes({ events, history }: { events: ReturnType<typeof useTreasury>['events']; history: boolean }) {
-  const m = useMemo(() => measured(events), [events])
+function FlightTimes({ m, history }: { m: ReturnType<typeof measured>; history: boolean }) {
   if (!history || !m.rails.length) return null
   const ends = (r: Rail) => (r.way === 'across' ? r.rail.split('>') : r.way === 'out' ? ['vault', r.rail] : [r.rail, 'vault'])
   return (

@@ -59,7 +59,9 @@ function table(m: Measured): string[] {
   const refused = [...m.refused].sort(([a], [b]) => a - b).map(([law, n]) => `${n} ${LAWS[law] ?? `${law}xx`}`).join(", ");
   lines.push("");
   lines.push(`  moves accepted ${m.moves} (${m.atOnce} settled at once in a venue) · refused on chain ${[...m.refused.values()].reduce((a, b) => a + b, 0)}${refused ? ` (${refused})` : ""}`);
-  lines.push(`  late flights ${m.late} · breaker trips ${m.quarantines} · payouts paid ${m.paid} · vetoed ${m.vetoed}`);
+  const after = m.paidAfter;
+  const timed = after.length ? ` (${after.length} timed: paid a median ${secs(median(after))} after they fell due, at most ${secs(after.at(-1))})` : "";
+  lines.push(`  late flights ${m.late} · breaker trips ${m.quarantines} · payouts paid ${m.paid}${timed} · vetoed ${m.vetoed}`);
   return lines;
 }
 

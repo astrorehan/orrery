@@ -33,8 +33,10 @@ const events: ChainEvent[] = [
   ev(1302, "l", "rejected", ["G_X", 402]),
   ev(1303, "m", "rejected", ["G_X", 402]),
   ev(1304, "n", "quarantined", ["base"], { reason: "late", flight: 4n }),
+  // An older hub's event has no due time; a newer one says which instalment it paid.
   ev(1305, "o", "paid", [7n], { amount: 1n }),
-  ev(1306, "p", "paid", [7n], { amount: 1n }),
+  ev(1306, "p", "paid", [7n], { amount: 1n, due: 1296n }),
+  ev(1306, "p2", "paid", [9n], { amount: 1n, due: 1310n }),
   ev(1307, "q", "vetoed", [8n]),
 ];
 
@@ -51,7 +53,9 @@ test("measured: flight times per rail and way, venue moves apart, refusals per l
     ],
   );
   assert.deepEqual([...m.refused].sort(), [[1, 1], [3, 1], [4, 2]]);
-  assert.deepEqual([m.late, m.quarantines, m.paid, m.vetoed], [2, 1, 2, 1]);
+  assert.deepEqual([m.late, m.quarantines, m.paid, m.vetoed], [2, 1, 3, 1]);
+  // Paid 10 s after it fell due. The hub never pays early; a due time after the event would count as 0.
+  assert.deepEqual(m.paidAfter, [0, 10]);
   assert.deepEqual([m.from, m.to], [1, 1307]);
 });
 
@@ -64,4 +68,5 @@ test("median takes the lower middle; combine merges hubs", () => {
   assert.equal(both.moves, 10);
   assert.deepEqual(both.rails[0].seconds, [20, 20, 60, 60]);
   assert.equal(both.refused.get(4), 4);
+  assert.deepEqual(both.paidAfter, [0, 0, 10, 10]);
 });
