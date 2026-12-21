@@ -297,7 +297,7 @@ function Flights({ state, offset, events, pending, labels }: { state?: HubState;
       <div className="panel-head"><h2 id="flights-title">In flight</h2></div>
       {!state ? <p className="empty">{pending}</p> : !flights.length ? (
         <>
-          <p className="empty">Nothing in flight. Money is at rest in its pockets.</p>
+          <p className="empty">Nothing in flight.</p>
           {last && (
             <div className="last-move">
               <Route from={last.from} to={last.to} />
@@ -501,7 +501,7 @@ function NextMove({ state, pending }: { state?: HubState; pending: string }) {
     const best = bestMove(state)
     if (!best) {
       setAnswer(state.d === 0n
-        ? { none: 'Every pocket is in its band, so any move would raise D. The hub would refuse it with 301.', inBand: true }
+        ? { none: 'Every pocket is in its band: any move would raise D, and the hub would refuse it (301).', inBand: true }
         : { none: 'No move gains more than it costs right now, or the money it needs is still in flight.' })
       return
     }
