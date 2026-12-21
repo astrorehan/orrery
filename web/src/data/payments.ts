@@ -5,6 +5,8 @@
 // blocks from each chain's RPC. ts/test/payments.test.ts checks the decoding
 // against viem.
 
+import { RECEIPT_TOPIC } from './wallet.ts'
+
 /** The spoke's `Payment(address indexed payer, bytes32 indexed ref, uint256 amount)` event. */
 export const PAYMENT_TOPIC = '0x453c34f3e6464d60e91964977061df6f5f5a5403281fe21ff75e82c041e7c9af'
 
@@ -22,6 +24,13 @@ export interface Payment {
   ref: string
   /** USDC with 6 decimals, as a decimal string. */
   amount6: string
+  /**
+   * The sequence number of the receipt the payment's own transaction sent
+   * (the receipt that tells the hub), or null when it sent none: a report had
+   * gone out less than a minute before, so the spoke's next receipt counts it.
+   * Absent until the transaction has been read.
+   */
+  seq?: number | null
 }
 
 export interface PaymentArchive {
@@ -59,12 +68,31 @@ export function paymentOf(log: EvmLog, spoke: string, at: number): Payment | und
   }
 }
 
+/** The seq of the spoke's Receipt in a transaction's logs, or null if it has none. */
+export function receiptSeqIn(logs: { address: string; topics: string[] }[], spoke: string): number | null {
+  const log = logs.find(l => l.address.toLowerCase() === spoke.toLowerCase() && l.topics[0]?.toLowerCase() === RECEIPT_TOPIC)
+  return log ? Number(BigInt(log.topics[1])) : null
+}
+
+/**
+ * The hub's event that counted a payment: the first receipt from its spoke
+ * with the payment's receipt sequence number or a later one.
+ */
+export function countedBy<E extends { name: string; topics: unknown[]; data: Record<string, unknown> }>(p: Payment, events: E[]): E | undefined {
+  if (typeof p.seq !== 'number') return undefined
+  const seq = p.seq
+  return events.find(e => e.name === 'receipt' && String(e.topics[0]) === p.spoke && Number(e.data.seq) >= seq)
+}
+
 const key = (p: Payment) => `${p.spoke}:${p.tx}:${p.log}`
 
 /** Both lists in one, each payment once, oldest first. */
 export function mergePayments(a: Payment[], b: Payment[]): Payment[] {
   const seen = new Map<string, Payment>()
-  for (const p of [...a, ...b]) seen.set(key(p), p)
+  for (const p of [...a, ...b]) {
+    const known = seen.get(key(p))
+    if (!known || (known.seq === undefined && p.seq !== undefined)) seen.set(key(p), p)
+  }
   return [...seen.values()].sort((x, y) => x.at - y.at || x.block - y.block || x.log - y.log)
 }
 
@@ -105,17 +133,18 @@ const plain6 = (amount6: string) => {
   return `${v / 1_000_000n}${frac ? `.${frac}` : ''}`
 }
 
-/** Payments as rows for the books (see csv.ts): newest first, full addresses and hashes, references as the page shows them. */
-export function paymentRows(payments: Payment[], chainOf: (spoke: string) => string): string[][] {
+const utc = (at: number) => new Date(at * 1000).toISOString().replace('T', ' ').slice(0, 19)
+
+/**
+ * Payments as rows for the books (see csv.ts): newest first, full addresses
+ * and hashes, references as the page shows them, and when the hub counted each.
+ */
+export function paymentRows(payments: Payment[], chainOf: (spoke: string) => string, countedOf: (p: Payment) => { at: number; tx: string } | undefined = () => undefined): string[][] {
   return [
-    ['Time (UTC)', 'Chain', 'Reference', 'USDC', 'Payer', 'Transaction'],
-    ...[...payments].reverse().map(p => [
-      new Date(p.at * 1000).toISOString().replace('T', ' ').slice(0, 19),
-      chainOf(p.spoke),
-      refText(p.ref) ?? p.ref,
-      plain6(p.amount6),
-      p.payer,
-      p.tx,
-    ]),
+    ['Time (UTC)', 'Chain', 'Reference', 'USDC', 'Payer', 'Transaction', 'Counted by the hub (UTC)', 'Hub transaction'],
+    ...[...payments].reverse().map(p => {
+      const counted = countedOf(p)
+      return [utc(p.at), chainOf(p.spoke), refText(p.ref) ?? p.ref, plain6(p.amount6), p.payer, p.tx, counted ? utc(counted.at) : '', counted?.tx ?? '']
+    }),
   ]
 }

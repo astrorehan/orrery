@@ -5,9 +5,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { encodeAbiParameters, encodeEventTopics, stringToHex, toEventSelector } from "viem";
-import { PAYMENT_TOPIC, archivedTo, mergePayments, paymentOf, paymentRows, refText, type EvmLog, type PaymentArchive } from "../../web/src/data/payments.ts";
+import { PAYMENT_TOPIC, archivedTo, countedBy, mergePayments, paymentOf, paymentRows, receiptSeqIn, refText, type EvmLog, type PaymentArchive } from "../../web/src/data/payments.ts";
 import { csv } from "../../web/src/data/csv.ts";
-import { ref32 } from "../../web/src/data/wallet.ts";
+import { RECEIPT_TOPIC, ref32 } from "../../web/src/data/wallet.ts";
 import { spokeAbi } from "../evm.ts";
 
 const payer = "0x0000000000000000000000000000000000C0FFEE";
@@ -59,11 +59,33 @@ test("references read as text only when they cannot mislead", () => {
   assert.equal(refText(ref32("INV 1")), "INV 1");
 });
 
-test("merging keeps each payment once, oldest first", () => {
+test("merging keeps each payment once, oldest first, and what is known of its receipt", () => {
   const a = paymentOf(log(ref32("A"), 1n, 1), "arc", 100)!;
   const b = paymentOf(log(ref32("B"), 2n, 2), "arc", 50)!;
   const merged = mergePayments([a, b], [{ ...a }]);
   assert.deepEqual(merged.map((p) => refText(p.ref)), ["B", "A"]);
+  // The same log seen on another chain's spoke is another payment.
+  assert.equal(mergePayments([a], [{ ...a, spoke: "base" }]).length, 2);
+  // A copy whose receipt has been read wins over one not read yet, in either order.
+  assert.equal(mergePayments([a], [{ ...a, seq: 7 }])[0].seq, 7);
+  assert.equal(mergePayments([{ ...a, seq: null }], [a])[0].seq, null);
+});
+
+test("a payment is counted by the first hub receipt at or after its own", () => {
+  const spoke = "0x19803709a94b27ff9fbd8ebc3f5688d505078de5";
+  const receipt = (seq: number, address = spoke) => ({ address, topics: [RECEIPT_TOPIC, `0x${seq.toString(16).padStart(64, "0")}`, "0x" + "00".repeat(32)] });
+  const transfer = { address: "0x3600000000000000000000000000000000000000", topics: ["0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"] };
+  assert.equal(receiptSeqIn([transfer, receipt(5)], spoke.toUpperCase().replace("0X", "0x")), 5);
+  assert.equal(receiptSeqIn([transfer, receipt(5, "0x98fcf83ea6e046fba1362dbd7383d9785fdfc742")], spoke), null);
+  assert.equal(receiptSeqIn([], spoke), null);
+
+  const p = { ...paymentOf(log(ref32("INV-1"), 10_000n), "arc", 1_000)!, seq: 5 };
+  const hub = (name: string, pocket: string, seq: number, closedAt: string) => ({ name, topics: [pocket], data: { seq }, closedAt });
+  const events = [hub("receipt", "arc", 4, "a"), hub("receipt", "base", 9, "b"), hub("moved", "arc", 9, "c"), hub("receipt", "arc", 6, "d"), hub("receipt", "arc", 5, "e")];
+  assert.equal(countedBy(p, events)?.closedAt, "d", "the first event in the hub's order that covers seq 5");
+  assert.equal(countedBy({ ...p, seq: 7 }, events), undefined, "not counted yet");
+  assert.equal(countedBy({ ...p, seq: null }, events), undefined, "no receipt of its own: not matched");
+  assert.equal(countedBy({ ...p, seq: undefined }, events), undefined);
 });
 
 test("the archive's progress is per spoke, not per address", () => {
@@ -81,8 +103,10 @@ test("the books get every payment, newest first, with references that cannot run
   const a = paymentOf(log(ref32("INV-2026-0005"), 250_000n, 1), "arc", 1_797_872_210)!;
   const b = paymentOf(log(ref32("=HYPERLINK(1)"), 2_000_000n, 2), "base", 1_797_872_300)!;
   const c = paymentOf(log(ref32("INV-\u202E1"), 10_000n, 3), "arc", 1_797_872_400)!;
-  const rows = paymentRows([a, b, c], (s) => ({ arc: "Arc testnet", base: "Base Sepolia" })[s]!);
-  assert.deepEqual(rows[0], ["Time (UTC)", "Chain", "Reference", "USDC", "Payer", "Transaction"]);
+  const rows = paymentRows([a, b, c], (s) => ({ arc: "Arc testnet", base: "Base Sepolia" })[s]!, (p) => (p === a ? { at: 1_797_872_225, tx: "97f0" } : undefined));
+  assert.deepEqual(rows[0], ["Time (UTC)", "Chain", "Reference", "USDC", "Payer", "Transaction", "Counted by the hub (UTC)", "Hub transaction"]);
+  assert.deepEqual(rows[3].slice(6), ["2026-12-21 16:57:05", "97f0"]);
+  assert.deepEqual(rows[1].slice(6), ["", ""]);
   assert.deepEqual(rows.slice(1).map((r) => [r[0], r[1], r[2], r[3]]), [
     ["2026-12-21 17:00:00", "Arc testnet", ref32("INV-\u202E1"), "0.01"],
     ["2026-12-21 16:58:20", "Base Sepolia", "=HYPERLINK(1)", "2"],

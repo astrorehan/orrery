@@ -280,7 +280,7 @@
       "approveTx": "0x4fbe33b79b2f6222a68ff842bf4e4a2c5a26119b2cbbcc55add535feaa9fafea",
       "tx": "0xcc945c6d7d568e23aeaaced518788b8db9fb933897662af35a879d1c85ef7d46",
       "countedTx": "97f090519fe3c2b4d25988bdb5f8dce04e412f3fea793591280bc2db8bf98bd2",
-      "countedSeconds": 15
+      "countedSeconds": 12
     },
     "injectionModel": {
       "at": "2026-12-21T15:37:43.983Z",

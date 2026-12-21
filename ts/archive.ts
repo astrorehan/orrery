@@ -20,7 +20,7 @@ import { ROOT, deployedSpokes, loadDeployments, stellar } from "./config.ts";
 import { publicClient } from "./evm.ts";
 import { tooWide } from "./relayer.ts";
 import { transfersInto } from "./stellar.ts";
-import { PAYMENT_TOPIC, mergePayments, paymentOf, type EvmLog, type Payment, type PaymentArchive } from "../web/src/data/payments.ts";
+import { PAYMENT_TOPIC, mergePayments, paymentOf, receiptSeqIn, type EvmLog, type Payment, type PaymentArchive } from "../web/src/data/payments.ts";
 
 export const ARCHIVE_DIR = path.join(ROOT, "web/public/archive");
 
@@ -171,6 +171,12 @@ export async function archivePayments(log: (line: string) => void = console.log)
           step = Math.min(50_000, step * 2);
           fine = 0;
         }
+      }
+      // Which receipt told the hub: the one the payment's own transaction sent, if any.
+      for (const p of archive.payments) {
+        if (p.spoke !== s.name || p.seq !== undefined) continue;
+        const receipt = await client.getTransactionReceipt({ hash: p.tx as `0x${string}` });
+        p.seq = receiptSeqIn(receipt.logs as { address: string; topics: string[] }[], s.address);
       }
     } catch (err) {
       log(`archive: payments into ${s.name} read up to block ${span.to}; ${(err as Error).message.split("\n")[0]}`);

@@ -12,7 +12,7 @@ import { ago, clockUtc, dateUtc, duration, short, usdc, usdc6, weighted } from '
 import { describe, eventsCsv, lastMove, movers, settledAtOnce, type Kind } from '../data/history.ts'
 import { csv, download } from '../data/csv.ts'
 import { books } from '../data/books.ts'
-import { paymentRows, refText, type Payment } from '../data/payments.ts'
+import { countedBy, paymentRows, refText, type Payment } from '../data/payments.ts'
 import { useReceived } from '../data/received.ts'
 import { bestMove } from '../data/laws.ts'
 import { U, counted, standing, type HubState, type Obligation, type Pocket, type Quote } from '../data/model.ts'
@@ -138,7 +138,7 @@ export function Treasury({ reduced }: { reduced: boolean }) {
 
       <Payouts state={state} offset={offset} />
 
-      <Received readAt={readAt} />
+      <Received readAt={readAt} events={events} />
 
       <Events events={events} history={history} since={since} readAt={readAt} pending={error ? pending : undefined} labels={labels} />
 
@@ -403,12 +403,16 @@ function PayoutRow({ o, state, offset }: { o: Obligation; state: HubState; offse
 const RECEIVED = 5
 
 /** Payments into the spokes, newest first, each with the reference its payer gave. */
-function Received({ readAt }: { readAt?: number }) {
+function Received({ readAt, events }: { readAt?: number; events: ChainEvent[] }) {
   const payments = useReceived()
   const [all, setAll] = useState(false)
   if (!payments) return null
   const list = [...payments].reverse()
   const now = (readAt ?? Date.now()) / 1000
+  const counted = (p: Payment) => {
+    const e = countedBy(p, events)
+    return e && { at: Date.parse(e.closedAt) / 1000, tx: e.txHash }
+  }
   return (
     <section className="panel" aria-labelledby="received-title">
       <div className="panel-head">
@@ -417,7 +421,7 @@ function Received({ readAt }: { readAt?: number }) {
           <a href="#/pay">Payment link</a>
           {list.length > 0 && (
             <button type="button" className="csv-button" title="Download these payments as CSV"
-              onClick={() => download(`orrery-received-${new Date().toISOString().slice(0, 10)}.csv`, csv(paymentRows(payments, s => pocketInfo(s).label)))}>
+              onClick={() => download(`orrery-received-${new Date().toISOString().slice(0, 10)}.csv`, csv(paymentRows(payments, s => pocketInfo(s).label, counted)))}>
               <Download size={14} aria-hidden="true" />CSV
             </button>
           )}
@@ -426,7 +430,7 @@ function Received({ readAt }: { readAt?: number }) {
       {!list.length ? <p className="empty">Nothing yet.</p> : (
         <>
           <ul className="rows events">
-            {(all ? list : list.slice(0, RECEIVED)).map(p => <ReceivedRow key={`${p.spoke}:${p.tx}:${p.log}`} p={p} now={now} />)}
+            {(all ? list : list.slice(0, RECEIVED)).map(p => <ReceivedRow key={`${p.spoke}:${p.tx}:${p.log}`} p={p} now={now} counted={counted(p)} />)}
           </ul>
           {!all && list.length > RECEIVED && (
             <button type="button" className="glass-button lm-rim show-more" onClick={() => setAll(true)}>
@@ -439,7 +443,7 @@ function Received({ readAt }: { readAt?: number }) {
   )
 }
 
-function ReceivedRow({ p, now }: { p: Payment; now: number }) {
+function ReceivedRow({ p, now, counted }: { p: Payment; now: number; counted?: { at: number; tx: string } }) {
   const info = pocketInfo(p.spoke)
   const ref = refText(p.ref)
   return (
@@ -449,7 +453,11 @@ function ReceivedRow({ p, now }: { p: Payment; now: number }) {
         <span className="row-title">
           {usdc6(BigInt(p.amount6))} USDC · {ref ? <span className="nowrap">{ref}</span> : ref === '' ? 'no reference' : <span className="mono" title={p.ref}>{short(p.ref, 6, 4)}</span>}
         </span>
-        <small className="row-detail"><span className="nowrap">on {info.label}</span> · <span className="nowrap">from {short(p.payer, 6, 4)}</span></small>
+        <small className="row-detail">
+          <span className="nowrap">on {info.label}</span> · <span className="nowrap">from {short(p.payer, 6, 4)}</span>
+          {counted ? <> · <span className="nowrap"><Tx hash={counted.tx}>counted in {duration(Math.max(0, counted.at - p.at))}</Tx></span></>
+            : typeof p.seq === 'number' && <> · <span className="nowrap">counting…</span></>}
+        </small>
       </span>
       <span className="event-meta">
         <time dateTime={new Date(p.at * 1000).toISOString()} title={dateUtc(p.at)}>{ago(now - p.at)}</time>

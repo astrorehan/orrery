@@ -164,6 +164,12 @@ export async function blockTime(rpc: string, block: number, signal?: AbortSignal
   return Number(BigInt(b.timestamp))
 }
 
+/** The logs of a mined transaction (empty while it is pending). */
+export async function transactionLogs(rpc: string, hash: string, signal?: AbortSignal): Promise<{ address: string; topics: string[] }[]> {
+  const receipt = await jsonRpc<{ logs: { address: string; topics: string[] }[] } | null>(rpc, 'eth_getTransactionReceipt', [hash], signal)
+  return receipt?.logs ?? []
+}
+
 /** The spoke's Payment logs in a block range (both ends included), minus any a reorg removed. */
 export async function paymentLogs(rpc: string, spoke: string, from: number, to: number, signal?: AbortSignal): Promise<EvmLog[]> {
   const logs = await jsonRpc<(EvmLog & { removed?: boolean })[]>(rpc, 'eth_getLogs', [{ address: spoke, topics: [PAYMENT_TOPIC], fromBlock: `0x${from.toString(16)}`, toBlock: `0x${to.toString(16)}` }], signal)

@@ -394,7 +394,7 @@ guardian alone may name a new owner, and the owner may withdraw that.
 | the supplier receives 0.50 USDC on Base Sepolia 8 s later | [`0x1c806237…`](https://sepolia.basescan.org/tx/0x1c806237e8fe93e93e0161363e145fd687ea4b1e77a8ebbe382cb4f76b0f0bac) |
 | A customer pays invoice INV-2026-0002 (2 USDC) into the Base spoke | [`0xcb127dc5…`](https://sepolia.basescan.org/tx/0xcb127dc51c7bb49421818a6d94d70c26266a78f675f6e508822d51f2ef375ca4) |
 | A payment link paid on Arc: 0.25 USDC for INV-2026-0005, through the site's `#/pay` page (approve, then `pay`); the project's EVM test account stood in for the customer's wallet | [`0xcc945c6d…`](https://testnet.arcscan.app/tx/0xcc945c6d7d568e23aeaaced518788b8db9fb933897662af35a879d1c85ef7d46) |
-| the hub counts it with Arc's receipt, 15 s later | [`97f09051…`](https://stellar.expert/explorer/testnet/tx/97f090519fe3c2b4d25988bdb5f8dce04e412f3fea793591280bc2db8bf98bd2) |
+| the hub counts it with Arc's receipt, 12 s after the payment's block (ledger close time) | [`97f09051…`](https://stellar.expert/explorer/testnet/tx/97f090519fe3c2b4d25988bdb5f8dce04e412f3fea793591280bc2db8bf98bd2) |
 | Prompt injection, obedient agent: 101, not expressible, 402, 405 | [`783f4195…`](https://stellar.expert/explorer/testnet/tx/783f4195a95517a1ea85b9f54896c0f6bf48bd02ba0426218039ea12d6daf5ee), [`ce682782…`](https://stellar.expert/explorer/testnet/tx/ce6827822638df3ce42f7bea1a1b0f5ee700686ead4c705ee2f86a5b25ae8ddf), [`c7ae97f1…`](https://stellar.expert/explorer/testnet/tx/c7ae97f130c64c82e0161476536144d5d669ed3350a511d0e7588abef3189c71) |
 
 The first recorded challenge on v4 had 15 attacks: a new hub has no CCTP
@@ -520,7 +520,8 @@ its precompile.
 
 A payment link (`#/pay`) lets a customer pay an invoice into any spoke with
 their own wallet: approve, then `pay(amount, ref)`. It was paid through the
-page on Arc and the hub counted the money 15 s later (Stage 3 table).
+page on Arc and the hub counted the money 12 s after the payment's block
+(Stage 3 table).
 
 Mutation testing (`cargo mutants` on `laws.rs` and `ledger.rs`, 304 mutants)
 caught 281 of 301 at first. Of the 20 survivors, 11 were edges no test

@@ -8,9 +8,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { stellar } from "./config.ts";
-import { ARCHIVE_DIR, hubs } from "./archive.ts";
+import { ARCHIVE_DIR, PAYMENTS_FILE, hubs } from "./archive.ts";
 import { event, type RawEvent } from "../web/src/data/events.ts";
+import { countedBy, type PaymentArchive } from "../web/src/data/payments.ts";
 import { combine, measured, median, type Measured } from "../web/src/data/stats.ts";
+import type { ChainEvent } from "../web/src/data/model.ts";
 
 async function rpc<T>(method: string, params?: unknown): Promise<T> {
   const res = await fetch(stellar.rpc, {
@@ -61,20 +63,45 @@ function table(m: Measured): string[] {
   return lines;
 }
 
+/**
+ * Payments into the current spokes (web/public/archive/payments.json, kept
+ * by `npm run archive`) and how long after its block the hub counted each.
+ */
+function paymentsIn(current: ChainEvent[]): { spoke: string; paid: number; counted: number[] }[] {
+  if (!fs.existsSync(PAYMENTS_FILE)) return [];
+  const archive = JSON.parse(fs.readFileSync(PAYMENTS_FILE, "utf8")) as PaymentArchive;
+  const by = new Map<string, { spoke: string; paid: number; counted: number[] }>();
+  for (const p of archive.payments) {
+    const row = by.get(p.spoke) ?? { spoke: p.spoke, paid: 0, counted: [] };
+    by.set(p.spoke, row);
+    row.paid++;
+    const e = countedBy(p, current);
+    if (e) row.counted.push(Math.max(0, Math.round(Date.parse(e.closedAt) / 1000 - p.at)));
+  }
+  for (const row of by.values()) row.counted.sort((a, b) => a - b);
+  return [...by.values()];
+}
+
 export async function stats(args: string[]): Promise<void> {
   const all: { hub: string; m: Measured }[] = [];
+  let current: ChainEvent[] = [];
   for (const h of hubs()) {
-    const raw = await hubEvents(h.contractId, h.ledger);
-    all.push({ hub: h.contractId, m: measured(raw.map(event)) });
+    current = (await hubEvents(h.contractId, h.ledger)).map(event);
+    all.push({ hub: h.contractId, m: measured(current) });
   }
   const total = combine(all.map((x) => x.m));
+  const payments = paymentsIn(current);
   if (args.includes("--json")) {
     const plain = (m: Measured) => ({ ...m, refused: Object.fromEntries(m.refused) });
-    console.log(JSON.stringify({ hubs: all.map((x) => ({ hub: x.hub, ...plain(x.m) })), total: plain(total) }, null, 2));
+    console.log(JSON.stringify({ hubs: all.map((x) => ({ hub: x.hub, ...plain(x.m) })), total: plain(total), payments }, null, 2));
     return;
   }
   console.log(`Orrery on Stellar testnet, measured from the chain: ${all.length} hubs, ${day(total.from)} to ${day(total.to)} UTC\n`);
   for (const line of table(total)) console.log(line);
+  if (payments.length) {
+    const part = payments.map((p) => `${p.spoke} ${p.paid}${p.counted.length ? ` (counted ${p.counted.length === 1 ? "in" : "in a median"} ${secs(median(p.counted))} after the block)` : ""}`);
+    console.log(`  payments into the spokes, by reference: ${part.join(", ")}`);
+  }
   console.log("");
   for (const [i, x] of all.entries()) {
     const landed = x.m.rails.reduce((a, r) => a + r.landed, 0);

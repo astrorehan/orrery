@@ -4,8 +4,8 @@
 
 import { useEffect, useState } from 'react'
 import { SPOKES, type PocketInfo } from './config.ts'
-import { archivedTo, mergePayments, paymentOf, type Payment } from './payments.ts'
-import { blockNumber, blockTime, paymentArchive, paymentLogs } from './rpc.ts'
+import { archivedTo, mergePayments, paymentOf, receiptSeqIn, type Payment } from './payments.ts'
+import { blockNumber, blockTime, paymentArchive, paymentLogs, transactionLogs } from './rpc.ts'
 
 /** Blocks read live on each chain: one eth_getLogs, inside every public RPC's cap (Arc's is 2,000). */
 const LIVE_BLOCKS = 2000
@@ -23,7 +23,9 @@ async function recent(spoke: PocketInfo, archived: number, times: Map<string, nu
     const at = times.get(key) ?? await blockTime(rpc, block, signal)
     times.set(key, at)
     const payment = paymentOf(log, spoke.name, at)
-    if (payment) found.push(payment)
+    if (!payment) continue
+    payment.seq = receiptSeqIn(await transactionLogs(rpc, payment.tx, signal), spoke.address)
+    found.push(payment)
   }
   return found
 }

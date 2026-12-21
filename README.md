@@ -130,7 +130,7 @@ Refusals carry codes grouped by law: 1xx Perimeter, 2xx Conservation,
   the invoice reference and sends the hub a receipt, so the hub counts the
   money without anyone asking. The site makes a payment link for an invoice
   (`#/pay`); the customer picks the chain that holds their USDC and pays with
-  their own wallet. A link paid on Arc was counted by the hub 15 s later.
+  their own wallet. A link paid on Arc was counted by the hub 12 s after its block.
   The treasury page lists every payment with its reference and payer
   ("Received"), read from each spoke's logs. A reference that could pass for
   another (not UTF-8, right-to-left overrides, zero-width or odd spaces)
@@ -279,7 +279,7 @@ cd contracts/spoke && forge test   # spoke: 18 tests including a 1,000-run fuzz
 npm run fork-test               # the deployed spokes on forks of their chains, against Circle's real CCTP V2 contracts: 7 tests each
 cargo mutants -p orrery-hub -f contracts/hub/src/laws.rs -f contracts/hub/src/ledger.rs   # 292 of 301 mutants caught; the 9 left are equivalent
 (cd web && npm test)            # the site: 17 tests (its own copy of the laws at the same edges, its error codes and XDR)
-npm run typecheck && npm test   # TypeScript: 62 tests (codec vectors, laws and error codes in parity with Rust, MCP protocol, software passkey, the relayer's filter, its patience with Circle, its fallback for unforwarded payouts and its quiet retries, the treasury graph's numbers, measured flight times, the site's XDR against the SDK, its amounts, its payment transactions and the payments it lists (references that could mislead shown as hex), its CSV export, the books against the chains, and the verifier's wasm and bytecode checks)
+npm run typecheck && npm test   # TypeScript: 63 tests (codec vectors, laws and error codes in parity with Rust, MCP protocol, software passkey, the relayer's filter, its patience with Circle, its fallback for unforwarded payouts and its quiet retries, the treasury graph's numbers, measured flight times, the site's XDR against the SDK, its amounts, its payment transactions and the payments it lists (references that could mislead shown as hex), its CSV export, the books against the chains, and the verifier's wasm and bytecode checks)
 npm run verify                  # rebuilds every contract and compares it with testnet: all 8 are this source
 ```
 
@@ -403,7 +403,9 @@ finality: seconds on Arc and Amoy, Ethereum's finality on Sepolia and the
 rollups. The one late flight is the [breaker drill](docs/progress.md#the-breaker-live-21-december-1607-utc),
 left unrelayed on purpose. In all: 53 moves accepted (15 of them into or out
 of the venue, settled in the same transaction), 148 refused on chain (59
-Perimeter, 31 Convergence, 58 Capacity), 11 payouts paid, 2 vetoed.
+Perimeter, 31 Convergence, 58 Capacity), 11 payouts paid, 2 vetoed. Three
+invoice payments into the spokes were counted by the hub 12 s (both on Arc)
+and 19 min (Base, its finality) after their blocks.
 
 `npm run books` compares what the hub counts with what each chain holds. At
 rest every pocket matches its own contract to the stroop: each spoke's USDC
