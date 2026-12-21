@@ -19,7 +19,8 @@
   box-shadow: 0 2px 5px #001e6433, inset 0 1px 2px white;
 }
 
-.docs-body { display: grid; gap: clamp(44px, 5vw, 64px); max-width: 780px; }
+/* minmax(0, 1fr): a wide table scrolls inside its frame instead of widening the page. */
+.docs-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(44px, 5vw, 64px); max-width: 780px; }
 .doc-section { scroll-margin-top: 24px; }
 .doc-section h2 { font-size: clamp(26px, 2.6vw, 34px); line-height: 1.1; letter-spacing: -.05em; font-weight: 540; margin-bottom: 16px; text-shadow: 0 0 24px #8dd3ff40; }
 .doc-section h2 a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; text-decoration-color: #ffffff66; }

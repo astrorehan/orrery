@@ -261,21 +261,31 @@ went through ([docs/progress.md](docs/progress.md#passkey-owner-15-december-1754
 ## Tests
 
 ```
-cargo test                      # hub: 73 tests, about 100 s (laws, ledger, codec, venue, guardian, key recovery against a model, 24 random worlds, a soak of 5 × 2,000 actions)
+cargo test                      # hub: 76 tests, about 100 s (laws and their exact edges, ledger, codec, venue, guardian, key recovery against a model, 24 random worlds, a soak of 5 × 2,000 actions)
 cd contracts/spoke && forge test   # spoke: 18 tests including a 1,000-run fuzz
 npm run fork-test               # the deployed spokes on forks of their chains, against Circle's real CCTP V2 contracts: 7 tests each
+cargo mutants -p orrery-hub -f contracts/hub/src/laws.rs -f contracts/hub/src/ledger.rs   # 292 of 301 mutants caught; the 9 left are equivalent
 npm run typecheck && npm test   # TypeScript: 50 tests (codec vectors, laws and error codes in parity with Rust, MCP protocol, software passkey, the relayer's filter, its patience with Circle and its fallback for unforwarded payouts, the treasury graph's numbers, measured flight times, the site's XDR against the SDK, its amounts, its payment transactions and its CSV export)
 ```
 
-GitHub Actions runs the first, second and last on every push
+GitHub Actions runs the hub, spoke and TypeScript tests on every push
 ([tests.yml](.github/workflows/tests.yml)); the fork tests need each chain's
-RPC and are skipped there.
+RPC, and a mutation run takes about 80 minutes on two cores, so both run by
+hand.
 
 - **Laws** ([laws_props.rs](contracts/hub/src/test/laws_props.rs)): every
   accepted move lowers D by exactly the gain it claims; fees and tips are paid
   for by the gain; tips do not reward splitting; greedy moves never cycle; a
   donation never pays for itself (this test found that the original donation
-  rule needed a factor of 2).
+  rule needed a factor of 2). Every law and limit is also pinned at its exact
+  edge, where `<` and `<=` part ways.
+- **Mutation** ([docs/mutation.json](docs/mutation.json)): cargo-mutants
+  changed `laws.rs` and `ledger.rs` 304 ways (3 did not compile). The first
+  run caught 281 of 301; the 20 survivors showed 11 edges no test reached
+  exactly, such as a gain of exactly the required amount or a payout due the
+  second the money arrives. Tests now pin each one, and a second run caught
+  all 11. The 9 left change no answer (`>` for `>=` where both branches give
+  the same value); the file explains each.
 - **World** ([world.rs](contracts/hub/src/test/world.rs),
   [world_props.rs](contracts/hub/src/test/world_props.rs)): the real hub
   contract with mock CCTP and Rust models of the spokes, driven by random

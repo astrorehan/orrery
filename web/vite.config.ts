@@ -20,11 +20,11 @@ function testCounts() {
 }
 
 // The site reads a few files from the rest of the repository at build time:
-// deployments.json, chains/*.json and the hub's error codes, and it counts the
-// tests in the test sources. Only the first three are reachable from the dev
-// server; local keys (.orrery/) never are.
+// deployments.json, chains/*.json, the hub's error codes and the mutation
+// testing summary, and it counts the tests in the test sources. Only those
+// files are reachable from the dev server; local keys (.orrery/) never are.
 const host = process.env.HOST ?? '127.0.0.1'
-const shared = ['.', '../deployments.json', '../chains', '../contracts/hub/src/errors.rs']
+const shared = ['.', '../deployments.json', '../chains', '../contracts/hub/src/errors.rs', '../docs/mutation.json']
 
 export default defineConfig({
   base: './',

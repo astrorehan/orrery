@@ -14,7 +14,8 @@ Notes for AI agents, and for people, in two roles:
 
 | Part | Command | Notes |
 |---|---|---|
-| Hub tests | `cargo test -p orrery-hub` | 73 tests. The first build takes several minutes; after that, about two minutes. |
+| Hub tests | `cargo test -p orrery-hub` | 76 tests. The first build takes several minutes; after that, about two minutes. |
+| Hub mutants | `cargo mutants -p orrery-hub -f contracts/hub/src/laws.rs -f contracts/hub/src/ledger.rs` | About 80 minutes on two cores (set `ORRERY_WORLD_CASES=4 ORRERY_SOAK_RUNS=1`, and `--cargo-test-arg=--lib`). Expected: the 9 equivalent mutants in [docs/mutation.json](docs/mutation.json) survive, nothing else. |
 | Hub wasm | `stellar contract build --manifest-path contracts/hub/Cargo.toml` | Writes `target/wasm32v1-none/release/orrery_hub.wasm` (about 76 KB) |
 | Mock venue tests | `cargo test -p orrery-venue-mock` | 3 tests |
 | Spoke tests | `cd contracts/spoke && forge test` | 18 tests, including a 1,000-run fuzz. Needs no network and no git submodules. |
@@ -26,7 +27,7 @@ GitHub Actions runs the tests above on every push
 ([.github/workflows/tests.yml](.github/workflows/tests.yml)).
 
 Toolchain: Rust with the `wasm32v1-none` target, the `stellar` CLI (build
-and deploy only), Foundry, and Node 22.12+.
+and deploy only), Foundry, Node 22.12+, and optionally cargo-mutants.
 
 On some machines `forge` on `PATH` is a different program, Atlassian Forge.
 In that case call `~/.foundry/bin/forge` directly, or set `FORGE` for
@@ -162,7 +163,8 @@ It does not filter anything: the hub's answer is the answer.
 | `settle_inbound(message, attestation)` | A spoke burned home | Mints to the hub, lands the flight, sends a spoke-to-spoke second hop |
 | Stellar MessageTransmitter `receive_message` | A spoke sent a receipt | Delivers the receipt to the hub |
 | Spoke `completeInbound(message, attestation)` | The hub pushed to a spoke | Mints to the spoke and answers with a receipt |
-| EVM MessageTransmitter `receiveMessage` | The hub sent RECALL or REPORT, or Circle has not forwarded a payout for 10 min | The spoke burns home, or reports; or the payee is paid |
+| EVM MessageTransmitter `receiveMessage` | The hub sent RECALL or REPORT | The spoke burns home, or reports |
+| EVM MessageTransmitter `receiveMessage` | A payout to another chain is not forwarded by Circle in 10 min | Mints it at the payee |
 | `execute_obligation(id)` | The obligation is due and funded | Pays the payee; other chains through Circle's Forwarding Service |
 | `flag_overdue(id)` | A flight is past its deadline | Quarantines that rail (the circuit breaker) |
 | `request_report(pocket)` | A spoke's balance looks stale | Asks the spoke for a fresh receipt (at most once per 60 s) |

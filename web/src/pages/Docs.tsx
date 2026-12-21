@@ -6,6 +6,7 @@ import { AGENT_ACCOUNTS, CODES, HISTORY, HUB, HUB_VERSION, REPO, SPOKES, VAULT, 
 import { LAWS } from '../data/codes.ts'
 import { dateUtc, duration, short } from '../data/format.ts'
 import { breakerProof, guardianRun, mandateProof, migrationRun, oldKeyProof, onHub, passkeyRun, recoveryRun, vetoProof, venueRun } from '../data/evidence.ts'
+import mutation from '../../../docs/mutation.json'
 import '../styles/docs.css'
 
 const SECTIONS = [
@@ -19,6 +20,7 @@ const SECTIONS = [
   { id: 'deployments', title: 'Deployments' },
   { id: 'api', title: 'Console API' },
   { id: 'threats', title: 'Threat model' },
+  { id: 'tests', title: 'Tests' },
   { id: 'status', title: 'Real, mocked, not done' },
 ]
 
@@ -146,13 +148,14 @@ export function Docs({ section }: { section?: string }) {
             <p>From this site, with no setup: <a className="inline" href="#/challenge">Sign and send</a> on the challenge page signs each move with a throwaway testnet account made in your tab.</p>
             <h3>Other public duties</h3>
             <div className="doc-table" tabIndex={0} role="region" aria-label="Public duties table">
-              <table className="table">
+              <table className="table wrap">
                 <thead><tr><th scope="col">Call</th><th scope="col">When</th><th scope="col">Effect</th></tr></thead>
                 <tbody>
                   <tr><th scope="row"><code>settle_inbound</code></th><td>A spoke burned home</td><td>Mints to the hub, lands the flight, sends a spoke-to-spoke second hop</td></tr>
                   <tr><th scope="row"><code>receive_message</code> on Stellar</th><td>A spoke sent a receipt</td><td>Delivers the receipt to the hub</td></tr>
                   <tr><th scope="row"><code>completeInbound</code> on a spoke</th><td>The hub pushed to a spoke</td><td>Mints to the spoke and answers with a receipt</td></tr>
-                  <tr><th scope="row"><code>receiveMessage</code> on EVM</th><td>The hub sent RECALL or REPORT, or Circle has not forwarded a payout for 10 min</td><td>The spoke burns home, or reports; or the payee is paid</td></tr>
+                  <tr><th scope="row"><code>receiveMessage</code> on EVM</th><td>The hub sent RECALL or REPORT</td><td>The spoke burns home, or reports</td></tr>
+                  <tr><th scope="row"><code>receiveMessage</code> on EVM</th><td>A payout is not forwarded in 10 min</td><td>Mints it at the payee</td></tr>
                   <tr><th scope="row"><code>execute_obligation</code></th><td>A payout is due and funded</td><td>Pays the payee; other chains through Circle’s Forwarding Service</td></tr>
                   <tr><th scope="row"><code>flag_overdue</code></th><td>A flight is past its deadline</td><td>Quarantines that rail: the circuit breaker</td></tr>
                   <tr><th scope="row"><code>request_report</code></th><td>A spoke’s balance looks stale</td><td>Asks the spoke for a fresh receipt, at most once per 60 s</td></tr>
@@ -283,6 +286,21 @@ export function Docs({ section }: { section?: string }) {
                 </tbody>
               </table>
             </div>
+          </Section>
+
+          <Section id="tests" title="Tests">
+            <div className="doc-table" tabIndex={0} role="region" aria-label="Test suites table">
+              <table className="table wrap">
+                <thead><tr><th scope="col">Suite</th><th scope="col">Tests</th><th scope="col">What they pin down</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">Hub, Rust</th><td className="num">{__TESTS__.hub}</td><td>Each law at its exact edge, the ledger, the codec against Circle’s bytes, the venue, key recovery against a model, random worlds and a 10,000-action soak</td></tr>
+                  <tr><th scope="row">Spoke, Foundry</th><td className="num">{__TESTS__.spoke}</td><td>Every command and receipt, with a 1,000-run fuzz</td></tr>
+                  <tr><th scope="row">Fork, Foundry</th><td className="num">{__TESTS__.fork} per spoke</td><td>Each deployed spoke against Circle’s real CCTP V2 contracts, on a fork of its chain</td></tr>
+                  <tr><th scope="row">TypeScript</th><td className="num">{__TESTS__.ts}</td><td>The Pilot’s laws in parity with Rust, the relayer’s decisions, MCP, the site’s XDR and payments</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p>Mutation testing (<code>cargo mutants</code> on <code>laws.rs</code> and <code>ledger.rs</code>): {mutation.caught} of {mutation.mutants - mutation.unviable} mutants caught. The {mutation.equivalent.length} left change no answer, such as <code>&gt;</code> for <code>&gt;=</code> where both branches give the same value; <External href={`${REPO}/blob/main/docs/mutation.json`}>each one, and why</External>.</p>
           </Section>
 
           <Section id="status" title="Real, mocked, not done">
