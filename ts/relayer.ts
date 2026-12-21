@@ -13,10 +13,10 @@ import { toEventSelector, type Hex } from "viem";
 import { type PrivateKeyAccount } from "viem/accounts";
 import { Keypair } from "@stellar/stellar-sdk";
 import { STATE_DIR, chainByDomain, deployedSpokes, ensureStateDir, hubId, stellar, type EvmChain } from "./config.ts";
-import { STELLAR_DOMAIN, evmTo32, isForwarded, parseBurn, parseCommand, parseHeader, parseReceipt, usdc6, bytes, type Header } from "./cctp.ts";
-import { evmAccount, nonceUsed, publicClient, spokeAbi, transmitterAbi, walletClient } from "./evm.ts";
+import { KIND_REPORT, STELLAR_DOMAIN, evmTo32, isForwarded, parseBurn, parseCommand, parseHeader, parseReceipt, usdc6, bytes, type Header } from "./cctp.ts";
+import { evmAccount, nonceUsed, publicClient, spokeAbi, transmitterAbi, usdcBalance6, walletClient } from "./evm.ts";
 import { attested, type Attested } from "./iris.ts";
-import { settleInbound } from "./hub.ts";
+import { settleInbound, state as hubState } from "./hub.ts";
 import { contract32, events, invoke, latestLedger, simulate, sv, type ChainEvent } from "./stellar.ts";
 
 /** A transaction that has not produced an attested message after this long is dropped. */
@@ -103,6 +103,8 @@ export class Relayer {
   private readonly file: string;
   private saved: Saved;
   private running = false;
+  /** When this relayer last delivered a REPORT to each spoke. */
+  private reported = new Map<string, number>();
 
   constructor(private readonly opts: RelayerOptions) {
     this.evm = opts.evm ?? evmAccount();
@@ -259,6 +261,7 @@ export class Relayer {
     const burn = command ? undefined : parseBurn(m.message);
     if (burn && (isForwarded(burn) || burn.mintRecipient !== spoke32)) return undefined; // payouts: Circle forwards them
     if (await nonceUsed(chain, h.nonce as Hex)) return undefined;
+    if (command && parseCommand(h.body)?.kind === KIND_REPORT && !(await this.reportWanted(spoke.name, chain, spoke.address))) return undefined;
     if (!this.evm) {
       this.log(`relayer: ${spoke.name} message ${short(h.nonce)} is attested; no EVM key to deliver it`);
       return undefined;
@@ -276,6 +279,29 @@ export class Relayer {
     const what = command ? describeCommand(h.body) : `push #${burn?.hookId} of ${usdc6(burn?.amount6 ?? 0n)} USDC completed`;
     this.log(`relayer: ${spoke.name} ← ${what} · ${chain.name} tx ${hash}`);
     return hash;
+  }
+
+  /**
+   * Whether a REPORT is worth this relayer's gas: the spoke holds money the
+   * hub has not counted, and no report to it from this relayer is still on
+   * its way (one per rail SLA). Anyone may call request_report once a
+   * minute, so without this a griefer could spend the relayer's gas at no
+   * cost to themselves. Skipping is safe: the message stays valid, and any
+   * relayer may still deliver it.
+   */
+  private async reportWanted(name: string, chain: EvmChain, address: `0x${string}`): Promise<boolean> {
+    if (Date.now() - (this.reported.get(name) ?? 0) < chain.slaSecs * 1000) {
+      this.log(`relayer: ${name} REPORT skipped: one is already on its way`);
+      return false;
+    }
+    const [st, onChain] = await Promise.all([hubState(), usdcBalance6(chain, address)]);
+    const counted = st.pockets.find((p) => p.name === name)?.book.bal;
+    if (counted !== undefined && onChain * 10n === counted) {
+      this.log(`relayer: ${name} REPORT skipped: the hub already counts all ${usdc6(onChain)} USDC it holds`);
+      return false;
+    }
+    this.reported.set(name, Date.now());
+    return true;
   }
 
   private async toHub(m: Attested): Promise<string | undefined> {

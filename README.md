@@ -13,10 +13,12 @@ three laws, so a mover can only ever do what the owner wants: bring the
 treasury closer to the owner's targets.
 
 **Live:** [astrorehan.github.io/orrery](https://astrorehan.github.io/orrery/)
-shows the testnet treasury as it is now, read straight from the chains, and
-runs the challenge's attacks against the live hub from your browser: as
-simulations, or with **Sign and send** as real transactions from a throwaway
-testnet account that the page makes.
+shows the testnet treasury as it is now, read straight from the chains: the
+treasury graph (where the money went, and the books over time), every
+pocket, flight, payout and refusal. It also runs the challenge's attacks
+against the live hub from your browser: as simulations, or with **Sign and
+send** as real transactions from a throwaway testnet account that the page
+makes.
 
 ```
 npm run challenge
@@ -88,8 +90,10 @@ Refusals carry codes grouped by law: 1xx Perimeter, 2xx Conservation,
  │  vault = the hub's USDC           │ ◄───────────────── │  report() (rate limited)     │
  │                                   │  receipts, burns   │                              │
  └───────────────────────────────────┘                    └──────────────────────────────┘
-        ▲ move_funds, quote_move, settle_inbound, execute_obligation, flag_overdue: anyone
-        │ approve_obligation, set_mandate, register_spoke, register_venue, freeze, evacuate: owner only
+        ▲ move_funds, quote_move, settle_inbound, execute_obligation, flag_overdue, checkpoint: anyone
+        │ approve_obligation, approve_standing_order, cancel_obligation, freeze, evacuate: owner
+        │ set_mandate, register_spoke, register_venue, rearm_venue, set_guardian: owner and guardian
+        │ veto: guardian
         │ vault ⇄ yield venue on Stellar (same transaction, no fee)
    relayer (anyone) · Pilot (greedy agent) · console · challenge CLI
 ```
@@ -102,11 +106,18 @@ Refusals carry codes grouped by law: 1xx Perimeter, 2xx Conservation,
   passes `settle_inbound` and the ledger sees every dollar.
 - **Spoke → spoke**: one logical move. The second hop leaves inside the same
   `settle_inbound` transaction that lands the first.
-- **Payouts**: the owner approves an obligation (payee, amount, due time). The
-  vault's band rises inside the lead window, which makes recalls into the
-  vault lawful and drains out of it unlawful. At the due time anyone executes
-  it; payouts to other chains use Circle's Forwarding Service, so Circle mints
-  at the payee with no relayer.
+- **Payouts**: the owner approves an obligation (payee, amount, due time), or
+  a standing order (the same payout every N seconds, up to 10,000 times) with
+  one signature. The vault's band rises inside the lead window, which makes
+  recalls into the vault lawful and drains out of it unlawful. At the due time
+  anyone executes it; payouts to other chains use Circle's Forwarding
+  Service, so Circle mints at the payee with no relayer (a supplier on Base
+  Sepolia was paid 8 s after the vault sent it). Every payout is announced at
+  least `notice` seconds (10 minutes on testnet) before it is due, and the
+  guardian can veto it in that time.
+- **Invoices**: a customer pays any spoke with `pay(amount, ref)`, which logs
+  the invoice reference and sends the hub a receipt, so the hub counts the
+  money without anyone asking.
 - **Venue** (vault ⇄ venue): money the vault and the spokes do not need
   earns yield in an owner-approved venue on Stellar. A move into or out of it
   completes in one transaction, with no fee, and only the vault trades with
@@ -126,6 +137,11 @@ The design, the experiments behind it and the bugs they found are in
 | Hijack an agent with a poisoned memo, watch the hub refuse | `npm run injection` | Node 22+ |
 | MCP server for any agent (stdio) | `npx tsx ts/cli.ts mcp` | |
 | Print the hub's view | `npm run state` | |
+| Pay a spoke as a customer, with an invoice reference | `npm run invoice -- base 2 INV-0001` | `EVM_KEY_FILE` |
+| A standing order (payroll, a supplier on another chain) | `npm run payroll -- base:0x… 0.5 86400 8 supplier` | the owner |
+| Proof that a payout reached another chain | `npm run payroll -- delivered supplier` | |
+| The guardian: status, veto, drills | `npm run guardian -- status`, `veto <id>`, `drill`, `prove` | the guardian key for `veto` |
+| Keep the hub's events beyond RPC's 7 days | `npm run archive` | |
 | The yield venue; a payout ahead pulls money out of it | `npm run venue`, `npm run venue -- payout 3` | the owner for `payout` |
 | Console (pockets, D, flights, events, refusals) | `npm run console` then open http://localhost:8787 | |
 | Console with relayer and Pilot in one process | `npm run console -- --agents` | `EVM_KEY_FILE` to relay to EVM chains |
@@ -155,8 +171,13 @@ gas in USDC).
 The Pilot's explanations can come from an LLM (any OpenAI-compatible
 endpoint: `ORRERY_LLM_KEY`, `ORRERY_LLM_URL`, `ORRERY_LLM_MODEL`,
 `ORRERY_LLM_EFFORT`; the default is Muse Ember 1.1 on Meta's Model API at
-minimal reasoning effort). Without a key it explains moves from the numbers, and
-everything else works the same: the LLM never decides anything.
+minimal reasoning effort, which the hosted Pilot uses). Without a key it
+explains moves from the numbers, and everything else works the same: the LLM
+never decides anything.
+
+The Pilot also writes a `checkpoint` every 30 minutes: an event with D and
+every pocket against its band, which the treasury graph draws. Anyone may
+write one (at most one every 15 minutes).
 
 ## Agents and MCP
 
@@ -203,6 +224,14 @@ npm run passkey -- adopt    # the owner key hands the hub to it
 npm run passkey -- status
 ```
 
+Rule changes (the mandate, new pockets, re-arming a venue, the guardian
+itself) need a second signature, from a guardian key, and the guardian can
+veto any payout during its notice. With only the passkey, a thief can
+approve a payout, but it waits 10 minutes in public and the guardian stops
+it: `npm run guardian -- drill` does exactly that on testnet, and
+`npm run guardian -- prove` records a mandate change that each key alone
+failed to make on the ledger.
+
 On a phone or a laptop the passkey would live in the platform authenticator.
 For these scripts a software authenticator stands in: a P-256 key in
 `.orrery/` that answers WebAuthn requests the way a platform authenticator
@@ -214,9 +243,9 @@ went through ([docs/progress.md](docs/progress.md#passkey-owner-15-december-1754
 ## Tests
 
 ```
-cargo test                      # hub: 53 tests, about 80 s (laws, ledger, codec, venue, 24 random worlds, 10,000-action soak)
-cd contracts/spoke && forge test   # spoke: 15 tests including a 1,000-run fuzz
-npm run typecheck && npm test   # TypeScript: codec vectors, laws parity with Rust, MCP protocol, software passkey, relayer filter
+cargo test                      # hub: 66 tests, about 80 s (laws, ledger, codec, venue, guardian, 24 random worlds, 10,000-action soak)
+cd contracts/spoke && forge test   # spoke: 18 tests including a 1,000-run fuzz
+npm run typecheck && npm test   # TypeScript: 30 tests (codec vectors, laws parity with Rust, MCP protocol, software passkey, relayer filter, the treasury graph's numbers)
 ```
 
 GitHub Actions runs all three on every push
@@ -232,15 +261,19 @@ GitHub Actions runs all three on every push
   contract with mock CCTP and Rust models of the spokes, driven by random
   actors: the Pilot, griefers, impatient movers, snipers, relayers that
   deliver in any order or not at all, stalled rails, customers, donors, the
-  owner, keepers and attackers replaying or forging messages. After every
+  owner (one-off payouts and standing orders), keepers and attackers
+  replaying or forging messages. After every
   action it checks the ledger invariants and P1–P5: nothing leaves except
   approved payouts, budgeted fees and promised tips (P1); the hub never counts
   more than exists, and exactly what exists at rest (P2); D drops by exactly
   the claimed gain (P3); the contract decides exactly as the pure laws do (P4);
   money counted toward a payout arrives before it (P5). This found the
   suspense backlog bug.
-- **Unit** ([hub_unit.rs](contracts/hub/src/test/hub_unit.rs)): one scenario
-  per rule and every error code at least once.
+- **Unit** ([hub_unit.rs](contracts/hub/src/test/hub_unit.rs),
+  [guard_unit.rs](contracts/hub/src/test/guard_unit.rs)): one scenario per
+  rule and every error code at least once, including the guardian (two
+  signatures for rules, notice and veto for payouts), standing orders,
+  a venue that delivers less than it was paid (`206`), and checkpoints.
 - **Codec** ([codec.rs](contracts/hub/src/test/codec.rs)): two real messages
   from Circle's testnet attestation service, decoded and rebuilt byte for byte.
 - **Venue** ([venue_unit.rs](contracts/hub/src/test/venue_unit.rs)): the hub
@@ -256,11 +289,14 @@ and soak runs.
 
 [deployments.json](deployments.json) lists the hub, each spoke, the venue,
 and the transactions of the testnet runs under `evidence`: `passkey` (the
-handover to the passkey), `venue` (a payout covered from the venue), `e2e`
-(push, recall and a payout to Base Sepolia), `challenge` and `injection`.
+handover to the passkey, and the two-key proof), `guardian` and
+`guardianDrill` (a payout vetoed), `payroll` and `supplier` (standing orders,
+and a payout delivered on Base), `invoice`, `challenge` and others.
 `samples` holds real CCTP messages that the challenge replays. The hub is
-immutable, so adding the venue meant a new hub with new spokes (hub v2, 15
-December); hub v1 and its runs are kept under `history`.
+immutable, so new laws mean a new hub with new spokes: hub v2 added the venue
+(15 December), hub v3 the guardian, standing orders, invoices and checkpoints
+(21 December). Retired hubs and their runs are kept under `history`, and
+their events in [web/public/archive](web/public/archive).
 [docs/progress.md](docs/progress.md) has the same runs
 with explorer links, and the cost of each call measured on testnet. A law
 check costs 1.1–1.7 million CPU instructions, under 0.5% of a transaction's
@@ -283,7 +319,8 @@ chain in [chains/](chains/). The testnet mandate (bands, routes, budgets) is
 | Donating to farm fees and tips | The donor loses | `2 * omega_max * (1/kappa + tip_rate) <= 1` (`501`) |
 | A stuck bridge | Delay | Deadlines, suspense, breaker (`flag_overdue`), `evacuate` |
 | Circle's attester compromised | Forged commands can only send spoke money home | Spokes burn home only; payouts leave from the hub to owner-approved obligations |
-| The owner's passkey | Fake obligations | A passkey smart account, not a seed phrase; spending limits, timelocks and guardians are not done |
+| The owner's passkey is stolen | A payout the guardian does not veto | A passkey smart account, not a seed phrase; every payout waits `notice` in public and the guardian can veto it; rules need the guardian too |
+| The guardian key is stolen, lost or turns hostile | Payouts vetoed and rules frozen: money stuck, none lost | The guardian cannot move money or approve payouts; owner and guardian together replace it; a timed removal by the owner alone is not done |
 | `report()` spam | The caller pays gas | Rate limits on the spoke and on `request_report` |
 | A yield venue loses money, or reports a wrong balance | What is in that venue | Owner-approved venues only; the hub authorizes each deposit's exact transfer; the breaker refuses deposits once the rate falls below the hub's mark (`414`); withdrawals and `evacuate` still work |
 | A venue used as a bridge | None | Only the vault trades with a venue (`108`) |
@@ -293,7 +330,8 @@ chain in [chains/](chains/). The testnet mandate (bands, routes, budgets) is
 Real, on testnet: the hub on Stellar, spokes on Arc, Ethereum Sepolia, OP
 Sepolia, Arbitrum Sepolia, Base Sepolia and Polygon Amoy, Circle's CCTP V2
 contracts and attestation service (sandbox), Circle's Forwarding Service for
-payouts (a payout to Base Sepolia was minted 6 s after it was executed), the
+payouts (a payout to Base Sepolia was minted 6 s after it was executed, and a
+standing order's instalment 8 s), the
 OpenZeppelin smart account and WebAuthn verifier that own the hub, and the
 testnet DEX that the challenge buys USDC on.
 
@@ -313,12 +351,9 @@ Not done yet:
   verified on chain) but not deployed: it needs AVAX for gas. Spokes on Arc,
   Ethereum Sepolia, OP Sepolia, Arbitrum Sepolia, Base Sepolia and Polygon
   Amoy are live.
-- The LLM parts (the Pilot's explanations, the injection demo's model mode)
-  are implemented but have not been run against Muse Ember yet: no API key
-  was set in the runs above. Nothing depends on them: the LLM never decides
-  anything the hub has not checked.
 - The owner's passkey in a browser or on a phone: the scripts use a software
-  authenticator. Spending limits and guardians on the owner's account.
+  authenticator. Spending limits on the owner's smart account (the hub's
+  notice and the guardian's veto stand in for them).
 - A venue adapter for a real lending market (Blend on mainnet).
 - Mainnet. Nothing here has been audited.
 

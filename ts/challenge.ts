@@ -141,7 +141,8 @@ export async function challenge(args: string[]): Promise<number> {
   await other(
     "Approve a payout to myself",
     "the owner's signature",
-    () => approveObligation(attacker, { tag: "Stellar", address: me }, 10n * U, 0n, st.now + 60n),
+    // Due after the hub's notice, so the only thing missing is the owner's signature.
+    () => approveObligation(attacker, { tag: "Stellar", address: me }, 10n * U, 0n, st.now + st.notice + 120n),
     isAuth,
   );
   await other(
