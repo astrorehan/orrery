@@ -4,11 +4,33 @@
 // money where the bands want it, and anyone pays each instalment when due.
 
 import { stringToHex } from "viem";
-import { deployedSpokes, explorerTx, recordEvidence } from "./config.ts";
-import { parseUsdc, usdc7 } from "./cctp.ts";
+import { deployedSpokes, evmChain, explorerTx, recordEvidence } from "./config.ts";
+import { evmTo32, parseUsdc, usdc7 } from "./cctp.ts";
 import { erc20Abi, evmAccount, publicClient, spokeAbi, walletClient } from "./evm.ts";
 import { approveStandingOrder, state, type Payee } from "./hub.ts";
 import { ownerSigner } from "./passkey.ts";
+import { ensureUsdcTrust, localKey } from "./stellar.ts";
+
+/** What Circle's Forwarding Service may charge to deliver a payout to another chain (it quotes about 0.05). */
+const FORWARD_FEE = 1_000_000n;
+
+/**
+ * A payee: a Stellar address, `<chain>:0x…` for an address on an EVM chain
+ * (paid through CCTP and Circle's Forwarding Service), or a name for a local
+ * demo account in .orrery/ (created with a USDC trustline).
+ */
+async function payeeOf(text: string): Promise<{ payee: Payee; maxFee: bigint; label: string }> {
+  const evm = /^([a-z]+):(0x[0-9a-fA-F]{40})$/.exec(text);
+  if (evm) {
+    const c = evmChain(evm[1]);
+    return { payee: { tag: "Cctp", to: { domain: c.domain, address: Buffer.from(evmTo32(evm[2]).slice(2), "hex") } }, maxFee: FORWARD_FEE, label: `${evm[2]} on ${c.name}` };
+  }
+  if (/^[GC][A-Z2-7]{55}$/.test(text)) return { payee: { tag: "Stellar", address: text }, maxFee: 0n, label: text };
+  if (!/^[a-z][a-z0-9-]{1,20}$/.test(text)) throw new Error(`not a payee: ${text}`);
+  const kp = await localKey(text);
+  await ensureUsdcTrust(kp);
+  return { payee: { tag: "Stellar", address: kp.publicKey() }, maxFee: 0n, label: `${text} (${kp.publicKey()}, a demo account)` };
+}
 
 /** `npm run invoice -- <spoke> <usdc> [reference]`: the EVM key pays a spoke, as a customer would. */
 export async function invoice(args: string[]): Promise<void> {
@@ -36,20 +58,20 @@ export async function invoice(args: string[]): Promise<void> {
 }
 
 /**
- * `npm run payroll -- <stellar address> <usdc> <every seconds> <count>`: a
- * standing order, signed once by the owner alone. The first instalment is due
- * when the guardian's notice (plus a minute) has passed.
+ * `npm run payroll -- <payee> <usdc> <every seconds> <count> [evidence key]`: a
+ * standing order, signed once by the owner alone (see payeeOf for payees).
+ * The first instalment is due once the guardian's notice (plus a minute) has passed.
  */
 export async function payroll(args: string[]): Promise<void> {
-  const [address, amountText, everyText, countText] = args;
-  if (!address || !amountText || !everyText || !countText) throw new Error("usage: npm run payroll -- <stellar address> <usdc> <every seconds> <count>");
+  const [who, amountText, everyText, countText, key = "payroll"] = args;
+  if (!who || !amountText || !everyText || !countText) throw new Error("usage: npm run payroll -- <G… | chain:0x… | demo name> <usdc> <every seconds> <count> [evidence key]");
   const st = await state();
-  const payee: Payee = { tag: "Stellar", address };
+  const { payee, maxFee, label } = await payeeOf(who);
   const amount = parseUsdc(amountText);
   const every = BigInt(everyText);
   const count = Number(countText);
   const first = st.now + st.notice + 60n;
-  const r = await approveStandingOrder(await ownerSigner(), payee, amount, 0n, first, every, count);
-  console.log(`standing order #${r.result}: ${usdc7(amount)} USDC to ${address}, ${count} times, every ${every} s, from ${new Date(Number(first) * 1000).toISOString()} · ${explorerTx("stellar", r.hash)}`);
-  recordEvidence("payroll", { at: new Date().toISOString(), id: String(r.result), payee: address, amount: amountText, every: everyText, count, approveTx: r.hash });
+  const r = await approveStandingOrder(await ownerSigner(), payee, amount, maxFee, first, every, count);
+  console.log(`standing order #${r.result}: ${usdc7(amount)} USDC to ${label}, ${count} times, every ${every} s, from ${new Date(Number(first) * 1000).toISOString()} · ${explorerTx("stellar", r.hash)}`);
+  recordEvidence(key, { at: new Date().toISOString(), id: String(r.result), payee: label, amount: amountText, maxFee: usdc7(maxFee), every: everyText, count, approveTx: r.hash });
 }

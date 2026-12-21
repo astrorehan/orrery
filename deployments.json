@@ -54,13 +54,51 @@
       "account": "CAB6CLVIRLZENHHL545CDK5JHWCE2HV5EMFQPKK64BTG5B2U7KM2DFWD",
       "deployTx": "2c645357c9e521f9f8aab156cdc68f64f9215790be92b59174c35ea1676fb45f",
       "previousOwner": "GBUD4HPC7FKX77K3DSZ4M3VQVYE2YHGPABRYF2WONGR655YHVOGJH7RI",
-      "transferTx": "490b3dce206572566b247422fec7f6e9ce4f983a437fc86f886d13c4fc0622f3"
+      "transferTx": "490b3dce206572566b247422fec7f6e9ce4f983a437fc86f886d13c4fc0622f3",
+      "mandateTx": "3ce42e7b66ff6d6799a15e57eb4122b4d169561acf003712bd2db2a26693413f",
+      "oneKeyRefusedTx": "bddc0bc12b14663e7d9c18898893cfd02aaf51b96954821fcc3f68896bae7556",
+      "oldKeyRefusedTx": "aaeced467851651f17647d7649f51c106e79cac5353934f9b08bcac3f2ffc003"
     },
     "guardian": {
       "at": "2026-12-21T10:48:42.828Z",
       "guardian": "GAZRSZD2HRHRDUC5P3UUD6QFEKXTKMX7YGQ5UGYIQBJYOXCUJX62PN33",
       "notice": "600",
       "setTx": "4cdb98e9720f5951c7222739d1ea9562cde3f865ecd659199bc2e3744190fe16"
+    },
+    "guardianDrill": {
+      "at": "2026-12-21T10:59:33.304Z",
+      "thief": "GBO6RCCUGU4HRK53Y2DUPY2QDKT72A4JVHAA26W27J7K4YBTQTHHHREZ",
+      "obligation": "3",
+      "approveTx": "48fead3ede185cde3f66f9fbad703f32a3f8f7cc9eaf4b44fbc213fea0109575",
+      "vetoTx": "32cf491e10f1bf753afc0f3ef47f3ce59607b46a7f7339615bbdf4169acf8f91",
+      "notice": "600"
+    },
+    "payroll": {
+      "at": "2026-12-21T11:00:02.860Z",
+      "id": "5",
+      "payee": "contractor (GCGGCQRJW5RK2N35OUUXGJWRNUQNVRAS2535VWQGFT2AWGO7ZRXDL4OT, a demo account)",
+      "amount": "0.25",
+      "maxFee": "0.00",
+      "every": "21600",
+      "count": 40,
+      "approveTx": "dfd6413cc25bbdf8679319535b7d0d65cca02612cc867c8a6904a30e954294fa"
+    },
+    "supplier": {
+      "at": "2026-12-21T11:00:13.487Z",
+      "id": "6",
+      "payee": "0x3E0748F2280038357D25f800D2135651d4497D87 on base",
+      "amount": "0.5",
+      "maxFee": "0.10",
+      "every": "86400",
+      "count": 8,
+      "approveTx": "e9247cc9a1d9a463f9ce8d4d565911ad047079d088a49d2dd0f244f2708878da"
+    },
+    "invoice": {
+      "at": "2026-12-21T11:00:24.647Z",
+      "spoke": "base",
+      "amount": "2",
+      "ref": "INV-2026-0001",
+      "tx": "0x24e983deb2a9319de8583fa1ebd64e06afdb2bb4c9bd90779670e6b17f3bccf7"
     }
   },
   "hub": {

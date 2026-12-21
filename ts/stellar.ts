@@ -266,6 +266,47 @@ async function invokeWithAuth<T>(s: Signers, contractId: string, method: string,
   return { ...res, result: (ret ? scValToNative(ret) : undefined) as T };
 }
 
+/**
+ * Submit a call with some of its signatures left out, so the refusal is
+ * recorded on the ledger as a failed transaction: resources come from a
+ * simulation with every signature, then only the entries whose address
+ * `keep` accepts go in. Returns the failure (its hash is the proof).
+ */
+export async function refusedOnLedger(s: Signers, contractId: string, method: string, args: xdr.ScVal[], keep: (address: string) => boolean): Promise<TxFailed> {
+  const account = await server.getAccount(s.source.publicKey());
+  const build = (auth: xdr.SorobanAuthorizationEntry[]) =>
+    new TransactionBuilder(new Account(account.accountId(), account.sequenceNumber()), { fee: BASE_FEE, networkPassphrase: stellar.networkPassphrase })
+      .addOperation(Operation.invokeContractFunction({ contract: contractId, function: method, args, auth }))
+      .setTimeout(120)
+      .build();
+  const first = await server.simulateTransaction(build([]));
+  if (rpc.Api.isSimulationError(first)) throw simulationFailure(first);
+  const entries = (first as rpc.Api.SimulateTransactionSuccessResponse).result?.auth ?? [];
+  const signed = await Promise.all(
+    entries.map(async (entry) => {
+      const who = authAddress(entry);
+      const signer = who ? s.auth.find((a) => a.address === who) : undefined;
+      return signer ? signer.sign(entry) : entry;
+    }),
+  );
+  const full = await server.simulateTransaction(build(signed));
+  if (rpc.Api.isSimulationError(full)) throw simulationFailure(full);
+  const partial = signed.filter((entry) => {
+    const who = authAddress(entry);
+    return !who || keep(who);
+  });
+  if (!partial.length) throw new Error("refusedOnLedger needs at least one signature to keep");
+  const tx = rpc.assembleTransaction(build(partial), full).build();
+  tx.sign(s.source);
+  try {
+    await submit(tx);
+  } catch (err) {
+    if (err instanceof TxFailed) return err;
+    throw err;
+  }
+  throw new Error(`${method} was accepted without the signatures left out`);
+}
+
 /** Any Soroban host-function operation (call, upload, create), simulated, signed and awaited. */
 export async function hostOp<T = unknown>(kp: Keypair, op: xdr.Operation): Promise<TxResult<T>> {
   const account = await server.getAccount(kp.publicKey());

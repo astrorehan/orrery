@@ -1,4 +1,4 @@
-// The guardian (`npm run guardian -- <status|set [notice]|veto <id>|remove|drill>`).
+// The guardian (`npm run guardian -- <status|set [notice]|veto <id>|remove|drill|prove>`).
 //
 // Hub v3 can name a second key. With a guardian, every rule and perimeter
 // change (spokes, venues, the mandate, ownership, re-arming a venue, the
@@ -11,11 +11,12 @@
 // ignored), on the same machine as the owner's passkey: that shows the
 // mechanism, not the separation. In use it is someone else's device.
 
-import { explorerTx, recordEvidence } from "./config.ts";
+import { explorerTx, hubId, loadDeployments, recordEvidence } from "./config.ts";
 import { usdc7 } from "./cctp.ts";
-import { approveObligation, setGuardian, state, veto, type HubState } from "./hub.ts";
+import { loadMandate } from "./deploy.ts";
+import { approveObligation, enc, hubCall, setGuardian, state, veto, type HubState } from "./hub.ts";
 import { ownerSigner } from "./passkey.ts";
-import { ContractError, freshKey, keyAuth, localKey, type Keypair, type Signers } from "./stellar.ts";
+import { ContractError, freshKey, keyAuth, localKey, refusedOnLedger, xdr, type Keypair, type Signers } from "./stellar.ts";
 
 /** Ten minutes: long enough to notice a payout, short enough not to slow payroll. */
 export const DEFAULT_NOTICE = 600n;
@@ -87,6 +88,26 @@ async function drill(st: HubState): Promise<void> {
   recordEvidence("guardianDrill", { at: new Date().toISOString(), thief: thief.publicKey(), obligation: String(id), approveTx: a.hash, vetoTx: v.hash, notice: String(st.notice) });
 }
 
+/**
+ * Two keys, on the ledger: mandate.json applied with the passkey and the
+ * guardian, then the same call with the guardian's signature left out, and
+ * with the passkey's left out (sent by the old owner key). Both are refused.
+ */
+async function prove(st: HubState): Promise<void> {
+  if (!st.guardian) throw new Error("the hub has no guardian: npm run guardian -- set");
+  const m = loadMandate();
+  const args = [enc.params(m.params), xdr.ScVal.scvVec(st.pockets.map((p) => enc.band(m.bandOf(p.name))))];
+  const both = await bothKeys();
+  const ok = await hubCall(both, "set_mandate", args);
+  console.log(`mandate signed by the passkey and the guardian · ${explorerTx("stellar", ok.hash)}`);
+  const lone = await refusedOnLedger(both, hubId(), "set_mandate", args, (a) => a !== st.guardian);
+  console.log(`the passkey alone: refused on the ledger, ${lone.reason} · ${explorerTx("stellar", lone.hash)}`);
+  const old = await refusedOnLedger(both, hubId(), "set_mandate", args, (a) => a !== st.owner);
+  console.log(`the old owner key with the guardian, without the passkey: refused, ${old.reason} · ${explorerTx("stellar", old.hash)}`);
+  const previous = (loadDeployments().evidence.passkey ?? {}) as Record<string, unknown>;
+  recordEvidence("passkey", { ...previous, mandateTx: ok.hash, oneKeyRefusedTx: lone.hash, oldKeyRefusedTx: old.hash });
+}
+
 export async function guardian(args: string[]): Promise<void> {
   const st = await state();
   const cmd = args[0] ?? "status";
@@ -94,11 +115,12 @@ export async function guardian(args: string[]): Promise<void> {
   if (cmd === "set") return set(args[1] ? BigInt(args[1]) : DEFAULT_NOTICE);
   if (cmd === "remove") return remove(st);
   if (cmd === "drill") return drill(st);
+  if (cmd === "prove") return prove(st);
   if (cmd === "veto") {
     if (!st.guardian || !args[1]) throw new Error("usage: npm run guardian -- veto <obligation id>");
     const r = await veto(await guardianKeyFor(st.guardian), BigInt(args[1]));
     console.log(`vetoed obligation #${args[1]} · ${explorerTx("stellar", r.hash)}`);
     return;
   }
-  throw new Error("usage: npm run guardian -- <status|set [notice seconds]|veto <id>|remove|drill>");
+  throw new Error("usage: npm run guardian -- <status|set [notice seconds]|veto <id>|remove|drill|prove>");
 }

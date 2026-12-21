@@ -46,6 +46,9 @@ async function rpc<T>(method: string, params?: unknown): Promise<T> {
   return body.result;
 }
 
+/** About 5 s a ledger. */
+const LEDGERS_PER_DAY = 17_280;
+
 const keep = (e: RawEvent): RawEvent => ({ id: e.id, ledger: e.ledger, ledgerClosedAt: e.ledgerClosedAt, txHash: e.txHash, topic: e.topic, value: e.value });
 
 /** Bring one hub's archive up to the latest ledger. */
@@ -78,8 +81,11 @@ export async function archiveHub(hub: string, deployLedger: number): Promise<{ a
     page = await rpc<Page>("getEvents", { filters, pagination: { limit: 200, cursor: page.cursor } });
   }
   archive.events.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  // A quiet hub (a retired one) is rewritten about once a day, often enough
+  // for `to` to stay inside RPC's window, so a quiet week is not a gap.
+  const quiet = !added && !gap && page.latestLedger - archive.to < LEDGERS_PER_DAY;
   archive.to = page.latestLedger;
-  fs.writeFileSync(file, JSON.stringify(archive) + "\n");
+  if (!quiet) fs.writeFileSync(file, JSON.stringify(archive) + "\n");
   return { added, total: archive.events.length, gap };
 }
 
