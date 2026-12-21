@@ -233,3 +233,6 @@
 .lm-filter .csv-button { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; background: transparent; }
 .row-detail.waiting { color: #ffd8a3; margin-top: 2px; }
 .row-detail.waiting .code { margin-right: 4px; }
+.books { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; margin-top: 12px; font-size: 13px; color: #b9d3f5; }
+.books svg { color: #7ef0b5; margin-right: 2px; }
+.books.off { color: #ffd8a3; }

@@ -21,7 +21,7 @@ Notes for AI agents, and for people, in two roles:
 | Spoke tests | `cd contracts/spoke && forge test` | 18 tests, including a 1,000-run fuzz. Needs no network and no git submodules. |
 | Spoke fork tests | `npm run fork-test -- [spoke]` | 7 tests per deployed spoke, on a fork of its chain, against Circle's real CCTP V2 contracts. Needs each chain's public RPC; skipped by plain `forge test`. |
 | Spoke lint | `cd contracts/spoke && forge lint` | Expected: no findings |
-| TypeScript | `npm run typecheck && npm test` | 53 tests: the codec, parity of the laws and the error codes with Rust (venue rules included), the MCP protocol, the relayer's filter, how long it waits for Circle, when it mints a payout Circle did not forward and how often it logs a failure that repeats, the treasury graph's numbers, the measured flight times, the site's XDR against the SDK, its amounts, its payment transactions, its CSV export, and the verifier's checks |
+| TypeScript | `npm run typecheck && npm test` | 56 tests: the codec, parity of the laws and the error codes with Rust (venue rules included), the MCP protocol, the relayer's filter, how long it waits for Circle, when it mints a payout Circle did not forward and how often it logs a failure that repeats, the treasury graph's numbers, the measured flight times, the site's XDR against the SDK, its amounts, its payment transactions, its CSV export, the books against the chains, and the verifier's checks |
 | Verify | `npm run verify` | Rebuilds the hub, the venue and the spoke and compares them with what is deployed. Expected: "every contract on chain is this source". The wasm records rustc 1.100.1 and stellar CLI 30.0.1; another toolchain gives other bytes. `-- --no-build` reuses the last build. |
 | Site | `cd web && npm test` | 17 tests: the site's own copy of the laws (check order and exact edges), its error codes and its XDR |
 
@@ -69,6 +69,7 @@ ts/stats.ts                   flight times per rail and refusals per law, measur
 ts/drill.ts                   live drills: a flight nobody relays (outage), a payee with no USDC trustline (payee)
 ts/forktest.ts                runs contracts/spoke/test/Fork.t.sol against every deployed spoke
 ts/verify.ts                  rebuilds every contract and compares it with what is deployed
+ts/books.ts                   the hub's count against every chain's balances (web/src/data/books.ts)
 chains/*.json                 one file per chain; deployments.json says what is live
 ```
 

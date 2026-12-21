@@ -24,6 +24,7 @@
     "drill": "tsx ts/cli.ts drill",
     "fork-test": "tsx ts/cli.ts fork-test",
     "verify": "tsx ts/cli.ts verify",
+    "books": "tsx ts/cli.ts books",
     "invoice": "tsx ts/cli.ts invoice",
     "payroll": "tsx ts/cli.ts payroll",
     "state": "tsx ts/cli.ts state",

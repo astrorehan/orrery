@@ -11,6 +11,7 @@ import { AGENT_ACCOUNTS, HUB, chainLabel, infoFor, lawCode, pocketInfo, stellarA
 import { ago, clockUtc, dateUtc, duration, short, usdc, usdc6, weighted } from '../data/format.ts'
 import { describe, eventsCsv, lastMove, movers, settledAtOnce, type Kind } from '../data/history.ts'
 import { download } from '../data/csv.ts'
+import { books } from '../data/books.ts'
 import { bestMove } from '../data/laws.ts'
 import { U, counted, standing, type HubState, type Obligation, type Pocket, type Quote } from '../data/model.ts'
 import { ContractError, type ChainEvent } from '../data/rpc.ts'
@@ -233,6 +234,7 @@ const onChainTitle = (p: Pocket) =>
 function Pockets({ state, balances, onOpen, pending }: { state?: HubState; balances: Record<string, bigint | null>; onOpen: (name: string) => void; pending: string }) {
   if (!state) return <p className="empty">{pending}</p>
   return (
+    <>
     <ul className="pockets">
       <li className="pockets-head" aria-hidden="true"><span>Pocket</span><span>Band, USDC</span><span>Counted</span><span>On chain</span><span /></li>
       {state.pockets.map(p => {
@@ -252,6 +254,31 @@ function Pockets({ state, balances, onOpen, pending }: { state?: HubState; balan
         )
       })}
     </ul>
+    <Books state={state} balances={balances} />
+    </>
+  )
+}
+
+/** The books against the chains: each pocket's count beside what its own contract holds. */
+function Books({ state, balances }: { state: HubState; balances: Record<string, bigint | null> }) {
+  const lines = books(state.pockets, state.flights, state.tips_owed, p => {
+    if (p.kind.tag === 'Vault') return state.vault_balance
+    if (p.kind.tag === 'Venue') return (p as Pocket).w
+    const chain = balances[p.name]
+    return chain === undefined || chain === null ? undefined : chain * 10n
+  })
+  if (lines.some(l => l.state === 'unknown')) return null
+  const paidIn = lines.filter(l => l.state === 'paid-in')
+  const off = lines.filter(l => l.state === 'differs')
+  const name = (l: { name: string }) => pocketInfo(l.name).short
+  return (
+    <p className={`books${off.length ? ' off' : ''}`}>
+      {off.length
+        ? <>Counted and on chain differ: {off.map(l => `${name(l)} by ${usdc(l.diff)}`).join(', ')}.</>
+        : <><Check size={15} aria-hidden="true" />Counted matches on chain, to the stroop{lines.some(l => l.state === 'flight') ? ', except money in flight' : ''}.</>}
+      {paidIn.map(l => <span key={l.name}> {name(l)} holds {usdc(l.diff)} paid in since its last receipt.</span>)}
+      {state.tips_owed > 0n && <span> The vault also holds {usdc(state.tips_owed)} of tips owed to movers.</span>}
+    </p>
   )
 }
 

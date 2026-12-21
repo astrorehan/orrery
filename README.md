@@ -150,6 +150,7 @@ The design, the experiments behind it and the bugs they found are in
 | MCP server for any agent (stdio) | `npx tsx ts/cli.ts mcp` | |
 | Print the hub's view | `npm run state` | |
 | Check that every contract on chain is this source | `npm run verify` | stellar CLI, Rust 1.100.1, Foundry |
+| The hub's books against every chain's balances, now | `npm run books` | |
 | Pay a spoke as a customer, with an invoice reference | `npm run invoice -- base 2 INV-0001` | `EVM_KEY_FILE` |
 | A standing order (payroll, a supplier on another chain) | `npm run payroll -- base:0x… 0.5 86400 8 supplier` | the owner |
 | Proof that a payout reached another chain | `npm run payroll -- delivered supplier` | |
@@ -273,7 +274,7 @@ cd contracts/spoke && forge test   # spoke: 18 tests including a 1,000-run fuzz
 npm run fork-test               # the deployed spokes on forks of their chains, against Circle's real CCTP V2 contracts: 7 tests each
 cargo mutants -p orrery-hub -f contracts/hub/src/laws.rs -f contracts/hub/src/ledger.rs   # 292 of 301 mutants caught; the 9 left are equivalent
 (cd web && npm test)            # the site: 17 tests (its own copy of the laws at the same edges, its error codes and XDR)
-npm run typecheck && npm test   # TypeScript: 53 tests (codec vectors, laws and error codes in parity with Rust, MCP protocol, software passkey, the relayer's filter, its patience with Circle, its fallback for unforwarded payouts and its quiet retries, the treasury graph's numbers, measured flight times, the site's XDR against the SDK, its amounts, its payment transactions, its CSV export, and the verifier's wasm and bytecode checks)
+npm run typecheck && npm test   # TypeScript: 56 tests (codec vectors, laws and error codes in parity with Rust, MCP protocol, software passkey, the relayer's filter, its patience with Circle, its fallback for unforwarded payouts and its quiet retries, the treasury graph's numbers, measured flight times, the site's XDR against the SDK, its amounts, its payment transactions, its CSV export, the books against the chains, and the verifier's wasm and bytecode checks)
 npm run verify                  # rebuilds every contract and compares it with testnet: all 8 are this source
 ```
 
@@ -397,6 +398,12 @@ rollups. The one late flight is the [breaker drill](docs/progress.md#the-breaker
 left unrelayed on purpose. In all: 52 moves accepted (15 of them into or out
 of the venue, settled in the same transaction), 139 refused on chain (55
 Perimeter, 29 Convergence, 55 Capacity), 9 payouts paid, 2 vetoed.
+
+`npm run books` compares what the hub counts with what each chain holds. At
+rest every pocket matches its own contract to the stroop: each spoke's USDC
+on its chain, the venue's balance for the hub, and the vault, whose USDC also
+covers the tips the hub owes movers. The treasury page runs the same check
+live under its pockets.
 
 ## Threat model
 
