@@ -15,7 +15,7 @@ import { SPOKES, type PocketInfo } from '../data/config.ts'
 import { duration, usdc6 } from '../data/format.ts'
 import { measured, median } from '../data/stats.ts'
 import { useTreasury } from '../data/store.ts'
-import { SELECTOR, allowanceData, approveData, balanceOfData, connect, injected, mined, parseUsdc6, payData, read, receiptSeq, rejected, send, switchChain } from '../data/wallet.ts'
+import { SELECTOR, allowanceData, approveData, balanceOfData, connect, injected, mined, parseUsdc6, payData, read, receiptLog, receiptSeq, rejected, send, switchChain } from '../data/wallet.ts'
 import '../styles/pay.css'
 
 const FAUCET = 'https://faucet.circle.com'
@@ -45,7 +45,7 @@ type Step =
   | { kind: 'idle' }
   | { kind: 'busy'; what: string }
   | { kind: 'error'; text: string; faucet?: boolean }
-  | { kind: 'paid'; tx: string; spoke: PocketInfo; seq: bigint }
+  | { kind: 'paid'; tx: string; spoke: PocketInfo; seq: bigint; carried: boolean }
 
 function Payment({ amount6, reference, fixed }: { amount6: bigint; reference: string; fixed?: PocketInfo }) {
   const [chosen, setChosen] = useState<PocketInfo | undefined>(fixed ?? PAYABLE[0])
@@ -85,7 +85,7 @@ function Payment({ amount6, reference, fixed }: { amount6: bigint; reference: st
       setStep({ kind: 'busy', what: 'Paying' })
       const receipt = await mined(wallet, tx, 'The payment failed on chain.')
       const seq = await receiptSeq(receipt, spoke.address, () => read(wallet, spoke.address, SELECTOR.seq))
-      setStep({ kind: 'paid', tx, spoke, seq })
+      setStep({ kind: 'paid', tx, spoke, seq, carried: Boolean(receiptLog(receipt, spoke.address)) })
     } catch (error) {
       setStep({ kind: 'error', text: rejected(error) ? 'Cancelled in the wallet.' : (error as Error).message })
     }
@@ -113,7 +113,9 @@ function Payment({ amount6, reference, fixed }: { amount6: bigint; reference: st
           <p><Check size={18} aria-hidden="true" />Paid on {paid.spoke.label} · <Tx hash={paid.tx} pocket={paid.spoke.name} /></p>
           <p className="muted">{counted
             ? <>Counted by the hub · <Tx hash={counted.txHash} /></>
-            : <>The hub counts it once {paid.spoke.short} is final{usual ? `, usually ${duration(usual)} after payment` : ''}.</>}</p>
+            : paid.carried
+              ? <>The hub counts it once {paid.spoke.short} is final{usual ? `, usually ${duration(usual)} after payment` : ''}.</>
+              : <>The hub counts it at {paid.spoke.short}’s next receipt. The Pilot asks for one if none comes within {duration(paid.spoke.sla)}.</>}</p>
         </div>
       ) : wallet ? (
         <button type="button" className="lm-slide lm-rim pay-button" onClick={() => void pay()} disabled={busy || !spoke}>

@@ -22,9 +22,13 @@ export interface TxReceipt { status?: string; logs?: { address: string; topics: 
  * sends none when a report went out less than a minute before).
  */
 export function receiptSeq(receipt: TxReceipt, spoke: string, seqAfter: () => Promise<bigint>): Promise<bigint> {
-  const log = receipt.logs?.find(l => l.address.toLowerCase() === spoke.toLowerCase() && l.topics[0] === RECEIPT_TOPIC)
+  const log = receiptLog(receipt, spoke)
   return log ? Promise.resolve(BigInt(log.topics[1])) : seqAfter().then(seq => seq + 1n)
 }
+
+/** The spoke's receipt in this transaction, if it sent one. */
+export const receiptLog = (receipt: TxReceipt, spoke: string) =>
+  receipt.logs?.find(l => l.address.toLowerCase() === spoke.toLowerCase() && l.topics[0] === RECEIPT_TOPIC)
 
 const address = (value: string) => {
   if (!/^0x[0-9a-fA-F]{40}$/.test(value)) throw new RangeError(`not an address: ${value}`)
