@@ -300,6 +300,16 @@ public endpoint. Any endpoint can be swapped in the chain file.
   attestation service must not turn into a flight nobody relays. Each lookup
   times out after 30 s, so one hung request cannot stall the others.
 
+- **A payout does not wait on Circle's Forwarding Service forever.** A
+  payout to another chain is a burn with Circle's forwarding hook, and Circle
+  mints it at the payee within seconds (8 s to Base Sepolia). The burn names
+  no destination caller, so anyone may complete it with Circle's attestation.
+  The relayer watches every cross-chain payout; if Circle has not minted it
+  10 minutes after the payout, the relayer calls `receiveMessage` on the
+  payee's chain itself. The payee receives the same amount, less the same
+  fee. A fork test has a stranger mint such a payout through Circle's real
+  contracts on every deployed chain.
+
 ## MCP and the injection demo
 
 - **The MCP server checks types, not policy.** It parses pocket names and

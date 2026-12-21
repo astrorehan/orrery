@@ -278,4 +278,23 @@ contract SpokeForkTest is Test {
         vm.stopPrank();
         eq(usdc.balanceOf(address(spoke)), balance + 1, "paid in");
     }
+
+    /// A payout the hub burns for Circle's Forwarding Service names no
+    /// destination caller: if Circle never forwards it, anyone (a relayer, the
+    /// payee) mints it at the payee with Circle's attestation.
+    function test_fork_a_payout_circle_does_not_forward_is_minted_by_anyone() public forked movesUsdc {
+        if (remoteUsdc == bytes32(0)) vm.skip(true);
+        address payee = address(0xBEEF5);
+        uint256 amount = 500_000;
+        uint256 fee = 50_000;
+        bytes memory body = abi.encodePacked(
+            uint32(1), remoteUsdc, bytes32(uint256(uint160(payee))), amount, hub, uint256(100_000), fee, uint256(0), bytes32("cctp-forward")
+        );
+        bytes memory message = abi.encodePacked(header(remoteMessenger, localMessenger, bytes32(0)), body);
+        uint256 before = usdc.balanceOf(payee);
+        bytes memory attestation = attest(message);
+        vm.prank(address(0xA11CE));
+        ok(transmitter.receiveMessage(message, attestation), "delivered by a stranger");
+        eq(usdc.balanceOf(payee), before + amount - fee, "minted at the payee, less the fee Circle executed");
+    }
 }

@@ -18,9 +18,9 @@ Notes for AI agents, and for people, in two roles:
 | Hub wasm | `stellar contract build --manifest-path contracts/hub/Cargo.toml` | Writes `target/wasm32v1-none/release/orrery_hub.wasm` (about 76 KB) |
 | Mock venue tests | `cargo test -p orrery-venue-mock` | 3 tests |
 | Spoke tests | `cd contracts/spoke && forge test` | 18 tests, including a 1,000-run fuzz. Needs no network and no git submodules. |
-| Spoke fork tests | `npm run fork-test -- [spoke]` | 6 tests per deployed spoke, on a fork of its chain, against Circle's real CCTP V2 contracts. Needs each chain's public RPC; skipped by plain `forge test`. |
+| Spoke fork tests | `npm run fork-test -- [spoke]` | 7 tests per deployed spoke, on a fork of its chain, against Circle's real CCTP V2 contracts. Needs each chain's public RPC; skipped by plain `forge test`. |
 | Spoke lint | `cd contracts/spoke && forge lint` | Expected: no findings |
-| TypeScript | `npm run typecheck && npm test` | 48 tests: the codec, parity of the laws and the error codes with Rust (venue rules included), the MCP protocol, the relayer's filter and how long it waits for Circle, the treasury graph's numbers, the measured flight times, the site's XDR against the SDK, its amounts, its payment transactions and its CSV export |
+| TypeScript | `npm run typecheck && npm test` | 50 tests: the codec, parity of the laws and the error codes with Rust (venue rules included), the MCP protocol, the relayer's filter, how long it waits for Circle and when it mints a payout Circle did not forward, the treasury graph's numbers, the measured flight times, the site's XDR against the SDK, its amounts, its payment transactions and its CSV export |
 
 GitHub Actions runs the tests above on every push
 ([.github/workflows/tests.yml](.github/workflows/tests.yml)).
@@ -162,7 +162,7 @@ It does not filter anything: the hub's answer is the answer.
 | `settle_inbound(message, attestation)` | A spoke burned home | Mints to the hub, lands the flight, sends a spoke-to-spoke second hop |
 | Stellar MessageTransmitter `receive_message` | A spoke sent a receipt | Delivers the receipt to the hub |
 | Spoke `completeInbound(message, attestation)` | The hub pushed to a spoke | Mints to the spoke and answers with a receipt |
-| EVM MessageTransmitter `receiveMessage` | The hub sent RECALL or REPORT | The spoke burns home, or reports |
+| EVM MessageTransmitter `receiveMessage` | The hub sent RECALL or REPORT, or Circle has not forwarded a payout for 10 min | The spoke burns home, or reports; or the payee is paid |
 | `execute_obligation(id)` | The obligation is due and funded | Pays the payee; other chains through Circle's Forwarding Service |
 | `flag_overdue(id)` | A flight is past its deadline | Quarantines that rail (the circuit breaker) |
 | `request_report(pocket)` | A spoke's balance looks stale | Asks the spoke for a fresh receipt (at most once per 60 s) |

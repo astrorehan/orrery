@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { toEventSelector } from "viem";
-import { dropJob, sendingTxs, sendsMessage, tooWide, type Job } from "../relayer.ts";
+import { FORWARD_GRACE_MS, dropJob, forwardAction, sendingTxs, sendsMessage, tooWide, type Job } from "../relayer.ts";
 import type { ChainEvent } from "../stellar.ts";
 
 const ev = (txHash: string, name: string, topics: unknown[], data: Record<string, unknown>): ChainEvent => ({
@@ -62,4 +62,21 @@ test("a job survives an outage of Circle's attestation service, not an unknown t
   assert.equal(dropJob(job({ answered: true, known: true }), 6 * H + 1), false, "a pending message is waited for");
   assert.equal(dropJob(job({ answered: true, known: true }), 7 * 24 * H + 1), true, "but not forever");
   assert.equal(dropJob(job({ answered: false }), 7 * 24 * H + 1), true);
+});
+
+test("a payout to another chain is watched; one to a Stellar payee sends nothing", () => {
+  const txs = sendingTxs([
+    ev("to-base", "paid", [7n], { payee: ["Cctp", { domain: 6, address: Buffer.alloc(32) }] }),
+    ev("to-stellar", "paid", [6n], { payee: ["Stellar", "GCGG..."] }),
+  ]);
+  assert.deepEqual([...txs.keys()], ["to-base"]);
+});
+
+test("a payout Circle does not forward is minted at the payee after the grace period", () => {
+  const anyone = `0x${"0".repeat(64)}`;
+  assert.equal(forwardAction(true, 0, anyone), "done", "Circle forwarded it");
+  assert.equal(forwardAction(false, FORWARD_GRACE_MS - 1, anyone), "wait", "Circle may still forward it");
+  assert.equal(forwardAction(false, FORWARD_GRACE_MS, anyone), "mint");
+  assert.equal(forwardAction(true, FORWARD_GRACE_MS * 10, anyone), "done", "minted late, by anyone");
+  assert.equal(forwardAction(false, FORWARD_GRACE_MS, `0x${"0".repeat(24)}${"ab".repeat(20)}`), "done", "a burn that names its caller is not ours to complete");
 });

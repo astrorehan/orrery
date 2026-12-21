@@ -263,8 +263,8 @@ went through ([docs/progress.md](docs/progress.md#passkey-owner-15-december-1754
 ```
 cargo test                      # hub: 73 tests, about 100 s (laws, ledger, codec, venue, guardian, key recovery against a model, 24 random worlds, a soak of 5 × 2,000 actions)
 cd contracts/spoke && forge test   # spoke: 18 tests including a 1,000-run fuzz
-npm run fork-test               # the deployed spokes on forks of their chains, against Circle's real CCTP V2 contracts: 6 tests each
-npm run typecheck && npm test   # TypeScript: 48 tests (codec vectors, laws and error codes in parity with Rust, MCP protocol, software passkey, the relayer's filter and its patience with Circle, the treasury graph's numbers, measured flight times, the site's XDR against the SDK, its amounts, its payment transactions and its CSV export)
+npm run fork-test               # the deployed spokes on forks of their chains, against Circle's real CCTP V2 contracts: 7 tests each
+npm run typecheck && npm test   # TypeScript: 50 tests (codec vectors, laws and error codes in parity with Rust, MCP protocol, software passkey, the relayer's filter, its patience with Circle and its fallback for unforwarded payouts, the treasury graph's numbers, measured flight times, the site's XDR against the SDK, its amounts, its payment transactions and its CSV export)
 ```
 
 GitHub Actions runs the first, second and last on every push
@@ -309,12 +309,13 @@ RPC and are skipped there.
   differ: Circle's attester manager enables two keys of the test, on the fork
   alone, so it can sign what the hub would send. A push is minted and answered
   with a receipt, a RECALL burns home with the hub as recipient and caller, a
-  REPORT answers, a customer pays; Circle's own code refuses a replay
+  REPORT answers, a customer pays, and a stranger mints a payout Circle's
+  Forwarding Service never forwarded; Circle's own code refuses a replay
   (`Nonce already used`), a tampered or forged attestation (`Invalid
-  signature: not attester`), and the spoke a command not from the hub. All 6
+  signature: not attester`), and the spoke a command not from the hub. All 7
   pass on Ethereum Sepolia, OP, Arbitrum, Base and Polygon Amoy; on Arc,
   whose USDC is the native token moved by a precompile a fork cannot run, the
-  3 tests that move USDC are skipped.
+  4 tests that move USDC are skipped.
 - **Venue** ([venue_unit.rs](contracts/hub/src/test/venue_unit.rs)): the hub
   against the real mock venue contract, with only the mover's signature
   mocked, so the hub's own authorization of the USDC transfer is checked;
@@ -383,6 +384,7 @@ Perimeter, 29 Convergence, 55 Capacity), 9 payouts paid, 2 vetoed.
 | Grabbing money in transit between spokes | None | The second hop leaves in the same transaction |
 | Donating to farm fees and tips | The donor loses | `2 * omega_max * (1/kappa + tip_rate) <= 1` (`501`) |
 | A stuck bridge, or no relayer | Delay | Deadlines, suspense, breaker (`flag_overdue`), `evacuate`; anyone can relay late ([drill](docs/progress.md#the-breaker-live-21-december-1607-utc)) |
+| Circle's Forwarding Service down | A payout to another chain is late | Payout burns name no destination caller: after 10 minutes the relayer mints it at the payee itself (fork-tested) |
 | Circle's attester compromised | Forged commands can only send spoke money home | Spokes burn home only; payouts leave from the hub to owner-approved obligations |
 | The owner's passkey is stolen | The treasury, if neither key acts within the recovery delay | A passkey smart account, not a seed phrase; every payout waits `notice` in public and the guardian can veto it; rules need the guardian too; dropping the guardian waits out the recovery delay, while both keys replace the passkey at once |
 | The guardian key is stolen, lost or turns hostile | Payouts vetoed for up to the recovery delay: money delayed, none lost | The guardian cannot move money or approve payouts; the owner alone replaces it after the delay; a new owner the guardian names waits too, and the owner withdraws it |

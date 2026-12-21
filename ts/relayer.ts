@@ -13,7 +13,7 @@ import { toEventSelector, type Hex } from "viem";
 import { type PrivateKeyAccount } from "viem/accounts";
 import { Keypair } from "@stellar/stellar-sdk";
 import { STATE_DIR, chainByDomain, deployedSpokes, ensureStateDir, hubId, stellar, type EvmChain } from "./config.ts";
-import { KIND_REPORT, STELLAR_DOMAIN, evmTo32, isForwarded, parseBurn, parseCommand, parseHeader, parseReceipt, usdc6, bytes, type Header } from "./cctp.ts";
+import { KIND_REPORT, STELLAR_DOMAIN, evmFrom32, evmTo32, isForwarded, parseBurn, parseCommand, parseHeader, parseReceipt, usdc6, bytes, type Burn, type Header } from "./cctp.ts";
 import { evmAccount, nonceUsed, publicClient, spokeAbi, transmitterAbi, usdcBalance6, walletClient } from "./evm.ts";
 import { lookup, type Attested, type Lookup } from "./iris.ts";
 import { settleInbound, state as hubState } from "./hub.ts";
@@ -25,7 +25,27 @@ const UNKNOWN_TTL_MS = 6 * 3600 * 1000;
 const JOB_TTL_MS = 7 * 86_400 * 1000;
 
 /** Hub events whose transaction sent CCTP messages that need a relayer. */
-const SENDS = new Set(["moved", "forwarded", "report_requested", "evacuated"]);
+const SENDS = new Set(["moved", "forwarded", "report_requested", "evacuated", "paid"]);
+
+/** A payout to another chain (a CCTP payee) burns USDC there; one to a Stellar payee sends no message. */
+const crossChain = (payee: unknown) => Array.isArray(payee) && payee[0] === "Cctp";
+
+/** Circle's Forwarding Service mints a payout at its payee in seconds; after this long, any relayer may. */
+export const FORWARD_GRACE_MS = 10 * 60 * 1000;
+
+/**
+ * What to do with an attested payout burn meant for Circle's Forwarding
+ * Service: nothing once it is minted (or if the burn names a caller), wait
+ * while Circle may still forward it, then mint it at the payee. The hub burns
+ * payouts with no destination caller, so anyone may complete them.
+ */
+export function forwardAction(minted: boolean, ageMs: number, destinationCaller: string): "done" | "wait" | "mint" {
+  if (minted || !/^0x0{64}$/.test(destinationCaller)) return "done";
+  return ageMs < FORWARD_GRACE_MS ? "wait" : "mint";
+}
+
+/** deliver(): the message cannot be delivered yet, so its job stays. */
+const WAIT = Symbol("wait");
 
 /**
  * The transactions among these hub events that sent a CCTP message. A move
@@ -39,6 +59,7 @@ export function sendingTxs(evs: ChainEvent[]): Map<string, string> {
     if (!SENDS.has(e.name)) continue;
     if (e.name === "moved" && landedIn.has(`${e.txHash}:${String(e.data.id)}`)) continue;
     if (e.name === "evacuated" && BigInt(e.data.id as bigint) === 0n) continue;
+    if (e.name === "paid" && !crossChain(e.data.payee)) continue;
     if (!out.has(e.txHash)) out.set(e.txHash, e.name);
   }
   return out;
@@ -264,9 +285,14 @@ export class Relayer {
             job.next = Date.now() + Math.min(30_000, 2000 + job.tries * 1000);
             continue;
           }
-          for (const m of found.messages) await this.deliver(m);
-          this.saved.jobs = this.saved.jobs.filter((j) => j !== job);
-          this.saved.done.push(`${job.domain}:${job.tx}`);
+          let waiting = false;
+          for (const m of found.messages) if ((await this.deliver(m, job.seen)) === WAIT) waiting = true;
+          if (waiting) {
+            job.next = Date.now() + 60_000;
+          } else {
+            this.saved.jobs = this.saved.jobs.filter((j) => j !== job);
+            this.saved.done.push(`${job.domain}:${job.tx}`);
+          }
         } catch (err) {
           job.tries++;
           job.next = Date.now() + Math.min(60_000, 5000 * job.tries);
@@ -279,22 +305,24 @@ export class Relayer {
   }
 
   /** Deliver one attested message. Returns the delivery tx hash, if any. */
-  private async deliver(m: Attested): Promise<string | undefined> {
+  private async deliver(m: Attested, seen = Date.now()): Promise<string | undefined | typeof WAIT> {
     const h = parseHeader(m.message);
-    if (h.sourceDomain === STELLAR_DOMAIN) return this.toSpoke(m);
+    if (h.sourceDomain === STELLAR_DOMAIN) return this.toSpoke(m, seen);
     if (h.destinationDomain === STELLAR_DOMAIN) return this.toHub(m);
     return undefined;
   }
 
-  private async toSpoke(m: Attested): Promise<string | undefined> {
+  private async toSpoke(m: Attested, seen: number): Promise<string | undefined | typeof WAIT> {
     const h = parseHeader(m.message);
     const chain = chainByDomain(h.destinationDomain);
-    const spoke = this.spokes.find((s) => s.chain.domain === h.destinationDomain);
-    if (!chain || !spoke) return undefined;
-    const spoke32 = evmTo32(spoke.address);
+    if (!chain) return undefined;
     const command = h.sender === this.hub32;
     const burn = command ? undefined : parseBurn(m.message);
-    if (burn && (isForwarded(burn) || burn.mintRecipient !== spoke32)) return undefined; // payouts: Circle forwards them
+    if (burn && isForwarded(burn)) return this.payout(chain, m, h, burn, seen);
+    const spoke = this.spokes.find((s) => s.chain.domain === h.destinationDomain);
+    if (!spoke) return undefined;
+    const spoke32 = evmTo32(spoke.address);
+    if (burn && burn.mintRecipient !== spoke32) return undefined;
     if (await nonceUsed(chain, h.nonce as Hex)) return undefined;
     if (command && parseCommand(h.body)?.kind === KIND_REPORT && !(await this.reportWanted(spoke.name, chain, spoke.address))) return undefined;
     if (!this.evm) {
@@ -314,6 +342,33 @@ export class Relayer {
     const what = command ? describeCommand(h.body) : `push #${burn?.hookId} of ${usdc6(burn?.amount6 ?? 0n)} USDC completed`;
     this.log(`relayer: ${spoke.name} ← ${what} · ${chain.name} tx ${hash}`);
     this.opts.delivered?.(spoke.name, hash, burn?.hookId);
+    return hash;
+  }
+
+  /**
+   * A payout to another chain, burned for Circle's Forwarding Service, which
+   * mints it at the payee within seconds. If Circle has not minted it
+   * FORWARD_GRACE_MS after the payout, this relayer does: the payee receives
+   * the same amount, less the same fee, and the payout is not stuck behind
+   * one service.
+   */
+  private async payout(chain: EvmChain, m: Attested, h: Header, burn: Burn, seen: number): Promise<string | undefined | typeof WAIT> {
+    const action = forwardAction(await nonceUsed(chain, h.nonce as Hex), Date.now() - seen, h.destinationCaller);
+    if (action === "done") return undefined;
+    if (action === "wait") return WAIT;
+    const payee = `${evmFrom32(burn.mintRecipient)} on ${chain.name}`;
+    if (!this.evm) {
+      this.log(`relayer: payout of ${usdc6(burn.amount6)} USDC to ${payee} is not forwarded yet; no EVM key to mint it`);
+      return undefined;
+    }
+    const wallet = walletClient(chain, this.evm);
+    const hash = await wallet.writeContract({ address: chain.messageTransmitter, abi: transmitterAbi, functionName: "receiveMessage", args: [m.message, m.attestation], chain: wallet.chain, account: this.evm });
+    const receipt = await publicClient(chain).waitForTransactionReceipt({ hash, pollingInterval: 1000, timeout: 180_000 });
+    if (receipt.status !== "success") {
+      if (await nonceUsed(chain, h.nonce as Hex)) return undefined; // Circle was first after all
+      throw new Error(`${chain.name} tx ${hash} reverted`);
+    }
+    this.log(`relayer: payout of ${usdc6(burn.amount6)} USDC to ${payee} was not forwarded by Circle in ${FORWARD_GRACE_MS / 60_000} min; minted it · ${chain.name} tx ${hash}`);
     return hash;
   }
 

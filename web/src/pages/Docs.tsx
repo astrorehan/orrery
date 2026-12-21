@@ -152,7 +152,7 @@ export function Docs({ section }: { section?: string }) {
                   <tr><th scope="row"><code>settle_inbound</code></th><td>A spoke burned home</td><td>Mints to the hub, lands the flight, sends a spoke-to-spoke second hop</td></tr>
                   <tr><th scope="row"><code>receive_message</code> on Stellar</th><td>A spoke sent a receipt</td><td>Delivers the receipt to the hub</td></tr>
                   <tr><th scope="row"><code>completeInbound</code> on a spoke</th><td>The hub pushed to a spoke</td><td>Mints to the spoke and answers with a receipt</td></tr>
-                  <tr><th scope="row"><code>receiveMessage</code> on EVM</th><td>The hub sent RECALL or REPORT</td><td>The spoke burns home, or reports</td></tr>
+                  <tr><th scope="row"><code>receiveMessage</code> on EVM</th><td>The hub sent RECALL or REPORT, or Circle has not forwarded a payout for 10 min</td><td>The spoke burns home, or reports; or the payee is paid</td></tr>
                   <tr><th scope="row"><code>execute_obligation</code></th><td>A payout is due and funded</td><td>Pays the payee; other chains through Circle’s Forwarding Service</td></tr>
                   <tr><th scope="row"><code>flag_overdue</code></th><td>A flight is past its deadline</td><td>Quarantines that rail: the circuit breaker</td></tr>
                   <tr><th scope="row"><code>request_report</code></th><td>A spoke’s balance looks stale</td><td>Asks the spoke for a fresh receipt, at most once per 60 s</td></tr>
@@ -274,6 +274,7 @@ export function Docs({ section }: { section?: string }) {
                   <tr><th scope="row">Using a venue as a bridge</th><td>None</td><td>Only the vault trades with a venue (108)</td></tr>
                   <tr><th scope="row">A venue loses money</th><td>Loss of what sits in that venue</td><td>Only the owner registers venues; its band and cap limit what goes in; the breaker refuses new money once the share rate falls (414); <code>evacuate</code></td></tr>
                   <tr><th scope="row">A stuck bridge, or no relayer</th><td>Delay</td><td>Deadlines, suspense, the breaker (<code>flag_overdue</code>), <code>evacuate</code>; anyone relays late{breaker && <> (<External href={stellarTx(breaker.tx)}>drill: 408</External>{onHub(breaker.source, ', ')})</>}</td></tr>
+                  <tr><th scope="row">Circle’s Forwarding Service down</th><td>A payout to another chain is late</td><td>Payout burns name no destination caller: after 10 min the relayer mints it at the payee itself</td></tr>
                   <tr><th scope="row">Circle’s attester compromised</th><td>Forged commands can only send spoke money home</td><td>Spokes burn home only; payouts leave from the hub to owner-approved obligations</td></tr>
                   <tr><th scope="row">The owner’s passkey is stolen</th><td>The treasury, if neither key acts within {delay}</td><td>Payouts wait {notice} in public and the guardian vetoes them; rules need both keys; dropping the guardian waits {delay}, while both keys replace the passkey at once</td></tr>
                   <tr><th scope="row">The guardian is lost or hostile</th><td>Payouts vetoed for up to {delay}: money delayed, none lost</td><td>The guardian cannot move or approve money; the owner alone replaces it after {delay}; a new owner it names waits too, and the owner withdraws it</td></tr>
