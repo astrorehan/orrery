@@ -596,6 +596,22 @@ through floating point; exact amounts are now worked out on the integer, and
 a long amount shrinks to fit a phone instead of being cut off. And "5 h 60
 min ago" now reads "6 h ago".
 
+The payment-link form disabled its button without saying why, and its
+32-character limit counted UTF-16 units, so a longer reference pasted in was
+cut silently. It now says what is wrong ("At most 32 bytes; this is 40",
+"Visible characters and plain spaces only") and takes only references the
+treasury page shows as typed. A link that breaks the rule (a right-to-left
+override that makes INV-2026-0042 read INV-2026-2400) opens as the form, not
+as a payment; `npm run invoice` refuses the same references.
+
+The site now has ESLint, with the recommended TypeScript rules and the rules
+of hooks, in CI: 48 files, no findings, after the recorded runs were typed
+through one JSON type instead of scattered `any`. The agents' code stays
+under `tsc` alone, since typescript-eslint does not support TypeScript 7 yet.
+`npm run state`, `books`, `stats`, `verify` and `archive` now install the
+dependencies on a fresh clone, as `challenge` does: `npm run books` from a
+clean clone with an empty home answers in 12 s.
+
 GitHub Pages now rebuilds every hour, bringing the archive up to date first,
 so the public site lists new events and payments without a commit; CI runs
 the site's tests on every push too.
