@@ -228,3 +228,6 @@
 .route { display: inline-flex; flex: none; }
 .route .chain-logo + .chain-logo { margin-left: -9px; box-shadow: 0 0 0 2px #1a3a8f, 0 1px 3px #04154333; }
 .last-move .row-detail { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; }
+
+/* The CSV export sits with the filters, set apart: it acts, the others choose. */
+.lm-filter .csv-button { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; background: transparent; }

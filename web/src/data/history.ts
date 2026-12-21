@@ -2,9 +2,11 @@
 // refusals per law, and who moved the treasury.
 
 import { HISTORY, MOCK_VENUES, chainLabel, lawCode, pocketInfo } from './config.ts'
-import { dateUtc, duration, short, usdc, weighted } from './format.ts'
+import { dateUtc, duration, short, usdc, usdcPlain, weighted } from './format.ts'
 import { big } from './model.ts'
 import { transferAmount } from './flows.ts'
+import { csv } from './csv.ts'
+import { toHex } from './xdr.ts'
 import type { ChainEvent } from './rpc.ts'
 
 export type Kind = 'move' | 'refusal' | 'payout' | 'system'
@@ -18,6 +20,10 @@ export interface Line {
   /** The pocket the event is about, for explorer links on its chain. */
   pocket?: string
   code?: number
+  /** The USDC the event names, for the CSV export. */
+  amount?: bigint
+  /** A payout's payee in full, for the CSV export. */
+  payee?: string
 }
 
 const name = (value: unknown) => pocketInfo(String(value)).short
@@ -28,6 +34,16 @@ function payee(value: unknown): string {
   if (tag === 'Stellar') return short(String(body), 4, 4)
   if (tag === 'Cctp') return chainLabel(Number(body?.domain))
   return 'payee'
+}
+
+/** The payee in full: a Stellar address, or the chain and 0x address of one on a CCTP chain. */
+function payeeFull(value: unknown): string | undefined {
+  const [tag, body] = (value as [string, Record<string, unknown>]) ?? []
+  if (tag === 'Stellar') return String(body)
+  if (tag !== 'Cctp') return undefined
+  const raw = body?.address
+  const hex = raw instanceof Uint8Array ? toHex(raw) : String(raw ?? '').replace(/^0x/, '')
+  return `${chainLabel(Number(body?.domain))} 0x${hex.slice(-40)}`
 }
 
 /**
@@ -61,6 +77,7 @@ export function describe(e: ChainEvent, atOnce?: Set<string>): Line {
         title: `Moved ${usdc(big(d.amount))} USDC, ${name(d.from)} → ${name(d.to)}`,
         detail: `${atOnce?.has(String(d.id)) ? `Move ${d.id}, settled at once` : `Flight ${d.id}`} · D down ${weighted(big(d.gain))} · tip ${usdc(big(d.tip))}`,
         actor: String(e.topics[0]),
+        amount: big(d.amount),
       }
     case 'rejected': {
       const code = Number(e.topics[1])
@@ -70,6 +87,7 @@ export function describe(e: ChainEvent, atOnce?: Set<string>): Line {
         detail: `${usdc(big(d.amount))} USDC, ${name(d.from)} → ${name(d.to)}`,
         actor: String(e.topics[0]),
         code,
+        amount: big(d.amount),
       }
     }
     case 'landed':
@@ -80,9 +98,9 @@ export function describe(e: ChainEvent, atOnce?: Set<string>): Line {
         pocket: String(d.pocket),
       }
     case 'tip_claimed':
-      return { kind: 'move', title: `Tips paid: ${usdc(big(d.amount))} USDC`, detail: 'Claimed by the mover', actor: String(e.topics[0]) }
+      return { kind: 'move', title: `Tips paid: ${usdc(big(d.amount))} USDC`, detail: 'Claimed by the mover', actor: String(e.topics[0]), amount: big(d.amount) }
     case 'redirected':
-      return { kind: 'move', title: `Flight ${d.id} arrived in the vault`, detail: `Meant for ${name(d.intended)} · ${usdc(big(d.received))} USDC` }
+      return { kind: 'move', title: `Flight ${d.id} arrived in the vault`, detail: `Meant for ${name(d.intended)} · ${usdc(big(d.received))} USDC`, amount: big(d.received) }
     case 'transfer': {
       const from = String(e.topics[0] ?? '')
       const retired = HISTORY.findIndex(h => h.hub.contractId === from)
@@ -91,22 +109,23 @@ export function describe(e: ChainEvent, atOnce?: Set<string>): Line {
         title: `${usdc(transferAmount(e))} USDC paid into the vault`,
         detail: retired >= 0 ? `The last payout of hub v${retired + 1}` : 'Direct transfer',
         actor: retired >= 0 ? undefined : from,
+        amount: transferAmount(e),
       }
     }
     case 'inflow':
-      return { kind: 'move', title: `Inflow of ${usdc(big(d.amount))} USDC`, detail: `From ${chainLabel(Number(d.source_domain))}` }
+      return { kind: 'move', title: `Inflow of ${usdc(big(d.amount))} USDC`, detail: `From ${chainLabel(Number(d.source_domain))}`, amount: big(d.amount) }
     case 'forwarded':
-      return { kind: 'move', title: `Flight ${id(e)} sent on to ${name(d.to)}`, detail: `Second hop · ${usdc(big(d.amount))} USDC`, pocket: String(d.to) }
+      return { kind: 'move', title: `Flight ${id(e)} sent on to ${name(d.to)}`, detail: `Second hop · ${usdc(big(d.amount))} USDC`, pocket: String(d.to), amount: big(d.amount) }
     case 'obligation': {
       const left = Number(d.left ?? 1)
       const every = Number(d.every ?? 0)
       if (left > 1 && every > 0)
-        return { kind: 'payout', title: `Standing order ${id(e)}: ${left} × ${usdc(big(d.amount))} USDC`, detail: `Every ${duration(every)} to ${payee(d.payee)} · signed by the owner` }
-      return { kind: 'payout', title: `Payout ${id(e)} approved: ${usdc(big(d.amount))} USDC`, detail: `To ${payee(d.payee)} · signed by the owner` }
+        return { kind: 'payout', title: `Standing order ${id(e)}: ${left} × ${usdc(big(d.amount))} USDC`, detail: `Every ${duration(every)} to ${payee(d.payee)} · signed by the owner`, amount: big(d.amount), payee: payeeFull(d.payee) }
+      return { kind: 'payout', title: `Payout ${id(e)} approved: ${usdc(big(d.amount))} USDC`, detail: `To ${payee(d.payee)} · signed by the owner`, amount: big(d.amount), payee: payeeFull(d.payee) }
     }
     case 'paid': {
       const left = d.left === undefined ? 0 : Number(d.left)
-      return { kind: 'payout', title: `Payout ${id(e)} paid: ${usdc(big(d.amount))} USDC`, detail: `To ${payee(d.payee)}${left > 0 ? ` · ${left} more to come` : ''}` }
+      return { kind: 'payout', title: `Payout ${id(e)} paid: ${usdc(big(d.amount))} USDC`, detail: `To ${payee(d.payee)}${left > 0 ? ` · ${left} more to come` : ''}`, amount: big(d.amount), payee: payeeFull(d.payee) }
     }
     case 'cancelled':
       return { kind: 'payout', title: `Payout ${id(e)} cancelled`, detail: 'By the owner' }
@@ -149,7 +168,7 @@ export function describe(e: ChainEvent, atOnce?: Set<string>): Line {
     case 'frozen':
       return { kind: 'system', title: d.frozen ? 'Hub frozen' : 'Hub unfrozen', detail: 'By the owner' }
     case 'evacuated':
-      return { kind: 'system', title: `${name(e.topics[0])} evacuated`, detail: `${usdc(big(d.amount))} USDC sent home` }
+      return { kind: 'system', title: `${name(e.topics[0])} evacuated`, detail: `${usdc(big(d.amount))} USDC sent home`, amount: big(d.amount) }
     case 'provisional':
       return { kind: 'system', title: `${name(e.topics[0])} on provisional finality`, detail: `Finality ${d.finality}` }
     default:
@@ -255,3 +274,12 @@ export function lastMove(events: ChainEvent[]): LastMove | undefined {
   }
   return undefined
 }
+
+const CSV_HEAD = ['Time (UTC)', 'Kind', 'Event', 'Detail', 'Amount (USDC)', 'Account or payee', 'Transaction']
+
+/** Event lines as CSV, for a spreadsheet or an accountant. */
+export const eventsCsv = (rows: { e: ChainEvent; line: Line }[]): string =>
+  csv([
+    CSV_HEAD,
+    ...rows.map(({ e, line }) => [e.closedAt, line.kind, line.title, line.detail, line.amount === undefined ? '' : usdcPlain(line.amount), line.actor ?? line.payee ?? '', e.txHash]),
+  ])

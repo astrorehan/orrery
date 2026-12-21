@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { ArrowRight, Check } from 'lucide-react'
+import { ArrowRight, Check, Download } from 'lucide-react'
 import { Chip } from '../lumen/components/Glass.tsx'
 import { TreasuryGraph } from '../components/TreasuryGraph.tsx'
 import { Icon3D, type IconName } from '../components/Icon3D.tsx'
@@ -9,7 +9,8 @@ import { BandBar, PocketWindow, bandText, standingText } from '../components/Poc
 import { useRoute } from '../components/Shell.tsx'
 import { AGENT_ACCOUNTS, HUB, chainLabel, infoFor, lawCode, pocketInfo, stellarAccount } from '../data/config.ts'
 import { ago, clockUtc, dateUtc, duration, short, usdc, usdc6, weighted } from '../data/format.ts'
-import { describe, lastMove, movers, settledAtOnce, type Kind } from '../data/history.ts'
+import { describe, eventsCsv, lastMove, movers, settledAtOnce, type Kind } from '../data/history.ts'
+import { download } from '../data/csv.ts'
 import { bestMove } from '../data/laws.ts'
 import { U, counted, standing, type HubState, type Pocket, type Quote } from '../data/model.ts'
 import { ContractError, type ChainEvent } from '../data/rpc.ts'
@@ -431,6 +432,12 @@ function Events({ events, history, since, readAt, pending, labels }: { events: R
           {FILTERS.map(f => (
             <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => { setFilter(f.id); setShown(PAGE) }}>{f.name}</button>
           ))}
+          {visible.length > 0 && (
+            <button type="button" className="csv-button" title="Download these events as CSV"
+              onClick={() => download(`orrery-${filter === 'all' ? 'events' : FILTERS.find(f => f.id === filter)?.name.toLowerCase()}-${new Date().toISOString().slice(0, 10)}.csv`, eventsCsv(visible))}>
+              <Download size={14} aria-hidden="true" />CSV
+            </button>
+          )}
         </div>
       </div>
       {!history && !events.length ? <p className="empty">{pending ?? 'Reading the hub’s events from Stellar RPC…'}</p>

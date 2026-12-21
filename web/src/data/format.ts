@@ -29,6 +29,13 @@ export function usdcExact(stroops: bigint): string {
   return number(2, 7).format(Number(stroops) / Number(U))
 }
 
+/** Stroops as a plain decimal for files, with no grouping: `-20500000n` → `-2.05`. */
+export function usdcPlain(stroops: bigint): string {
+  const a = stroops < 0n ? -stroops : stroops
+  const cents = (a % U).toString().padStart(7, '0').replace(/0+$/, '').padEnd(2, '0')
+  return `${stroops < 0n ? '-' : ''}${a / U}.${cents}`
+}
+
 /** D and gains are weighted stroops (stroops × basis points); below one stroop, still not zero. */
 export const weighted = (value: bigint, digits?: number) =>
   value > 0n && value < BPS ? '< 0.0000001' : usdc(value / BPS, digits)
