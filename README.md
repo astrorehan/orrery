@@ -111,7 +111,8 @@ Refusals carry codes grouped by law: 1xx Perimeter, 2xx Conservation,
   `settle_inbound` transaction that lands the first.
 - **Payouts**: the owner approves an obligation (payee, amount, due time), or
   a standing order (the same payout every N seconds, up to 10,000 times) with
-  one signature. The vault's band rises inside the lead window, which makes
+  one signature. If no keeper calls for a while, each missed instalment is
+  paid once when one does, and the schedule does not drift. The vault's band rises inside the lead window, which makes
   recalls into the vault lawful and drains out of it unlawful. At the due time
   anyone executes it; payouts to other chains use Circle's Forwarding
   Service, so Circle mints at the payee with no relayer (a supplier on Base
