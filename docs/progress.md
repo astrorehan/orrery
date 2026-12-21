@@ -481,6 +481,35 @@ spoke and TypeScript tests on every push. Its first run found that the root
 cannot reach, so a fresh clone elsewhere could not install; the lockfile now
 names the public registry, and `.npmrc` pins it.
 
+**21 December.** Hubs v3 and v4 (see Stage 3). The breaker was tripped on
+purpose with every relayer stopped (`npm run drill -- outage`), so the one
+late flight in the numbers is the drill's, and the home page now counts it
+("11 of 12 on time") instead of showing only the flights that landed on time.
+
+Every ledger entry the treasury reads was extended to 120 days, the hub's
+code included (`npm run ttl -- 120`, then `npm run ttl -- check`). One
+transaction extending the code that far costs more than a transaction may
+pay, so `ts/ttl.ts` now splits a refused batch in halves and extends a single
+costly entry in steps.
+
+Reading the relayer for edge cases found that it dropped a job after six
+hours whenever Circle's attestation service answered nothing, which is also
+what an outage of that service looks like. A job is now dropped early only
+when the service did answer and has never heard of the transaction; while
+the service is down, the relayer backs off up to five minutes and keeps the
+job for seven days.
+
+Fork tests now run the deployed spokes against Circle's real CCTP V2
+contracts (`npm run fork-test`): only the attester keys are swapped, so a
+message the test signs is checked by Circle's own code. All six tests pass on
+Ethereum, OP, Arbitrum, Base and Amoy. On Arc, the three that move USDC are
+skipped: Arc's USDC is the chain's native token, and a local fork cannot run
+its precompile.
+
+A payment link (`#/pay`) lets a customer pay an invoice into any spoke with
+their own wallet: approve, then `pay(amount, ref)`. It was paid through the
+page on Arc and the hub counted the money 15 s later (Stage 3 table).
+
 ## Next
 
 - A spoke on Avalanche Fuji (no AVAX: its faucets need mainnet activity or a
