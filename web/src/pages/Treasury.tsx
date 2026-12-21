@@ -404,9 +404,11 @@ const RECEIVED = 5
 
 /** Payments into the spokes, newest first, each with the reference its payer gave. */
 function Received({ readAt, events }: { readAt?: number; events: ChainEvent[] }) {
-  const payments = useReceived()
+  const received = useReceived()
   const [all, setAll] = useState(false)
-  if (!payments) return null
+  // Without the archive only the newest blocks were read: an empty list would say nothing true.
+  if (!received || (!received.complete && !received.payments.length)) return null
+  const { payments } = received
   const list = [...payments].reverse()
   const now = (readAt ?? Date.now()) / 1000
   const counted = (p: Payment) => {

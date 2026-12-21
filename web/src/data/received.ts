@@ -30,31 +30,53 @@ async function recent(spoke: PocketInfo, archived: number, times: Map<string, nu
   return found
 }
 
+/** A chain gets this long per round, so one RPC that hangs does not hold up the others. */
+const CHAIN_MS = 20_000
+
+/** Runs `job` with a signal that aborts with `parent`, or after `ms`. */
+async function bounded<T>(parent: AbortSignal, ms: number, job: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const ctl = new AbortController()
+  const abort = () => ctl.abort()
+  const timer = setTimeout(abort, ms)
+  parent.addEventListener('abort', abort, { once: true })
+  try {
+    return await job(ctl.signal)
+  } finally {
+    clearTimeout(timer)
+    parent.removeEventListener('abort', abort)
+  }
+}
+
 const sleep = (ms: number, signal: AbortSignal) => new Promise<void>(resolve => {
   const timer = setTimeout(resolve, ms)
   signal.addEventListener('abort', () => { clearTimeout(timer); resolve() }, { once: true })
 })
 
-/** Every payment into the spokes, oldest first; undefined until a source has answered. */
-export function useReceived(): Payment[] | undefined {
-  const [payments, setPayments] = useState<Payment[]>()
+/**
+ * The payments into the spokes, oldest first. `complete` says whether the
+ * list goes back to each spoke's deployment (the archive loaded) or holds only
+ * what the newest blocks show. Undefined until a source has answered.
+ */
+export function useReceived(): { payments: Payment[]; complete: boolean } | undefined {
+  const [received, setReceived] = useState<{ payments: Payment[]; complete: boolean }>()
   useEffect(() => {
     const ctl = new AbortController()
     const { signal } = ctl
     const times = new Map<string, number>()
     void (async () => {
       const saved = await paymentArchive(signal)
+      const complete = saved !== undefined
       let list = saved?.payments ?? []
-      if (saved) setPayments(list)
+      if (complete) setReceived({ payments: list, complete })
       const spokes = SPOKES.filter(s => s.rpc)
       while (!signal.aborted) {
         if (!document.hidden) {
-          const reads = await Promise.allSettled(spokes.map(s => recent(s, archivedTo(saved, s.name, s.address), times, signal)))
+          const reads = await Promise.allSettled(spokes.map(s => bounded(signal, CHAIN_MS, chain => recent(s, archivedTo(saved, s.name, s.address), times, chain))))
           const fresh = reads.flatMap(r => (r.status === 'fulfilled' ? r.value : []))
           const merged = mergePayments(list, fresh)
-          if (!signal.aborted && (merged.length !== list.length || (!saved && reads.some(r => r.status === 'fulfilled')))) {
+          if (!signal.aborted && (merged.length !== list.length || (!complete && reads.some(r => r.status === 'fulfilled')))) {
             list = merged
-            setPayments(list)
+            setReceived({ payments: list, complete })
           }
         }
         await sleep(POLL_MS, signal)
@@ -62,5 +84,5 @@ export function useReceived(): Payment[] | undefined {
     })()
     return () => ctl.abort()
   }, [])
-  return payments
+  return received
 }
