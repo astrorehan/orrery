@@ -17,7 +17,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { toHex } from "viem";
-import { ROOT, deployedSpokes, loadDeployments, stellar } from "./config.ts";
+import { ROOT, deployedSpokes, loadDeployments, stellar, writeAtomic } from "./config.ts";
 import { publicClient } from "./evm.ts";
 import { tooWide } from "./relayer.ts";
 import { transfersInto } from "./stellar.ts";
@@ -111,7 +111,7 @@ export async function archiveHub(hub: string, deployLedger: number): Promise<{ a
   // for `to` to stay inside RPC's window, so a quiet week is not a gap.
   const quiet = !backfill && !added && !gap && page.latestLedger - archive.to < LEDGERS_PER_DAY;
   archive.to = page.latestLedger;
-  if (!quiet) fs.writeFileSync(file, JSON.stringify(archive) + "\n");
+  if (!quiet) writeAtomic(file, JSON.stringify(archive) + "\n");
   return { added, total: archive.events.length, gap };
 }
 
@@ -139,7 +139,7 @@ export async function archivePayments(log: (line: string) => void = console.log)
   const before = archive.payments.length;
   const save = () => {
     fs.mkdirSync(ARCHIVE_DIR, { recursive: true });
-    fs.writeFileSync(PAYMENTS_FILE, JSON.stringify(archive) + "\n");
+    writeAtomic(PAYMENTS_FILE, JSON.stringify(archive) + "\n");
   };
   for (const s of deployedSpokes()) {
     const address = s.address.toLowerCase();
@@ -228,13 +228,13 @@ export function seedArchive(dir: string, into = ARCHIVE_DIR, log: (line: string)
         if (!had || span.to > had.to) mine.spokes[spoke] = span;
       }
       mine.payments = mergePayments(mine.payments, from.payments.filter((p) => same.has(p.spoke)));
-      fs.writeFileSync(ownFile, JSON.stringify(mine) + "\n");
+      writeAtomic(ownFile, JSON.stringify(mine) + "\n");
       continue;
     }
     const hub = seed as Archive;
     if (!/^C[A-Z2-7]{55}\.json$/.test(name) || hub.hub !== name.slice(0, -5) || !Array.isArray(hub.events)) continue;
     if (own && (own as Archive).to >= hub.to) continue;
-    fs.copyFileSync(seedFile, ownFile);
+    writeAtomic(ownFile, fs.readFileSync(seedFile, "utf8"));
     log(`archive: ${name.slice(0, 6)}… taken from the earlier copy, read to ledger ${hub.to}`);
   }
 }

@@ -15,7 +15,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { SmartAccountKit, type StorageAdapter, type StoredCredential, type StoredSession } from "smart-account-kit";
-import { ensureStateDir, explorerTx, hubId, loadDeployments, recordEvidence, saveDeployments, STATE_DIR, stellar } from "./config.ts";
+import { ensureStateDir, explorerTx, hubId, loadDeployments, recordEvidence, saveDeployments, STATE_DIR, stellar, writeAtomic } from "./config.ts";
 import { state, transferOwnership } from "./hub.ts";
 import { guardianKeyFor } from "./guardian.ts";
 import { keyAuth, localKey, ownerKey, server, type Keypair, type Signers, type xdr } from "./stellar.ts";
@@ -141,7 +141,7 @@ class FileStorage implements StorageAdapter {
   private write(data: ReturnType<FileStorage["read"]>): void {
     ensureStateDir();
     const text = JSON.stringify(data, (_k, v) => (v instanceof Uint8Array ? { $bytes: Buffer.from(v).toString("base64") } : v), 2);
-    fs.writeFileSync(STORE, text + "\n", { mode: 0o600 });
+    writeAtomic(STORE, text + "\n", 0o600);
   }
   async save(c: StoredCredential) {
     const d = this.read();
@@ -195,7 +195,7 @@ function load(): Saved | undefined {
 
 function save(s: Saved): void {
   ensureStateDir();
-  fs.writeFileSync(FILE, JSON.stringify(s, null, 2) + "\n", { mode: 0o600 });
+  writeAtomic(FILE, JSON.stringify(s, null, 2) + "\n", 0o600);
 }
 
 export function newPasskey(): Saved {

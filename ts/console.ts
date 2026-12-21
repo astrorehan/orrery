@@ -3,12 +3,12 @@
 // step. `npm run console -- --agents` also runs the relayer and the Pilot in
 // the same process and shows their logs.
 
-import { appendFileSync, existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, statSync } from "node:fs";
 import http from "node:http";
 import { extname, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CODES, state } from "./hub.ts";
-import { deployedSpokes, hubId, loadDeployments, STATE_DIR, stellar } from "./config.ts";
+import { deployedSpokes, hubId, loadDeployments, STATE_DIR, stellar, writeAtomic } from "./config.ts";
 import { usdcBalance6 } from "./evm.ts";
 import { events, latestLedger, localKey, transfersInto, type ChainEvent } from "./stellar.ts";
 
@@ -31,7 +31,7 @@ function loadAgentLog(): void {
   }
   agentLog.push(...lines.slice(-KEEP_LINES));
   // Cut the file back once it is well past what is shown.
-  if (lines.length > KEEP_LINES * 4) writeFileSync(AGENT_LOG, agentLog.join("\n") + "\n");
+  if (lines.length > KEEP_LINES * 4) writeAtomic(AGENT_LOG, agentLog.join("\n") + "\n");
 }
 
 function agentLine(l: string): void {

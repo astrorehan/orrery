@@ -7,6 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { seedArchive, type Archive } from "../archive.ts";
+import { writeAtomic } from "../config.ts";
 import type { Payment, PaymentArchive } from "../../web/src/data/payments.ts";
 
 const HUB_A = "C" + "A".repeat(55);
@@ -87,4 +88,20 @@ test("no earlier copy: nothing changes", () => {
   const { own } = dirs();
   seedArchive(path.join(own, "missing"), own, () => {});
   assert.deepEqual(fs.readdirSync(own), []);
+});
+
+test("a state file is written whole or not at all", () => {
+  const { own } = dirs();
+  const file = path.join(own, "state.json");
+  writeAtomic(file, "old", 0o600);
+  writeAtomic(file, "new", 0o600);
+  assert.equal(fs.readFileSync(file, "utf8"), "new");
+  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  // A write that cannot finish (the name is taken by a directory) leaves what was there, and no temporary file.
+  const blocked = path.join(own, "blocked");
+  fs.mkdirSync(blocked);
+  fs.writeFileSync(path.join(blocked, "inside"), "x");
+  assert.throws(() => writeAtomic(blocked, "new"));
+  assert.ok(fs.statSync(blocked).isDirectory());
+  assert.deepEqual(fs.readdirSync(own).sort(), ["blocked", "state.json"]);
 });

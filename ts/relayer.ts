@@ -12,7 +12,7 @@ import path from "node:path";
 import { toEventSelector, type Hex } from "viem";
 import { type PrivateKeyAccount } from "viem/accounts";
 import { Keypair } from "@stellar/stellar-sdk";
-import { STATE_DIR, chainByDomain, deployedSpokes, ensureStateDir, hubId, stellar, type EvmChain } from "./config.ts";
+import { STATE_DIR, chainByDomain, deployedSpokes, ensureStateDir, hubId, stellar, writeAtomic, type EvmChain } from "./config.ts";
 import { KIND_REPORT, STELLAR_DOMAIN, evmFrom32, evmTo32, isForwarded, parseBurn, parseCommand, parseHeader, parseReceipt, usdc6, bytes, type Burn, type Header } from "./cctp.ts";
 import { evmAccount, nonceUsed, publicClient, spokeAbi, transmitterAbi, usdcBalance6, walletClient } from "./evm.ts";
 import { lookup, type Attested, type Lookup } from "./iris.ts";
@@ -188,7 +188,7 @@ export class Relayer {
 
   private save(): void {
     this.saved.done = this.saved.done.slice(-500);
-    if (this.file) fs.writeFileSync(this.file, JSON.stringify(this.saved, null, 2));
+    if (this.file) writeAtomic(this.file, JSON.stringify(this.saved, null, 2));
   }
 
   /** Ask the relayer to carry the messages of one transaction now. */

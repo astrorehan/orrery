@@ -20,7 +20,7 @@ import {
   scValToNative,
   xdr,
 } from "@stellar/stellar-sdk";
-import { STATE_DIR, ensureStateDir, stellar } from "./config.ts";
+import { STATE_DIR, ensureStateDir, stellar, writeAtomic } from "./config.ts";
 
 export { Keypair, xdr };
 
@@ -99,7 +99,7 @@ export async function localKey(name: string): Promise<Keypair> {
     kp = Keypair.fromSecret(fs.readFileSync(file, "utf8").trim());
   } else {
     kp = Keypair.random();
-    fs.writeFileSync(file, kp.secret() + "\n", { mode: 0o600 });
+    writeAtomic(file, kp.secret() + "\n", 0o600);
   }
   if (!(await accountExists(kp.publicKey()))) await friendbot(kp.publicKey());
   return kp;

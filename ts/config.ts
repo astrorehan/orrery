@@ -117,7 +117,7 @@ export function loadDeployments(): Deployments {
 }
 
 export function saveDeployments(d: Deployments): void {
-  fs.writeFileSync(DEPLOYMENTS, JSON.stringify(d, null, 2) + "\n");
+  writeAtomic(DEPLOYMENTS, JSON.stringify(d, null, 2) + "\n");
 }
 
 /** Record proof of a flow (tx hashes) in deployments.json. */
@@ -159,4 +159,20 @@ export function explorerTx(chain: "stellar" | string, hash: string): string {
 
 export function ensureStateDir(): void {
   fs.mkdirSync(STATE_DIR, { recursive: true });
+}
+
+/**
+ * Write a file whole or not at all: the text goes to a temporary file that
+ * then takes the name, so a process stopped mid-write (a restart, a full
+ * disk) leaves the old file, never half of the new one.
+ */
+export function writeAtomic(file: string, text: string, mode?: number): void {
+  const tmp = `${file}.${process.pid}.tmp`;
+  try {
+    fs.writeFileSync(tmp, text, mode === undefined ? undefined : { mode });
+    fs.renameSync(tmp, file);
+  } catch (err) {
+    fs.rmSync(tmp, { force: true });
+    throw err;
+  }
 }
