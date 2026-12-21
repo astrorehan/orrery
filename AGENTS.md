@@ -25,8 +25,9 @@ Notes for AI agents, and for people, in two roles:
 | Verify | `npm run verify` | Rebuilds the hub, the venue and the spoke and compares them with what is deployed. Expected: "every contract on chain is this source". The wasm records rustc 1.100.1 and stellar CLI 30.0.1; another toolchain gives other bytes. `-- --no-build` reuses the last build. |
 | Site | `cd web && npm test` | 17 tests: the site's own copy of the laws (check order and exact edges), its error codes and its XDR |
 
-GitHub Actions runs the tests above on every push
-([.github/workflows/tests.yml](.github/workflows/tests.yml)).
+GitHub Actions runs the hub, venue, spoke, TypeScript and site tests on every
+push ([.github/workflows/tests.yml](.github/workflows/tests.yml)). Mutants,
+fork tests and verify run by hand.
 
 Toolchain: Rust with the `wasm32v1-none` target, the `stellar` CLI (build
 and deploy only), Foundry, Node 22.12+, and optionally cargo-mutants.

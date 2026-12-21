@@ -278,9 +278,9 @@ npm run typecheck && npm test   # TypeScript: 56 tests (codec vectors, laws and 
 npm run verify                  # rebuilds every contract and compares it with testnet: all 8 are this source
 ```
 
-GitHub Actions runs the hub, spoke and TypeScript tests on every push
-([tests.yml](.github/workflows/tests.yml)), and the site's before each deploy
-([pages.yml](.github/workflows/pages.yml)). The fork tests and
+GitHub Actions runs the hub, spoke, TypeScript and site tests on every push
+([tests.yml](.github/workflows/tests.yml)), and the site's again before each
+deploy ([pages.yml](.github/workflows/pages.yml)). The fork tests and
 `npm run verify` need each chain's RPC, and a mutation run takes about 80
 minutes on two cores, so these run by hand.
 

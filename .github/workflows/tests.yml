@@ -1,6 +1,6 @@
 # Runs every test suite on each push: the hub and the mock venue (Rust), the
-# spoke (Foundry), and the TypeScript agents. None of them needs a network or
-# a key.
+# spoke (Foundry), the TypeScript agents and the site. None of them needs a
+# network or a key.
 name: Tests
 
 on:
@@ -51,4 +51,21 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      - run: npm test
+
+  site:
+    name: Site (typecheck, npm test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run check
       - run: npm test
