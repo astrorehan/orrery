@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -20,6 +20,36 @@ function testCounts() {
   }
 }
 
+/**
+ * A Content-Security-Policy for the built site: scripts and styles from the
+ * site itself, and requests only to the endpoints in chains/*.json and to
+ * its own origin (the console's /api, the event archive). Made from the chain
+ * files, so a chain is allowed where it is configured. Build only: Vite's dev
+ * client needs more.
+ */
+function csp(): Plugin {
+  const origins = new Set<string>()
+  for (const file of fs.readdirSync(path.join(root, 'chains')).filter(f => f.endsWith('.json'))) {
+    const chain = JSON.parse(fs.readFileSync(path.join(root, 'chains', file), 'utf8'))
+    for (const key of ['rpc', 'horizon', 'friendbot']) if (typeof chain[key] === 'string') origins.add(new URL(chain[key]).origin)
+  }
+  const policy = [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    `connect-src 'self' ${[...origins].sort().join(' ')}`,
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'none'",
+  ].join('; ')
+  return {
+    name: 'orrery-csp',
+    apply: 'build',
+    transformIndexHtml: html => html.replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${policy}" />`),
+  }
+}
+
 // The site reads a few files from the rest of the repository at build time:
 // deployments.json, chains/*.json, the hub's error codes and the mutation
 // testing summary, and it counts the tests in the test sources. Only those
@@ -29,7 +59,7 @@ const shared = ['.', '../deployments.json', '../chains', '../contracts/hub/src/e
 
 export default defineConfig({
   base: './',
-  plugins: [react()],
+  plugins: [react(), csp()],
   define: { __TESTS__: JSON.stringify(testCounts()) },
   server: {
     host,
