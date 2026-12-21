@@ -286,6 +286,7 @@ export function Docs({ section }: { section?: string }) {
                   <tr><th scope="row">The guardian is lost or hostile</th><td data-label="Worst case">Payouts vetoed for up to {delay}: money delayed, none lost</td><td data-label="Defense">The guardian cannot move or approve money; the owner alone replaces it after {delay}; a new owner it names waits too, and the owner withdraws it</td></tr>
                   <tr><th scope="row">Both keys stolen</th><td data-label="Worst case">The treasury</td><td data-label="Defense">Two people, two devices</td></tr>
                   <tr><th scope="row">A payer’s reference made to pass for another invoice</th><td data-label="Worst case">A misleading line under Received</td><td data-label="Defense">References with right-to-left overrides, zero-width or odd spaces, or bytes that are not UTF-8 show as hex; the amount and the payer are on chain</td></tr>
+                  <tr><th scope="row">A token other than USDC sent to a spoke or the hub by mistake</th><td data-label="Worst case">That token</td><td data-label="Defense">None: neither has a function that moves anything but USDC, and the spokes have no owner. It is the price of having no key that can take money out</td></tr>
                   <tr><th scope="row"><code>report()</code> spam</th><td data-label="Worst case">The caller pays gas</td><td data-label="Defense">Rate limits on the spoke and on <code>request_report</code></td></tr>
                 </tbody>
               </table>

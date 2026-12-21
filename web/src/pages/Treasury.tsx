@@ -12,7 +12,7 @@ import { ago, clockUtc, dateUtc, duration, short, usdc, usdc6, usdc6Exact, weigh
 import { describe, eventsCsv, lastMove, movers, settledAtOnce, type Kind } from '../data/history.ts'
 import { csv, download } from '../data/csv.ts'
 import { books } from '../data/books.ts'
-import { countedBy, countedRefs, countsText, paymentRows, refText, type Payment } from '../data/payments.ts'
+import { countedBy, countedRefs, countsText, ordinal, paymentKey, paymentRows, refText, repeats, type Payment } from '../data/payments.ts'
 import { useReceived } from '../data/received.ts'
 import { bestMove } from '../data/laws.ts'
 import { U, counted, standing, type HubState, type Obligation, type Pocket, type Quote } from '../data/model.ts'
@@ -411,6 +411,7 @@ function Received({ received, readAt, events, history }: { received: ReturnType<
   if (!received || (!received.complete && !received.payments.length)) return null
   const { payments } = received
   const list = [...payments].reverse()
+  const again = repeats(payments)
   const now = (readAt ?? Date.now()) / 1000
   const counted = (p: Payment) => {
     const e = countedBy(p, events)
@@ -436,7 +437,7 @@ function Received({ received, readAt, events, history }: { received: ReturnType<
       {!list.length ? <p className="empty">Nothing yet.</p> : (
         <>
           <ul className="rows events">
-            {(all ? list : list.slice(0, RECEIVED)).map(p => <ReceivedRow key={`${p.spoke}:${p.tx}:${p.log}`} p={p} now={now} counted={counted(p)} waiting={history && p.at >= covered} />)}
+            {(all ? list : list.slice(0, RECEIVED)).map(p => <ReceivedRow key={paymentKey(p)} p={p} now={now} counted={counted(p)} waiting={history && p.at >= covered} nth={again.get(paymentKey(p))} />)}
           </ul>
           {!all && list.length > RECEIVED && (
             <button type="button" className="glass-button lm-rim show-more" onClick={() => setAll(true)}>
@@ -449,7 +450,7 @@ function Received({ received, readAt, events, history }: { received: ReturnType<
   )
 }
 
-function ReceivedRow({ p, now, counted, waiting }: { p: Payment; now: number; counted?: { at: number; tx: string }; waiting: boolean }) {
+function ReceivedRow({ p, now, counted, waiting, nth }: { p: Payment; now: number; counted?: { at: number; tx: string }; waiting: boolean; nth?: number }) {
   const info = pocketInfo(p.spoke)
   const ref = refText(p.ref)
   return (
@@ -458,6 +459,7 @@ function ReceivedRow({ p, now, counted, waiting }: { p: Payment; now: number; co
       <span className="event-text">
         <span className="row-title">
           {usdc6Exact(BigInt(p.amount6))} USDC · {ref ? <span className="nowrap">{ref}</span> : ref === '' ? 'no reference' : <span className="mono" title={p.ref}>{short(p.ref, 6, 4)}</span>}
+          {nth && <span className="lm-chip lm-chip-tint repeat-badge" title="An earlier payment carried the same reference">{ordinal(nth)} payment</span>}
         </span>
         <small className="row-detail">
           <span className="nowrap">on {info.label}</span> · <span className="nowrap">from {short(p.payer, 6, 4)}</span>

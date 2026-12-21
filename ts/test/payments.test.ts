@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { encodeAbiParameters, encodeEventTopics, stringToHex, toEventSelector } from "viem";
-import { PAYMENT_TOPIC, archivedTo, countedBy, countedRefs, countsText, mergePayments, paymentOf, paymentRows, receiptOf, refProblem, refText, withReceipts, type EvmLog, type PaymentArchive } from "../../web/src/data/payments.ts";
+import { PAYMENT_TOPIC, archivedTo, countedBy, countedRefs, countsText, mergePayments, ordinal, paymentKey, paymentOf, paymentRows, receiptOf, refProblem, refText, repeats, withReceipts, type EvmLog, type PaymentArchive } from "../../web/src/data/payments.ts";
 import { csv } from "../../web/src/data/csv.ts";
 import { RECEIPT_TOPIC, ref32 } from "../../web/src/data/wallet.ts";
 import { spokeAbi } from "../evm.ts";
@@ -166,5 +166,22 @@ test("a hub receipt names the payments it counted", () => {
   assert.equal(countsText(["INV-7"]), "counts INV-7");
   assert.equal(countsText(["INV-8", "a payment with no reference"]), "counts INV-8 and a payment with no reference");
   assert.equal(countsText(["a", "b", "c"]), "counts 3 payments");
+});
+
+test("a payment that repeats an earlier reference is marked, on any chain", () => {
+  const pay = (ref: string, at: number, spoke = "arc", index = at) => ({ ...paymentOf(log(ref === "" ? `0x${"00".repeat(32)}` : ref32(ref), 1n, index), spoke, at)! });
+  const first = pay("INV-42", 10);
+  const retry = pay("INV-42", 20);
+  const elsewhere = pay("INV-42", 30, "base");
+  const other = pay("INV-43", 15);
+  const blank1 = pay("", 11);
+  const blank2 = pay("", 12);
+  const marks = repeats([elsewhere, other, retry, first, blank1, blank2]);
+  assert.equal(marks.get(paymentKey(first)), undefined, "the first is not a repeat");
+  assert.equal(marks.get(paymentKey(retry)), 2);
+  assert.equal(marks.get(paymentKey(elsewhere)), 3, "a retry on another chain counts too");
+  assert.equal(marks.get(paymentKey(other)), undefined);
+  assert.equal(marks.get(paymentKey(blank2)), undefined, "no reference, no repeat");
+  assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 22, 101, 111].map(ordinal), ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "101st", "111th"]);
 });
 

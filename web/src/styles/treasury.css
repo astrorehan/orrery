@@ -233,6 +233,8 @@
 .last-move .row-detail { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; }
 
 /* The CSV export sits with the filters, set apart: it acts, the others choose. */
+/* A payment that repeats an earlier one's reference: the owner may owe a refund. */
+.repeat-badge { font-size: 11.5px; padding: .3em .75em; }
 .lm-filter .csv-button { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; background: transparent; }
 .row-detail.waiting { color: #ffd8a3; margin-top: 2px; }
 .row-detail.waiting .code { margin-right: 4px; }

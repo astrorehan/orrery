@@ -131,14 +131,35 @@ export function countedRefs<E extends { id: string; name: string; topics: unknow
 export const countsText = (labels: string[]) =>
   `counts ${labels.length === 1 ? labels[0] : labels.length === 2 ? `${labels[0]} and ${labels[1]}` : `${labels.length} payments`}`
 
-const key = (p: Payment) => `${p.spoke}:${p.tx}:${p.log}`
+/** A payment's identity: its spoke, transaction and log. */
+export const paymentKey = (p: Payment) => `${p.spoke}:${p.tx}:${p.log}`
+
+/**
+ * Payments that repeat an earlier payment's reference (a customer who paid an
+ * invoice twice, on one chain or two), by payment, with which payment of that
+ * reference each is: 2 for the second. An empty reference repeats nothing.
+ */
+export function repeats(payments: Payment[]): Map<string, number> {
+  const seen = new Map<string, number>()
+  const out = new Map<string, number>()
+  for (const p of [...payments].sort((x, y) => x.at - y.at || x.block - y.block || x.log - y.log)) {
+    if (/^0x0*$/.test(p.ref)) continue
+    const n = (seen.get(p.ref) ?? 0) + 1
+    seen.set(p.ref, n)
+    if (n > 1) out.set(paymentKey(p), n)
+  }
+  return out
+}
+
+/** 2 → "2nd", 3 → "3rd", 11 → "11th". */
+export const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`
 
 /** Both lists in one, each payment once, oldest first. */
 export function mergePayments(a: Payment[], b: Payment[]): Payment[] {
   const seen = new Map<string, Payment>()
   for (const p of [...a, ...b]) {
-    const known = seen.get(key(p))
-    if (!known || (typeof known.seq !== 'number' && typeof p.seq === 'number')) seen.set(key(p), p)
+    const known = seen.get(paymentKey(p))
+    if (!known || (typeof known.seq !== 'number' && typeof p.seq === 'number')) seen.set(paymentKey(p), p)
   }
   return [...seen.values()].sort((x, y) => x.at - y.at || x.block - y.block || x.log - y.log)
 }
