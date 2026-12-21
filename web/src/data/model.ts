@@ -62,7 +62,8 @@ export interface Flight {
   tip: bigint
 }
 
-export interface Obligation { id: bigint; payee: Payee; amount: bigint; max_fee: bigint; due: bigint }
+/** A payout; `every` > 0 and `left` > 1 make it a standing order (the current instalment is `due`). */
+export interface Obligation { id: bigint; payee: Payee; amount: bigint; max_fee: bigint; due: bigint; every: bigint; left: number }
 
 export interface HubState {
   now: bigint
@@ -76,6 +77,10 @@ export interface HubState {
   tips_owed: bigint
   vault_balance: bigint
   owner: string
+  /** The second key, when the owner named one (hub v3). */
+  guardian?: string
+  /** Seconds of notice a payout needs before its due time (hub v3). */
+  notice: bigint
 }
 
 export interface Quote { amount: bigint; fee: bigint; credit: bigint; gain: bigint; required: bigint; tip: bigint; deadline: bigint }
@@ -148,8 +153,15 @@ function common(r: Raw, pockets: Pocket[], flights: Flight[], obligations: Oblig
     tips_owed: big(r.tips_owed),
     vault_balance: big(r.vault_balance),
     owner: String(r.owner),
+    guardian: r.guardian ? String(r.guardian) : undefined,
+    notice: big(r.notice ?? 0),
   }
 }
+
+const obligation = (o: Raw, payee: Payee): Obligation => ({
+  id: big(o.id), payee, amount: big(o.amount), max_fee: big(o.max_fee), due: big(o.due),
+  every: big(o.every ?? 0), left: Number(o.left ?? 1),
+})
 
 /** From SCVal values (`state()` simulated in the browser). */
 export function fromNative(value: Native): HubState {
@@ -167,7 +179,7 @@ export function fromNative(value: Native): HubState {
     r,
     (r.pockets as Raw[]).map(p => pocket(p, kind(p.pocket.kind), p.pocket)),
     (r.flights as Raw[]).map(f => flight(f, String((f.stage as Native[])[0]))),
-    (r.obligations as Raw[]).map(o => ({ id: big(o.id), payee: payee(o.payee), amount: big(o.amount), max_fee: big(o.max_fee), due: big(o.due) })),
+    (r.obligations as Raw[]).map(o => obligation(o, payee(o.payee))),
   )
 }
 
@@ -186,7 +198,7 @@ export function fromConsole(r: Raw): HubState {
     r,
     (r.pockets as Raw[]).map(p => pocket(p, kind(p.kind), { name: p.name, band: p.band, route: p.route })),
     (r.flights as Raw[]).map(f => flight(f, String(f.stage))),
-    (r.obligations as Raw[]).map(o => ({ id: big(o.id), payee: payee(o.payee), amount: big(o.amount), max_fee: big(o.max_fee), due: big(o.due) })),
+    (r.obligations as Raw[]).map(o => obligation(o, payee(o.payee))),
   )
 }
 

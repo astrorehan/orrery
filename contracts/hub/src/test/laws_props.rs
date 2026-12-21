@@ -149,14 +149,32 @@ proptest! {
         prop_assert!(d <= b.weight_bps * (e1 - e2).abs());
     }
 
-    /// `owed_and_next_due` agrees with a brute-force reading of the obligations.
+    /// `owed_and_next_due` agrees with a brute-force reading of the
+    /// obligations, standing orders expanded instalment by instalment.
     #[test]
-    fn owed_matches_brute_force(dues in prop::collection::vec((0u64..40_000, 1i128..1_000_000), 0..32), lead in 0u64..20_000) {
+    fn owed_matches_brute_force(
+        dues in prop::collection::vec((0u64..40_000, 1i128..1_000_000, prop_oneof![Just(0u64), 60u64..9_000], 1u32..12), 0..32),
+        lead in 0u64..20_000,
+    ) {
         let now = 20_000u64;
         let (owed, next) = owed_and_next_due(dues.iter().copied(), lead, now);
-        let brute: i128 = dues.iter().filter(|(d, _)| d.saturating_sub(lead) <= now).map(|(_, a)| a).sum();
+        let instalments: std::vec::Vec<(u64, i128)> = dues
+            .iter()
+            .flat_map(|&(due, amount, every, left)| {
+                let n = if every == 0 { 1 } else { left as u64 };
+                (0..n).map(move |k| (due + k * every, amount))
+            })
+            .collect();
+        let brute: i128 = instalments.iter().filter(|(d, _)| d.saturating_sub(lead) <= now).map(|(_, a)| a).sum();
         prop_assert_eq!(owed, brute);
-        prop_assert_eq!(next, dues.iter().map(|(d, _)| *d).filter(|d| *d > now).min());
+        prop_assert_eq!(next, instalments.iter().map(|(d, _)| *d).filter(|d| *d > now).min());
+    }
+
+    /// A schedule is accepted exactly inside its bounds.
+    #[test]
+    fn schedules_are_validated(every in 0u64..3_000_000, count in 0u32..12_000) {
+        let ok = (2..=MAX_INSTALMENTS).contains(&count) && (MIN_EVERY..=MAX_SECS).contains(&every);
+        prop_assert_eq!(validate_schedule(every, count).is_ok(), ok);
     }
 
     /// A mandate is accepted exactly when every band is valid, the donation
@@ -340,6 +358,21 @@ fn arb_farm() -> impl Strategy<Value = (Params, Toy, i128)> {
 /// 100 to the point band unlocks moves that improve D on both sides, and with
 /// a 50% tip rate the first draft of the rule (omega * (1/kappa + r) <= 1,
 /// here 1 * (1/2 + 1/2)) let it pay out 125.
+/// A payroll of 100 every hour (5 instalments from t = 1,000) and a one-off 7
+/// at t = 20,000. ts/test/laws.test.ts checks the same numbers.
+#[test]
+fn standing_order_numbers() {
+    let dues = [(1_000u64, 100i128, 3_600u64, 5u32), (20_000, 7, 0, 1)];
+    let at = |lead: u64, now: u64| owed_and_next_due(dues, lead, now);
+    assert_eq!(at(0, 500), (0, Some(1_000)));
+    assert_eq!(at(3_600, 500), (100, Some(1_000)));
+    assert_eq!(at(20_000, 500), (507, Some(1_000)));
+    // Two instalments fell due and are not paid yet: the next one ahead is the third.
+    assert_eq!(at(0, 5_000), (200, Some(8_200)));
+    assert_eq!(at(0, 16_000), (500, Some(20_000)));
+    assert_eq!(at(0, 25_000), (507, None));
+}
+
 #[test]
 fn the_donation_rule_needs_its_factor_of_two() {
     let params = Params {

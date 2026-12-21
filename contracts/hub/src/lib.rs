@@ -43,7 +43,7 @@ use cctp::{MessageTransmitterClient, TokenMessengerMinterClient};
 use ledger::{Balances, VAULT};
 use soroban_sdk::address_payload::AddressPayload;
 use soroban_sdk::auth::{ContractContext, InvokerContractAuthEntry, SubContractInvocation};
-use soroban_sdk::{contract, contractimpl, symbol_short, token, vec, Address, Bytes, BytesN, Env, IntoVal, Symbol, Vec};
+use soroban_sdk::{contract, contractimpl, panic_with_error, symbol_short, token, vec, Address, Bytes, BytesN, Env, IntoVal, Symbol, Vec};
 use venue::VenueClient;
 
 /// Registry bound: every check stays bounded (laws measured at 16 pockets).
@@ -54,6 +54,10 @@ pub const MAX_FLIGHTS: u32 = 24;
 pub const MAX_OBLIGATIONS: u32 = 32;
 /// Minimum seconds between two hub-requested reports from one spoke.
 pub const REPORT_INTERVAL: u64 = 60;
+/// Minimum seconds between two checkpoints.
+pub const CHECKPOINT_INTERVAL: u64 = 900;
+/// What a venue may round away on a deposit (one CCTP unit).
+const VENUE_DUST: i128 = 10;
 const DAY: u64 = 86_400;
 
 #[contract]
@@ -133,7 +137,7 @@ impl Hub {
         band: Band,
         route: Route,
     ) -> Result<u32, Error> {
-        storage::owner(&env).require_auth();
+        require_rules_auth(&env);
         let n = storage::count(&env);
         if n >= MAX_POCKETS {
             return Err(Error::TooManyPockets);
@@ -161,7 +165,7 @@ impl Hub {
     /// The venue's current share rate becomes its breaker's reference.
     /// `route.cap` caps each move into or out of it; fees must be zero.
     pub fn register_venue(env: Env, name: Symbol, venue: Address, band: Band, route: Route) -> Result<u32, Error> {
-        storage::owner(&env).require_auth();
+        require_rules_auth(&env);
         let n = storage::count(&env);
         if n >= MAX_POCKETS {
             return Err(Error::TooManyPockets);
@@ -190,7 +194,7 @@ impl Hub {
     /// Replace the mandate: global parameters and every pocket's band, in
     /// registry order. Refused if it would weaken a law (donation rule, lead rule).
     pub fn set_mandate(env: Env, params: Params, bands: Vec<Band>) -> Result<(), Error> {
-        storage::owner(&env).require_auth();
+        require_rules_auth(&env);
         let n = storage::count(&env);
         if bands.len() != n {
             return Err(Error::BadBand);
@@ -232,52 +236,79 @@ impl Hub {
     /// Approve a payout. This is the only way money leaves the perimeter.
     /// From `due - lead` on, the vault's band rises by `amount + max_fee`, which
     /// lets anyone pull money into the vault and stops anyone from draining it.
+    /// With a guardian, `due` must be at least `notice` seconds away, so the
+    /// guardian can veto a payout the owner's key should not have signed.
     pub fn approve_obligation(env: Env, payee: Payee, amount: i128, max_fee: i128, due: u64) -> Result<u64, Error> {
         storage::owner(&env).require_auth();
-        if amount <= 0 || max_fee < 0 {
-            return Err(Error::BadAmount);
-        }
-        match &payee {
-            Payee::Stellar(_) => {
-                if max_fee != 0 {
-                    return Err(Error::BadPayee);
-                }
-            }
-            Payee::Cctp(dest) => {
-                if dest.domain == cctp::STELLAR_DOMAIN || amount % 10 != 0 || max_fee % 10 != 0 {
-                    return Err(Error::BadPayee);
-                }
-            }
-        }
-        let mut obs = storage::obligations(&env);
-        if obs.len() >= MAX_OBLIGATIONS {
-            return Err(Error::TooManyObligations);
-        }
-        let id = storage::take_id(&env);
-        let o = Obligation { id, payee: payee.clone(), amount, max_fee, due };
-        // Keep the list sorted by due time.
-        let mut at = obs.len();
-        for (i, x) in obs.iter().enumerate() {
-            if x.due > due {
-                at = i as u32;
-                break;
-            }
-        }
-        obs.insert(at, o);
-        storage::set_obligations(&env, &obs);
-        events::ObligationApproved { id, payee, amount, max_fee, due }.publish(&env);
-        storage::bump_instance(&env);
-        Ok(id)
+        approve(&env, payee, amount, max_fee, due, 0, 1)
     }
 
+    /// Approve a standing order: `count` payouts of `amount`, the first at
+    /// `first_due`, then one every `every` seconds (payroll, rent, a supplier).
+    /// One signature covers the whole schedule; each instalment is executed by
+    /// anyone once it is due, and the vault's band rises ahead of each one.
+    pub fn approve_standing_order(
+        env: Env,
+        payee: Payee,
+        amount: i128,
+        max_fee: i128,
+        first_due: u64,
+        every: u64,
+        count: u32,
+    ) -> Result<u64, Error> {
+        storage::owner(&env).require_auth();
+        laws::validate_schedule(every, count)?;
+        approve(&env, payee, amount, max_fee, first_due, every, count)
+    }
+
+    /// Cancel a payout, or what is left of a standing order.
     pub fn cancel_obligation(env: Env, id: u64) -> Result<(), Error> {
         storage::owner(&env).require_auth();
-        let mut obs = storage::obligations(&env);
-        let at = position_obligation(&obs, id).ok_or(Error::UnknownObligation)?;
-        obs.remove(at);
-        storage::set_obligations(&env, &obs);
+        remove_obligation(&env, id)?;
         events::Cancelled { id }.publish(&env);
         Ok(())
+    }
+
+    /// The guardian stops a payout, or what is left of a standing order. Only
+    /// the guardian may veto, at any time before an instalment is executed.
+    pub fn veto(env: Env, id: u64) -> Result<(), Error> {
+        storage::guardian(&env).ok_or(Error::NoGuardian)?.require_auth();
+        remove_obligation(&env, id)?;
+        events::Vetoed { id }.publish(&env);
+        Ok(())
+    }
+
+    /// Name a guardian (or remove it with `None`) and set the payout notice.
+    /// The owner, the current guardian and the new guardian all sign, so a
+    /// stolen owner key can neither drop the guardian nor shorten the notice,
+    /// and the hub cannot be given a guardian that cannot sign.
+    pub fn set_guardian(env: Env, guardian: Option<Address>, notice: u64) -> Result<(), Error> {
+        let owner = require_rules_auth(&env);
+        if notice > laws::MAX_SECS || guardian.as_ref() == Some(&owner) {
+            return Err(Error::BadParams);
+        }
+        if let Some(g) = &guardian {
+            if storage::guardian(&env).as_ref() != Some(g) {
+                g.require_auth();
+            }
+        }
+        storage::set_guardian(&env, &guardian);
+        storage::set_notice(&env, notice);
+        events::GuardianSet { guardian, notice }.publish(&env);
+        storage::bump_instance(&env);
+        Ok(())
+    }
+
+    /// Accept a venue's loss: its breaker's mark becomes its rate now, so it
+    /// takes deposits again. A rule change, so the guardian signs too.
+    pub fn rearm_venue(env: Env, pocket: Symbol) -> Result<i128, Error> {
+        require_rules_auth(&env);
+        let i = index_of(&env, &pocket)?;
+        let PocketKind::Venue(v) = storage::pocket(&env, i).kind else { return Err(Error::UnknownPocket) };
+        let rate = VenueClient::new(&env, &v).rate();
+        storage::set_venue_mark(&env, i, rate);
+        events::Rearmed { pocket, rate }.publish(&env);
+        Ok(rate)
     }
 
     /// Close the breaker on a rail after reviewing why it opened.
@@ -351,11 +382,18 @@ impl Hub {
     }
 
     /// Hand the treasury to a new owner (for example a passkey smart account).
-    pub fn transfer_ownership(env: Env, new_owner: Address) {
-        storage::owner(&env).require_auth();
-        new_owner.require_auth();
+    pub fn transfer_ownership(env: Env, new_owner: Address) -> Result<(), Error> {
+        let owner = require_rules_auth(&env);
+        // The guardian stays a second key: it cannot become the owner.
+        if Some(&new_owner) == storage::guardian(&env).as_ref() {
+            return Err(Error::BadParams);
+        }
+        if new_owner != owner {
+            new_owner.require_auth();
+        }
         storage::set_owner(&env, &new_owner);
         events::OwnerChanged { owner: new_owner }.publish(&env);
+        Ok(())
     }
 
     // ------------------------------------------------------------------
@@ -491,7 +529,7 @@ impl Hub {
     pub fn execute_obligation(env: Env, id: u64) -> Result<(), Error> {
         let mut obs = storage::obligations(&env);
         let at = position_obligation(&obs, id).ok_or(Error::UnknownObligation)?;
-        let o = obs.get_unchecked(at);
+        let mut o = obs.get_unchecked(at);
         if env.ledger().timestamp() < o.due {
             return Err(Error::NotDue);
         }
@@ -504,9 +542,18 @@ impl Hub {
             Payee::Stellar(to) => token::Client::new(&env, &storage::usdc(&env)).transfer(&me, to, &o.amount),
             Payee::Cctp(dest) => burn(&env, total, dest.domain, &dest.address, &cctp::zero32(&env), o.max_fee, cctp::forward_hook(&env)),
         }
+        let due = o.due;
         obs.remove(at);
+        if o.left > 1 {
+            // The next instalment keeps the schedule, even if this one was late.
+            o.due += o.every;
+            o.left -= 1;
+            insert_by_due(&mut obs, o.clone());
+        } else {
+            o.left = 0;
+        }
         storage::set_obligations(&env, &obs);
-        events::Paid { id, payee: o.payee, amount: o.amount, max_fee: o.max_fee }.publish(&env);
+        events::Paid { id, payee: o.payee, amount: o.amount, max_fee: o.max_fee, due, left: o.left }.publish(&env);
         storage::bump_instance(&env);
         Ok(())
     }
@@ -553,6 +600,30 @@ impl Hub {
             events::TipClaimed { mover, amount }.publish(&env);
         }
         amount
+    }
+
+    /// Write the treasury's books to the ledger: D, the vault's USDC, the tips
+    /// owed, and every pocket's counted balance against its band. Anyone may
+    /// call it, once per `CHECKPOINT_INTERVAL`; the history of these events is
+    /// the treasury's balance sheet over time, readable without trusting anyone.
+    pub fn checkpoint(env: Env) -> Result<i128, Error> {
+        let ctx = load_ctx(&env);
+        let last = storage::last_checkpoint(&env);
+        if last != 0 && ctx.now < last + CHECKPOINT_INTERVAL {
+            return Err(Error::RateLimited);
+        }
+        storage::set_last_checkpoint(&env, ctx.now);
+        let mut d = 0i128;
+        let mut pockets = Vec::new(&env);
+        for i in 0..storage::count(&env) {
+            let v = view(&env, &ctx, i);
+            d += v.dev;
+            pockets.push_back(Mark { pocket: v.pocket.name, e: v.e, lo: v.lo_eff, hi: v.hi_eff });
+        }
+        let vault_balance = token::Client::new(&env, &storage::usdc(&env)).balance(&env.current_contract_address());
+        events::Checkpoint { d, vault_balance, tips_owed: storage::tips_owed_total(&env), pockets }.publish(&env);
+        storage::bump_instance(&env);
+        Ok(d)
     }
 
     // ------------------------------------------------------------------
@@ -664,6 +735,8 @@ impl Hub {
             tips_owed: storage::tips_owed_total(&env),
             vault_balance: token::Client::new(&env, &storage::usdc(&env)).balance(&env.current_contract_address()),
             owner: storage::owner(&env),
+            guardian: storage::guardian(&env),
+            notice: storage::notice(&env),
         }
     }
 
@@ -813,31 +886,43 @@ fn execute_move(env: &Env, ctx: &mut Ctx, plan: &Plan, mover: &Address) -> (u64,
 }
 
 /// Deposit into or withdraw from a venue. The hub authorizes exactly one USDC
-/// transfer, of exactly this amount, to exactly this venue.
+/// transfer, of exactly this amount, to exactly this venue, and checks what
+/// moved: a withdrawal must deliver the whole amount, and a deposit must be
+/// credited (to within one CCTP unit of rounding). A venue that does less
+/// fails the whole move (206), so the books never count money that is not there.
 fn venue_move(env: &Env, plan: &Plan) {
     let me = env.current_contract_address();
     let amount = plan.quote.amount;
+    let usdc = token::Client::new(env, &storage::usdc(env));
     if plan.to == VAULT {
         let PocketKind::Venue(v) = storage::pocket(env, plan.from).kind else { unreachable!() };
         let venue = VenueClient::new(env, &v);
+        let before = usdc.balance(&me);
         venue.withdraw(&me, &amount);
+        if usdc.balance(&me) - before != amount {
+            panic_with_error!(env, Error::VenueShort);
+        }
         mark_venue(env, plan.from, venue.rate());
     } else {
         let PocketKind::Venue(v) = storage::pocket(env, plan.to).kind else { unreachable!() };
-        let usdc = storage::usdc(env);
+        let venue = VenueClient::new(env, &v);
+        // Read first: the authorization below covers only the next call out of the hub.
+        let before = venue.balance(&me);
         env.authorize_as_current_contract(vec![
             env,
             InvokerContractAuthEntry::Contract(SubContractInvocation {
                 context: ContractContext {
-                    contract: usdc,
+                    contract: usdc.address.clone(),
                     fn_name: symbol_short!("transfer"),
                     args: (me.clone(), v.clone(), amount).into_val(env),
                 },
                 sub_invocations: Vec::new(env),
             }),
         ]);
-        let venue = VenueClient::new(env, &v);
         venue.deposit(&me, &amount);
+        if venue.balance(&me) - before < amount - VENUE_DUST {
+            panic_with_error!(env, Error::VenueShort);
+        }
         mark_venue(env, plan.to, venue.rate());
     }
 }
@@ -886,7 +971,7 @@ fn owed_at(ctx: &Ctx, i: u32, band: &Band) -> (i128, Option<u64>) {
     if i != VAULT {
         return (0, None);
     }
-    laws::owed_and_next_due(ctx.obligations.iter().map(|o| (o.due, o.amount + o.max_fee)), band.lead_secs, ctx.now)
+    laws::owed_and_next_due(ctx.obligations.iter().map(|o| (o.due, o.amount + o.max_fee, o.every, o.left)), band.lead_secs, ctx.now)
 }
 
 fn view(env: &Env, ctx: &Ctx, i: u32) -> PocketView {
@@ -998,6 +1083,65 @@ fn send_command(env: &Env, to: &SpokeAddr, kind: u8, id: u64, amount: i128, max_
 // ----------------------------------------------------------------------
 // Small helpers
 // ----------------------------------------------------------------------
+
+/// Rules and the perimeter change only with the owner's signature, and the
+/// guardian's when there is one.
+fn require_rules_auth(env: &Env) -> Address {
+    let owner = storage::owner(env);
+    owner.require_auth();
+    if let Some(g) = storage::guardian(env) {
+        if g != owner {
+            g.require_auth();
+        }
+    }
+    owner
+}
+
+/// Record an approved payout (validated here) and announce it.
+fn approve(env: &Env, payee: Payee, amount: i128, max_fee: i128, due: u64, every: u64, left: u32) -> Result<u64, Error> {
+    if amount <= 0 || max_fee < 0 {
+        return Err(Error::BadAmount);
+    }
+    match &payee {
+        Payee::Stellar(_) => {
+            if max_fee != 0 {
+                return Err(Error::BadPayee);
+            }
+        }
+        Payee::Cctp(dest) => {
+            if dest.domain == cctp::STELLAR_DOMAIN || amount % 10 != 0 || max_fee % 10 != 0 {
+                return Err(Error::BadPayee);
+            }
+        }
+    }
+    if due < env.ledger().timestamp().saturating_add(storage::notice(env)) {
+        return Err(Error::NoticeTooShort);
+    }
+    let mut obs = storage::obligations(env);
+    if obs.len() >= MAX_OBLIGATIONS {
+        return Err(Error::TooManyObligations);
+    }
+    let id = storage::take_id(env);
+    insert_by_due(&mut obs, Obligation { id, payee: payee.clone(), amount, max_fee, due, every, left });
+    storage::set_obligations(env, &obs);
+    events::ObligationApproved { id, payee, amount, max_fee, due, every, left }.publish(env);
+    storage::bump_instance(env);
+    Ok(id)
+}
+
+/// Keep the list sorted by due time (ties keep their order).
+fn insert_by_due(obs: &mut Vec<Obligation>, o: Obligation) {
+    let at = obs.iter().position(|x| x.due > o.due).map_or(obs.len(), |i| i as u32);
+    obs.insert(at, o);
+}
+
+fn remove_obligation(env: &Env, id: u64) -> Result<(), Error> {
+    let mut obs = storage::obligations(env);
+    let at = position_obligation(&obs, id).ok_or(Error::UnknownObligation)?;
+    obs.remove(at);
+    storage::set_obligations(env, &obs);
+    Ok(())
+}
 
 fn index_of(env: &Env, name: &Symbol) -> Result<u32, Error> {
     storage::names(env).get(name.clone()).ok_or(Error::UnknownPocket)

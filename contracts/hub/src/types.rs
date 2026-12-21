@@ -158,17 +158,23 @@ pub enum Payee {
     Cctp(SpokeAddr),
 }
 
-/// The only way money leaves the perimeter: an owner-approved payout.
+/// The only way money leaves the perimeter: an owner-approved payout, once or
+/// on a schedule (a standing order: payroll, rent, a supplier).
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Obligation {
     pub id: u64,
     pub payee: Payee,
-    /// What the payee receives.
+    /// What the payee receives per instalment.
     pub amount: i128,
     /// CCTP + forwarding fee on top of `amount` (0 for Stellar payees).
     pub max_fee: i128,
+    /// When the next instalment is due.
     pub due: u64,
+    /// Seconds between instalments (0 for a one-off payout).
+    pub every: u64,
+    /// Instalments still to pay, the one due at `due` included (1 for a one-off).
+    pub left: u32,
 }
 
 /// What is left of today's budgets.
@@ -258,4 +264,19 @@ pub struct HubState {
     pub tips_owed: i128,
     pub vault_balance: i128,
     pub owner: Address,
+    /// The second key, if the owner named one: it co-signs every change to
+    /// the rules and the perimeter, and may veto a payout during its notice.
+    pub guardian: Option<Address>,
+    /// Seconds a payout must be approved ahead of its due time (0 without a guardian).
+    pub notice: u64,
+}
+
+/// One pocket in a checkpoint: what it counts, and its band at that moment.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Mark {
+    pub pocket: Symbol,
+    pub e: i128,
+    pub lo: i128,
+    pub hi: i128,
 }

@@ -18,8 +18,13 @@ pub const PPM: i128 = 1_000_000;
 pub const UNBOUNDED: i128 = -1;
 /// Largest weight a pocket may have (10.0).
 pub const MAX_WEIGHT_BPS: i128 = 10 * BPS;
-/// Longest lead time or SLA a band may declare (30 days).
+/// Longest lead time or SLA a band may declare (30 days). Also the longest
+/// notice and the widest gap between two instalments of a standing order.
 pub const MAX_SECS: u64 = 30 * 24 * 3600;
+/// Most instalments one standing order may have.
+pub const MAX_INSTALMENTS: u32 = 10_000;
+/// Shortest gap between two instalments.
+pub const MIN_EVERY: u64 = 60;
 
 /// One end of a move, as the hub sees it right now.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -47,25 +52,55 @@ pub struct Verdict {
     pub required: i128,
 }
 
-/// One pass over the payouts of a pocket: the sum of those inside their lead
-/// window and the earliest due time still ahead of `now`. Overdue payouts keep
-/// counting until they are executed or cancelled, so nobody can move money
-/// away from a payout that is late.
+/// One pass over the payouts of a pocket: the sum of the instalments inside
+/// their lead window and the earliest due time still ahead of `now`.
+///
+/// Each item is `(due, amount, every, left)`: a payout of `amount` at `due`,
+/// and for a standing order `left - 1` more, one every `every` seconds. Every
+/// instalment due by `now + lead_secs` counts, so a schedule tighter than the
+/// lead time lifts the band by all of its instalments in the window (O(1) per
+/// order). Overdue instalments keep counting until they are executed or
+/// cancelled, so nobody can move money away from a payout that is late.
 pub fn owed_and_next_due<I>(dues: I, lead_secs: u64, now: u64) -> (i128, Option<u64>)
 where
-    I: IntoIterator<Item = (u64, i128)>,
+    I: IntoIterator<Item = (u64, i128, u64, u32)>,
 {
+    let horizon = now.saturating_add(lead_secs);
     let mut sum = 0i128;
     let mut next: Option<u64> = None;
-    for (due, amount) in dues {
-        if due.saturating_sub(lead_secs) <= now {
-            sum += amount;
+    for (due, amount, every, left) in dues {
+        let left = left.max(1) as u64;
+        let repeats = every > 0 && left > 1;
+        if due <= horizon {
+            let n = if repeats { ((horizon - due) / every + 1).min(left) } else { 1 };
+            sum += amount * n as i128;
         }
-        if due > now && next.map_or(true, |d| due < d) {
-            next = Some(due);
+        // The first instalment after `now`, if the order has one.
+        let ahead = if due > now {
+            Some(due)
+        } else if repeats {
+            let k = (now - due) / every + 1;
+            if k < left { Some(due + k * every) } else { None }
+        } else {
+            None
+        };
+        if let Some(d) = ahead {
+            if next.map_or(true, |n| d < n) {
+                next = Some(d);
+            }
         }
     }
     (sum, next)
+}
+
+/// Bounds of a standing order: 2 to `MAX_INSTALMENTS` instalments, 60 s to
+/// 30 days apart. A one-off payout is `approve_obligation`.
+pub fn validate_schedule(every: u64, count: u32) -> Result<(), Error> {
+    if (2..=MAX_INSTALMENTS).contains(&count) && (MIN_EVERY..=MAX_SECS).contains(&every) {
+        Ok(())
+    } else {
+        Err(Error::BadSchedule)
+    }
 }
 
 /// Lower edge of the band after shifting it by what is owed.

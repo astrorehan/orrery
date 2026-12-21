@@ -5,9 +5,11 @@
 //! - `hub_unit`: one scenario per rule and one test per error code.
 //! - `world_props`: P1-P5 and the ledger invariants on random multi-chain runs.
 //! - `venue_unit`: the venue pocket against the testnet mock venue.
+//! - `guard_unit`: hub v3: the guardian and its notice, standing orders, checkpoints, venues that do not deliver.
 //! - `mock`: a stand-in for Circle CCTP on Stellar; `world`: the simulated chains.
 
 mod codec;
+mod guard_unit;
 mod hub_unit;
 mod laws_props;
 mod mock;

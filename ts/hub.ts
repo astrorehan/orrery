@@ -93,7 +93,12 @@ export interface Obligation {
   payee: Payee;
   amount: bigint;
   max_fee: bigint;
+  /** When the current instalment is due. */
   due: bigint;
+  /** Seconds between instalments; 0 for a one-off payout. */
+  every: bigint;
+  /** Instalments left, the current one included. */
+  left: number;
 }
 
 export interface HubState {
@@ -108,6 +113,10 @@ export interface HubState {
   tips_owed: bigint;
   vault_balance: bigint;
   owner: string;
+  /** The second key, if the owner named one. */
+  guardian?: string;
+  /** How far ahead of its due time a payout must be approved, in seconds. */
+  notice: bigint;
 }
 
 export interface Quote {
@@ -234,13 +243,23 @@ export function decodeState(r: Raw): HubState {
       book: Object.fromEntries(Object.entries(p.book as Raw).map(([k, v]) => [k, big(v)])) as unknown as Book,
     })),
     flights: (r.flights as Raw[]).map(flight),
-    obligations: (r.obligations as Raw[]).map((o) => ({ id: big(o.id), payee: payee(o.payee), amount: big(o.amount), max_fee: big(o.max_fee), due: big(o.due) })),
+    obligations: (r.obligations as Raw[]).map((o) => ({
+      id: big(o.id),
+      payee: payee(o.payee),
+      amount: big(o.amount),
+      max_fee: big(o.max_fee),
+      due: big(o.due),
+      every: big(o.every ?? 0),
+      left: Number(o.left ?? 1),
+    })),
     params: params(r.params),
     budget: { day: big(r.budget.day), fee_left: big(r.budget.fee_left), tip_left: big(r.budget.tip_left) },
     frozen: Boolean(r.frozen),
     tips_owed: big(r.tips_owed),
     vault_balance: big(r.vault_balance),
     owner: String(r.owner),
+    guardian: r.guardian ? String(r.guardian) : undefined,
+    notice: big(r.notice ?? 0),
   };
 }
 
@@ -273,6 +292,19 @@ export const requestReport = (kp: Keypair, pocket: string) => hubCall(kp, "reque
 export const claimTips = (kp: Keypair) => hubCall(kp, "claim_tips", [sv.address(kp.publicKey())]);
 export const approveObligation = (owner: Signer, p: Payee, amount: bigint, maxFee: bigint, due: bigint) =>
   hubCall(owner, "approve_obligation", [enc.payee(p), sv.i128(amount), sv.i128(maxFee), sv.u64(due)]);
+/** `count` payments of `amount`, `every` seconds apart from `firstDue`: a payroll or a subscription. */
+export const approveStandingOrder = (owner: Signer, p: Payee, amount: bigint, maxFee: bigint, firstDue: bigint, every: bigint, count: number) =>
+  hubCall(owner, "approve_standing_order", [enc.payee(p), sv.i128(amount), sv.i128(maxFee), sv.u64(firstDue), sv.u64(every), sv.u32(count)]);
+export const cancelObligation = (owner: Signer, obligationId: bigint) => hubCall(owner, "cancel_obligation", [sv.u64(obligationId)]);
+/** The guardian strikes an approved payout before it is paid. */
+export const veto = (guardian: Signer, obligationId: bigint) => hubCall(guardian, "veto", [sv.u64(obligationId)]);
+/** Names (or, with undefined, removes) the second key, and the payout notice in seconds. */
+export const setGuardian = (signers: Signer, guardian: string | undefined, notice: bigint) =>
+  hubCall(signers, "set_guardian", [guardian ? sv.address(guardian) : xdr.ScVal.scvVoid(), sv.u64(notice)]);
+/** Accepts a venue's loss: the breaker's mark drops to the venue's current rate. */
+export const rearmVenue = (signers: Signer, pocket: string) => hubCall(signers, "rearm_venue", [sv.sym(pocket)]);
+/** Anyone may write the balances into the ledger, at most once every 15 minutes. */
+export const checkpoint = (kp: Keypair) => hubCall(kp, "checkpoint", []);
 export const setMandate = (owner: Signer, p: Params, bands: Band[]) =>
   hubCall(owner, "set_mandate", [enc.params(p), xdr.ScVal.scvVec(bands.map(enc.band))]);
 export const registerSpoke = (owner: Signer, name: string, domain: number, address: Buffer, b: Band, r: Route) =>
@@ -297,11 +329,14 @@ export const CODES: Record<number, [law: string, name: string]> = {
   106: ["Perimeter", "NotDue"],
   107: ["Perimeter", "BadPayee"],
   108: ["Perimeter", "VenueRoute"],
+  109: ["Perimeter", "NoticeTooShort"],
+  110: ["Perimeter", "NoGuardian"],
   201: ["Conservation", "UnknownSender"],
   202: ["Conservation", "BadMessage"],
   203: ["Conservation", "UnknownFlight"],
   204: ["Conservation", "NotOverdue"],
   205: ["Conservation", "WrongRecipient"],
+  206: ["Conservation", "VenueShort"],
   301: ["Convergence", "NoImprovement"],
   401: ["Capacity", "BelowMinMove"],
   402: ["Capacity", "BelowFloor"],
@@ -321,6 +356,7 @@ export const CODES: Record<number, [law: string, name: string]> = {
   503: ["Mandate", "BadBand"],
   504: ["Mandate", "BadParams"],
   505: ["Mandate", "BadRoute"],
+  506: ["Mandate", "BadSchedule"],
 };
 
 export function describe(code: number): string {

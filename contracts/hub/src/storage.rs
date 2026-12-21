@@ -36,6 +36,12 @@ pub enum Key {
     Tip(Address),
     /// Highest share rate seen for a venue pocket (the breaker's reference).
     VenueMark(u32),
+    /// The second key, absent until the owner names one.
+    Guardian,
+    /// Seconds a payout must be approved ahead of its due time.
+    Notice,
+    /// Ledger time of the last checkpoint.
+    Checkpoint,
 }
 
 fn inst<T: soroban_sdk::TryFromVal<Env, soroban_sdk::Val>>(env: &Env, k: &Key) -> Option<T> {
@@ -204,4 +210,26 @@ pub fn add_tip(env: &Env, mover: &Address, delta: i128) {
     } else {
         put_pers(env, &k, &mine);
     }
+}
+
+pub fn guardian(env: &Env) -> Option<Address> {
+    inst(env, &Key::Guardian)
+}
+pub fn set_guardian(env: &Env, g: &Option<Address>) {
+    match g {
+        Some(a) => put_inst(env, &Key::Guardian, a),
+        None => env.storage().instance().remove(&Key::Guardian),
+    }
+}
+pub fn notice(env: &Env) -> u64 {
+    inst(env, &Key::Notice).unwrap_or(0)
+}
+pub fn set_notice(env: &Env, secs: u64) {
+    put_inst(env, &Key::Notice, &secs)
+}
+pub fn last_checkpoint(env: &Env) -> u64 {
+    inst(env, &Key::Checkpoint).unwrap_or(0)
+}
+pub fn set_last_checkpoint(env: &Env, at: u64) {
+    put_inst(env, &Key::Checkpoint, &at)
 }

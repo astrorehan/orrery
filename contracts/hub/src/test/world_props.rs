@@ -46,7 +46,8 @@ pub enum Act {
     /// Anyone calls `report()` on a spoke.
     Report { k: u8 },
     RequestReport { k: u8 },
-    Approve { usdc: u32, due_in: u16, cctp: bool },
+    /// A payout; with `count` above 1, a standing order of `count` instalments `every` seconds apart.
+    Approve { usdc: u32, due_in: u16, cctp: bool, every: u16, count: u8 },
     Execute { pick: u8 },
     Cancel { pick: u8 },
     Flag { pick: u8 },
@@ -73,7 +74,8 @@ pub fn act() -> impl Strategy<Value = Act> {
         2 => (1u16..50_000).prop_map(|usdc| Act::Donate { usdc }),
         3 => (0u8..3).prop_map(|k| Act::Report { k }),
         2 => (0u8..4).prop_map(|k| Act::RequestReport { k }),
-        4 => (1u32..200_000, 0u16..20_000, any::<bool>()).prop_map(|(usdc, due_in, cctp)| Act::Approve { usdc, due_in, cctp }),
+        4 => (1u32..200_000, 0u16..20_000, any::<bool>(), 0u16..14_400, prop_oneof![3 => Just(1u8), 1 => 2u8..6])
+            .prop_map(|(usdc, due_in, cctp, every, count)| Act::Approve { usdc, due_in, cctp, every, count }),
         4 => any::<u8>().prop_map(|pick| Act::Execute { pick }),
         1 => any::<u8>().prop_map(|pick| Act::Cancel { pick }),
         3 => any::<u8>().prop_map(|pick| Act::Flag { pick }),
@@ -183,7 +185,7 @@ fn step(w: &mut World, a: &Act, pilot: &Address, griefer: &Address) {
             Err(Ok(e)) => assert!(e == Error::RateLimited || e == Error::UnknownPocket),
             Err(e) => panic!("request_report failed outside the laws: {e:?}"),
         },
-        Act::Approve { usdc, due_in, cctp } => {
+        Act::Approve { usdc, due_in, cctp, every, count } => {
             let due = w.now() + due_in as u64;
             let (payee, max_fee) = if cctp {
                 let to = SpokeAddr { domain: 6, address: BytesN::from_array(&w.env, &[0x77; 32]) };
@@ -191,9 +193,16 @@ fn step(w: &mut World, a: &Act, pilot: &Address, griefer: &Address) {
             } else {
                 (Payee::Stellar(Address::generate(&w.env)), 0)
             };
-            match w.hub.try_approve_obligation(&payee, &(usdc as i128 * U), &max_fee, &due) {
+            let amount = usdc as i128 * U;
+            let r = if count > 1 {
+                w.hub.try_approve_standing_order(&payee, &amount, &max_fee, &due, &(every as u64), &(count as u32))
+            } else {
+                w.hub.try_approve_obligation(&payee, &amount, &max_fee, &due)
+            };
+            match r {
                 Ok(_) | Err(Ok(Error::TooManyObligations)) => {}
-                Err(e) => panic!("approve_obligation failed: {e:?}"),
+                Err(Ok(Error::BadSchedule)) => assert!((every as u64) < crate::laws::MIN_EVERY),
+                Err(e) => panic!("approve failed: {e:?}"),
             }
         }
         Act::Execute { pick } => {
@@ -337,6 +346,7 @@ fn ten_thousand_actions() {
         total.forwarded += s.forwarded;
         total.redirected += s.redirected;
         total.paid += s.paid;
+        total.repeated += s.repeated;
         total.quarantines += s.quarantines;
         total.backlog_seen += s.backlog_seen;
         total.suspense_seen += s.suspense_seen;
@@ -349,7 +359,7 @@ fn ten_thousand_actions() {
         return;
     }
     assert!(total.accepted >= 100, "{total:?}");
-    assert!(total.landed >= 100 && total.forwarded >= 5 && total.paid >= 20, "{total:?}");
+    assert!(total.landed >= 100 && total.forwarded >= 5 && total.paid >= 20 && total.repeated >= 3, "{total:?}");
     assert!(total.quarantines >= 5 && total.suspense_seen >= 5, "{total:?}");
     // 403, 406, 410 and 412 need rarer coincidences; hub_unit covers them.
     for code in [101, 102, 301, 401, 402, 405, 407, 408, 409, 411] {

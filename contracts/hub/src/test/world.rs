@@ -76,6 +76,8 @@ pub struct Stats {
     pub forwarded: u32,
     pub redirected: u32,
     pub paid: u32,
+    /// Instalments of a standing order that left another one behind.
+    pub repeated: u32,
     pub quarantines: u32,
     pub backlog_seen: u32,
     pub suspense_seen: u32,
@@ -555,6 +557,19 @@ impl World {
         }
         self.pump();
         assert!(self.expected_payout.is_none(), "the payout burn was not made");
+        // A standing order moves on by one period; anything else is gone.
+        let after = self.state();
+        let next = after.obligations.iter().find(|x| x.id == id);
+        if o.every > 0 && o.left > 1 {
+            let n = next.expect("a standing order stays until its last instalment");
+            assert_eq!((n.due, n.left), (o.due + o.every, o.left - 1), "the next instalment");
+            assert_eq!((n.amount, n.max_fee, n.every, &n.payee), (o.amount, o.max_fee, o.every, &o.payee));
+            self.stats.repeated += 1;
+        } else {
+            assert!(next.is_none(), "a paid obligation stays listed");
+        }
+        let dues: StdVec<u64> = after.obligations.iter().map(|x| x.due).collect();
+        assert!(dues.windows(2).all(|p| p[0] <= p[1]), "obligations out of order: {dues:?}");
         Ok(())
     }
 
@@ -788,7 +803,7 @@ pub fn quarantine_reasons(w: &World) -> StdVec<String> {
 
 pub fn vault_next_due(st: &HubState) -> Option<u64> {
     let lead = st.pockets.get_unchecked(VAULT).pocket.band.lead_secs;
-    laws::owed_and_next_due(st.obligations.iter().map(|o| (o.due, o.amount + o.max_fee)), lead, st.now).1
+    laws::owed_and_next_due(st.obligations.iter().map(|o| (o.due, o.amount + o.max_fee, o.every, o.left)), lead, st.now).1
 }
 
 /// The model: what `move_funds` must answer, from the public state and the

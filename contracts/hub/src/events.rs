@@ -1,8 +1,8 @@
 //! Events are the hub's public record. The console, the relayer, the Pilot
 //! and the challenge leaderboard read them with RPC `getEvents`.
 
-use crate::types::{Params, Payee, PocketKind};
-use soroban_sdk::{contractevent, Address, BytesN, Symbol};
+use crate::types::{Mark, Params, Payee, PocketKind};
+use soroban_sdk::{contractevent, Address, BytesN, Symbol, Vec};
 
 /// A move the laws accepted.
 #[contractevent(topics = ["moved"], data_format = "map")]
@@ -105,6 +105,8 @@ pub struct Unquarantined {
     pub pocket: Symbol,
 }
 
+/// A payout the owner approved: once (`left` = 1), or a standing order of
+/// `left` instalments, one every `every` seconds from `due`.
 #[contractevent(topics = ["obligation"], data_format = "map")]
 pub struct ObligationApproved {
     #[topic]
@@ -113,8 +115,11 @@ pub struct ObligationApproved {
     pub amount: i128,
     pub max_fee: i128,
     pub due: u64,
+    pub every: u64,
+    pub left: u32,
 }
 
+/// One instalment paid. `left` is what remains of the order after it.
 #[contractevent(topics = ["paid"], data_format = "map")]
 pub struct Paid {
     #[topic]
@@ -122,6 +127,41 @@ pub struct Paid {
     pub payee: Payee,
     pub amount: i128,
     pub max_fee: i128,
+    pub due: u64,
+    pub left: u32,
+}
+
+/// The guardian stopped a payout during its notice.
+#[contractevent(topics = ["vetoed"], data_format = "map")]
+pub struct Vetoed {
+    #[topic]
+    pub id: u64,
+}
+
+/// A second key now co-signs the rules, and payouts wait `notice` seconds.
+#[contractevent(topics = ["guardian"], data_format = "map")]
+pub struct GuardianSet {
+    pub guardian: Option<Address>,
+    pub notice: u64,
+}
+
+/// The owner and the guardian accepted a venue's loss: the breaker's mark is
+/// the venue's rate now, and it takes deposits again.
+#[contractevent(topics = ["rearmed"], data_format = "map")]
+pub struct Rearmed {
+    #[topic]
+    pub pocket: Symbol,
+    pub rate: i128,
+}
+
+/// The treasury's books at one moment, written by anyone (rate limited): D,
+/// the vault's USDC, what is owed to movers, and each pocket against its band.
+#[contractevent(topics = ["checkpoint"], data_format = "map")]
+pub struct Checkpoint {
+    pub d: i128,
+    pub vault_balance: i128,
+    pub tips_owed: i128,
+    pub pockets: Vec<Mark>,
 }
 
 #[contractevent(topics = ["cancelled"], data_format = "map")]
