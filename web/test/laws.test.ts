@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { bestMove, plan } from '../src/data/laws.ts'
-import { U, UNBOUNDED, type HubState, type Pocket } from '../src/data/model.ts'
+import { bestMove, checkMove, plan, type Side } from '../src/data/laws.ts'
+import { BPS, U, UNBOUNDED, type Band, type HubState, type Pocket } from '../src/data/model.ts'
 
 /** The `return NNN` codes of a function, in source order. */
 function order(file: string, name: string): number[] {
@@ -73,4 +73,23 @@ test('a venue trades only with the vault, for no fee, and its breaker stops depo
 test('an unknown pocket kind still plans like a spoke', () => {
   const st = world([pocket(0, 'vault', 12, band(10, 12, 2)), pocket(1, 'next', 2, band(3, 100), { tag: 'Other', name: 'Next' })])
   assert.ok(bestMove(st))
+})
+
+test('each move law at its exact edge, with the numbers of laws_props.rs', () => {
+  const params = { min_move: 10n * U, epsilon: U, kappa: 10n, fee_budget: U, tip_budget: 0n, tip_rate_ppm: 0n, tip_cap: 0n }
+  const b = (lo: bigint, hi: bigint): Band => ({ lo, hi, floor: 50n * U, weight_bps: BPS, lead_secs: 0n, sla_secs: 600n })
+  const NOW = 1_000_000n
+  const ok = (p: Side, q: Side, credit: bigint, fee: bigint) => checkMove(params, params.fee_budget, NOW, p, q, credit, fee)
+  const calm: Side = { band: b(0n, 100n * U), e: 100n * U, w: 100n * U, owed: 0n, backlog: 0n }
+  const shortBy = (gap: bigint): Side => ({ band: b(500n * U, UNBOUNDED), e: 500n * U - gap, w: 500n * U - gap, owed: 0n, backlog: 0n })
+  assert.deepEqual(ok(calm, shortBy(U), 10n * U, 0n), { gain: U * BPS, required: U * BPS })
+  assert.equal(ok(calm, shortBy(U - 1n), 10n * U, 0n), 301)
+  const p: Side = { band: b(0n, 100n * U), e: 1_000n * U, w: 1_000n * U, owed: 0n, backlog: 0n }
+  const dueIn = (secs: bigint): Side => ({ ...shortBy(500n * U), nextDue: NOW + secs })
+  assert.equal(typeof ok(p, dueIn(1_200n), 400n * U, 0n), 'object')
+  assert.equal(ok(p, dueIn(1_199n), 400n * U, 0n), 407)
+  assert.equal(typeof ok({ ...p, w: 451n * U }, shortBy(500n * U), 400n * U, U), 'object')
+  assert.equal(ok({ ...p, w: 451n * U - 1n }, shortBy(500n * U), 400n * U, U), 406)
+  assert.equal(typeof ok(p, shortBy(500n * U), 400n * U, U), 'object')
+  assert.equal(ok(p, shortBy(500n * U), 400n * U, U + 1n), 403)
 })

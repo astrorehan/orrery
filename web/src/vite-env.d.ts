@@ -6,4 +6,4 @@ interface ImportMetaEnv {
 }
 
 /** Tests per suite, counted in the sources at build time (vite.config.ts). */
-declare const __TESTS__: { hub: number; spoke: number; fork: number; ts: number }
+declare const __TESTS__: { hub: number; spoke: number; fork: number; ts: number; site: number }

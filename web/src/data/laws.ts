@@ -6,7 +6,7 @@ import { BPS, PPM, UNBOUNDED, VAULT_INDEX, type Band, type Flight, type HubState
 
 export const MAX_FLIGHTS = 24
 
-interface Side {
+export interface Side {
   band: Band
   e: bigint
   w: bigint
@@ -37,7 +37,7 @@ const requiredGain = (p: Params, fee: bigint) => max(p.kappa * fee, p.epsilon) *
 const tipFor = (p: Params, gain: bigint) => min((gain * p.tip_rate_ppm) / (BPS * PPM), p.tip_cap)
 
 /** laws::check_move: the law code that refuses, or the verdict. Same order as the contract. */
-function checkMove(params: Params, feeLeft: bigint, now: bigint, p: Side, q: Side, credit: bigint, fee: bigint): { gain: bigint; required: bigint } | number {
+export function checkMove(params: Params, feeLeft: bigint, now: bigint, p: Side, q: Side, credit: bigint, fee: bigint): { gain: bigint; required: bigint } | number {
   if (credit <= 0n || fee < 0n) return 405
   if (credit < params.min_move) return 401
   if (fee > feeLeft) return 403

@@ -297,6 +297,7 @@ export function Docs({ section }: { section?: string }) {
                   <tr><th scope="row">Spoke, Foundry</th><td className="num">{__TESTS__.spoke}</td><td>Every command and receipt, with a 1,000-run fuzz</td></tr>
                   <tr><th scope="row">Fork, Foundry</th><td className="num">{__TESTS__.fork} per spoke</td><td>Each deployed spoke against Circle’s real CCTP V2 contracts, on a fork of its chain</td></tr>
                   <tr><th scope="row">TypeScript</th><td className="num">{__TESTS__.ts}</td><td>The Pilot’s laws in parity with Rust, the relayer’s decisions, MCP, the site’s XDR and payments</td></tr>
+                  <tr><th scope="row">This site</th><td className="num">{__TESTS__.site}</td><td>Its own copy of the laws at the same edges, its error codes and its XDR</td></tr>
                 </tbody>
               </table>
             </div>

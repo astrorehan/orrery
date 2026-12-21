@@ -16,6 +16,7 @@ function testCounts() {
     spoke: count('contracts/spoke/test', /^OrrerySpoke\.t\.sol$/, /function test/g),
     fork: count('contracts/spoke/test', /^Fork\.t\.sol$/, /function test/g),
     ts: count('ts/test', /\.test\.ts$/, /^test\(/gm),
+    site: count('web/test', /\.test\.ts$/, /^test\(/gm),
   }
 }
 
