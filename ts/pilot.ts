@@ -214,7 +214,8 @@ export class Pilot {
       } else {
         // Usually a busy RPC: try again in a minute rather than leave a gap in the graph's history.
         this.lastCheckpoint = Date.now() - CHECKPOINT_EVERY_MS + 60_000;
-        this.log(`pilot: checkpoint: ${msg.split("\n")[0]}`);
+        const text = msg.split("\n")[0];
+        if (this.quiet.ok("checkpoint", text)) this.log(`pilot: checkpoint: ${text}`);
       }
     }
   }
