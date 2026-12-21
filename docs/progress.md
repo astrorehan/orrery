@@ -9,7 +9,7 @@ Raw hashes are in [deployments.json](../deployments.json) under `evidence`.
 | Done when | Status | Evidence |
 |---|---|---|
 | A clean clone runs `npm run challenge` on testnet with one command | done | A fresh `git clone` of the public repository, with no keys or EVM wallet, on hub v2 (16 December, 02:15 UTC): `npm run challenge` installed 70 packages from the public npm registry in 17 s, then 17 of 17 attacks were refused and flight #21 landed on Arc 21 s after the move ([`773b1234…`](https://stellar.expert/explorer/testnet/tx/773b1234bb2082088aebbf1d3e93313c84c4b0eeb415a974dd0ec227866b0ec8), landed [`a778489b…`](https://stellar.expert/explorer/testnet/tx/a778489b1d6f6e74da544443f0561b6f998cfc05166b8c91b05a889d75b1a041)); 2 min 15 s in all. On hub v1 a copy without `node_modules` did the same with 15 attacks |
-| One push, recall and obligation cycle on testnet, with tx hashes | done | [Owner cycle](#owner-cycle-15-december-1229-1237-utc) |
+| One push, recall and obligation cycle on testnet, with tx hashes | done | [Owner cycle](#owner-cycle-15-december-12291237-utc) |
 | Every attack is refused with its expected code | done | [Challenge](#challenge-15-december) |
 | `cargo test` and `forge test` pass | done | Hub 53 tests (80 s), mock venue 3, spoke 15, TypeScript 21 |
 
