@@ -35,7 +35,7 @@
 .pay-done svg { color: var(--lm-positive); }
 .pay-status:empty { display: none; }
 .pay-status { font-size: 14px; color: #ffd9d9; }
-.pay-note { font-size: 15px; color: #dcecff; }
+.pay-note { display: grid; justify-items: start; gap: 10px; font-size: 15px; color: #dcecff; }
 .pay-fine { font-size: 12.5px; color: #a9c6ee; }
 
 .pay-form { width: 100%; display: grid; gap: 12px; margin-top: 8px; }

@@ -11,6 +11,7 @@ import { useState, type FormEvent } from 'react'
 import { ArrowRight, Check, Copy, Wallet } from 'lucide-react'
 import { ChainLogo } from '../components/ChainLogo.tsx'
 import { External, Tx } from '../components/Bits.tsx'
+import { CopyButton } from '../lumen/components/Copy.tsx'
 import { SPOKES, type PocketInfo } from '../data/config.ts'
 import { duration, usdc6 } from '../data/format.ts'
 import { measured, median } from '../data/stats.ts'
@@ -123,7 +124,10 @@ function Payment({ amount6, reference, fixed }: { amount6: bigint; reference: st
           <span className="lm-slide-label">{busy ? `${step.what}…` : `Pay on ${spoke?.short ?? ''}`}</span>
         </button>
       ) : (
-        <p className="pay-note">No EVM wallet in this browser.</p>
+        <div className="pay-note">
+          <p>No EVM wallet in this browser. On a phone, open this link in your wallet app’s browser.</p>
+          <CopyButton value={location.href} name="link" withText="Copy link" />
+        </div>
       )}
 
       <p className="pay-status" aria-live="polite">
