@@ -123,6 +123,7 @@ export function PocketWindow({ pockets, name, balance, now, onClose, onPick }: {
         {info.deployTx && <External href={spoke ? txUrl(info.deployTx, name) : stellarTx(info.deployTx)}>Deployed</External>}
         {info.reserveTx && <External href={stellarTx(info.reserveTx)}>Reserve funded</External>}
         {info.registerTx && <External href={stellarTx(info.registerTx)}>Registered</External>}
+        {spoke && info.chainId && <a href={`#/pay?to=${name}`}>Payment link</a>}
       </p>
       <nav className="lm-window-nav" aria-label="Other pockets">
         <IconButton label={`Previous: ${pocketInfo(prev.name).label}`} onClick={() => onPick(prev.name)}><ChevronLeft size={19} /></IconButton>

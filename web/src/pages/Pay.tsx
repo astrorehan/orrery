@@ -36,7 +36,7 @@ export function Pay() {
     <main id="main" className="page pay" tabIndex={-1}>
       {amount6 !== undefined && refOk(ref)
         ? <Payment amount6={amount6} reference={ref} fixed={PAYABLE.find(s => s.name === to)} />
-        : <MakeLink />}
+        : <MakeLink chain={PAYABLE.some(s => s.name === to) ? to : ''} />}
     </main>
   )
 }
@@ -132,10 +132,10 @@ function Payment({ amount6, reference, fixed }: { amount6: bigint; reference: st
   )
 }
 
-function MakeLink() {
+function MakeLink({ chain }: { chain: string }) {
   const [amount, setAmount] = useState('')
   const [ref, setRef] = useState('')
-  const [to, setTo] = useState('')
+  const [to, setTo] = useState(chain)
   const [copied, setCopied] = useState(false)
   const amount6 = parseUsdc6(amount)
   const reference = ref.trim()
