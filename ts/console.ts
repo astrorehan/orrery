@@ -3,18 +3,46 @@
 // step. `npm run console -- --agents` also runs the relayer and the Pilot in
 // the same process and shows their logs.
 
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import { extname, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CODES, state } from "./hub.ts";
-import { deployedSpokes, hubId, loadDeployments, stellar } from "./config.ts";
+import { deployedSpokes, hubId, loadDeployments, STATE_DIR, stellar } from "./config.ts";
 import { usdcBalance6 } from "./evm.ts";
 import { events, latestLedger, localKey, transfersInto, type ChainEvent } from "./stellar.ts";
 
 const feed: ChainEvent[] = [];
 const agentLog: string[] = [];
 let cursor: string | undefined;
+
+/** The agents' lines, kept across restarts, so the panel shows more than "started". */
+const AGENT_LOG = join(STATE_DIR, "agent-lines.log");
+const KEEP_LINES = 400;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const stamp = (d: Date) => `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.toISOString().slice(11, 19)}`;
+
+function loadAgentLog(): void {
+  let lines: string[];
+  try {
+    lines = readFileSync(AGENT_LOG, "utf8").split("\n").filter(Boolean);
+  } catch {
+    return; // none yet
+  }
+  agentLog.push(...lines.slice(-KEEP_LINES));
+  // Cut the file back once it is well past what is shown.
+  if (lines.length > KEEP_LINES * 4) writeFileSync(AGENT_LOG, agentLog.join("\n") + "\n");
+}
+
+function agentLine(l: string): void {
+  const line = `${stamp(new Date())} ${l.replace(/\s*\n\s*/g, " ")}`;
+  agentLog.push(line);
+  if (agentLog.length > KEEP_LINES) agentLog.splice(0, agentLog.length - KEEP_LINES);
+  try {
+    appendFileSync(AGENT_LOG, line + "\n");
+  } catch {} // a full disk must not stop the agents
+  console.log(l);
+}
 
 // Bigints become decimal strings and bytes become 0x-hex. The replacer reads
 // the holder's raw value because JSON.stringify applies Buffer#toJSON first.
@@ -111,11 +139,8 @@ export async function serve(port: number, agents: boolean, graceSecs = 0): Promi
   if (agents) {
     const { Relayer } = await import("./relayer.ts");
     const { Pilot } = await import("./pilot.ts");
-    const log = (l: string) => {
-      agentLog.push(`${new Date().toISOString().slice(11, 19)} ${l}`);
-      if (agentLog.length > 400) agentLog.splice(0, agentLog.length - 400);
-      console.log(l);
-    };
+    loadAgentLog();
+    const log = agentLine;
     const relayer = await localKey("relayer");
     const pilot = await localKey("pilot");
     hostedAgents = { relayer: relayer.publicKey(), pilot: pilot.publicKey() };

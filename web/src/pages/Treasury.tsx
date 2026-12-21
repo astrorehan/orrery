@@ -151,7 +151,7 @@ export function Treasury({ reduced }: { reduced: boolean }) {
       {agents && agents.length > 0 && (
         <section className="panel" aria-labelledby="agents-title">
           <div className="panel-head"><h2 id="agents-title">Agents <small>relayer and Pilot on the project server</small></h2></div>
-          <pre className="agent-log" tabIndex={0}>{agents.slice(-40).join('\n')}</pre>
+          <pre className="agent-log" tabIndex={0}>{agents.slice(-40).reverse().join('\n')}</pre>
         </section>
       )}
 
