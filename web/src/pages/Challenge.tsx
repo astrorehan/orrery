@@ -426,7 +426,7 @@ function Recorded() {
           <h3>Then one honest move</h3>
           <ol className="chain">
             <li><span>Moved on Stellar</span><Tx hash={run.moveTx} /></li>
-            {run.spokeTx && <li><span>Minted on Arc</span><Tx hash={run.spokeTx} pocket="arc" /></li>}
+            {run.spokeTx && <li><span>{run.recall ? 'Burned home on' : 'Minted on'} {pocketInfo(run.spoke).short}</span><Tx hash={run.spokeTx} pocket={run.spoke} /></li>}
             {run.landed && <li><span>Landed, tip earned</span><Tx hash={run.landed} /></li>}
             {run.tipClaim && <li><span>Tip claimed</span><Tx hash={run.tipClaim} /></li>}
           </ol>

@@ -55,6 +55,9 @@ export interface ChallengeRun {
   refused: number
   total: number
   moveTx?: string
+  /** The spoke the honest move reached (runs before hub v4 went to Arc), and whether it burned home instead. */
+  spoke: string
+  recall: boolean
   spokeTx?: string
   landed?: string
   tipClaim?: string
@@ -65,8 +68,12 @@ export function challengeRun(): ChallengeRun | undefined {
   const found = newest('challenge', 'results')
   if (!found) return undefined
   const { run, source } = found
+  // A run names a signer it does not know by its address; the guardian it knows.
+  const evidence = (source.current ? DEPLOYMENTS.evidence : HISTORY[source.version - 1]?.evidence) as Record<string, any> | undefined
+  const guardian = String(evidence?.guardian?.guardian ?? '')
+  const named = (got: string) => (guardian ? got.replace(`${guardian.slice(0, 8)}…`, 'the guardian') : got)
   const results: Attack[] = run.results.map((r: Record<string, any>) => ({
-    attack: String(r.attack), expected: String(r.expected), got: String(r.got), ok: Boolean(r.ok), code: codeOf(r.got), tx: hashOf(r.tx),
+    attack: String(r.attack), expected: String(r.expected), got: named(String(r.got)), ok: Boolean(r.ok), code: codeOf(r.got), tx: hashOf(r.tx),
   }))
   return {
     at: run.at,
@@ -75,6 +82,8 @@ export function challengeRun(): ChallengeRun | undefined {
     refused: results.filter(r => r.ok).length,
     total: results.length,
     moveTx: run.moveTx,
+    spoke: run.spoke ?? 'arc',
+    recall: run.spokeEvent === 'recalled',
     spokeTx: run.spokeTx,
     landed: run.landed,
     tipClaim: run.tipClaim,

@@ -34,9 +34,11 @@ cross-chain move and follows it until it lands. When no move would help
 move is refused, so the account first buys a few USDC on the testnet DEX and
 pays them into the vault.
 
-Last recorded run, on hub v2 with the yield venue: 17 of 17 attacks refused
-as expected, and the honest move (1.00 USDC from Stellar to Arc) landed 21 s
-after it was made. Transactions are in [docs/progress.md](docs/progress.md).
+Last recorded run, on hub v4: 19 of 19 attacks refused as expected, and the
+honest move (1.00 USDC from Stellar to Base Sepolia) landed on time, 891 s
+after it was made, waiting for Base's finality. Its own CCTP messages were
+then replayed and tampered with, and refused. Transactions are in
+[docs/progress.md](docs/progress.md).
 
 ## Why
 

@@ -148,7 +148,8 @@ export function Home({ reduced }: { reduced: boolean }) {
                   </span>
                   <span className="law-meta">
                     <Chip tone="glass">{item.law}xx</Chip>
-                    {history && <small>{byLaw.get(item.law) ?? 0} refused on chain</small>}
+                    {/* Conservation refuses inside settle_inbound and flag_overdue, never as a rejected move: its proof is flights that landed in time. */}
+                    {history && <small>{item.law === 2 ? `${onTime} landed on time` : `${byLaw.get(item.law) ?? 0} refused on chain`}</small>}
                   </span>
                 </span>
               </div>

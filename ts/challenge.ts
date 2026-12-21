@@ -58,7 +58,9 @@ async function refusal(f: () => Promise<unknown>): Promise<{ got: string; tx?: s
     const name = (code: number) => (code in CODES ? describe(code) : `Circle error ${code}`);
     if (err instanceof ContractError) return { got: name(err.code) };
     if (err instanceof TxFailed) {
-      const known: Record<string, string> = { [loadDeployments().hub?.owner ?? "-"]: "the owner", [stellar.messageTransmitter]: "Circle's MessageTransmitter" };
+      const d = loadDeployments();
+      const guardian = (d.evidence.guardian as { guardian?: string } | undefined)?.guardian ?? "-";
+      const known: Record<string, string> = { [d.hub?.owner ?? "-"]: "the owner", [guardian]: "the guardian", [stellar.messageTransmitter]: "Circle's MessageTransmitter" };
       const who = err.who ? (known[err.who] ?? `${err.who.slice(0, 8)}…`) : "someone else";
       return { got: err.code ? `${name(err.code)}, on the ledger` : `${err.reason}: needs ${who} to authorize it`, tx: err.hash };
     }
@@ -367,6 +369,9 @@ async function samplesOf(moveTx: string, spoke: ReturnType<typeof deployedSpokes
 
 /** The transactions an honest move went through. */
 interface Trail {
+  /** The spoke at the other end, and whether it completed a push or burned home. */
+  spoke?: string;
+  spokeEvent?: "inbound" | "recalled";
   spokeTx?: string;
   landed?: string;
   tipClaim?: string;
@@ -424,10 +429,14 @@ async function follow(id: bigint, startLedger: number, mover: Keypair, before: H
               .catch(() => []);
         if (logs.length) {
           sawSpoke = true;
+          trail.spoke = spoke.name;
+          trail.spokeEvent = "inbound";
           trail.spokeTx = logs[0].transactionHash;
           say(`    completed on ${spoke.chain.label}; the spoke counted it and sent its receipt · ${spoke.chain.explorer}/tx/${logs[0].transactionHash}`);
         } else if (recalls.length) {
           sawSpoke = true;
+          trail.spoke = spoke.name;
+          trail.spokeEvent = "recalled";
           trail.spokeTx = recalls[0].transactionHash;
           say(`    RECALL executed on ${spoke.chain.label}; the spoke burned the money home to the hub · ${spoke.chain.explorer}/tx/${recalls[0].transactionHash}`);
         }
