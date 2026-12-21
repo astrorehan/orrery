@@ -285,6 +285,7 @@ export function Docs({ section }: { section?: string }) {
                   <tr><th scope="row">The owner’s passkey is stolen</th><td>The treasury, if neither key acts within {delay}</td><td>Payouts wait {notice} in public and the guardian vetoes them; rules need both keys; dropping the guardian waits {delay}, while both keys replace the passkey at once</td></tr>
                   <tr><th scope="row">The guardian is lost or hostile</th><td>Payouts vetoed for up to {delay}: money delayed, none lost</td><td>The guardian cannot move or approve money; the owner alone replaces it after {delay}; a new owner it names waits too, and the owner withdraws it</td></tr>
                   <tr><th scope="row">Both keys stolen</th><td>The treasury</td><td>Two people, two devices</td></tr>
+                  <tr><th scope="row">A payer’s reference made to pass for another invoice</th><td>A misleading line under Received</td><td>References with right-to-left overrides, zero-width or odd spaces, or bytes that are not UTF-8 show as hex; the amount and the payer are on chain</td></tr>
                   <tr><th scope="row"><code>report()</code> spam</th><td>The caller pays gas</td><td>Rate limits on the spoke and on <code>request_report</code></td></tr>
                 </tbody>
               </table>
