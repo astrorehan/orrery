@@ -20,6 +20,7 @@
     "guardian": "tsx ts/cli.ts guardian",
     "migrate": "tsx ts/cli.ts migrate",
     "archive": "tsx ts/cli.ts archive",
+    "stats": "tsx ts/cli.ts stats",
     "invoice": "tsx ts/cli.ts invoice",
     "payroll": "tsx ts/cli.ts payroll",
     "state": "tsx ts/cli.ts state",

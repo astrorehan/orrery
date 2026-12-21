@@ -4,6 +4,7 @@
 // sendTransaction below.
 
 import { contractEvent, invocation, scval, transfersInto, type Arg, type Native } from './xdr.ts'
+import { chainEvent, event, type RawEvent } from './events.ts'
 import type { ChainEvent } from './model.ts'
 
 let id = 0
@@ -91,37 +92,13 @@ export function getTransaction(rpc: string, hash: string): Promise<Landed> {
 }
 
 export type { ChainEvent } from './model.ts'
-
-/** An event as `getEvents` returns it (also the format of the site's archive). */
-export interface RawEvent {
-  id: string
-  ledger: number
-  ledgerClosedAt: string
-  txHash: string
-  topic: string[]
-  value: string
-}
+export { event, type RawEvent }
 
 interface EventPage {
   events: RawEvent[]
   cursor?: string
   latestLedger: number
   oldestLedger?: number
-}
-
-function chainEvent(at: Pick<ChainEvent, 'id' | 'ledger' | 'closedAt' | 'txHash'>, topics: Native[], value: Native): ChainEvent {
-  return {
-    ...at,
-    name: String(topics[0] ?? ''),
-    topics: topics.slice(1),
-    data: value && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Uint8Array)
-      ? value as Record<string, Native>
-      : { value },
-  }
-}
-
-export function event(raw: RawEvent): ChainEvent {
-  return chainEvent({ id: raw.id, ledger: raw.ledger, closedAt: raw.ledgerClosedAt, txHash: raw.txHash }, raw.topic.map(scval), scval(raw.value))
 }
 
 /** The events a contract emitted in one landed transaction. */

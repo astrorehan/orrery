@@ -136,6 +136,11 @@ async function main(): Promise<void> {
       await archive();
       break;
     }
+    case "stats": {
+      const { stats } = await import("./stats.ts");
+      await stats(args);
+      break;
+    }
     case "guardian": {
       const { guardian } = await import("./guardian.ts");
       await guardian(args);
@@ -162,7 +167,7 @@ async function main(): Promise<void> {
       break;
     }
     default:
-      console.log("usage: tsx ts/cli.ts <challenge|injection|venue|ttl|mcp|passkey|guardian|migrate|archive|invoice|payroll|state|relay|pilot|console|e2e|deploy|mandate|fund>");
+      console.log("usage: tsx ts/cli.ts <challenge|injection|venue|ttl|mcp|passkey|guardian|migrate|archive|stats|invoice|payroll|state|relay|pilot|console|e2e|deploy|mandate|fund>");
       process.exitCode = 1;
   }
 }

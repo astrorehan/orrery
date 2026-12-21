@@ -14,6 +14,7 @@ import { bestMove } from '../data/laws.ts'
 import { U, counted, standing, type HubState, type Pocket, type Quote } from '../data/model.ts'
 import { ContractError, type ChainEvent } from '../data/rpc.ts'
 import { askHub, useTreasury } from '../data/store.ts'
+import { measured, median, type Rail } from '../data/stats.ts'
 import { canSign, useMoverAddress } from '../data/signer.ts'
 import { challengeRun, injectionRun, passkeyRun, venueRun } from '../data/evidence.ts'
 import '../lumen/styles/activity.css'
@@ -135,6 +136,8 @@ export function Treasury({ reduced }: { reduced: boolean }) {
       <Events events={events} history={history} since={since} readAt={readAt} pending={error ? pending : undefined} labels={labels} />
 
       <Movers events={events} history={history} labels={labels} />
+
+      <FlightTimes events={events} history={history} />
 
       {agents && agents.length > 0 && (
         <section className="panel" aria-labelledby="agents-title">
@@ -456,6 +459,40 @@ function Events({ events, history, since, readAt, pending, labels }: { events: R
             )}
           </>
         )}
+    </section>
+  )
+}
+
+/** How long flights took to land, per rail, measured from this hub's events. */
+function FlightTimes({ events, history }: { events: ReturnType<typeof useTreasury>['events']; history: boolean }) {
+  const m = useMemo(() => measured(events), [events])
+  if (!history || !m.rails.length) return null
+  const ends = (r: Rail) => (r.way === 'across' ? r.rail.split('>') : r.way === 'out' ? ['vault', r.rail] : [r.rail, 'vault'])
+  return (
+    <section className="panel" aria-labelledby="times-title">
+      <div className="panel-head"><h2 id="times-title">Flight times <small>from the move to its landing</small></h2></div>
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="Flight times table">
+        <table className="table times-table">
+          <thead>
+            <tr><th scope="col">Rail</th><th scope="col">Landed</th><th scope="col">On time</th><th scope="col">Median</th><th scope="col">Slowest</th></tr>
+          </thead>
+          <tbody>
+            {m.rails.map(r => {
+              const [from, to] = ends(r)
+              return (
+                <tr key={`${r.way}:${r.rail}`}>
+                  <th scope="row"><span className="rail-name"><span className="route" aria-hidden="true"><ChainLogo info={pocketInfo(from)} size={22} /><ChainLogo info={pocketInfo(to)} size={22} /></span>{pocketInfo(from).short} → {pocketInfo(to).short}</span></th>
+                  <td className="num">{r.landed}</td>
+                  <td className="num">{r.onTime}</td>
+                  <td className="num">{duration(median(r.seconds) ?? 0)}</td>
+                  <td className="num">{duration(r.seconds[r.seconds.length - 1] ?? 0)}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="fine">{m.atOnce} more moves went in or out of the venue and landed in the same transaction. <code>npm run stats</code> measures every hub.</p>
     </section>
   )
 }
