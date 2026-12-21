@@ -23,7 +23,7 @@ Notes for AI agents, and for people, in two roles:
 | Spoke lint | `cd contracts/spoke && forge lint` | Expected: no findings |
 | TypeScript | `npm run typecheck && npm test` | 70 tests: the codec, parity of the laws and the error codes with Rust (venue rules included), the MCP protocol, the relayer's filter, how long it waits for Circle, when it mints a payout Circle did not forward and how often it logs a failure that repeats, the treasury graph's numbers, the measured flight times, the site's XDR against the SDK, its amounts, its payment transactions and the payments it lists and the receipt that counted each, its CSV export, the books against the chains, and the verifier's checks |
 | Verify | `npm run verify` | Rebuilds the hub, the venue and the spoke and compares them with what is deployed. Expected: "every contract on chain is this source". The wasm records rustc 1.100.1 and stellar CLI 30.0.1; another toolchain gives other bytes. `-- --no-build` reuses the last build. |
-| Site | `cd web && npm run lint && npm test` | ESLint with the rules of hooks (expected: no findings), then 17 tests: the site's own copy of the laws (check order and exact edges), its error codes and its XDR |
+| Site | `cd web && npm run lint && npm test` | ESLint with the rules of hooks (expected: no findings), then 18 tests: the site's own copy of the laws (check order and exact edges), its error codes and its XDR |
 
 GitHub Actions runs the hub, venue, spoke, TypeScript and site tests, and
 lints the site, on every push

@@ -20,3 +20,9 @@ test('codes sit in their law’s hundred', () => {
   assert.equal(byCode.get(405)?.name, 'BadAmount')
   assert.equal(new Set(codes.map(c => c.code)).size, codes.length)
 })
+
+test('413 names both things it limits', () => {
+  const meaning = codes.find(c => c.code === 413)?.meaning ?? ''
+  assert.match(meaning, /report/)
+  assert.match(meaning, /checkpoint/)
+})

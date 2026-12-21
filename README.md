@@ -281,7 +281,7 @@ cargo test                      # hub: 76 tests, about 100 s (laws and their exa
 cd contracts/spoke && forge test   # spoke: 18 tests including a 1,000-run fuzz
 npm run fork-test               # the deployed spokes on forks of their chains, against Circle's real CCTP V2 contracts: 7 tests each
 cargo mutants -p orrery-hub -f contracts/hub/src/laws.rs -f contracts/hub/src/ledger.rs   # 292 of 301 mutants caught; the 9 left are equivalent
-(cd web && npm run lint && npm test) # the site: ESLint (with the rules of hooks), then 17 tests (its own copy of the laws at the same edges, its error codes and XDR)
+(cd web && npm run lint && npm test) # the site: ESLint (with the rules of hooks), then 18 tests (its own copy of the laws at the same edges, its error codes and XDR)
 npm run typecheck && npm test   # TypeScript: 70 tests (codec vectors, laws and error codes in parity with Rust, MCP protocol, software passkey, the relayer's filter, its patience with Circle, its fallback for unforwarded payouts and its quiet retries, the treasury graph's numbers, measured flight times, the site's XDR against the SDK, its amounts, its payment transactions and the payments it lists (references that could mislead shown as hex, the receipt that counted each), its CSV export, the books against the chains, and the verifier's wasm and bytecode checks)
 npm run verify                  # rebuilds every contract and compares it with testnet: all 8 are this source
 ```

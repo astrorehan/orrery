@@ -27,6 +27,14 @@ export const CIRCLE_CODES: Record<number, string> = {
   6908: 'NonceAlreadyUsed',
 }
 
+/**
+ * What a doc comment in errors.rs leaves out. The comments are part of the
+ * deployed wasm (its contract spec), so they stay as they were built.
+ */
+const ALSO: Record<number, string> = {
+  413: 'Or a checkpoint was written less than 15 minutes ago.',
+}
+
 /** `/// doc` lines followed by `Name = 123,` inside the Error enum. */
 export function parseCodes(source: string): LawCode[] {
   const out: LawCode[] = []
@@ -41,7 +49,7 @@ export function parseCodes(source: string): LawCode[] {
     const entry = /^([A-Z][A-Za-z0-9]*)\s*=\s*(\d+),?$/.exec(line)
     if (entry) {
       const code = Number(entry[2])
-      out.push({ code, name: entry[1], meaning: doc.join(' ').trim(), law: LAWS[Math.floor(code / 100)] ?? 'Other' })
+      out.push({ code, name: entry[1], meaning: [doc.join(' ').trim(), ALSO[code]].filter(Boolean).join(' '), law: LAWS[Math.floor(code / 100)] ?? 'Other' })
     }
     if (!line.startsWith('#[')) doc = []
   }
