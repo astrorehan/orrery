@@ -209,7 +209,7 @@ export function Docs({ section }: { section?: string }) {
           </Section>
 
           <Section id="deployments" title="Deployments">
-            <p>From <External href={`${REPO}/blob/main/deployments.json`}>deployments.json</External>. All on testnets.</p>
+            <p>From <External href={`${REPO}/blob/main/deployments.json`}>deployments.json</External>. All on testnets. <code>npm run verify</code> rebuilds each contract from this source and compares it with the one on chain.</p>
             <div className="doc-table" tabIndex={0} role="region" aria-label="Deployments table">
               <table className="table">
                 <thead><tr><th scope="col">Pocket</th><th scope="col">Chain</th><th scope="col">Domain</th><th scope="col">Contract</th><th scope="col">Settles within</th><th scope="col">Deployed</th></tr></thead>

@@ -144,6 +144,7 @@ The design, the experiments behind it and the bugs they found are in
 | Hijack an agent with a poisoned memo, watch the hub refuse | `npm run injection` | Node 22+ |
 | MCP server for any agent (stdio) | `npx tsx ts/cli.ts mcp` | |
 | Print the hub's view | `npm run state` | |
+| Check that every contract on chain is this source | `npm run verify` | stellar CLI, Rust 1.100.1, Foundry |
 | Pay a spoke as a customer, with an invoice reference | `npm run invoice -- base 2 INV-0001` | `EVM_KEY_FILE` |
 | A standing order (payroll, a supplier on another chain) | `npm run payroll -- base:0x… 0.5 86400 8 supplier` | the owner |
 | Proof that a payout reached another chain | `npm run payroll -- delivered supplier` | |
@@ -266,7 +267,8 @@ cd contracts/spoke && forge test   # spoke: 18 tests including a 1,000-run fuzz
 npm run fork-test               # the deployed spokes on forks of their chains, against Circle's real CCTP V2 contracts: 7 tests each
 cargo mutants -p orrery-hub -f contracts/hub/src/laws.rs -f contracts/hub/src/ledger.rs   # 292 of 301 mutants caught; the 9 left are equivalent
 (cd web && npm test)            # the site: 17 tests (its own copy of the laws at the same edges, its error codes and XDR)
-npm run typecheck && npm test   # TypeScript: 50 tests (codec vectors, laws and error codes in parity with Rust, MCP protocol, software passkey, the relayer's filter, its patience with Circle and its fallback for unforwarded payouts, the treasury graph's numbers, measured flight times, the site's XDR against the SDK, its amounts, its payment transactions and its CSV export)
+npm run typecheck && npm test   # TypeScript: 52 tests (codec vectors, laws and error codes in parity with Rust, MCP protocol, software passkey, the relayer's filter, its patience with Circle and its fallback for unforwarded payouts, the treasury graph's numbers, measured flight times, the site's XDR against the SDK, its amounts, its payment transactions, its CSV export, and the verifier's wasm and bytecode checks)
+npm run verify                  # rebuilds every contract and compares it with testnet: all 8 are this source
 ```
 
 GitHub Actions runs the hub, spoke and TypeScript tests on every push
@@ -352,6 +354,12 @@ and hub v4 timed key recovery (both 21 December). Hub v3's money moved to v4
 under v3's own rules: bands to zero, `evacuate`, then one payout with notice
 (`npm run migrate`). Retired hubs and their runs are kept under `history`,
 and their events in [web/public/archive](web/public/archive).
+`npm run verify` rebuilds the contracts and compares them with what is
+deployed: the hub and the venue byte for byte (the wasm records the
+toolchain, rustc 1.100.1 and stellar CLI 30.0.1, and another one gives other
+bytes), and for each spoke the transaction that created it, bytecode and
+constructor arguments (Circle's contracts on its chain, this hub, 60 s
+between reports), and the code at its address. All 8 match this source.
 [docs/progress.md](docs/progress.md) has the same runs
 with explorer links, and the cost of each call measured on testnet. A law
 check costs 1.1–1.7 million CPU instructions, under 0.5% of a transaction's

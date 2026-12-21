@@ -523,6 +523,19 @@ the relayer now mints a payout at its payee if Circle has not 10 minutes
 after it was paid. A seventh fork test has a stranger do exactly that through
 Circle's real contracts, on every deployed chain.
 
+**22 December.** `npm run verify` rebuilds every contract and compares it
+with testnet. The hub and the venue are the deployed wasm byte for byte: a
+Soroban build records its toolchain in the wasm (rustc 1.100.1, stellar CLI
+30.0.1) and no local path. Each spoke was created from exactly the bytecode
+this source compiles to, with Circle's contracts on its chain, this hub and a
+60 s report interval, and the code at its address is that bytecode with those
+values. All 8 match. Tampering with a local build, one byte of a spoke or the
+recorded Rust version, makes it fail and name the toolchain.
+
+An accessibility scan (axe-core, every page at 1280 and 390 px wide) found
+one issue: the treasury graph's nodes were named "Arc4.26", not starting with
+the text they show. Fixed; the scan now finds none.
+
 ## Next
 
 - A spoke on Avalanche Fuji (no AVAX: its faucets need mainnet activity or a

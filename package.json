@@ -23,6 +23,7 @@
     "stats": "tsx ts/cli.ts stats",
     "drill": "tsx ts/cli.ts drill",
     "fork-test": "tsx ts/cli.ts fork-test",
+    "verify": "tsx ts/cli.ts verify",
     "invoice": "tsx ts/cli.ts invoice",
     "payroll": "tsx ts/cli.ts payroll",
     "state": "tsx ts/cli.ts state",

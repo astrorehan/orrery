@@ -83,13 +83,18 @@ export function loadMandate(): {
 }
 
 /** Build a Soroban contract's wasm with the stellar CLI (reproducible release profile). */
-function buildWasm(crate: "hub" | "venue-mock", log: Log): Buffer {
+export function buildWasm(crate: "hub" | "venue-mock", log: Log, quiet = false): Buffer {
   log(`building ${crate} (stellar contract build)…`);
-  execFileSync("stellar", ["contract", "build", "--manifest-path", path.join(ROOT, `contracts/${crate}/Cargo.toml`)], {
-    cwd: ROOT,
-    stdio: ["ignore", "ignore", "inherit"],
-    env: { ...process.env, CARGO_BUILD_JOBS: process.env.CARGO_BUILD_JOBS ?? "2", CARGO_INCREMENTAL: "0" },
-  });
+  try {
+    execFileSync("stellar", ["contract", "build", "--manifest-path", path.join(ROOT, `contracts/${crate}/Cargo.toml`)], {
+      cwd: ROOT,
+      stdio: ["ignore", "ignore", quiet ? "pipe" : "inherit"],
+      env: { ...process.env, CARGO_BUILD_JOBS: process.env.CARGO_BUILD_JOBS ?? "2", CARGO_INCREMENTAL: "0" },
+    });
+  } catch (err) {
+    if (quiet) process.stderr.write(String((err as { stderr?: Buffer }).stderr ?? ""));
+    throw err;
+  }
   return fs.readFileSync(path.join(ROOT, `target/wasm32v1-none/release/orrery_${crate.replace("-", "_")}.wasm`));
 }
 
@@ -173,12 +178,19 @@ export async function registerVenuePocket(owner: Signer, name: string, log: Log)
   log(`registered venue ${name} as pocket ${r.result} · stellar tx ${r.hash}`);
 }
 
-function spokeBytecode(): `0x${string}` {
+export interface SpokeArtifact {
+  bytecode: { object: `0x${string}` };
+  deployedBytecode: { object: `0x${string}`; immutableReferences: Record<string, { start: number; length: number }[]> };
+}
+
+/** Build the spoke with Foundry (contracts/spoke/foundry.toml) and read its artifact. */
+export function spokeArtifact(): SpokeArtifact {
   const forge = process.env.FORGE ?? path.join(process.env.HOME ?? "", ".foundry/bin/forge");
   execFileSync(forge, ["build"], { cwd: path.join(ROOT, "contracts/spoke"), stdio: ["ignore", "ignore", "inherit"] });
-  const art = JSON.parse(fs.readFileSync(path.join(ROOT, "contracts/spoke/out/OrrerySpoke.sol/OrrerySpoke.json"), "utf8"));
-  return art.bytecode.object as `0x${string}`;
+  return JSON.parse(fs.readFileSync(path.join(ROOT, "contracts/spoke/out/OrrerySpoke.sol/OrrerySpoke.json"), "utf8"));
 }
+
+const spokeBytecode = () => spokeArtifact().bytecode.object;
 
 /** Check that the chain config points at real CCTP contracts before spending gas. */
 export async function verifyChain(c: EvmChain): Promise<void> {
