@@ -19,7 +19,7 @@ Notes for AI agents, and for people, in two roles:
 | Mock venue tests | `cargo test -p orrery-venue-mock` | 3 tests |
 | Spoke tests | `cd contracts/spoke && forge test` | 18 tests, including a 1,000-run fuzz. Needs no network and no git submodules. |
 | Spoke lint | `cd contracts/spoke && forge lint` | Expected: no findings |
-| TypeScript | `npm run typecheck && npm test` | 35 tests: the codec, parity of the laws and the error codes with Rust (venue rules included), the MCP protocol, the relayer's filter, the treasury graph's numbers, the site's XDR against the SDK |
+| TypeScript | `npm run typecheck && npm test` | 37 tests: the codec, parity of the laws and the error codes with Rust (venue rules included), the MCP protocol, the relayer's filter, the treasury graph's numbers, the measured flight times, the site's XDR against the SDK |
 
 GitHub Actions runs the tests above on every push
 ([.github/workflows/tests.yml](.github/workflows/tests.yml)).
@@ -33,8 +33,8 @@ In that case call `~/.foundry/bin/forge` directly, or set `FORGE` for
 `CARGO_BUILD_JOBS=2`; dev and test builds already have no debug info.
 
 Knobs for the random tests: `ORRERY_WORLD_CASES` sets the number of random
-worlds, `ORRERY_SOAK_RUNS` the number of 10,000-action soak runs. Below 5 soak
-runs, the soak skips its coverage asserts.
+worlds, `ORRERY_SOAK_RUNS` the number of 2,000-action soak runs (5 by default,
+10,000 actions in all). Below 5 runs, the soak skips its coverage asserts.
 
 ### Map
 
@@ -61,6 +61,8 @@ ts/guardian.ts                the second key: veto, drills, timed recovery (prop
 ts/business.ts                invoices, standing orders (payroll), proof that a payout reached another chain
 ts/migrate.ts                 moves the treasury to a new hub: evacuate, then one payout with notice
 ts/archive.ts                 keeps the hub's events beyond RPC's 7-day window (web/public/archive)
+ts/stats.ts                   flight times per rail and refusals per law, measured from every hub's events
+ts/drill.ts                   the breaker, live: a flight nobody relays (npm run drill -- outage)
 chains/*.json                 one file per chain; deployments.json says what is live
 ```
 

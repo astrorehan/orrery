@@ -5,7 +5,7 @@ import { ChainLogo } from '../components/ChainLogo.tsx'
 import { AGENT_ACCOUNTS, CODES, HISTORY, HUB, HUB_VERSION, REPO, SPOKES, VAULT, VENUES, stellarAccount, stellarTx, txUrl } from '../data/config.ts'
 import { LAWS } from '../data/codes.ts'
 import { dateUtc, duration, short } from '../data/format.ts'
-import { guardianRun, mandateProof, migrationRun, oldKeyProof, onHub, passkeyRun, recoveryRun, vetoProof, venueRun } from '../data/evidence.ts'
+import { breakerProof, guardianRun, mandateProof, migrationRun, oldKeyProof, onHub, passkeyRun, recoveryRun, vetoProof, venueRun } from '../data/evidence.ts'
 import '../styles/docs.css'
 
 const SECTIONS = [
@@ -64,6 +64,7 @@ export function Docs({ section }: { section?: string }) {
   const venueCover = venueRun()
   const guard = guardianRun()
   const veto = vetoProof()
+  const breaker = breakerProof()
   const recovery = recoveryRun()
   const migration = migrationRun()
   const notice = guard ? duration(guard.notice) : 'the notice'
@@ -272,7 +273,7 @@ export function Docs({ section }: { section?: string }) {
                   <tr><th scope="row">Donating to farm fees and tips</th><td>The donor loses</td><td>The mandate must satisfy <code>2 × ω<sub>max</sub> × (1/κ + tip rate) ≤ 1</code>, or it is refused (501)</td></tr>
                   <tr><th scope="row">Using a venue as a bridge</th><td>None</td><td>Only the vault trades with a venue (108)</td></tr>
                   <tr><th scope="row">A venue loses money</th><td>Loss of what sits in that venue</td><td>Only the owner registers venues; its band and cap limit what goes in; the breaker refuses new money once the share rate falls (414); <code>evacuate</code></td></tr>
-                  <tr><th scope="row">A stuck bridge</th><td>Delay</td><td>Deadlines, suspense, the breaker (<code>flag_overdue</code>), <code>evacuate</code></td></tr>
+                  <tr><th scope="row">A stuck bridge, or no relayer</th><td>Delay</td><td>Deadlines, suspense, the breaker (<code>flag_overdue</code>), <code>evacuate</code>; anyone relays late{breaker && <> (<External href={stellarTx(breaker.tx)}>drill: 408</External>{onHub(breaker.source, ', ')})</>}</td></tr>
                   <tr><th scope="row">Circle’s attester compromised</th><td>Forged commands can only send spoke money home</td><td>Spokes burn home only; payouts leave from the hub to owner-approved obligations</td></tr>
                   <tr><th scope="row">The owner’s passkey is stolen</th><td>The treasury, if neither key acts within {delay}</td><td>Payouts wait {notice} in public and the guardian vetoes them; rules need both keys; dropping the guardian waits {delay}, while both keys replace the passkey at once</td></tr>
                   <tr><th scope="row">The guardian is lost or hostile</th><td>Payouts vetoed for up to {delay}: money delayed, none lost</td><td>The guardian cannot move or approve money; the owner alone replaces it after {delay}; a new owner it names waits too, and the owner withdraws it</td></tr>

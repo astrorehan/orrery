@@ -89,6 +89,8 @@ export interface RelayerOptions {
   lookbackLedgers?: number;
   /** Where cursors and pending jobs are kept; "" keeps them in memory only. */
   stateFile?: string;
+  /** Called after a message is delivered on a spoke's chain (`flight` names the push it completed). */
+  delivered?: (spoke: string, tx: string, flight?: bigint) => void;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -278,6 +280,7 @@ export class Relayer {
     }
     const what = command ? describeCommand(h.body) : `push #${burn?.hookId} of ${usdc6(burn?.amount6 ?? 0n)} USDC completed`;
     this.log(`relayer: ${spoke.name} ← ${what} · ${chain.name} tx ${hash}`);
+    this.opts.delivered?.(spoke.name, hash, burn?.hookId);
     return hash;
   }
 

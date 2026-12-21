@@ -322,7 +322,7 @@ export async function challenge(args: string[]): Promise<number> {
  * XLM on the testnet DEX and sends it to the hub. The donation rule (501)
  * makes sure such a payment never earns back what it cost.
  */
-async function payTheVault(attacker: Keypair, st: HubState): Promise<boolean> {
+export async function payTheVault(attacker: Keypair, st: HubState): Promise<boolean> {
   const v = st.pockets[0];
   if (v.hi_eff === UNBOUNDED) return false;
   const cent = 100_000n;

@@ -225,6 +225,8 @@ export function cycleRun(): (CycleRun & { source: Source }) | undefined {
 
 /** The stolen-key drill: a payout approved with the owner's key, vetoed by the guardian. */
 export const vetoProof = () => proof('guardianDrill', 'vetoTx')
+/** The breaker drill: a flight nobody relayed, then a move on its rail refused with 408. */
+export const breakerProof = () => proof('breakerDrill', 'refused', run => run.refused?.tx)
 /** A standing order (payroll), signed once by the owner. */
 export const payrollProof = () => proof('payroll', 'approveTx')
 

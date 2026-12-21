@@ -146,6 +146,8 @@ The design, the experiments behind it and the bugs they found are in
 | The guardian: status, veto, drills | `npm run guardian -- status`, `veto <id>`, `drill`, `recovery-drill`, `prove` | the guardian key for `veto` |
 | Move the treasury to a new hub | `npm run migrate -- home`, then `pay` and `execute` | the owner, the guardian |
 | Keep the hub's events beyond RPC's 7 days | `npm run archive` | |
+| Flight times per rail, refusals per law, every hub | `npm run stats` | |
+| A flight nobody relays: the breaker, live | `npm run drill -- outage arc` | every relayer stopped, `EVM_KEY_FILE`, the owner |
 | The yield venue; a payout ahead pulls money out of it | `npm run venue`, `npm run venue -- payout 3` | the owner for `payout` |
 | Console (pockets, D, flights, events, refusals) | `npm run console` then open http://localhost:8787 | |
 | Console with relayer and Pilot in one process | `npm run console -- --agents` | `EVM_KEY_FILE` to relay to EVM chains |
@@ -255,9 +257,9 @@ went through ([docs/progress.md](docs/progress.md#passkey-owner-15-december-1754
 ## Tests
 
 ```
-cargo test                      # hub: 73 tests, about 100 s (laws, ledger, codec, venue, guardian, key recovery against a model, 24 random worlds, 10,000-action soak)
+cargo test                      # hub: 73 tests, about 100 s (laws, ledger, codec, venue, guardian, key recovery against a model, 24 random worlds, a soak of 5 × 2,000 actions)
 cd contracts/spoke && forge test   # spoke: 18 tests including a 1,000-run fuzz
-npm run typecheck && npm test   # TypeScript: 35 tests (codec vectors, laws and error codes in parity with Rust, MCP protocol, software passkey, relayer filter, the treasury graph's numbers, the site's XDR against the SDK)
+npm run typecheck && npm test   # TypeScript: 37 tests (codec vectors, laws and error codes in parity with Rust, MCP protocol, software passkey, relayer filter, the treasury graph's numbers, measured flight times, the site's XDR against the SDK)
 ```
 
 GitHub Actions runs all three on every push
@@ -339,7 +341,7 @@ chain in [chains/](chains/). The testnet mandate (bands, routes, budgets) is
 | Covering a payout with money that will arrive late | None | `407 TooSlow`; late money leaves `e` (suspense) |
 | Grabbing money in transit between spokes | None | The second hop leaves in the same transaction |
 | Donating to farm fees and tips | The donor loses | `2 * omega_max * (1/kappa + tip_rate) <= 1` (`501`) |
-| A stuck bridge | Delay | Deadlines, suspense, breaker (`flag_overdue`), `evacuate` |
+| A stuck bridge, or no relayer | Delay | Deadlines, suspense, breaker (`flag_overdue`), `evacuate`; anyone can relay late ([drill](docs/progress.md#the-breaker-live-21-december-1607-utc)) |
 | Circle's attester compromised | Forged commands can only send spoke money home | Spokes burn home only; payouts leave from the hub to owner-approved obligations |
 | The owner's passkey is stolen | The treasury, if neither key acts within the recovery delay | A passkey smart account, not a seed phrase; every payout waits `notice` in public and the guardian can veto it; rules need the guardian too; dropping the guardian waits out the recovery delay, while both keys replace the passkey at once |
 | The guardian key is stolen, lost or turns hostile | Payouts vetoed for up to the recovery delay: money delayed, none lost | The guardian cannot move money or approve payouts; the owner alone replaces it after the delay; a new owner the guardian names waits too, and the owner withdraws it |

@@ -405,6 +405,21 @@ times and made those moves instead
 `evidence.injectionModel`; the site shows the obedient agent, the case the
 hub exists for.
 
+### The breaker, live (21 December, 16:07 UTC)
+
+`npm run drill -- outage arc`, with every relayer stopped. A fresh account
+made a lawful push to Arc and nobody relayed it.
+
+| Step | Transaction |
+|---|---|
+| A fresh account pushes 1.00869 USDC to Arc as flight #16 (deadline 300 s) | [`b4afa7cb…`](https://stellar.expert/explorer/testnet/tx/b4afa7cb1f89f25c4d23106a3c6d3296196f8c65179ae868d22bfbffaa1161f1) |
+| Past the deadline, Arc counts 3.00 USDC again instead of 4.00869: late money stops counting | (read with `state()`) |
+| The same stranger calls `flag_overdue(16)`: Arc is quarantined | [`d314ba33…`](https://stellar.expert/explorer/testnet/tx/d314ba339dde834c39e00d267f40a294718aa1f0ddd413192068f5135d81469a) |
+| A move of 0.20 USDC to Arc is refused on chain with 408 Quarantined | [`12b43f61…`](https://stellar.expert/explorer/testnet/tx/12b43f61ee571f87c15c86e6d6f03178f7a8b5baa180d151c1b1071c26bd594e) |
+| The account relays the flight itself, late, on Arc | [`0xd00ac8be…`](https://testnet.arcscan.app/tx/0xd00ac8be27c1a71b9ae7352866c29b6c0831561b3f862fd8cf21211c890d5eda) |
+| The flight lands late, with no tip | [`07303fe2…`](https://stellar.expert/explorer/testnet/tx/07303fe2e5625492542f24766b69f435fc5e4f8cd55a827a1dfc68754b3c7c76) |
+| The owner's passkey closes the breaker | [`51819265…`](https://stellar.expert/explorer/testnet/tx/51819265fc6304a618f463b13595ae2df6f46212086fe08930b4d4fa823c2bf6) |
+
 ## Log
 
 **15 December.** Built the core from the experiments: the hub (laws, ledger,
