@@ -383,7 +383,7 @@ them):
 
 | Rail | Landed | On time | Median | Slowest |
 |---|---|---|---|---|
-| Stellar → Arc | 15 | 14 | 20 s | 6 min |
+| Stellar → Arc | 16 | 15 | 20 s | 6 min |
 | Stellar → Polygon Amoy | 3 | 3 | 25 s | 30 s |
 | Stellar → Ethereum Sepolia | 4 | 4 | 16 min | 17 min |
 | Stellar → Base Sepolia | 3 | 3 | 16 min | 20 min |
@@ -395,9 +395,9 @@ them):
 A flight lands when the spoke's receipt is attested, after that chain's
 finality: seconds on Arc and Amoy, Ethereum's finality on Sepolia and the
 rollups. The one late flight is the [breaker drill](docs/progress.md#the-breaker-live-21-december-1607-utc),
-left unrelayed on purpose. In all: 52 moves accepted (15 of them into or out
-of the venue, settled in the same transaction), 139 refused on chain (55
-Perimeter, 29 Convergence, 55 Capacity), 9 payouts paid, 2 vetoed.
+left unrelayed on purpose. In all: 53 moves accepted (15 of them into or out
+of the venue, settled in the same transaction), 148 refused on chain (59
+Perimeter, 31 Convergence, 58 Capacity), 11 payouts paid, 2 vetoed.
 
 `npm run books` compares what the hub counts with what each chain holds. At
 rest every pocket matches its own contract to the stroop: each spoke's USDC
