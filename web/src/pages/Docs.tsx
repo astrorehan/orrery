@@ -160,6 +160,7 @@ export function Docs({ section }: { section?: string }) {
                   <tr><th scope="row"><code>execute_obligation</code></th><td data-label="When">A payout is due and funded</td><td data-label="Effect">Pays the payee; other chains through Circle’s Forwarding Service</td></tr>
                   <tr><th scope="row"><code>flag_overdue</code></th><td data-label="When">A flight is past its deadline</td><td data-label="Effect">Quarantines that rail: the circuit breaker</td></tr>
                   <tr><th scope="row"><code>request_report</code></th><td data-label="When">A spoke’s balance looks stale</td><td data-label="Effect">Asks the spoke for a fresh receipt, at most once per 60 s</td></tr>
+                  <tr><th scope="row"><code>checkpoint</code></th><td data-label="When">Every 30 min or so</td><td data-label="Effect">Writes D and every pocket against its band to the ledger, at most once per 15 min: the treasury graph’s history</td></tr>
                 </tbody>
               </table>
             </div>

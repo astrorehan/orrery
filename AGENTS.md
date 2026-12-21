@@ -176,6 +176,7 @@ It does not filter anything: the hub's answer is the answer.
 | `execute_obligation(id)` | The obligation is due and funded | Pays the payee; other chains through Circle's Forwarding Service |
 | `flag_overdue(id)` | A flight is past its deadline | Quarantines that rail (the circuit breaker) |
 | `request_report(pocket)` | A spoke's balance looks stale | Asks the spoke for a fresh receipt (at most once per 60 s) |
+| `checkpoint()` | Every 30 minutes or so | Writes D and every pocket against its band to the ledger (at most once per 15 min): the treasury graph's history |
 
 `npm run relay` does the first four, and `npm run pilot` does moves and
 keeper duties. Both use throwaway friendbot accounts.
