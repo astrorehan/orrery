@@ -142,4 +142,7 @@
 }
 @media (max-width: 515px) {
   .orrery-body .orrery-tag > span:not(.chain-logo) { display: none; }
+  .orrery-body.is-back .orrery-tag { gap: 0; padding: 4px; }
+  .orrery-body.is-back .orrery-tag :is(b, i) { display: none; }
+  .orrery-body.is-back .orrery-tag .chain-logo { margin: -2px; }
 }

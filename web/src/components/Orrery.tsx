@@ -128,7 +128,10 @@ export function Orrery({ state, balances = {}, reduced, onSelect, label = 'The t
         if (!node) continue
         const { x, y, depth } = place(body.name)
         node.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%) scale(${(0.82 + 0.18 * depth).toFixed(3)})`
-        node.style.zIndex = depth < 0.46 ? '1' : '3'
+        const back = depth < 0.46
+        node.style.zIndex = back ? '1' : '3'
+        // On a phone, planets behind the hub show only their logo, so their tags do not pile up.
+        if (node.classList.contains('is-back') !== back) node.classList.toggle('is-back', back)
         node.style.setProperty('--depth', depth.toFixed(2))
       }
       const { flights: open, names: order } = live.current
