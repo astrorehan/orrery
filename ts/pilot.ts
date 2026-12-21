@@ -32,6 +32,9 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** How often the Pilot writes the books to the ledger (the hub allows every 15 minutes). */
 const CHECKPOINT_EVERY_MS = 30 * 60_000;
 
+/** How often the Pilot reads a spoke's balance on its own chain. */
+const LOOK_EVERY_MS = 60_000;
+
 /** The rail a late flight is waiting on (ledger::late_rail). */
 const lateRail = (f: HubState["flights"][number]) => (f.stage === "Push" || f.stage === "Hop2" ? f.to : f.from);
 
@@ -49,7 +52,12 @@ export interface PilotOptions {
 
 export class Pilot {
   private readonly log: Logger;
-  private lastReport = new Map<string, number>();
+  /**
+   * Spokes holding money the hub has not counted yet: since when, the receipt
+   * sequence the hub had then, and when the Pilot last asked for a report.
+   */
+  private unseen = new Map<string, { since: number; seq: bigint; asked?: number }>();
+  private lastLook = new Map<string, number>();
   private open?: { key: string; since: number };
   private trusted = false;
   private lastCheckpoint = 0;
@@ -130,21 +138,35 @@ export class Pilot {
         this.log(`pilot: obligation #${o.id} is due but refused with ${describe(err.code)}`);
       }
     }
-    // A customer paid a spoke: ask it to report (the hub rate-limits this).
+    // A customer paid a spoke. pay() sends its own receipt, and a receipt
+    // from a slow chain takes as long as a move on its rail (Base: about 20
+    // minutes to attest). So the Pilot waits one SLA for that receipt, and one
+    // more after each report it asks for: asking again sooner only sends more
+    // receipts down the same slow road.
     for (const s of deployedSpokes()) {
       const p = st.pockets.find((x) => x.name === s.name);
       if (!p || st.flights.some((f) => f.from === p.index || f.to === p.index)) continue;
-      const last = this.lastReport.get(s.name) ?? 0;
-      if (Date.now() - last < 120_000) continue;
-      const onChain = (await usdcBalance6(s.chain, s.address).catch(() => 0n)) * 10n;
-      if (onChain > p.book.bal) {
-        this.lastReport.set(s.name, Date.now());
-        try {
-          const r = await requestReport(this.key, s.name);
-          this.log(`pilot: ${s.name} holds ${usdc7(onChain - p.book.bal)} USDC the hub has not seen; report requested · stellar tx ${r.hash}`);
-        } catch (err) {
-          if (!(err instanceof ContractError)) throw err;
-        }
+      if (Date.now() - (this.lastLook.get(s.name) ?? 0) < LOOK_EVERY_MS) continue;
+      this.lastLook.set(s.name, Date.now());
+      const onChain = await usdcBalance6(s.chain, s.address).then((b) => b * 10n, () => undefined);
+      if (onChain === undefined) continue;
+      if (onChain <= p.book.bal) {
+        this.unseen.delete(s.name);
+        continue;
+      }
+      const seen = this.unseen.get(s.name);
+      if (!seen || seen.seq !== p.book.seq) {
+        // First sighting, or a receipt landed and more money came after it.
+        this.unseen.set(s.name, { since: Date.now(), seq: p.book.seq });
+        continue;
+      }
+      if (Date.now() - (seen.asked ?? seen.since) < s.chain.slaSecs * 1000) continue;
+      seen.asked = Date.now();
+      try {
+        const r = await requestReport(this.key, s.name);
+        this.log(`pilot: ${s.name} holds ${usdc7(onChain - p.book.bal)} USDC the hub has not counted after ${Math.round((Date.now() - seen.since) / 60_000)} min; report requested · stellar tx ${r.hash}`);
+      } catch (err) {
+        if (!(err instanceof ContractError)) throw err;
       }
     }
     await this.writeCheckpoint();
