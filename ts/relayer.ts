@@ -350,7 +350,8 @@ export class Relayer {
     const spoke32 = evmTo32(spoke.address);
     if (burn && burn.mintRecipient !== spoke32) return undefined;
     if (await nonceUsed(chain, h.nonce as Hex)) return undefined;
-    if (command && parseCommand(h.body)?.kind === KIND_REPORT && !(await this.reportWanted(spoke.name, chain, spoke.address))) return undefined;
+    const report = command && parseCommand(h.body)?.kind === KIND_REPORT;
+    if (report && !(await this.reportWanted(spoke.name, chain, spoke.address))) return undefined;
     if (!this.evm) {
       this.log(`relayer: ${spoke.name} message ${short(h.nonce)} is attested; no EVM key to deliver it`);
       return undefined;
@@ -365,6 +366,8 @@ export class Relayer {
       if (await nonceUsed(chain, h.nonce as Hex)) return undefined; // another relayer was first
       throw new Error(`${chain.name} tx ${hash} reverted`);
     }
+    // Only a delivered report counts as on its way: one that failed is retried at once.
+    if (report) this.reported.set(spoke.name, Date.now());
     const what = command ? describeCommand(h.body) : `push #${burn?.hookId} of ${usdc6(burn?.amount6 ?? 0n)} USDC completed`;
     this.log(`relayer: ${spoke.name} ← ${what} · ${chain.name} tx ${hash}`);
     this.opts.delivered?.(spoke.name, hash, burn?.hookId);
@@ -417,7 +420,6 @@ export class Relayer {
       this.log(`relayer: ${name} REPORT skipped: the hub already counts all ${usdc6(onChain)} USDC it holds`);
       return false;
     }
-    this.reported.set(name, Date.now());
     return true;
   }
 
