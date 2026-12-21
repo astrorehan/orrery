@@ -329,6 +329,29 @@ pockets). Chain settings (domains, RPCs, CCTP addresses, SLAs) are one file per
 chain in [chains/](chains/). The testnet mandate (bands, routes, budgets) is
 [mandate.json](mandate.json).
 
+### Measured on testnet
+
+From the four hubs' events, 15 to 21 December (`npm run stats` recounts
+them):
+
+| Rail | Landed | On time | Median | Slowest |
+|---|---|---|---|---|
+| Stellar → Arc | 15 | 14 | 20 s | 6 min |
+| Stellar → Polygon Amoy | 3 | 3 | 25 s | 30 s |
+| Stellar → Ethereum Sepolia | 4 | 4 | 16 min | 17 min |
+| Stellar → Base Sepolia | 3 | 3 | 16 min | 20 min |
+| Stellar → Arbitrum Sepolia | 3 | 3 | 21 min | 23 min |
+| Stellar → OP Sepolia | 2 | 2 | 29 min | 32 min |
+| Arc → Stellar | 3 | 3 | 20 s | 20 s |
+| Spoke to spoke (4 routes) | 4 | 4 | 45 s to 45 min | |
+
+A flight lands when the spoke's receipt is attested, after that chain's
+finality: seconds on Arc and Amoy, Ethereum's finality on Sepolia and the
+rollups. The one late flight is the [breaker drill](docs/progress.md#the-breaker-live-21-december-1607-utc),
+left unrelayed on purpose. In all: 52 moves accepted (15 of them into or out
+of the venue, settled in the same transaction), 139 refused on chain (55
+Perimeter, 29 Convergence, 55 Capacity), 9 payouts paid, 2 vetoed.
+
 ## Threat model
 
 | Threat | Worst case | Defense |
