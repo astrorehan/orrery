@@ -307,13 +307,16 @@ and soak runs.
 [deployments.json](deployments.json) lists the hub, each spoke, the venue,
 and the transactions of the testnet runs under `evidence`: `passkey` (the
 handover to the passkey, and the two-key proof), `guardian` and
-`guardianDrill` (a payout vetoed), `payroll` and `supplier` (standing orders,
+`guardianDrill` (a payout vetoed), `recoveryDrill` (a key replaced after the
+delay), `migration`, `payroll` and `supplier` (standing orders,
 and a payout delivered on Base), `invoice`, `challenge` and others.
 `samples` holds real CCTP messages that the challenge replays. The hub is
 immutable, so new laws mean a new hub with new spokes: hub v2 added the venue
-(15 December), hub v3 the guardian, standing orders, invoices and checkpoints
-(21 December). Retired hubs and their runs are kept under `history`, and
-their events in [web/public/archive](web/public/archive).
+(15 December), hub v3 the guardian, standing orders, invoices and checkpoints,
+and hub v4 timed key recovery (both 21 December). Hub v3's money moved to v4
+under v3's own rules: bands to zero, `evacuate`, then one payout with notice
+(`npm run migrate`). Retired hubs and their runs are kept under `history`,
+and their events in [web/public/archive](web/public/archive).
 [docs/progress.md](docs/progress.md) has the same runs
 with explorer links, and the cost of each call measured on testnet. A law
 check costs 1.1–1.7 million CPU instructions, under 0.5% of a transaction's

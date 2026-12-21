@@ -355,6 +355,28 @@ to move over, under v3's own rules (`npm run migrate`):
 | The Pilot's best lawful move is now 26.07 USDC from the venue to the vault, settled at once | [`4bd36985…`](https://stellar.expert/explorer/testnet/tx/4bd36985c99496e811ae56e2bf1789da751775a18cf4e1589a3eb8aed98ee24b) |
 | `evacuate` (the passkey alone): moves frozen, RECALL to Arc, Base and Amoy | [`63624c9e…`](https://stellar.expert/explorer/testnet/tx/63624c9e2f590d5320efd0a4cf7506cde9bce3621c2c5a10827697daaf61e302) |
 | `evacuate` again once Arbitrum's and Ethereum's pushes had landed | [`bdae35d5…`](https://stellar.expert/explorer/testnet/tx/bdae35d585d97b0ab09cc2e2235883e0152dc94b455d442410f4df06a259cdc4) |
+| `evacuate` a third time for Ethereum's | [`240c07f4…`](https://stellar.expert/explorer/testnet/tx/240c07f423bd259f0e07ec38efbf87fe6303041996801cd5e59a64dcf2b12aa9) |
+| Every recall landed: the passkey approves one payout of the whole vault, 43.9713291 USDC, to hub v4, due after the 10-minute notice | [`c8c9b139…`](https://stellar.expert/explorer/testnet/tx/c8c9b139ab45107b96748269c4bf9bc1cb320f44c0b42cde8f22e3e94af93524) |
+| Anyone may execute a due payout: a keeper account does, and hub v4 receives it | [`c3c8d02f…`](https://stellar.expert/explorer/testnet/tx/c3c8d02f24e1e10e547940541d9164472e87f686f7427cf250010e4dff00109e) |
+
+### Hub v4: either key can be lost (21 December, 12:02 UTC)
+
+Hub v4 ([`CAXN6B7F…FFG26C`](https://stellar.expert/explorer/testnet/contract/CAXN6B7FIM2JJCDDKIB7BUFEILBZHLWUNJYSEGDKDFG33GVF7VFFG26C))
+adds timed key recovery: one key alone may propose a key change, which
+waits an hour in public. The owner alone may replace the guardian; the
+guardian alone may name a new owner, and the owner may withdraw that.
+
+| Step | Transaction |
+|---|---|
+| Deployed, with six new spokes and a new mock venue | [`490a8d0f…`](https://stellar.expert/explorer/testnet/tx/490a8d0fdeb7ec10f486cdce6df7a284157f7974ec649b62948e593b53ebfc49) |
+| Handed to the passkey account | [`dff99a92…`](https://stellar.expert/explorer/testnet/tx/dff99a9298e7add10933ecc92a99c033728b53bc08f8c7cf1cfbc415fdd544d7) |
+| Guardian named: payout notice 600 s, recovery delay 3,600 s | [`499112b5…`](https://stellar.expert/explorer/testnet/tx/499112b5fdc0aec87274f72d8fefb2bf1d298ea79fbd0abdd167d82adfa2a23a) |
+| The guardian alone names a new owner | [`7ae27d4d…`](https://stellar.expert/explorer/testnet/tx/7ae27d4d425316eeddc415e2179b414b9ae21f8c947a42112c3db5f65729966f) |
+| Applying it at once is refused in simulation (112 TooEarly); the owner withdraws it | [`8af57fbf…`](https://stellar.expert/explorer/testnet/tx/8af57fbfefa4301bb8850ac629d3e44b5f9c0654f680549a66c1eb260e6f6243) |
+| The owner alone proposes a fresh guardian key (the old one counts as lost) | [`d12f8f80…`](https://stellar.expert/explorer/testnet/tx/d12f8f80518a48031a79ad26e6bb0b31a77af69422adfbb31d31787e86875efb) |
+| An hour later, a keeper applies it; the old guardian could not stop it | [`ba2596f0…`](https://stellar.expert/explorer/testnet/tx/ba2596f039cc5b91826913304eb1bc6357c8f1ac612f73e1704cc0140f85cc16) |
+| Hub v3's last payout arrives (43.9713291 USDC, a plain USDC transfer) | [`c3c8d02f…`](https://stellar.expert/explorer/testnet/tx/c3c8d02f24e1e10e547940541d9164472e87f686f7427cf250010e4dff00109e) |
+| The Pilot's first move: 31.97 USDC from the vault to the venue, settled at once | [`5a07d484…`](https://stellar.expert/explorer/testnet/tx/5a07d484bfd9f013dc6e37a9ed30d999b044ac9a223f24cbad23a3b1ea007aa6) |
 
 ## Log
 

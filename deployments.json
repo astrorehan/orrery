@@ -3,45 +3,45 @@
   "spokes": {
     "arc": {
       "domain": 26,
-      "address": "0x1f6ef6c9513ce0b1d9f2be086578e69841102763",
-      "deployTx": "0x8aad9de29e857a44bb9b7df7a279fac6b41d1075ffde61df7424a7b3dbd0831d",
-      "block": 78484140,
-      "registerTx": "158c8d97a819c552f01545d06529ed279d7a2e3eb026fa8eaaf9114c019dcf99"
+      "address": "0xc352bc84efed84bc2090d599468c207136c8acbc",
+      "deployTx": "0x3908741701e3fce016acc19bd58b3adc7a90643eaa9a14434f8cc3685fd37178",
+      "block": 78493300,
+      "registerTx": "31e1b44a2915f9aa6a3d20158b70f22011c2f34d68ceecd23940627df17073ee"
     },
     "base": {
       "domain": 6,
-      "address": "0x9c9f524ab7ead0b5e8e2e365d87ee40801889381",
-      "deployTx": "0xf1e9344efd5768618c982012e836ffec7e0713f51ef0482d666e326225d0df4a",
-      "block": 74640680,
-      "registerTx": "d7d6a3d7653e0560615557b01c1ae65a684d25badbcbf71208d3487657181503"
+      "address": "0x19803709a94b27ff9fbd8ebc3f5688d505078de5",
+      "deployTx": "0x5157bcc6cad6e18c50dff4f541081d84a9895c9749920d783d29bd3726302464",
+      "block": 74663582,
+      "registerTx": "239269cfb6c855eee1c79d2eb1bde01ea08f9d8335e8c01abd99f0e9b9c249f9"
     },
     "op": {
       "domain": 2,
-      "address": "0x9c9f524ab7ead0b5e8e2e365d87ee40801889381",
-      "deployTx": "0x94bda13d06eaa63d1327203738559407ca1767b04b656cd131966015a93367ce",
-      "block": 53023736,
-      "registerTx": "5341976312d31fa995ea1a5ba04c38fa23a66846763517bda99336c4357eb1b7"
+      "address": "0x98fcf83ea6e046fba1362dbd7383d9785fdfc742",
+      "deployTx": "0xbca4b96601f7f2d35d02136e863273f05e8bd31c06a2b00ccaa46632d337b8d4",
+      "block": 53026028,
+      "registerTx": "60f919b908d7673c92d65fd03e56168d1daa2f229e5814dcc6d3a9adf070ea17"
     },
     "arb": {
       "domain": 3,
-      "address": "0x6a6ddf9c464596e272e577bb13152844fca84717",
-      "deployTx": "0xb18aef36e5f558e9dd604420bf7d9ba57742c9956a557f1f031d87c112d9d11d",
-      "block": 339601232,
-      "registerTx": "315e6a0e288723b6a694890c39676a7cf88e754016dc9c1b8b270556740bd59b"
+      "address": "0x98fcf83ea6e046fba1362dbd7383d9785fdfc742",
+      "deployTx": "0x7aa97e36963ce1aec20efa75f46d64ebd94a2c75a666450bacd2506d663ce9ac",
+      "block": 339618006,
+      "registerTx": "b6f7023aa20b146ed0481b5d369a3910998861d24ec5b12fe2562cb47b2c48e2"
     },
     "eth": {
       "domain": 0,
-      "address": "0x98fcf83ea6e046fba1362dbd7383d9785fdfc742",
-      "deployTx": "0xcf7b42ab452025b65232e35caa9c445c3ad30aa8c166f768e7f94782f8f3d0aa",
-      "block": 12382461,
-      "registerTx": "616527b8780f8f28f0ef50c760021da75b651c0deeacd1702fa1628a1b421a87"
+      "address": "0x53372da7ff733c57674fbcd73f2658c6e4cec5f2",
+      "deployTx": "0xb7b463337b4b17238b06b35000ff82be79a42d3fd38db6926a9e90cb4738b316",
+      "block": 12382818,
+      "registerTx": "7ceae1ee608d38d31eba72b387fde28c366c88c05c15a2f966eb039358f19201"
     },
     "amoy": {
       "domain": 7,
-      "address": "0x6a6ddf9c464596e272e577bb13152844fca84717",
-      "deployTx": "0x6e30758df17b8e4ec07e6b1127d49f86c3bd3292b58aab5c0638ab614d7b0d5d",
-      "block": 56027183,
-      "registerTx": "d53296bcd5600283d9cdf2f81fe72b9bfc98dc26207ed78235f516acff111ade"
+      "address": "0xf7eb3b5d4b5147be28abf32e159f38c2f99e8bc2",
+      "deployTx": "0x40fcbb875a31bba1d083be6861077551cb720a6aca2e18e6468e502baa94f210",
+      "block": 56031768,
+      "registerTx": "ce55d1c51c6b8a667ac4eff37c92b4f4349d9fcaccad0c912aa1efb89a786b74"
     }
   },
   "agents": {
@@ -50,71 +50,60 @@
   },
   "evidence": {
     "passkey": {
-      "at": "2026-12-21T10:48:27.579Z",
+      "at": "2026-12-21T12:05:13.280Z",
       "account": "CAB6CLVIRLZENHHL545CDK5JHWCE2HV5EMFQPKK64BTG5B2U7KM2DFWD",
       "deployTx": "2c645357c9e521f9f8aab156cdc68f64f9215790be92b59174c35ea1676fb45f",
       "previousOwner": "GBUD4HPC7FKX77K3DSZ4M3VQVYE2YHGPABRYF2WONGR655YHVOGJH7RI",
-      "transferTx": "490b3dce206572566b247422fec7f6e9ce4f983a437fc86f886d13c4fc0622f3",
-      "mandateTx": "3ce42e7b66ff6d6799a15e57eb4122b4d169561acf003712bd2db2a26693413f",
-      "oneKeyRefusedTx": "bddc0bc12b14663e7d9c18898893cfd02aaf51b96954821fcc3f68896bae7556",
-      "oldKeyRefusedTx": "aaeced467851651f17647d7649f51c106e79cac5353934f9b08bcac3f2ffc003"
+      "transferTx": "dff99a9298e7add10933ecc92a99c033728b53bc08f8c7cf1cfbc415fdd544d7",
+      "mandateTx": "9960adb5b54a1fc905026225721e551637d30dac7986387bf187abeadd8769ee",
+      "oneKeyRefusedTx": "73f28b89ae31f96c65e2eb6e6efea36d348177224bec6b92071fd3b113406959",
+      "oldKeyRefusedTx": "879f4e614d07918d9155fb2f976cc30813b6d86b4ba68aa610a894f03124bbb8"
     },
     "guardian": {
-      "at": "2026-12-21T10:48:42.828Z",
-      "guardian": "GAZRSZD2HRHRDUC5P3UUD6QFEKXTKMX7YGQ5UGYIQBJYOXCUJX62PN33",
+      "at": "2026-12-21T12:05:22.978Z",
+      "guardian": "GAKLHPTXS5RMTPQPXBOG2V54RQOJXGT5O6H22TA2NTBI4H4B2WJKLIFT",
       "notice": "600",
-      "setTx": "4cdb98e9720f5951c7222739d1ea9562cde3f865ecd659199bc2e3744190fe16"
+      "recovery": "3600",
+      "setTx": "499112b5fdc0aec87274f72d8fefb2bf1d298ea79fbd0abdd167d82adfa2a23a",
+      "replacedTx": "ba2596f039cc5b91826913304eb1bc6357c8f1ac612f73e1704cc0140f85cc16"
     },
-    "guardianDrill": {
-      "at": "2026-12-21T10:59:33.304Z",
-      "thief": "GBO6RCCUGU4HRK53Y2DUPY2QDKT72A4JVHAA26W27J7K4YBTQTHHHREZ",
-      "obligation": "3",
-      "approveTx": "48fead3ede185cde3f66f9fbad703f32a3f8f7cc9eaf4b44fbc213fea0109575",
-      "vetoTx": "32cf491e10f1bf753afc0f3ef47f3ce59607b46a7f7339615bbdf4169acf8f91",
-      "notice": "600"
-    },
-    "payroll": {
-      "at": "2026-12-21T11:00:02.860Z",
-      "id": "5",
-      "payee": "contractor (GCGGCQRJW5RK2N35OUUXGJWRNUQNVRAS2535VWQGFT2AWGO7ZRXDL4OT, a demo account)",
-      "amount": "0.25",
-      "maxFee": "0.00",
-      "every": "21600",
-      "count": 40,
-      "approveTx": "dfd6413cc25bbdf8679319535b7d0d65cca02612cc867c8a6904a30e954294fa"
-    },
-    "supplier": {
-      "at": "2026-12-21T11:00:13.487Z",
-      "id": "6",
-      "payee": "0x3E0748F2280038357D25f800D2135651d4497D87 on base",
-      "amount": "0.5",
-      "maxFee": "0.10",
-      "every": "86400",
-      "count": 8,
-      "approveTx": "e9247cc9a1d9a463f9ce8d4d565911ad047079d088a49d2dd0f244f2708878da",
-      "delivered": {
-        "paidTx": "bbca2e8f16b25b750ad2460e236b72700de6021ebbad73d3f3aae616645184cc",
-        "tx": "0xa4dcb25dd17dcb09007ce465e7980efb7c919c1a380f1aa236e9d93e5a401b00",
-        "received": "0.50",
-        "seconds": 8,
-        "instalments": 1
+    "recoveryDrill": {
+      "at": "2026-12-21T12:06:34.319Z",
+      "recovery": "3600",
+      "takeover": {
+        "newOwner": "GBKHTVDS65STAQ27BN6RHPCAC5WVDPELFKF2AWYSUR55NM7TJVM35VDP",
+        "proposeTx": "7ae27d4d425316eeddc415e2179b414b9ae21f8c947a42112c3db5f65729966f",
+        "tooEarly": 112,
+        "withdrawTx": "8af57fbfefa4301bb8850ac629d3e44b5f9c0654f680549a66c1eb260e6f6243"
+      },
+      "replace": {
+        "oldGuardian": "GAZRSZD2HRHRDUC5P3UUD6QFEKXTKMX7YGQ5UGYIQBJYOXCUJX62PN33",
+        "newGuardian": "GAKLHPTXS5RMTPQPXBOG2V54RQOJXGT5O6H22TA2NTBI4H4B2WJKLIFT",
+        "proposeTx": "d12f8f80518a48031a79ad26e6bb0b31a77af69422adfbb31d31787e86875efb",
+        "tooEarly": 112,
+        "appliesAt": "1797858391",
+        "applyTx": "ba2596f039cc5b91826913304eb1bc6357c8f1ac612f73e1704cc0140f85cc16",
+        "appliedAt": "2026-12-21T13:06:38.657Z"
       }
     },
-    "invoice": {
-      "at": "2026-12-21T11:00:24.647Z",
-      "spoke": "base",
-      "amount": "2",
-      "ref": "INV-2026-0001",
-      "tx": "0x24e983deb2a9319de8583fa1ebd64e06afdb2bb4c9bd90779670e6b17f3bccf7"
+    "migration": {
+      "from": "CABZJP6GBJ5INQEK54L5XB24PL4NJ2HRIYIPMQ7D7EERUKVIOAER7KMD",
+      "to": "CAXN6B7FIM2JJCDDKIB7BUFEILBZHLWUNJYSEGDKDFG33GVF7VFFG26C",
+      "amount": "439713291",
+      "obligation": "19",
+      "approveTx": "c8c9b139ab45107b96748269c4bf9bc1cb320f44c0b42cde8f22e3e94af93524",
+      "due": "1797866542",
+      "executeTx": "c3c8d02f24e1e10e547940541d9164472e87f686f7427cf250010e4dff00109e",
+      "paidAt": "2026-12-21T15:22:37.606Z"
     }
   },
   "hub": {
-    "contractId": "CABZJP6GBJ5INQEK54L5XB24PL4NJ2HRIYIPMQ7D7EERUKVIOAER7KMD",
-    "wasmHash": "349cb253693e511108952a0e9a4aa009bdb0203c16bbc9d7671e933dd347e1c5",
+    "contractId": "CAXN6B7FIM2JJCDDKIB7BUFEILBZHLWUNJYSEGDKDFG33GVF7VFFG26C",
+    "wasmHash": "ece07058763740b1c1179997ed542352581edba58a350acb854165beb4a04e51",
     "owner": "CAB6CLVIRLZENHHL545CDK5JHWCE2HV5EMFQPKK64BTG5B2U7KM2DFWD",
-    "deployTx": "a7c2b6bf95ca7e834144d26557cf3e43321c2cae7237d3cb88b95ebaba7448e3",
-    "ledger": 6365267,
-    "deployedAt": "2026-12-21T10:46:33.056Z"
+    "deployTx": "490a8d0fdeb7ec10f486cdce6df7a284157f7974ec649b62948e593b53ebfc49",
+    "ledger": 6366183,
+    "deployedAt": "2026-12-21T12:02:53.437Z"
   },
   "history": [
     {
@@ -1158,17 +1147,173 @@
         }
       },
       "retiredAt": "2026-12-21T10:46:33.056Z"
+    },
+    {
+      "hub": {
+        "contractId": "CABZJP6GBJ5INQEK54L5XB24PL4NJ2HRIYIPMQ7D7EERUKVIOAER7KMD",
+        "wasmHash": "349cb253693e511108952a0e9a4aa009bdb0203c16bbc9d7671e933dd347e1c5",
+        "owner": "CAB6CLVIRLZENHHL545CDK5JHWCE2HV5EMFQPKK64BTG5B2U7KM2DFWD",
+        "deployTx": "a7c2b6bf95ca7e834144d26557cf3e43321c2cae7237d3cb88b95ebaba7448e3",
+        "ledger": 6365267,
+        "deployedAt": "2026-12-21T10:46:33.056Z"
+      },
+      "spokes": {
+        "arc": {
+          "domain": 26,
+          "address": "0x1f6ef6c9513ce0b1d9f2be086578e69841102763",
+          "deployTx": "0x8aad9de29e857a44bb9b7df7a279fac6b41d1075ffde61df7424a7b3dbd0831d",
+          "block": 78484140,
+          "registerTx": "158c8d97a819c552f01545d06529ed279d7a2e3eb026fa8eaaf9114c019dcf99"
+        },
+        "base": {
+          "domain": 6,
+          "address": "0x9c9f524ab7ead0b5e8e2e365d87ee40801889381",
+          "deployTx": "0xf1e9344efd5768618c982012e836ffec7e0713f51ef0482d666e326225d0df4a",
+          "block": 74640680,
+          "registerTx": "d7d6a3d7653e0560615557b01c1ae65a684d25badbcbf71208d3487657181503"
+        },
+        "op": {
+          "domain": 2,
+          "address": "0x9c9f524ab7ead0b5e8e2e365d87ee40801889381",
+          "deployTx": "0x94bda13d06eaa63d1327203738559407ca1767b04b656cd131966015a93367ce",
+          "block": 53023736,
+          "registerTx": "5341976312d31fa995ea1a5ba04c38fa23a66846763517bda99336c4357eb1b7"
+        },
+        "arb": {
+          "domain": 3,
+          "address": "0x6a6ddf9c464596e272e577bb13152844fca84717",
+          "deployTx": "0xb18aef36e5f558e9dd604420bf7d9ba57742c9956a557f1f031d87c112d9d11d",
+          "block": 339601232,
+          "registerTx": "315e6a0e288723b6a694890c39676a7cf88e754016dc9c1b8b270556740bd59b"
+        },
+        "eth": {
+          "domain": 0,
+          "address": "0x98fcf83ea6e046fba1362dbd7383d9785fdfc742",
+          "deployTx": "0xcf7b42ab452025b65232e35caa9c445c3ad30aa8c166f768e7f94782f8f3d0aa",
+          "block": 12382461,
+          "registerTx": "616527b8780f8f28f0ef50c760021da75b651c0deeacd1702fa1628a1b421a87"
+        },
+        "amoy": {
+          "domain": 7,
+          "address": "0x6a6ddf9c464596e272e577bb13152844fca84717",
+          "deployTx": "0x6e30758df17b8e4ec07e6b1127d49f86c3bd3292b58aab5c0638ab614d7b0d5d",
+          "block": 56027183,
+          "registerTx": "d53296bcd5600283d9cdf2f81fe72b9bfc98dc26207ed78235f516acff111ade"
+        }
+      },
+      "venues": {
+        "yield": {
+          "contractId": "CBGAM3IW2NEY7SUNVEGESUX7EOGLZVYBV4AB4SL67WW5H5UNSDHVDFE5",
+          "wasmHash": "881ed6d7768bad46aa89a3203958be73817efca5ac9568a7608e069910b881bb",
+          "deployTx": "5ae1e027d124b4297afffa35b50c9599acb0c57d04f85bf16ad5b2995300c9e0",
+          "aprBps": 500,
+          "admin": "GBUD4HPC7FKX77K3DSZ4M3VQVYE2YHGPABRYF2WONGR655YHVOGJH7RI",
+          "reserveTx": "be60762b7f7f3278a10b9a02d0fb121108f615e4adcce986491fb91947f2f69e",
+          "registerTx": "3e93af9d80bd3628739f15804ba851cd3b4aee4575c002c618f5414dec671bef"
+        }
+      },
+      "evidence": {
+        "passkey": {
+          "at": "2026-12-21T10:48:27.579Z",
+          "account": "CAB6CLVIRLZENHHL545CDK5JHWCE2HV5EMFQPKK64BTG5B2U7KM2DFWD",
+          "deployTx": "2c645357c9e521f9f8aab156cdc68f64f9215790be92b59174c35ea1676fb45f",
+          "previousOwner": "GBUD4HPC7FKX77K3DSZ4M3VQVYE2YHGPABRYF2WONGR655YHVOGJH7RI",
+          "transferTx": "490b3dce206572566b247422fec7f6e9ce4f983a437fc86f886d13c4fc0622f3",
+          "mandateTx": "3ce42e7b66ff6d6799a15e57eb4122b4d169561acf003712bd2db2a26693413f",
+          "oneKeyRefusedTx": "bddc0bc12b14663e7d9c18898893cfd02aaf51b96954821fcc3f68896bae7556",
+          "oldKeyRefusedTx": "aaeced467851651f17647d7649f51c106e79cac5353934f9b08bcac3f2ffc003"
+        },
+        "guardian": {
+          "at": "2026-12-21T10:48:42.828Z",
+          "guardian": "GAZRSZD2HRHRDUC5P3UUD6QFEKXTKMX7YGQ5UGYIQBJYOXCUJX62PN33",
+          "notice": "600",
+          "setTx": "4cdb98e9720f5951c7222739d1ea9562cde3f865ecd659199bc2e3744190fe16"
+        },
+        "guardianDrill": {
+          "at": "2026-12-21T10:59:33.304Z",
+          "thief": "GBO6RCCUGU4HRK53Y2DUPY2QDKT72A4JVHAA26W27J7K4YBTQTHHHREZ",
+          "obligation": "3",
+          "approveTx": "48fead3ede185cde3f66f9fbad703f32a3f8f7cc9eaf4b44fbc213fea0109575",
+          "vetoTx": "32cf491e10f1bf753afc0f3ef47f3ce59607b46a7f7339615bbdf4169acf8f91",
+          "notice": "600"
+        },
+        "payroll": {
+          "at": "2026-12-21T11:00:02.860Z",
+          "id": "5",
+          "payee": "contractor (GCGGCQRJW5RK2N35OUUXGJWRNUQNVRAS2535VWQGFT2AWGO7ZRXDL4OT, a demo account)",
+          "amount": "0.25",
+          "maxFee": "0.00",
+          "every": "21600",
+          "count": 40,
+          "approveTx": "dfd6413cc25bbdf8679319535b7d0d65cca02612cc867c8a6904a30e954294fa"
+        },
+        "supplier": {
+          "at": "2026-12-21T11:00:13.487Z",
+          "id": "6",
+          "payee": "0x3E0748F2280038357D25f800D2135651d4497D87 on base",
+          "amount": "0.5",
+          "maxFee": "0.10",
+          "every": "86400",
+          "count": 8,
+          "approveTx": "e9247cc9a1d9a463f9ce8d4d565911ad047079d088a49d2dd0f244f2708878da",
+          "delivered": {
+            "paidTx": "bbca2e8f16b25b750ad2460e236b72700de6021ebbad73d3f3aae616645184cc",
+            "tx": "0xa4dcb25dd17dcb09007ce465e7980efb7c919c1a380f1aa236e9d93e5a401b00",
+            "received": "0.50",
+            "seconds": 8,
+            "instalments": 1
+          }
+        },
+        "invoice": {
+          "at": "2026-12-21T11:00:24.647Z",
+          "spoke": "base",
+          "amount": "2",
+          "ref": "INV-2026-0001",
+          "tx": "0x24e983deb2a9319de8583fa1ebd64e06afdb2bb4c9bd90779670e6b17f3bccf7"
+        },
+        "retire": {
+          "at": "2026-12-21T11:47:03.126Z",
+          "mandateTx": "73d392d99602f412799e04f5e006a7f1cc808e29f3099706b2e783232b56d9c4",
+          "evacuations": [
+            {
+              "tx": "63624c9e2f590d5320efd0a4cf7506cde9bce3621c2c5a10827697daaf61e302",
+              "recalls": [
+                "13",
+                "14",
+                "15"
+              ]
+            },
+            {
+              "tx": "bdae35d585d97b0ab09cc2e2235883e0152dc94b455d442410f4df06a259cdc4",
+              "recalls": [
+                "16",
+                "17"
+              ]
+            },
+            {
+              "tx": "240c07f423bd259f0e07ec38efbf87fe6303041996801cd5e59a64dcf2b12aa9",
+              "recalls": [
+                "18"
+              ]
+            }
+          ],
+          "to": "CAXN6B7FIM2JJCDDKIB7BUFEILBZHLWUNJYSEGDKDFG33GVF7VFFG26C",
+          "payoutApproveTx": "c8c9b139ab45107b96748269c4bf9bc1cb320f44c0b42cde8f22e3e94af93524",
+          "payoutTx": "c3c8d02f24e1e10e547940541d9164472e87f686f7427cf250010e4dff00109e"
+        }
+      },
+      "retiredAt": "2026-12-21T12:02:53.437Z"
     }
   ],
   "venues": {
     "yield": {
-      "contractId": "CBGAM3IW2NEY7SUNVEGESUX7EOGLZVYBV4AB4SL67WW5H5UNSDHVDFE5",
+      "contractId": "CBNDWD3TK56Z2JWCGRL2AB4T3WISUU52UHUHGZZDLSYQ34M5ICQUJNJS",
       "wasmHash": "881ed6d7768bad46aa89a3203958be73817efca5ac9568a7608e069910b881bb",
-      "deployTx": "5ae1e027d124b4297afffa35b50c9599acb0c57d04f85bf16ad5b2995300c9e0",
+      "deployTx": "b0e4cd40eee44a4e025116546eca63ec5544a5d1c5e54d8c2aa00aff6bea3fe3",
       "aprBps": 500,
       "admin": "GBUD4HPC7FKX77K3DSZ4M3VQVYE2YHGPABRYF2WONGR655YHVOGJH7RI",
-      "reserveTx": "be60762b7f7f3278a10b9a02d0fb121108f615e4adcce986491fb91947f2f69e",
-      "registerTx": "3e93af9d80bd3628739f15804ba851cd3b4aee4575c002c618f5414dec671bef"
+      "reserveTx": "07fab92bc502a058c4da885600ea947583efeaee07697c548f934dd5096aa2e5",
+      "registerTx": "60c9f69cd0350bb46b0ec501fb57717ab3122e2c2477ee39ea3c1c5905bf4027"
     }
   }
 }
