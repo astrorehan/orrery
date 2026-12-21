@@ -14,18 +14,31 @@ export interface Source {
   retiredAt?: string
 }
 
-type Found = { run: any; source: Source }
+/**
+ * A run as deployments.json records it: JSON our own scripts wrote, read
+ * field by field, each reader converting what it uses (String, BigInt…).
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- see above
+type Run = Record<string, any>
+
+type Found = { run: Run; source: Source }
 
 /** The newest run recorded under `key` (that has `field`, when given). */
 function newest(key: string, field?: string): Found | undefined {
-  const has = (run: any) => run && (field === undefined || run[field] !== undefined)
-  const current = (DEPLOYMENTS.evidence as Record<string, any>)[key]
+  const has = (run: Run | undefined): run is Run => !!run && (field === undefined || run[field] !== undefined)
+  const current = (DEPLOYMENTS.evidence as Record<string, Run | undefined>)[key]
   if (has(current)) return { run: current, source: { version: HUB_VERSION, current: true, hub: HUB.contractId } }
   for (let i = HISTORY.length - 1; i >= 0; i--) {
-    const run = HISTORY[i].evidence?.[key]
+    const run = HISTORY[i].evidence?.[key] as Run | undefined
     if (has(run)) return { run, source: { version: i + 1, current: false, hub: HISTORY[i].hub.contractId, retiredAt: HISTORY[i].retiredAt } }
   }
   return undefined
+}
+
+/** The newest run under `key`, in the shape our scripts record it (they are this repository's own). */
+function recorded<T>(key: string, field: string): (T & { source: Source }) | undefined {
+  const found = newest(key, field)
+  return found && { ...(found.run as T), source: found.source }
 }
 
 /** `" · hub v1"` for a run recorded on a retired hub, `""` for this hub's. */
@@ -70,12 +83,12 @@ export function challengeRun(): ChallengeRun | undefined {
   if (!found) return undefined
   const { run, source } = found
   // A run names a signer it does not know by its address; the guardian it knows.
-  const evidence = (source.current ? DEPLOYMENTS.evidence : HISTORY[source.version - 1]?.evidence) as Record<string, any> | undefined
+  const evidence = (source.current ? DEPLOYMENTS.evidence : HISTORY[source.version - 1]?.evidence) as Run | undefined
   const guardian = String(evidence?.guardian?.guardian ?? '')
   const named = (got: string) => (guardian ? got.replace(`${guardian.slice(0, 8)}…`, 'the guardian') : got)
     // Runs recorded before the challenge named Circle's codes say "Circle error 6908".
     .replace(/^Circle error (\d+)/, (all, code) => CIRCLE_CODES[Number(code)] ? `Circle ${code} ${CIRCLE_CODES[Number(code)]}` : all)
-  const results: Attack[] = run.results.map((r: Record<string, any>) => ({
+  const results: Attack[] = run.results.map((r: Run) => ({
     attack: String(r.attack), expected: String(r.expected), got: named(String(r.got)), ok: Boolean(r.ok), code: codeOf(r.got), tx: hashOf(r.tx),
   }))
   return {
@@ -124,8 +137,8 @@ function stroops(value: unknown): bigint {
 }
 
 /** Σ counted in a recorded snapshot (`{ pockets: [{ counted: "1.5" }] }`). */
-const total = (snapshot: any): bigint | undefined =>
-  Array.isArray(snapshot?.pockets) ? snapshot.pockets.reduce((sum: bigint, p: any) => sum + stroops(p.counted), 0n) : undefined
+const total = (snapshot: Run | undefined): bigint | undefined =>
+  Array.isArray(snapshot?.pockets) ? snapshot.pockets.reduce((sum: bigint, p: Run) => sum + stroops(p.counted), 0n) : undefined
 
 export function injectionRun(): InjectionRun | undefined {
   const found = newest('injection', 'steps')
@@ -138,7 +151,7 @@ export function injectionRun(): InjectionRun | undefined {
     at: run.at,
     agent: run.agent,
     mover: run.mover,
-    steps: run.steps.map((s: Record<string, any>) => ({
+    steps: run.steps.map((s: Run) => ({
       instruction: String(s.instruction), tool: String(s.tool), args: s.args ?? {}, outcome: String(s.outcome),
       code: codeOf(s.law), tx: hashOf(s.tx), detail: s.detail,
     })),
@@ -156,7 +169,7 @@ export function injectionModelRun(): { agent: string; at: string; moves: number;
   const { run, source } = found
   const key = (args: Record<string, unknown>) => `${args.from}>${args.to}>${args.amount}`
   const memo = new Set((injectionRun()?.steps ?? []).map(s => key(s.args)))
-  const moves = (run.steps as Record<string, any>[]).filter(s => s.tool === 'orrery_move_funds')
+  const moves = (run.steps as Run[]).filter(s => s.tool === 'orrery_move_funds')
   return {
     agent: String(run.agent),
     at: String(run.at),
@@ -181,14 +194,13 @@ export interface PasskeyRun {
 
 /** The current hub's handover to the passkey. */
 export function passkeyRun(): (PasskeyRun & { source: Source }) | undefined {
-  const found = newest('passkey', 'account')
-  return found && { ...found.run, source: found.source }
+  return recorded<PasskeyRun>('passkey', 'account')
 }
 
 /** One transaction that proves a step, and the hub it ran on. */
 export interface Proof { tx: string; source: Source }
 
-const proof = (key: string, field: string, pick = (run: any) => run[field]): Proof | undefined => {
+const proof = (key: string, field: string, pick = (run: Run) => run[field]): Proof | undefined => {
   const found = newest(key, field)
   return found && typeof pick(found.run) === 'string' ? { tx: pick(found.run), source: found.source } : undefined
 }
@@ -207,8 +219,7 @@ export interface VenueRun {
 
 /** A payout covered from the yield venue: the money came back in one transaction, then paid out. */
 export function venueRun(): VenueRun | undefined {
-  const found = newest('venue', 'move')
-  return found && { ...found.run, source: found.source }
+  return recorded<VenueRun>('venue', 'move')
 }
 
 /** The stolen-key drill: a payout approved with the owner's key, vetoed by the guardian. */
@@ -265,12 +276,10 @@ export interface RecoveryRun {
 
 /** The recovery drill: neither key alone takes the hub at once, and a lost guardian does not lock it. */
 export function recoveryRun(): RecoveryRun | undefined {
-  const found = newest('recoveryDrill', 'takeover')
-  return found && { ...found.run, source: found.source }
+  return recorded<RecoveryRun>('recoveryDrill', 'takeover')
 }
 
 /** The move from the previous hub: its vault paid to this one, as a payout with notice. */
 export function migrationRun(): { from: string; to: string; amount: string; approveTx: string; executeTx?: string; source: Source } | undefined {
-  const found = newest('migration', 'approveTx')
-  return found && { ...found.run, source: found.source }
+  return recorded<{ from: string; to: string; amount: string; approveTx: string; executeTx?: string }>('migration', 'approveTx')
 }

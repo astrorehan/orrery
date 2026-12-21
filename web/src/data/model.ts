@@ -109,6 +109,8 @@ export interface ChainEvent {
 
 export interface Quote { amount: bigint; fee: bigint; credit: bigint; gain: bigint; required: bigint; tip: bigint; deadline: bigint }
 
+/** A contract value as the XDR decoder returns it; the readers below convert each field. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- see above
 type Raw = Record<string, any>
 
 export const big = (value: unknown): bigint => {
