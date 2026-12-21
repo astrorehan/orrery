@@ -77,7 +77,7 @@ export function Home({ reduced }: { reduced: boolean }) {
   const delivery = deliveryRun()
   const venue = VENUES[0]
   const vrun = venueRun()
-  const owner: { art: OwnerArtKind; title: string; line: string; found?: Proof; pocket?: string; proof: string }[] = [
+  const owner: { art: OwnerArtKind; title: string; line: string; found?: Proof; pocket?: string; proof: string; action?: { href: string; label: string } }[] = [
     { art: 'mandate', title: 'Bands, not trades', line: 'The owner signs a target band for each pocket and daily budgets. Movers do the rest.', found: mandateProof(), proof: 'Mandate' },
     delivery ? {
       art: 'calendar', title: 'Payroll on any chain', line: 'One signature covers every instalment, to Stellar or to any CCTP chain.',
@@ -88,7 +88,11 @@ export function Home({ reduced }: { reduced: boolean }) {
     },
     {
       art: 'invoice', title: 'Get paid on any chain', line: 'Customers pay any spoke, with an invoice number. The hub counts it.',
-      found: invoice, pocket: invoice?.spoke, proof: invoice ? `${invoice.ref} on ${pocketInfo(invoice.spoke).label}` : '',
+      found: invoice, pocket: invoice?.spoke,
+      proof: !invoice ? '' : invoice.viaLink && invoice.countedSeconds !== undefined
+        ? `${invoice.ref} paid by link on ${pocketInfo(invoice.spoke).short}, counted in ${duration(invoice.countedSeconds)}`
+        : `${invoice.ref} on ${pocketInfo(invoice.spoke).label}`,
+      action: { href: '#/pay', label: 'Payment link' },
     },
     {
       art: 'guardian', title: 'Two keys for the rules', line: `Rule changes need a guardian too. Payouts wait ${duration(Number(state?.notice ?? 600n))}, and it can veto them.`,
@@ -164,13 +168,18 @@ export function Home({ reduced }: { reduced: boolean }) {
           <h2 id="owner-title">Write the rules once. Keep the keys out of it.</h2>
         </header>
         <ul className="owner-list">
-          {owner.map(({ art, title, line, found, pocket, proof }) => (
+          {owner.map(({ art, title, line, found, pocket, proof, action }) => (
             <li key={title} className="owner-card lm-rim">
               <OwnerArt kind={art} />
               <span className="owner-text">
                 <h3>{title}</h3>
                 <p>{line}</p>
-                {found && <span className="owner-proof"><Tx hash={found.tx} pocket={pocket}>{proof}{onHub(found.source)}</Tx></span>}
+                {(found || action) && (
+                  <span className="owner-proof">
+                    {found && <Tx hash={found.tx} pocket={pocket}>{proof}{onHub(found.source)}</Tx>}
+                    {action && <a className="owner-action" href={action.href}>{action.label}<ArrowRight size={14} aria-hidden="true" /></a>}
+                  </span>
+                )}
               </span>
             </li>
           ))}

@@ -120,7 +120,9 @@ Refusals carry codes grouped by law: 1xx Perimeter, 2xx Conservation,
   guardian can veto it in that time.
 - **Invoices**: a customer pays any spoke with `pay(amount, ref)`, which logs
   the invoice reference and sends the hub a receipt, so the hub counts the
-  money without anyone asking.
+  money without anyone asking. The site makes a payment link for an invoice
+  (`#/pay`); the customer picks the chain that holds their USDC and pays with
+  their own wallet. A link paid on Arc was counted by the hub 15 s later.
 - **Venue** (vault ⇄ venue): money the vault and the spokes do not need
   earns yield in an owner-approved venue on Stellar. A move into or out of it
   completes in one transaction, with no fee, and only the vault trades with
@@ -260,7 +262,7 @@ went through ([docs/progress.md](docs/progress.md#passkey-owner-15-december-1754
 cargo test                      # hub: 73 tests, about 100 s (laws, ledger, codec, venue, guardian, key recovery against a model, 24 random worlds, a soak of 5 × 2,000 actions)
 cd contracts/spoke && forge test   # spoke: 18 tests including a 1,000-run fuzz
 npm run fork-test               # the deployed spokes on forks of their chains, against Circle's real CCTP V2 contracts: 6 tests each
-npm run typecheck && npm test   # TypeScript: 40 tests (codec vectors, laws and error codes in parity with Rust, MCP protocol, software passkey, the relayer's filter and its patience with Circle, the treasury graph's numbers, measured flight times, the site's XDR against the SDK and its amounts)
+npm run typecheck && npm test   # TypeScript: 44 tests (codec vectors, laws and error codes in parity with Rust, MCP protocol, software passkey, the relayer's filter and its patience with Circle, the treasury graph's numbers, measured flight times, the site's XDR against the SDK, its amounts and its payment transactions)
 ```
 
 GitHub Actions runs the first, second and last on every push

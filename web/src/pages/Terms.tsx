@@ -31,7 +31,8 @@ export function Terms() {
           </section>
           <section id="doc-custody" className="doc-section">
             <h2>No custody</h2>
-            <p>This site never asks for keys, seed phrases, passkeys or signatures, and it holds nothing for you. It reads public testnet data, and the challenge simulates by default, which sends nothing.</p>
+            <p>This site never asks for keys, seed phrases or passkeys, and it holds nothing for you. It reads public testnet data, and the challenge simulates by default, which sends nothing.</p>
+            <p>A payment link asks your own EVM wallet to send a testnet payment into the treasury, and an approval first if one is needed. Your wallet shows each transaction before you sign it; the site never sees your key.</p>
             <p>If you choose <b>Sign and send</b>, your browser makes a throwaway testnet account in that tab and friendbot funds it with test XLM. Its key stays in the tab’s session storage and is sent nowhere. The transactions it signs are public on testnet.</p>
             <p>If you run the project’s own tools (<code>npm run challenge</code>, the MCP server and others), they create throwaway testnet accounts on your machine. What you send with them is between you and the testnet.</p>
           </section>

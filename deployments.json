@@ -272,11 +272,15 @@
       }
     },
     "invoice": {
-      "at": "2026-12-21T15:36:57.867Z",
-      "spoke": "base",
-      "amount": "2",
-      "ref": "INV-2026-0002",
-      "tx": "0xcb127dc51c7bb49421818a6d94d70c26266a78f675f6e508822d51f2ef375ca4"
+      "at": "2026-12-21T16:56:50.000Z",
+      "spoke": "arc",
+      "amount": "0.25",
+      "ref": "INV-2026-0005",
+      "via": "payment link",
+      "approveTx": "0x4fbe33b79b2f6222a68ff842bf4e4a2c5a26119b2cbbcc55add535feaa9fafea",
+      "tx": "0xcc945c6d7d568e23aeaaced518788b8db9fb933897662af35a879d1c85ef7d46",
+      "countedTx": "97f090519fe3c2b4d25988bdb5f8dce04e412f3fea793591280bc2db8bf98bd2",
+      "countedSeconds": 15
     },
     "injectionModel": {
       "at": "2026-12-21T15:37:43.983Z",

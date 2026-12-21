@@ -16,11 +16,13 @@ const load = {
   challenge: () => import('./pages/Challenge.tsx'),
   docs: () => import('./pages/Docs.tsx'),
   terms: () => import('./pages/Terms.tsx'),
+  pay: () => import('./pages/Pay.tsx'),
 }
 const Treasury = lazy(() => load.treasury().then(m => ({ default: m.Treasury })))
 const Challenge = lazy(() => load.challenge().then(m => ({ default: m.Challenge })))
 const Docs = lazy(() => load.docs().then(m => ({ default: m.Docs })))
 const Terms = lazy(() => load.terms().then(m => ({ default: m.Terms })))
+const Pay = lazy(() => load.pay().then(m => ({ default: m.Pay })))
 const NotFound = lazy(() => load.terms().then(m => ({ default: m.NotFound })))
 
 const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -30,7 +32,7 @@ function onMotion(change: () => void) {
 }
 const useReducedMotion = () => useSyncExternalStore(onMotion, () => motion.matches)
 
-const titles: Record<string, string> = { treasury: 'Treasury', challenge: 'Challenge', docs: 'Docs', terms: 'Terms' }
+const titles: Record<string, string> = { treasury: 'Treasury', challenge: 'Challenge', docs: 'Docs', terms: 'Terms', pay: 'Pay' }
 
 function App() {
   const route = useRoute()
@@ -67,6 +69,7 @@ function App() {
     : page === 'challenge' ? <Challenge />
     : page === 'docs' ? <Docs section={route[1]} />
     : page === 'terms' ? <Terms />
+    : page === 'pay' ? <Pay />
     : <NotFound />
 
   return (

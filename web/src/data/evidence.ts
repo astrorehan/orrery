@@ -244,10 +244,15 @@ export function deliveryRun(): { tx: string; chain: string; seconds: number; rec
   return { tx: d.tx, chain, seconds: Number(d.seconds), received: String(d.received), paidTx: d.paidTx, source: found.source }
 }
 
-/** A customer's payment into a spoke, with its invoice reference (an EVM transaction). */
-export function invoiceRun(): { tx: string; spoke: string; ref: string; amount: string; source: Source } | undefined {
+/** A customer's payment into a spoke, with its invoice reference (an EVM transaction), and when the hub counted it. */
+export function invoiceRun(): { tx: string; spoke: string; ref: string; amount: string; viaLink: boolean; countedTx?: string; countedSeconds?: number; source: Source } | undefined {
   const found = newest('invoice', 'tx')
-  return found && { tx: found.run.tx, spoke: found.run.spoke, ref: found.run.ref, amount: found.run.amount, source: found.source }
+  if (!found) return undefined
+  const r = found.run
+  return {
+    tx: r.tx, spoke: r.spoke, ref: r.ref, amount: r.amount, viaLink: r.via === 'payment link',
+    countedTx: r.countedTx, countedSeconds: r.countedSeconds === undefined ? undefined : Number(r.countedSeconds), source: found.source,
+  }
 }
 
 /** The guardian as named on the current hub: its key, the payout notice and the recovery delay, in seconds. */

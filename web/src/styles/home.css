@@ -240,7 +240,9 @@
 .owner-text { display: grid; align-content: start; gap: 8px; padding: 20px 22px 22px; }
 .owner-card h3 { font-size: 19px; font-weight: 540; letter-spacing: -.04em; line-height: 1.2; }
 .owner-card p { font-size: 14.5px; line-height: 1.5; color: #d3e5ff; }
-.owner-proof { margin-top: 2px; font-size: 13.5px; }
+.owner-proof { margin-top: 2px; font-size: 13.5px; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.owner-action { display: inline-flex; align-items: center; gap: 4px; font-weight: 520; color: #fff; }
+.owner-action:hover { gap: 7px; }
 
 /* The owner pictures (OwnerArt.tsx): a glossy icon on Lumen's grid stage. */
 .owner-art {

@@ -21,6 +21,7 @@ interface ChainFile {
   usdcIssuer?: string
   slaSecs?: number
   gas?: string
+  chainId?: number
   note?: string
 }
 
@@ -77,6 +78,9 @@ export interface PocketInfo {
   note?: string
   rpc?: string
   usdc?: string
+  /** EVM chains: the chain id and the gas token, for a wallet. */
+  chainId?: number
+  gas?: string
   deployTx?: string
   registerTx?: string
   /** Venues: the interest rate, and whether it is the testnet mock. */
@@ -115,6 +119,8 @@ export const SPOKES: PocketInfo[] = Object.entries(DEPLOYMENTS.spokes).flatMap((
     note: chain.note,
     rpc: chain.rpc,
     usdc: chain.usdc,
+    chainId: chain.chainId,
+    gas: chain.gas,
     deployTx: spoke.deployTx,
     registerTx: spoke.registerTx,
   }]

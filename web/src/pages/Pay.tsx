@@ -1,0 +1,175 @@
+// A payment link: a customer pays an invoice into the treasury from whichever
+// spoke's chain holds their USDC, with their own wallet. The page sends at
+// most two transactions through that wallet (approve, then the spoke's `pay`)
+// and never sees a key. The hub counts the money at the spoke's next receipt.
+//
+//   #/pay?amount=2&ref=INV-2026-0003[&to=base]
+//
+// Without an amount and a reference, the page makes such a link.
+
+import { useState, type FormEvent } from 'react'
+import { ArrowRight, Check, Copy, Wallet } from 'lucide-react'
+import { ChainLogo } from '../components/ChainLogo.tsx'
+import { External, Tx } from '../components/Bits.tsx'
+import { SPOKES, type PocketInfo } from '../data/config.ts'
+import { duration, usdc6 } from '../data/format.ts'
+import { measured, median } from '../data/stats.ts'
+import { useTreasury } from '../data/store.ts'
+import { SELECTOR, allowanceData, approveData, balanceOfData, connect, injected, mined, parseUsdc6, payData, read, receiptSeq, rejected, send, switchChain } from '../data/wallet.ts'
+import '../styles/pay.css'
+
+const FAUCET = 'https://faucet.circle.com'
+/** Spokes a wallet can pay into. */
+const PAYABLE = SPOKES.filter(s => s.chainId && s.usdc)
+
+function query() {
+  const q = new URLSearchParams(window.location.hash.split('?')[1] ?? '')
+  return { amount: q.get('amount') ?? '', ref: (q.get('ref') ?? '').trim(), to: q.get('to') ?? '' }
+}
+
+const refOk = (ref: string) => ref.length > 0 && new TextEncoder().encode(ref).length <= 32
+
+export function Pay() {
+  const { amount, ref, to } = query()
+  const amount6 = parseUsdc6(amount)
+  return (
+    <main id="main" className="page pay" tabIndex={-1}>
+      {amount6 !== undefined && refOk(ref)
+        ? <Payment amount6={amount6} reference={ref} fixed={PAYABLE.find(s => s.name === to)} />
+        : <MakeLink />}
+    </main>
+  )
+}
+
+type Step =
+  | { kind: 'idle' }
+  | { kind: 'busy'; what: string }
+  | { kind: 'error'; text: string; faucet?: boolean }
+  | { kind: 'paid'; tx: string; spoke: PocketInfo; seq: bigint }
+
+function Payment({ amount6, reference, fixed }: { amount6: bigint; reference: string; fixed?: PocketInfo }) {
+  const [chosen, setChosen] = useState<PocketInfo | undefined>(fixed ?? PAYABLE[0])
+  const [account, setAccount] = useState<string>()
+  const [step, setStep] = useState<Step>({ kind: 'idle' })
+  const { events } = useTreasury()
+  const wallet = injected()
+  const spoke = fixed ?? chosen
+  const busy = step.kind === 'busy'
+  const paid = step.kind === 'paid' ? step : undefined
+
+  // The hub counts the payment with the receipt that carries it, once that chain is final.
+  const counted = paid && events.find(e => e.name === 'receipt' && String(e.topics[0]) === paid.spoke.name && BigInt(String(e.data.seq)) >= paid.seq)
+  const usual = spoke && median(measured(events).rails.find(r => r.way === 'out' && r.rail === spoke.name)?.seconds ?? [])
+
+  async function pay() {
+    if (!wallet || !spoke?.chainId || !spoke.usdc) return
+    try {
+      setStep({ kind: 'busy', what: 'Connecting' })
+      const from = account ?? await connect(wallet)
+      setAccount(from)
+      setStep({ kind: 'busy', what: `Switching to ${spoke.label}` })
+      await switchChain(wallet, { chainId: spoke.chainId, label: spoke.label, rpc: spoke.rpc, explorer: spoke.explorer, gas: spoke.gas })
+      const balance = await read(wallet, spoke.usdc, balanceOfData(from))
+      if (balance < amount6) {
+        setStep({ kind: 'error', text: `This account holds ${usdc6(balance)} USDC on ${spoke.label}.`, faucet: true })
+        return
+      }
+      if (await read(wallet, spoke.usdc, allowanceData(from, spoke.address)) < amount6) {
+        setStep({ kind: 'busy', what: 'Approve in your wallet' })
+        const approval = await send(wallet, from, spoke.usdc, approveData(spoke.address, amount6))
+        setStep({ kind: 'busy', what: 'Approving' })
+        await mined(wallet, approval, 'The approval failed on chain.')
+      }
+      setStep({ kind: 'busy', what: 'Confirm in your wallet' })
+      const tx = await send(wallet, from, spoke.address, payData(amount6, reference))
+      setStep({ kind: 'busy', what: 'Paying' })
+      const receipt = await mined(wallet, tx, 'The payment failed on chain.')
+      const seq = await receiptSeq(receipt, spoke.address, () => read(wallet, spoke.address, SELECTOR.seq))
+      setStep({ kind: 'paid', tx, spoke, seq })
+    } catch (error) {
+      setStep({ kind: 'error', text: rejected(error) ? 'Cancelled in the wallet.' : (error as Error).message })
+    }
+  }
+
+  return (
+    <section className="panel pay-card" aria-labelledby="pay-title">
+      <p className="eyebrow">Invoice {reference}</p>
+      <h1 id="pay-title" className="pay-amount num">{usdc6(amount6)}<small>USDC</small></h1>
+      <p className="pay-to">to the Orrery treasury</p>
+
+      {!fixed && !paid && (
+        <div className="pay-chains" role="radiogroup" aria-label="Pay on">
+          {PAYABLE.map(s => (
+            <button key={s.name} type="button" role="radio" aria-checked={s.name === spoke?.name} disabled={busy} onClick={() => setChosen(s)}>
+              <ChainLogo info={s} size={20} />{s.short}
+            </button>
+          ))}
+        </div>
+      )}
+      {fixed && <p className="pay-fixed"><ChainLogo info={fixed} size={20} />on {fixed.label}</p>}
+
+      {paid ? (
+        <div className="pay-done" aria-live="polite">
+          <p><Check size={18} aria-hidden="true" />Paid on {paid.spoke.label} · <Tx hash={paid.tx} pocket={paid.spoke.name} /></p>
+          <p className="muted">{counted
+            ? <>Counted by the hub · <Tx hash={counted.txHash} /></>
+            : <>The hub counts it once {paid.spoke.short} is final{usual ? `, usually ${duration(usual)} after payment` : ''}.</>}</p>
+        </div>
+      ) : wallet ? (
+        <button type="button" className="lm-slide lm-rim pay-button" onClick={() => void pay()} disabled={busy || !spoke}>
+          <span className="lm-slide-arrow"><Wallet size={18} aria-hidden="true" /></span>
+          <span className="lm-slide-label">{busy ? `${step.what}…` : `Pay on ${spoke?.short ?? ''}`}</span>
+        </button>
+      ) : (
+        <p className="pay-note">No EVM wallet in this browser.</p>
+      )}
+
+      <p className="pay-status" aria-live="polite">
+        {step.kind === 'error' && <>{step.text}{step.faucet && <> <External href={FAUCET}>Testnet USDC</External></>}</>}
+      </p>
+      <p className="pay-fine">Testnet USDC only. Your wallet signs; this page never sees a key.</p>
+    </section>
+  )
+}
+
+function MakeLink() {
+  const [amount, setAmount] = useState('')
+  const [ref, setRef] = useState('')
+  const [to, setTo] = useState('')
+  const [copied, setCopied] = useState(false)
+  const amount6 = parseUsdc6(amount)
+  const reference = ref.trim()
+  const params = new URLSearchParams({ amount: amount.trim(), ref: reference, ...(to ? { to } : {}) })
+  const link = amount6 !== undefined && refOk(reference) ? `${window.location.origin}${window.location.pathname}#/pay?${params}` : ''
+
+  function copy(e: FormEvent) {
+    e.preventDefault()
+    if (!link) return
+    void navigator.clipboard?.writeText(link).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600) })
+  }
+
+  return (
+    <section className="panel pay-card" aria-labelledby="link-title">
+      <p className="eyebrow">Get paid on any chain</p>
+      <h1 id="link-title" className="pay-title">Payment link</h1>
+      <form className="pay-form" onSubmit={copy}>
+        <label><span>USDC</span><input inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} placeholder="2.00" /></label>
+        <label><span>Invoice</span><input value={ref} onChange={e => setRef(e.target.value)} placeholder="INV-2026-0003" maxLength={32} spellCheck={false} /></label>
+        <label>
+          <span>Chain</span>
+          <select value={to} onChange={e => setTo(e.target.value)}>
+            <option value="">The customer picks</option>
+            {PAYABLE.map(s => <option key={s.name} value={s.name}>{s.label}</option>)}
+          </select>
+        </label>
+        <div className="pay-link">
+          <button type="submit" className="lm-slide lm-rim" disabled={!link}>
+            <span className="lm-slide-arrow">{copied ? <Check size={18} aria-hidden="true" /> : <Copy size={17} aria-hidden="true" />}</span>
+            <span className="lm-slide-label">{copied ? 'Copied' : 'Copy link'}</span>
+          </button>
+          {link && <a className="more" href={link.slice(link.indexOf('#'))}>Open <ArrowRight size={16} aria-hidden="true" /></a>}
+        </div>
+      </form>
+    </section>
+  )
+}
