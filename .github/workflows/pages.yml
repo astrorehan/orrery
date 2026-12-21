@@ -52,6 +52,8 @@ jobs:
       - name: Update the archive
         working-directory: .
         continue-on-error: true
+        # A run takes seconds; an RPC that hangs must not hold the deploy for hours.
+        timeout-minutes: 10
         run: npm ci && npm run archive
       - run: npm ci
       - run: npm test
