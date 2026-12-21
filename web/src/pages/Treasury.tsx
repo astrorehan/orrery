@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeftRight, ArrowRight, Ban, Banknote, Check, Radio } from 'lucide-react'
+import { ArrowRight, Check } from 'lucide-react'
 import { Chip } from '../lumen/components/Glass.tsx'
-import { Orrery } from '../components/Orrery.tsx'
+import { TreasuryGraph } from '../components/TreasuryGraph.tsx'
+import { Icon3D, type IconName } from '../components/Icon3D.tsx'
 import { ChainLogo } from '../components/ChainLogo.tsx'
 import { Account, Code, Countdown, Tx } from '../components/Bits.tsx'
 import { BandBar, PocketWindow, bandText, standingText } from '../components/Pocket.tsx'
@@ -51,7 +52,25 @@ const FILTERS: { id: 'all' | Kind; name: string }[] = [
   { id: 'refusal', name: 'Refusals' },
   { id: 'payout', name: 'Payouts' },
 ]
-const ICONS = { move: ArrowLeftRight, refusal: Ban, payout: Banknote, system: Radio }
+/** Each event's picture: what happened, at a glance. */
+function eventIcon(e: ChainEvent): IconName {
+  switch (e.name) {
+    case 'moved': case 'forwarded': case 'redirected': case 'evacuated': return 'comet'
+    case 'landed': case 'pocket': return 'orbit'
+    case 'rejected': case 'frozen': case 'cancelled': return 'stop'
+    case 'tip_claimed': case 'inflow': return 'coins'
+    case 'obligation': return Number(e.data.left ?? 1) > 1 ? 'calendar' : 'clock'
+    case 'paid': return 'plane'
+    case 'vetoed': case 'guardian': return 'guardian'
+    case 'rearmed': return 'planet'
+    case 'quarantined': case 'unquarantined': return 'bolt'
+    case 'receipt': case 'report_requested': case 'provisional': return 'antenna'
+    case 'mandate': return 'mandate'
+    case 'owner': return 'passkey'
+    case 'checkpoint': return 'chart'
+    default: return 'logo'
+  }
+}
 const PAGE = 12
 const MOVERS = 8
 
@@ -96,9 +115,7 @@ export function Treasury({ reduced }: { reduced: boolean }) {
 
       <Summary state={state} error={error} />
 
-      <section className="panel stage-panel" aria-label="Pockets in orbit">
-        <Orrery state={state} balances={balances} reduced={reduced} onSelect={open} />
-      </section>
+      <TreasuryGraph state={state} events={events} history={history} reduced={reduced} onSelect={open} />
 
       <section className="panel" aria-labelledby="pockets-title">
         <div className="panel-head">
@@ -403,10 +420,9 @@ function Events({ events, history, since, readAt, pending, labels }: { events: R
           <>
             <ul className="rows events">
               {visible.slice(0, shown).map(({ e, line }) => {
-                const Icon = ICONS[line.kind]
                 return (
                   <li key={e.id} className="event" data-kind={line.kind} data-fresh={arrived.current.has(e.id) || undefined}>
-                    <span className="event-icon" aria-hidden="true"><Icon size={16} /></span>
+                    <Icon3D name={eventIcon(e)} size={34} className="event-icon" />
                     <span className="event-text">
                       <span className="row-title">{line.code ? <>Refused <Code code={line.code} /></> : line.title}</span>
                       <small className="row-detail">{line.detail}{line.actor && <> · <span className="nowrap">{labels.get(line.actor) ?? short(line.actor, 4, 4)}</span></>}</small>

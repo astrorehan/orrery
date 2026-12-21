@@ -1,0 +1,137 @@
+/* The Treasury Graph (TreasuryGraph.tsx): a darker well inside a Lumen panel,
+   node-link flows and stacked balances. Series colours come from the component. */
+
+.graph-title { display: flex; align-items: center; gap: 10px; }
+.graph-title .icon3d { margin: -8px 0; filter: drop-shadow(0 6px 12px #02134a59); }
+
+.graph-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin-bottom: 14px; }
+.graph-small button { padding: 7px 13px; font-size: 13px; }
+.graph-table-toggle { margin-left: auto; }
+.graph-totals { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.graph-total { display: inline-flex; align-items: baseline; gap: 7px; font-size: 15px; letter-spacing: -.02em; }
+.graph-total small { font-size: 12.5px; color: #b9d3f5; }
+.graph-total b { font-weight: 540; }
+
+/* The well: one surface for every mark, so the validated colours hold. */
+.graph-map, .graph-chart {
+  position: relative;
+  border-radius: 20px;
+  background: #031646a6;
+  box-shadow: inset 0 1px 0 #ffffff14;
+}
+.graph-map { height: clamp(400px, 36vw, 480px); overflow: hidden; }
+.graph-chart { padding: 34px 6px 8px; min-height: 200px; }
+.graph-edges { position: absolute; inset: 0; overflow: visible; }
+
+.graph-edge {
+  fill: none;
+  stroke: #d6e9ff;
+  stroke-opacity: .42;
+  stroke-linecap: round;
+  transition: stroke-opacity var(--lm-fast), stroke var(--lm-fast);
+}
+.graph-edge[data-hot] { stroke: #fff; stroke-opacity: .95; }
+.graph-hit { fill: none; stroke: transparent; stroke-width: 26px; pointer-events: stroke; cursor: default; }
+.graph-flight { fill: #fff; filter: drop-shadow(0 0 6px #b8e2ff); pointer-events: none; }
+
+.graph-amount {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #0a2363e6;
+  box-shadow: 0 0 0 1px #ffffff1f;
+  font-size: 11.5px;
+  font-weight: 520;
+  color: #e8f3ff;
+  pointer-events: none;
+  white-space: nowrap;
+  transition: background var(--lm-fast), color var(--lm-fast);
+}
+.graph-amount[data-hot] { background: #fff; color: #123d84; }
+
+.graph-node {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  transform: translate(-50%, calc(-1 * var(--r)));
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  border-radius: 14px;
+  z-index: 1;
+}
+button.graph-node { cursor: pointer; }
+.graph-node .icon3d { filter: drop-shadow(0 8px 14px #010d3a80); transition: transform var(--lm-fast) var(--lm-out); }
+.graph-node .chain-logo { box-shadow: 0 0 0 2px #031646, 0 0 0 4px #02b194, 0 6px 14px #010d3a80; transition: transform var(--lm-fast) var(--lm-out); }
+button.graph-node:hover .icon3d, button.graph-node:hover .chain-logo,
+button.graph-node:focus-visible .icon3d, button.graph-node:focus-visible .chain-logo { transform: translateY(-2px) scale(1.05); }
+.graph-outside[data-quiet] { opacity: .55; }
+
+.graph-label { display: grid; justify-items: center; margin-top: 6px; line-height: 1.2; white-space: nowrap; }
+.graph-label b { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 540; letter-spacing: -.01em; }
+.graph-label small { font-size: 12px; color: #c5dcff; }
+/* The vault's edges leave from below it, so its name sits beside it. */
+.graph-label-side { position: absolute; left: calc(100% + 10px); top: 50%; transform: translateY(-60%); justify-items: start; margin: 0; }
+.graph-label-side b { font-size: 14px; }
+.graph-label-side small { font-size: 13px; }
+.graph-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; box-shadow: 0 0 0 2px #031646; }
+
+.graph-empty { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; font-size: 14px; color: #b9d3f5; }
+.graph-map .graph-empty { top: auto; bottom: 14px; transform: translateX(-50%); }
+.graph-chart .graph-empty { position: static; transform: none; padding: 40px 0; text-align: center; }
+.graph-note { margin: 4px 12px 6px; font-size: 12.5px; color: #a9c6ee; }
+
+.graph-tip {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  gap: 3px;
+  min-width: 170px;
+  max-width: 240px;
+  padding: 10px 13px;
+  border-radius: 14px;
+  background: linear-gradient(#fff, #eef5ff);
+  box-shadow: var(--lm-lift);
+  color: var(--lm-ink);
+  font-size: 13px;
+  line-height: 1.35;
+  transform: translate(-50%, calc(-100% - 12px));
+  pointer-events: none;
+}
+.graph-tip b { font-weight: 600; }
+.graph-tip small { color: #4a5f86; font-size: 12px; }
+.graph-tip-total { font-weight: 560; }
+.graph-tip-row { display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: 7px; }
+.graph-tip-row i, .graph-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+.graph-tip-row b { font-weight: 560; }
+.graph-tip-row i.graph-tip-d { height: 2px; border-radius: 2px; background: var(--lm-ink); }
+.graph-tip-side { transform: none; }
+
+.graph-legend { position: absolute; top: 12px; left: 50px; display: flex; gap: 14px; font-size: 12.5px; color: #dcebff; }
+.graph-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.graph-legend-d i { width: 14px; height: 2px; border-radius: 2px; background: #e6f1ff; }
+
+.graph-grid { stroke: #ffffff1f; stroke-width: 1; shape-rendering: crispEdges; }
+.graph-axis { fill: #a9c6ee; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.graph-axis-title { fill: #cfe2ff; font-size: 12px; }
+.graph-wash { opacity: .14; }
+.graph-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.graph-d-line { stroke: #e6f1ff; }
+.graph-d-wash { fill: #e6f1ff; opacity: .08; }
+.graph-mark { stroke: #031646; stroke-width: 2; }
+.graph-d-mark { fill: #e6f1ff; }
+.graph-end { fill: #e3efff; font-size: 12.5px; font-weight: 520; }
+.graph-end tspan { fill: #b9d3f5; font-weight: 480; }
+.graph-cross { stroke: #ffffffa6; stroke-width: 1; }
+.graph-overlay { fill: transparent; outline: none; }
+.graph-overlay:focus-visible { stroke: #fff; stroke-width: 2; stroke-opacity: .5; }
+
+@media (max-width: 640px) {
+  .graph-map { height: 470px; }
+  .graph-totals { order: 3; flex-basis: 100%; }
+  .graph-label-side { left: calc(100% + 6px); }
+  .graph-amount { font-size: 11px; padding: 1px 6px; }
+}

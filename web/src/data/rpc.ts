@@ -4,6 +4,7 @@
 // sendTransaction below.
 
 import { contractEvent, invocation, scval, type Arg, type Native } from './xdr.ts'
+import type { ChainEvent } from './model.ts'
 
 let id = 0
 
@@ -89,15 +90,7 @@ export function getTransaction(rpc: string, hash: string): Promise<Landed> {
   return jsonRpc<Landed>(rpc, 'getTransaction', { hash })
 }
 
-export interface ChainEvent {
-  id: string
-  ledger: number
-  closedAt: string
-  txHash: string
-  name: string
-  topics: Native[]
-  data: Record<string, Native>
-}
+export type { ChainEvent } from './model.ts'
 
 /** An event as `getEvents` returns it (also the format of the site's archive). */
 export interface RawEvent {

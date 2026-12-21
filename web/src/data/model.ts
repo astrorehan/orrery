@@ -83,6 +83,17 @@ export interface HubState {
   notice: bigint
 }
 
+/** One hub event, decoded: its name, the topics after the name, and its data map. */
+export interface ChainEvent {
+  id: string
+  ledger: number
+  closedAt: string
+  txHash: string
+  name: string
+  topics: Native[]
+  data: Record<string, Native>
+}
+
 export interface Quote { amount: bigint; fee: bigint; credit: bigint; gain: bigint; required: bigint; tip: bigint; deadline: bigint }
 
 type Raw = Record<string, any>
