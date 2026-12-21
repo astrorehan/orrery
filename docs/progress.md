@@ -559,6 +559,24 @@ An accessibility scan (axe-core, every page at 1280 and 390 px wide) found
 one issue: the treasury graph's nodes were named "Arc4.26", not starting with
 the text they show. Fixed; the scan now finds none.
 
+A customer's invoice reference lived only in the spoke's log, on the spoke's
+own chain, so the owner could not see which invoice a payment settled. The
+treasury page now lists every payment into the spokes with its reference,
+payer and transaction ("Received", with a CSV for the books), and when the
+hub counted it: the receipt the payment's own transaction sent, matched by
+sequence number. `npm run archive` keeps the payments (the OP and Arbitrum
+spokes share an address, so it tracks each spoke by name); the site adds the
+newest 2,000 blocks of each chain. A test invoice paid on Arc at 22:08 UTC
+appeared on the page within a minute, counted 12 s after its block. A
+reference that could pass for another (right-to-left overrides, zero-width
+or odd spaces, bytes that are not UTF-8) shows as hex. `npm run invoice` no
+longer overwrites the recorded payment-link evidence unless given
+`--record`.
+
+GitHub Pages now rebuilds every hour, bringing the archive up to date first,
+so the public site lists new events and payments without a commit; CI runs
+the site's tests on every push too.
+
 ## Next
 
 - A spoke on Avalanche Fuji (no AVAX: its faucets need mainnet activity or a
