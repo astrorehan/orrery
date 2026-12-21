@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { encodeAbiParameters, encodeEventTopics, stringToHex, toEventSelector } from "viem";
-import { PAYMENT_TOPIC, archivedTo, countedBy, mergePayments, paymentOf, paymentRows, receiptOf, refText, withReceipts, type EvmLog, type PaymentArchive } from "../../web/src/data/payments.ts";
+import { PAYMENT_TOPIC, archivedTo, countedBy, mergePayments, paymentOf, paymentRows, receiptOf, refProblem, refText, withReceipts, type EvmLog, type PaymentArchive } from "../../web/src/data/payments.ts";
 import { csv } from "../../web/src/data/csv.ts";
 import { RECEIPT_TOPIC, ref32 } from "../../web/src/data/wallet.ts";
 import { spokeAbi } from "../evm.ts";
@@ -141,3 +141,16 @@ test("the books get every payment, newest first, with references that cannot run
   assert.equal(rows[1][4], payer.toLowerCase());
   assert.match(csv(rows), /,'=HYPERLINK\(1\),/);
 });
+
+test("a payment link takes only references the treasury page shows as typed", () => {
+  assert.equal(refProblem("INV-2026-0042"), undefined);
+  assert.equal(refProblem("Facture n° 7 — été"), undefined);
+  assert.equal(refProblem("x".repeat(32)), undefined);
+  assert.equal(refProblem("INV  1"), undefined, "two plain spaces are still plain");
+  assert.equal(refProblem("x".repeat(33)), "At most 32 bytes; this is 33");
+  assert.equal(refProblem("é".repeat(17)), "At most 32 bytes; this is 34", "bytes, not characters");
+  for (const bad of ["INV\u202e1", "INV\u200b1", "INV\t1", "INV\u00a01", " INV-1", "INV-1\u0000"]) {
+    assert.equal(refProblem(bad), "Visible characters and plain spaces only", JSON.stringify(bad));
+  }
+});
+

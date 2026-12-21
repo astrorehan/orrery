@@ -14,6 +14,7 @@ import { External, Tx } from '../components/Bits.tsx'
 import { CopyButton } from '../lumen/components/Copy.tsx'
 import { SPOKES, type PocketInfo } from '../data/config.ts'
 import { duration, usdc6Exact } from '../data/format.ts'
+import { refProblem } from '../data/payments.ts'
 import { measured, median } from '../data/stats.ts'
 import { useTreasury } from '../data/store.ts'
 import { SELECTOR, allowanceData, approveData, balanceOfData, connect, injected, mined, parseUsdc6, payData, read, receiptLog, receiptSeq, rejected, send, switchChain } from '../data/wallet.ts'
@@ -28,7 +29,7 @@ function query() {
   return { amount: q.get('amount') ?? '', ref: (q.get('ref') ?? '').trim(), to: q.get('to') ?? '' }
 }
 
-const refOk = (ref: string) => ref.length > 0 && new TextEncoder().encode(ref).length <= 32
+const refOk = (ref: string) => ref.length > 0 && !refProblem(ref)
 
 export function Pay() {
   const { amount, ref, to } = query()
@@ -37,7 +38,7 @@ export function Pay() {
     <main id="main" className="page pay" tabIndex={-1}>
       {amount6 !== undefined && refOk(ref)
         ? <Payment amount6={amount6} reference={ref} fixed={PAYABLE.find(s => s.name === to)} />
-        : <MakeLink chain={PAYABLE.some(s => s.name === to) ? to : ''} />}
+        : <MakeLink key={`${amount}|${ref}|${to}`} chain={PAYABLE.some(s => s.name === to) ? to : ''} amount={amount} reference={ref} />}
     </main>
   )
 }
@@ -139,15 +140,18 @@ function Payment({ amount6, reference, fixed }: { amount6: bigint; reference: st
   )
 }
 
-function MakeLink({ chain }: { chain: string }) {
-  const [amount, setAmount] = useState('')
-  const [ref, setRef] = useState('')
+/** The form, filled in from a link that could not be paid, so it says what is wrong. */
+function MakeLink({ chain, amount: linkAmount, reference: linkRef }: { chain: string; amount: string; reference: string }) {
+  const [amount, setAmount] = useState(linkAmount)
+  const [ref, setRef] = useState(linkRef)
   const [to, setTo] = useState(chain)
   const [copied, setCopied] = useState(false)
   const amount6 = parseUsdc6(amount)
   const reference = ref.trim()
   const params = new URLSearchParams({ amount: amount.trim(), ref: reference, ...(to ? { to } : {}) })
   const link = amount6 !== undefined && refOk(reference) ? `${window.location.origin}${window.location.pathname}#/pay?${params}` : ''
+  const amountProblem = amount.trim() && amount6 === undefined ? 'A positive amount, up to 6 decimals' : undefined
+  const refIssue = reference ? refProblem(reference) : undefined
 
   function copy(e: FormEvent) {
     e.preventDefault()
@@ -160,8 +164,16 @@ function MakeLink({ chain }: { chain: string }) {
       <p className="eyebrow">Get paid on any chain</p>
       <h1 id="link-title" className="pay-title">Payment link</h1>
       <form className="pay-form" onSubmit={copy}>
-        <label><span>USDC</span><input inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} placeholder="2.00" /></label>
-        <label><span>Invoice</span><input value={ref} onChange={e => setRef(e.target.value)} placeholder="INV-2026-0003" maxLength={32} spellCheck={false} /></label>
+        <label>
+          <span>USDC</span>
+          <input inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} placeholder="2.00" aria-invalid={!!amountProblem} aria-describedby={amountProblem ? 'amount-problem' : undefined} />
+          {amountProblem && <small id="amount-problem" className="pay-problem">{amountProblem}</small>}
+        </label>
+        <label>
+          <span>Invoice</span>
+          <input value={ref} onChange={e => setRef(e.target.value)} placeholder="INV-2026-0003" spellCheck={false} aria-invalid={!!refIssue} aria-describedby={refIssue ? 'ref-problem' : undefined} />
+          {refIssue && <small id="ref-problem" className="pay-problem">{refIssue}</small>}
+        </label>
         <label>
           <span>Chain</span>
           <select value={to} onChange={e => setTo(e.target.value)}>

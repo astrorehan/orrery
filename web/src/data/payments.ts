@@ -5,7 +5,7 @@
 // blocks from each chain's RPC. ts/test/payments.test.ts checks the decoding
 // against viem.
 
-import { RECEIPT_TOPIC } from './wallet.ts'
+import { RECEIPT_TOPIC, ref32 } from './wallet.ts'
 
 /** The spoke's `Payment(address indexed payer, bytes32 indexed ref, uint256 amount)` event. */
 export const PAYMENT_TOPIC = '0x453c34f3e6464d60e91964977061df6f5f5a5403281fe21ff75e82c041e7c9af'
@@ -148,6 +148,18 @@ export function refText(ref: string): string | undefined {
   }
   if (/[\p{C}\p{Zl}\p{Zp}]|[^\S ]/u.test(text) || text !== text.trim()) return undefined
   return text
+}
+
+/**
+ * Why a reference cannot go on a payment link, or undefined if it can: the
+ * spoke logs 32 bytes, and the treasury page shows the reference as typed
+ * only if refText accepts it.
+ */
+export function refProblem(ref: string): string | undefined {
+  const bytes = new TextEncoder().encode(ref).length
+  if (bytes > 32) return `At most 32 bytes; this is ${bytes}`
+  if (refText(ref32(ref)) !== ref) return 'Visible characters and plain spaces only'
+  return undefined
 }
 
 /** USDC with 6 decimals as a plain decimal, e.g. 0.25. */
