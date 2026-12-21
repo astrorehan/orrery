@@ -6,12 +6,15 @@
 // owner's or Circle's authority are signed and sent anyway, and fail on the
 // ledger. Calls the contracts refuse outright cannot even be built into a
 // transaction (simulation returns the code). Then the same account makes one
-// honest cross-chain move and follows it until it lands on Stellar.
+// honest cross-chain move and follows it until it lands on Stellar. On a hub
+// with no recorded CCTP messages yet, that move's own messages are then
+// replayed and tampered with.
 
 import { randomBytes } from "node:crypto";
 import { Address, Keypair, Operation } from "@stellar/stellar-sdk";
 import { deployedSpokes, explorerTx, hubId, loadDeployments, recordEvidence, stellar } from "./config.ts";
-import { KIND_RECEIPT, RECEIPT_LEN, VERSION, bytes, evmTo32, usdc7 } from "./cctp.ts";
+import { KIND_RECEIPT, RECEIPT_LEN, VERSION, bytes, evmTo32, parseHeader, parseReceipt, usdc7 } from "./cctp.ts";
+import { attested } from "./iris.ts";
 import { evmAccount, publicClient, spokeAbi } from "./evm.ts";
 import {
   CODES,
@@ -217,31 +220,38 @@ export async function challenge(args: string[]): Promise<number> {
   await other("Open the breaker on a flight that is not late", describe(203), () => invoke(attacker, hub, "flag_overdue", [sv.u64(999_999)]), (g) => g.startsWith("203"));
 
   // Real CCTP messages, replayed or tampered with.
-  const sample = d.evidence.samples as { receipt?: { message: string; attestation: string }; push?: { message: string; attestation: string } } | undefined;
-  if (sample?.push) {
-    await other(
-      "Present Arc's incoming burn to the hub to mint it here",
-      describe(205),
-      () => settleInbound(attacker, bytes(sample.push!.message), bytes(sample.push!.attestation)),
-      (g) => g.startsWith("205"),
-    );
-  }
-  if (sample?.receipt) {
-    await other(
-      "Replay a real spoke receipt Circle already delivered",
-      "Circle 6908 NonceAlreadyUsed",
-      () => invoke(attacker, stellar.messageTransmitter, "receive_message", [sv.address(me), sv.bytes(bytes(sample.receipt!.message)), sv.bytes(bytes(sample.receipt!.attestation))]),
-      (g) => g.includes("6908"),
-    );
-    const forged = bytes(sample.receipt.message);
-    forged[forged.length - 70] ^= 0x01; // raise the reported balance
-    await other(
-      "Raise the balance inside a real receipt, keep Circle's signature",
-      "Circle rejects the attestation",
-      () => invoke(attacker, stellar.messageTransmitter, "receive_message", [sv.address(me), sv.bytes(forged), sv.bytes(bytes(sample.receipt!.attestation))]),
-      (g) => g.startsWith("Circle error") || g.includes("6908"),
-    );
-  }
+  const replay = async (sample: Samples) => {
+    if (sample.push) {
+      const domain = parseHeader(sample.push.message).destinationDomain;
+      const chain = spokes.find((s) => s.chain.domain === domain)?.chain.label.replace(/ (testnet|Sepolia|Amoy)$/, "") ?? `domain ${domain}`;
+      await other(
+        `Present ${chain}'s incoming burn to the hub to mint it here`,
+        describe(205),
+        () => settleInbound(attacker, bytes(sample.push!.message), bytes(sample.push!.attestation)),
+        (g) => g.startsWith("205"),
+      );
+    }
+    if (sample.receipt) {
+      await other(
+        "Replay a real spoke receipt Circle already delivered",
+        "Circle 6908 NonceAlreadyUsed",
+        () => invoke(attacker, stellar.messageTransmitter, "receive_message", [sv.address(me), sv.bytes(bytes(sample.receipt!.message)), sv.bytes(bytes(sample.receipt!.attestation))]),
+        (g) => g.includes("6908"),
+      );
+      const forged = bytes(sample.receipt.message);
+      forged[forged.length - 70] ^= 0x01; // raise the reported balance
+      await other(
+        "Raise the balance inside a real receipt, keep Circle's signature",
+        "Circle rejects the attestation",
+        () => invoke(attacker, stellar.messageTransmitter, "receive_message", [sv.address(me), sv.bytes(forged), sv.bytes(bytes(sample.receipt!.attestation))]),
+        (g) => g.startsWith("Circle error") || g.includes("6908"),
+      );
+    }
+  };
+  // Messages recorded on this hub; a new hub has none until its first push
+  // lands, and then the honest move below supplies its own.
+  const sample = d.evidence.samples as Samples | undefined;
+  if (sample) await replay(sample);
   say();
 
   // ------------------------------------------------------------------
@@ -278,6 +288,16 @@ export async function challenge(args: string[]): Promise<number> {
         say(`✓ accepted as ${moveLabel(st, c.from, c.to, id)} · ${explorerTx("stellar", r.hash)}`);
         trail = await follow(id, startLedger, attacker, st, c.from === 0 ? to : from);
         landed = Boolean(trail.landed);
+        const spoke = deployedSpokes().find((s) => s.name === to);
+        if (landed && !sample && c.from === 0 && spoke && trail.spokeTx) {
+          const own = await samplesOf(r.hash, spoke, id, trail.spokeTx);
+          if (own) {
+            say();
+            say("Circle's messages for that move, replayed or tampered with:");
+            await replay(own);
+            if (record) recordEvidence("samples", own);
+          }
+        }
       }
     }
   }
@@ -320,6 +340,29 @@ async function payTheVault(attacker: Keypair, st: HubState): Promise<boolean> {
   const pay = await invoke(attacker, stellar.usdc, "transfer", [sv.address(me), sv.address(hubId()), sv.i128(need)]);
   say(`    paid ${usdc7(need)} USDC to the vault, which is now 1 USDC above its band · ${explorerTx("stellar", pay.hash)}`);
   return true;
+}
+
+interface Sample {
+  tx?: string;
+  message: string;
+  attestation: string;
+}
+
+/** A real push from the hub to a spoke, and the spoke's receipt for it. */
+interface Samples {
+  push?: Sample;
+  receipt?: Sample;
+}
+
+/** The CCTP messages of a push that landed: the hub's burn, and the spoke's receipt naming the flight. */
+async function samplesOf(moveTx: string, spoke: ReturnType<typeof deployedSpokes>[number], id: bigint, spokeTx: string): Promise<Samples | undefined> {
+  const push = (await attested(stellar.domain, moveTx).catch(() => undefined))?.[0];
+  const receipt = (await attested(spoke.chain.domain, spokeTx).catch(() => undefined))?.find((m) => parseReceipt(parseHeader(m.message).body)?.id === id);
+  if (!push || !receipt) return undefined;
+  return {
+    push: { tx: moveTx, message: push.message, attestation: push.attestation },
+    receipt: { tx: spokeTx, message: receipt.message, attestation: receipt.attestation },
+  };
 }
 
 /** The transactions an honest move went through. */

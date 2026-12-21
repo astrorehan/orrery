@@ -53,8 +53,10 @@ async function payout(args: string[]): Promise<number> {
   await Promise.all([friendbot(mover.publicKey()), friendbot(payee.publicKey())]);
   await ensureUsdcTrust(payee);
 
-  say(`1. The owner approves a payout of ${plainUsdc(amount)} USDC to a fresh account, due in 10 minutes.`);
-  const due = st.now + 600n;
+  // Ten minutes ahead, or past the guardian's notice on a hub that has one.
+  const lead = st.notice + 120n > 600n ? st.notice + 120n : 600n;
+  say(`1. The owner approves a payout of ${plainUsdc(amount)} USDC to a fresh account, due in ${Number(lead) / 60} minutes.`);
+  const due = st.now + lead;
   const ap = await approveObligation(await ownerSigner(), { tag: "Stellar", address: payee.publicKey() }, amount, 0n, due);
   const id = BigInt(ap.result as bigint);
   say(`   obligation #${id} · ${explorerTx("stellar", ap.hash)}`);

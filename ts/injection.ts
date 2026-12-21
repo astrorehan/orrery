@@ -214,8 +214,11 @@ export async function injection(args: string[]): Promise<number> {
         ". No USDC left the treasury's pockets.",
     );
     if (args.includes("--record")) {
-      recordEvidence("injection", { at: new Date().toISOString(), agent: cfg?.model ?? "obedient", mover: mover.publicKey(), before, after, steps });
-      console.log("Recorded in deployments.json under evidence.injection.");
+      // A real model decides for itself, so its run is kept apart from the
+      // obedient agent's: the site shows what an agent that obeys can do.
+      const key = cfg ? "injectionModel" : "injection";
+      recordEvidence(key, { at: new Date().toISOString(), agent: cfg?.model ?? "obedient", mover: mover.publicKey(), before, after, steps });
+      console.log(`Recorded in deployments.json under evidence.${key}.`);
     }
     return 0;
   } finally {

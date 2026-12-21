@@ -131,7 +131,9 @@ export async function e2e(_args: string[]): Promise<void> {
     const base = evmChain("base");
     const maxFee = 1_000_000n; // 0.1 USDC; Iris quotes about 0.052 for forwarding 27 → 6
     const amount = ((vault.e - vault.band.lo + 15n * (U / 10n) - maxFee) / 10n) * 10n;
-    const due = st.now + BigInt(arc.chain.slaSecs) + 120n;
+    // Due after Arc's SLA, and after the guardian's notice on a hub that has one.
+    const lead = BigInt(arc.chain.slaSecs) > st.notice ? BigInt(arc.chain.slaSecs) : st.notice;
+    const due = st.now + lead + 120n;
     const payee = { tag: "Cctp" as const, to: { domain: base.domain, address: Buffer.from(evmTo32(evm.address).slice(2), "hex") } };
     const ap = await approveObligation(await ownerSigner(), payee, amount, maxFee, due);
     const obligationId = BigInt(ap.result as bigint);

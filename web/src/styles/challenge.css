@@ -152,6 +152,7 @@
 
 .injection-total { margin-top: 14px; font-size: 14.5px; line-height: 1.5; color: #dcecff; }
 .injection-total b { color: #fff; font-weight: 600; }
+.injection-model { margin-top: 8px; font-size: 14px; line-height: 1.5; color: #b9cdf0; }
 
 /* Sign and send: the mode switch, this tab's account, and on-chain answers. */
 .attack-bar .mode { margin-left: auto; }

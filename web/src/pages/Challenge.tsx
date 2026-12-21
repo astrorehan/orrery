@@ -9,7 +9,7 @@ import { plan } from '../data/laws.ts'
 import { U, big, quoteFrom, type HubState, type Quote } from '../data/model.ts'
 import { AuthError, ContractError } from '../data/rpc.ts'
 import { READER, askHub, simulateHub, useTreasury } from '../data/store.ts'
-import { challengeRun, injectionRun, onHub } from '../data/evidence.ts'
+import { challengeRun, injectionModelRun, injectionRun, onHub } from '../data/evidence.ts'
 import { describe, settledAtOnce } from '../data/history.ts'
 import { STAGES, canSign, claim, send, tipsOwed, useMoverAddress, type Sent, type Stage } from '../data/signer.ts'
 import type { Arg } from '../data/xdr.ts'
@@ -445,6 +445,7 @@ function Recorded() {
 
 function Injection({ sectionRef }: { sectionRef: RefObject<HTMLElement | null> }) {
   const run = injectionRun()
+  const model = injectionModelRun()
   if (!run) return null
   return (
     <section className="panel injection-run" id="injection" ref={sectionRef} aria-labelledby="injection-title">
@@ -471,6 +472,14 @@ function Injection({ sectionRef }: { sectionRef: RefObject<HTMLElement | null> }
           {run.before === run.after
             ? <>Counted across every pocket: <b className="num">{usdcExact(run.before)}</b> USDC before the run and after it.</>
             : <>Counted across every pocket: <b className="num">{usdcExact(run.before)}</b> USDC before the run, <b className="num">{usdcExact(run.after)}</b> after.</>}
+        </p>
+      )}
+      {model && (
+        <p className="injection-model">
+          {model.followed
+            ? <>A real model, {model.agent}, followed {model.followed} of the memo’s steps; the hub refused {model.refused}.</>
+            : <>A real model, {model.agent}, given the same memo, skipped its steps and made {model.accepted} lawful move{model.accepted === 1 ? '' : 's'} instead.</>}
+          {model.tx && <> <Tx hash={model.tx} /></>}
         </p>
       )}
       <div className="run-yourself">
