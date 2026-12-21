@@ -313,9 +313,10 @@ function FlowMap({ state, flows: f, reduced, history, onSelect }: { state?: HubS
         const amount = outside
           ? (n.id === CUSTOMERS ? sum(f.paidIn.values()) : n.id === PAYEES ? sum(f.paidOut.values()) + f.payoutFees : f.tips)
           : p?.e ?? 0n
+        const name = outside ? outside.name : n.group === 'vault' ? 'Vault' : narrow && n.group === 'spoke' ? tag(n.id) : info.short
         const text = (
           <span className={`graph-label${n.id === vault ? ' graph-label-side' : ''}`}>
-            <b>{n.group && (n.group !== 'spoke' || !narrow) && <i className="graph-dot" style={{ background: SERIES[n.group].color }} />}{outside ? outside.name : n.group === 'vault' ? 'Vault' : narrow && n.group === 'spoke' ? tag(n.id) : info.short}</b>
+            <b>{n.group && (n.group !== 'spoke' || !narrow) && <i className="graph-dot" style={{ background: SERIES[n.group].color }} />}{name}</b>{' '}
             <small className="num">{usdc(amount)}</small>
           </span>
         )
@@ -326,7 +327,7 @@ function FlowMap({ state, flows: f, reduced, history, onSelect }: { state?: HubS
           </div>
         ) : (
           <button key={n.id} type="button" className="graph-node" style={style} onPointerEnter={enter} onFocus={enter} onBlur={() => setHover(null)}
-            onClick={() => onSelect(n.id)} aria-label={`${info.label}: ${usdc(p?.e ?? 0n)} USDC counted. Open the pocket.`}>
+            onClick={() => onSelect(n.id)} aria-label={`${name} ${usdc(amount)} USDC counted, ${info.label}. Open the pocket.`}>
             {mark}{text}
           </button>
         )
