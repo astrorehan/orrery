@@ -31,7 +31,12 @@ export interface Snapshot {
 const STATE_MS = { console: 4000, chain: 6000 }
 const EVENTS_MS = 6000
 const BALANCES_MS = 30_000
-const MAX_EVENTS = 3000
+/**
+ * Events a page keeps. At rest the hub writes about 110 a day (a checkpoint
+ * every 30 minutes, receipts, payouts) and a challenge run about 25: 3,000
+ * would have dropped the treasury graph's first weeks before judging ended.
+ */
+const MAX_EVENTS = 50_000
 
 let snapshot: Snapshot = { source: null, offset: 0, balances: {}, events: [], history: false, agents: null }
 const listeners = new Set<() => void>()
