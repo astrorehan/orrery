@@ -652,6 +652,15 @@ are now written to a temporary file and renamed, so a restart mid-write
 leaves the old file instead of half of the new one. The agents' log
 survives restarts too.
 
+A payment could be missing from a freshly opened treasury page: after the
+archive, the page read only the newest 2,000 blocks of each chain, which
+measured 7 minutes on Base Sepolia (0.2 s blocks), 9 on Arbitrum Sepolia and
+17 on Arc, while the archive was rebuilt every hour. The page now reads every
+block after the archive's last, in 2,000-block requests (up to 40,000 blocks
+back), and after a tab was hidden it goes back to where it stopped; the
+hosted agents rebuild the archive every 15 minutes, so a page usually has
+one or two requests to make per chain.
+
 `npm run challenge` from a clean clone with an empty home (22 December,
 00:02 UTC): 19 of 19 attacks refused, then the honest move, 1.00 USDC from
 Stellar to Arc, [accepted](https://stellar.expert/explorer/testnet/tx/cbdba4fd2d9f82633e95d6acbf4b43731b4fe7dbb08622f7489238e130fb62af),
