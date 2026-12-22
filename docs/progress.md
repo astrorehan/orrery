@@ -689,6 +689,16 @@ logs which ledgers it never saw, and `npm run relay -- <tx>` carries one
 transaction's messages by hand (3.8 s for the challenge run's push above,
 already delivered; a hash Circle does not know ends after two minutes).
 
+The received list had the same kind of edge on the EVM side: a page read at
+most 40,000 blocks back (2.2 hours of Base Sepolia), so after a late or
+failed Pages run it skipped older blocks while saying the list went back to
+each spoke's deployment, and Arc's public RPC answers 429 after three to
+seven quick requests, so a round that failed started again at the same block
+every time. Served an archive 60,000 blocks behind on every chain, the page
+found 1 of 5 payments in 90 s. It now reads 20,000 blocks a round with no
+cap, keeps what a round read when a request fails, and goes on at once: 5 of
+5 in 25 s. With a fresh archive it still makes one or two requests per chain.
+
 ## Next
 
 - A spoke on Avalanche Fuji (no AVAX: its faucets need mainnet activity or a
