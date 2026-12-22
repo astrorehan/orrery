@@ -52,13 +52,18 @@ const WAIT = Symbol("wait");
  * hex digits, or `<spoke>:0x<hash>` for one on a spoke's chain.
  */
 export function byHand(arg: string, spokes: { name: string; chain: { domain: number } }[]): { domain: number; tx: string } {
+  const wrong = new Error(`"${arg}" is not a transaction: give a Stellar hash (64 hex digits) or <spoke>:0x<hash>`);
   const m = /^(?:([a-z][a-z0-9]*):)?(0x)?([0-9a-fA-F]{64})$/.exec(arg.trim());
-  const name = m?.[1] ?? "stellar";
+  if (!m) throw wrong;
+  const [, name = "stellar", prefix, hex] = m;
+  if (name === "stellar") {
+    if (prefix) throw wrong;
+    return { domain: STELLAR_DOMAIN, tx: hex.toLowerCase() };
+  }
   const spoke = spokes.find((s) => s.name === name);
-  if (m && name === "stellar" && !m[2]) return { domain: STELLAR_DOMAIN, tx: m[3].toLowerCase() };
-  if (m && spoke && m[2]) return { domain: spoke.chain.domain, tx: `0x${m[3].toLowerCase()}` };
-  if (m && name !== "stellar" && !spoke) throw new Error(`no spoke named ${name}; the spokes are ${spokes.map((s) => s.name).join(", ")}`);
-  throw new Error(`"${arg}" is not a transaction: give a Stellar hash (64 hex digits) or <spoke>:0x<hash>`);
+  if (!spoke) throw new Error(`no spoke named ${name}; the spokes are ${spokes.map((s) => s.name).join(", ")}`);
+  if (!prefix) throw wrong;
+  return { domain: spoke.chain.domain, tx: `0x${hex.toLowerCase()}` };
 }
 
 /**
@@ -181,6 +186,8 @@ export class Relayer {
   private running = false;
   /** When this relayer last delivered a REPORT to each spoke. */
   private reported = new Map<string, number>();
+  /** Where to read the hub's events from when there is no cursor to follow (see resume). */
+  private restart: number | undefined;
   private readonly quiet = new Quiet();
 
   /** A failure that a retry handles: logged once per ten minutes while it repeats. */
@@ -249,9 +256,6 @@ export class Relayer {
       await sleep(3000);
     }
   }
-
-  /** Where to read the hub's events from when there is no cursor to follow. */
-  private restart: number | undefined;
 
   /**
    * RPC refuses, on every call, a cursor older than the ledgers it keeps
