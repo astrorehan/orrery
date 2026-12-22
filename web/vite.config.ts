@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import type { Deployments } from './src/data/config.ts'
-import { runAccounts } from './src/data/runs.ts'
+import { runAccounts, visibleRuns } from './src/data/runs.ts'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 
@@ -74,7 +74,7 @@ export default defineConfig({
   define: {
     __TESTS__: JSON.stringify(testCounts()),
     __ADDRESSES__: JSON.stringify(addresses),
-    __RUNS__: JSON.stringify(runs),
+    __RUNS__: JSON.stringify(visibleRuns(runs)),
     __RUN_ACCOUNTS__: JSON.stringify(runAccounts(runs)),
   },
   server: {

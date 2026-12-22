@@ -56,7 +56,6 @@ a.inline:hover { color: #fff; text-decoration-color: #fff; }
   border-radius: var(--lm-pill);
   background: #e5f1ff1f;
   box-shadow: inset 0 0 12px #cbeaff1c, 0 6px 19px #06154a1f;
-  backdrop-filter: blur(12px);
   font-size: 15px;
   font-weight: 540;
   transition: background var(--lm-fast), box-shadow var(--lm-fast), transform var(--lm-fast);
@@ -116,9 +115,8 @@ a.inline:hover { color: #fff; text-decoration-color: #fff; }
 .panel {
   position: relative;
   border-radius: var(--lm-round-lg);
-  background: linear-gradient(150deg, #dcedff1c, #c8e6ff0a 60%, #dcedff12), #0a2a7a2e;
+  background: linear-gradient(150deg, #91e7ff1c, #60dbff0a 60%, #95e5ff12), #002dd92e;
   box-shadow: var(--lm-highlight), var(--lm-shadow);
-  backdrop-filter: blur(14px) saturate(125%);
   padding: clamp(18px, 2.2vw, 28px);
 }
 .panel-head {

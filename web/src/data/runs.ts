@@ -9,6 +9,15 @@ export function findRun(runs: Runs, key: string, field: string) {
   }
 }
 
+/** At build time, omit a run only when a newer one covers every field.
+ *  Keep the version slots and their guardians. An older challenge names
+ *  the guardian who held the key at the time. */
+export function visibleRuns(runs: Runs): Runs {
+  return runs.map((version, index) => Object.fromEntries(Object.entries(version).filter(([key, run]) =>
+    key === 'guardian' || Object.keys(run ?? {}).some(field => findRun(runs, key, field)?.index === index),
+  )))
+}
+
 /** Activity can name the participants without downloading the recordings. */
 export function runAccounts(runs: Runs) {
   const account = (value: unknown) => typeof value === 'string' ? value : undefined

@@ -48,9 +48,10 @@
   margin: 14px 0 14px 14px;
   padding: 20px 12px 12px;
   border-radius: 28px;
-  background: linear-gradient(170deg, #dcedff29, #c8e6ff0d 40%, #dcedff14), #0a2a7a4d;
+  /* Only sky behind the rail. Give the glass its own tint. The floating
+     phone tabs still frost the page that passes underneath them. */
+  background: linear-gradient(170deg, #abdfff29, #73eaff0d 40%, #9adcff14), #002ab64d;
   box-shadow: var(--lm-highlight), inset 0 0 0 1px #ffffff1f, var(--lm-shadow);
-  backdrop-filter: blur(18px) saturate(130%);
 }
 .app-rail .site-brand { margin: 0 8px 26px; }
 .app-nav { display: grid; gap: 4px; position: relative; isolation: isolate; }
@@ -135,7 +136,7 @@
   .site-header nav a:not(.open-app) span { display: none; }
   .site-header nav .open-app { margin-left: 2px; }
   .app { display: flex; flex-direction: column; }
-  .app-rail { position: static; align-self: stretch; display: flex; flex-direction: row; align-items: center; justify-content: space-between; height: auto; margin: 0; padding: 14px 16px 0; background: none; box-shadow: none; backdrop-filter: none; }
+  .app-rail { position: static; align-self: stretch; display: flex; flex-direction: row; align-items: center; justify-content: space-between; height: auto; margin: 0; padding: 14px 16px 0; background: none; box-shadow: none; }
   .app-rail { gap: 10px; }
   .app-rail .site-brand { margin: 0; }
   .app-rail:has(.switcher) .site-brand span { display: none; }

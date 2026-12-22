@@ -125,8 +125,8 @@
   max-height: 90dvh;
   border: none;
   border-radius: var(--lm-round-lg);
-  background: linear-gradient(155deg, #689fefba, #173c99bd 58%, #13317ee8);
-  backdrop-filter: var(--lm-frost);
+  /* The backdrop already blurs the content under the whole dialog. */
+  background: linear-gradient(155deg, #6197e7cd, #173c99cf 58%, #13317eed);
   box-shadow: var(--lm-highlight), 0 28px 130px #01072880;
   padding: 0;
   overflow: hidden;
