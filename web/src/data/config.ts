@@ -59,7 +59,6 @@ export const HUB_VERSION = HISTORY.length + 1
 export const MOCK_VENUES = DEPLOYMENTS.network === 'testnet'
 export const REPO = 'https://github.com/astrorehan/orrery'
 export const RPC = stellar.rpc
-export const HORIZON = stellar.horizon ?? 'https://horizon-testnet.stellar.org'
 /** Testnet only: friendbot funds the throwaway account the site signs with. */
 export const FRIENDBOT = stellar.friendbot
 export const PASSPHRASE = stellar.networkPassphrase ?? 'Test SDF Network ; September 2015'

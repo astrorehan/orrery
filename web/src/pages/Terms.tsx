@@ -1,6 +1,6 @@
 import type { MouseEvent } from 'react'
 import { External } from '../components/Bits.tsx'
-import { FRIENDBOT, HORIZON, REPO, RPC, SPOKES, stellar } from '../data/config.ts'
+import { FRIENDBOT, REPO, RPC, SPOKES, stellar } from '../data/config.ts'
 import '../styles/docs.css'
 
 export function Terms() {
@@ -42,7 +42,7 @@ export function Terms() {
           </section>
           <section id="doc-services" className="doc-section">
             <h2>Other services</h2>
-            <p>Your browser reads public endpoints run by others: Stellar testnet RPC (<code>{new URL(RPC).host}</code>) and Horizon (<code>{new URL(HORIZON).host}</code>), the public RPC of each spoke chain ({SPOKES.map(s => s.label).join(', ')}){FRIENDBOT && <>, and for Sign and send, friendbot (<code>{new URL(FRIENDBOT).host}</code>)</>}. Explorer links lead to <code>{new URL(stellar.explorer).host}</code> and each chain’s explorer. Their own terms and privacy policies apply. The site’s Content-Security-Policy lets it reach only these endpoints, and run only its own scripts.</p>
+            <p>Your browser reads public endpoints run by others: Stellar testnet RPC (<code>{new URL(RPC).host}</code>), the public RPC of each spoke chain ({SPOKES.map(s => s.label).join(', ')}){FRIENDBOT && <>, and for Sign and send, friendbot (<code>{new URL(FRIENDBOT).host}</code>)</>}. Explorer links lead to <code>{new URL(stellar.explorer).host}</code> and each chain’s explorer. Their own terms and privacy policies apply. The site’s Content-Security-Policy lets it reach only these endpoints, and run only its own scripts.</p>
           </section>
           <section id="doc-privacy" className="doc-section">
             <h2>Privacy</h2>

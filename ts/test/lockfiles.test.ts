@@ -11,13 +11,15 @@ import { ROOT } from "../config.ts";
 
 const REGISTRY = "https://registry.npmjs.org/";
 
-for (const dir of [".", "web"]) {
-  test(`${dir === "." ? "the root" : dir}: every package resolves from ${REGISTRY}`, () => {
-    const lock = JSON.parse(fs.readFileSync(path.join(ROOT, dir, "package-lock.json"), "utf8")) as { packages: Record<string, { resolved?: string; link?: boolean }> };
-    const elsewhere = Object.entries(lock.packages)
-      .filter(([name, p]) => name !== "" && !p.link && p.resolved !== undefined && !p.resolved.startsWith(REGISTRY))
-      .map(([name, p]) => `${name} ${p.resolved}`);
-    assert.deepEqual(elsewhere, []);
-    assert.match(fs.readFileSync(path.join(ROOT, dir, ".npmrc"), "utf8"), /^registry=https:\/\/registry\.npmjs\.org\/$/m);
-  });
+function fromRegistry(dir: string): void {
+  const lock = JSON.parse(fs.readFileSync(path.join(ROOT, dir, "package-lock.json"), "utf8")) as { packages: Record<string, { resolved?: string; link?: boolean }> };
+  const elsewhere = Object.entries(lock.packages)
+    .filter(([name, p]) => name !== "" && !p.link && p.resolved !== undefined && !p.resolved.startsWith(REGISTRY))
+    .map(([name, p]) => `${name} ${p.resolved}`);
+  assert.deepEqual(elsewhere, []);
+  assert.match(fs.readFileSync(path.join(ROOT, dir, ".npmrc"), "utf8"), /^registry=https:\/\/registry\.npmjs\.org\/$/m);
 }
+
+// Top-level calls: the site counts tests by the lines that start with test(.
+test("the root lockfile installs every package from the public registry", () => fromRegistry("."));
+test("the site's lockfile installs every package from the public registry", () => fromRegistry("web"));

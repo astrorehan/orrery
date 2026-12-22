@@ -22,16 +22,18 @@ function testCounts() {
 
 /**
  * A Content-Security-Policy for the built site: scripts and styles from the
- * site itself, and requests only to the endpoints in chains/*.json and to
- * its own origin (the console's /api, the event archive). Made from the chain
- * files, so a chain is allowed where it is configured. Build only: Vite's dev
- * client needs more.
+ * site itself, and requests only to its own origin (the console's /api, the
+ * event archive) and to the RPC (and friendbot) of Stellar and of each chain
+ * with a deployed spoke, read from chains/*.json and deployments.json. Build
+ * only: Vite's dev client needs more.
  */
 function csp(): Plugin {
   const origins = new Set<string>()
-  for (const file of fs.readdirSync(path.join(root, 'chains')).filter(f => f.endsWith('.json'))) {
-    const chain = JSON.parse(fs.readFileSync(path.join(root, 'chains', file), 'utf8'))
-    for (const key of ['rpc', 'horizon', 'friendbot']) if (typeof chain[key] === 'string') origins.add(new URL(chain[key]).origin)
+  // Stellar, and each chain with a deployed spoke: a chain file alone (Fuji) is never read.
+  const deployed = JSON.parse(fs.readFileSync(path.join(root, 'deployments.json'), 'utf8')) as { spokes?: Record<string, unknown> }
+  for (const name of ['stellar', ...Object.keys(deployed.spokes ?? {})]) {
+    const chain = JSON.parse(fs.readFileSync(path.join(root, 'chains', `${name}.json`), 'utf8'))
+    for (const key of ['rpc', 'friendbot']) if (typeof chain[key] === 'string') origins.add(new URL(chain[key]).origin)
   }
   const policy = [
     "default-src 'self'",
