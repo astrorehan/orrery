@@ -143,18 +143,20 @@ async function eventLoop(signal: AbortSignal) {
         const covered = saved !== undefined && saved.to + 1 >= oldestLedger && !saved.gaps.length
         set({ since: covered ? HUB.ledger : rpcFrom })
         const start = Math.min(latestLedger, Math.max(rpcFrom, saved ? saved.to + 1 : 0))
+        // One call scans at most 10,000 ledgers: follow the cursor up to the latest ledger.
         let page = await eventPage(RPC, HUB.contractId, { startLedger: start }, signal, stellar.usdc)
         addEvents(page.events)
-        while (page.full && page.cursor && !signal.aborted) {
+        while (!page.last && page.cursor && !signal.aborted) {
           page = await eventPage(RPC, HUB.contractId, { cursor: page.cursor }, signal, stellar.usdc)
           addEvents(page.events)
         }
+        if (signal.aborted) continue
         cursor = page.cursor
         set({ history: true })
       } else {
         let page = await eventPage(RPC, HUB.contractId, { cursor }, signal, stellar.usdc)
         addEvents(page.events)
-        while (page.full && page.cursor && !signal.aborted) {
+        while (!page.last && page.cursor && !signal.aborted) {
           page = await eventPage(RPC, HUB.contractId, { cursor: page.cursor }, signal, stellar.usdc)
           addEvents(page.events)
         }

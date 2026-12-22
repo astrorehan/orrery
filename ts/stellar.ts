@@ -437,6 +437,13 @@ export async function latestLedger(): Promise<number> {
   return (await server.getLatestLedger()).sequence;
 }
 
+/** The oldest ledger RPC still keeps events for (about 7 days back on testnet). */
+export async function oldestLedger(): Promise<number> {
+  return (await server.getHealth()).oldestLedger;
+}
+
+export { cursorLedger, lastPage } from "../web/src/data/events.ts";
+
 // ----------------------------------------------------------------------
 // USDC
 // ----------------------------------------------------------------------

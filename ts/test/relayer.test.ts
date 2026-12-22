@@ -3,8 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { toEventSelector } from "viem";
-import { FORWARD_GRACE_MS, Quiet, dropJob, forwardAction, sendingTxs, sendsMessage, tooWide, type Job } from "../relayer.ts";
-import type { ChainEvent } from "../stellar.ts";
+import { FORWARD_GRACE_MS, Quiet, byHand, dropJob, forwardAction, sendingTxs, sendsMessage, tooWide, type Job } from "../relayer.ts";
+import { cursorLedger, type ChainEvent } from "../stellar.ts";
 
 const ev = (txHash: string, name: string, topics: unknown[], data: Record<string, unknown>): ChainEvent => ({
   id: `${txHash}-${name}`,
@@ -94,4 +94,23 @@ test("a failure that repeats is logged once per window, and again when it change
   assert.equal(quiet.ok("tick", "fetch failed", t + 30_000), true, "a different failure");
   assert.equal(quiet.ok("tick", "fetch failed", t + 629_999), false);
   assert.equal(quiet.ok("tick", "fetch failed", t + 630_000), true, "ten minutes later");
+});
+
+test("a transaction named by hand: a Stellar hash, or <spoke>:0x<hash>", () => {
+  const spokes = [{ name: "arc", chain: { domain: 26 } }, { name: "base", chain: { domain: 6 } }];
+  const h = "ab".repeat(32);
+  assert.deepEqual(byHand(h.toUpperCase(), spokes), { domain: 27, tx: h }, "as the hub's events spell it");
+  assert.deepEqual(byHand(`stellar:${h}`, spokes), { domain: 27, tx: h });
+  assert.deepEqual(byHand(`base:0x${h}`, spokes), { domain: 6, tx: `0x${h}` });
+  assert.throws(() => byHand(`0x${h}`, spokes), /not a transaction/, "an EVM hash needs its spoke");
+  assert.throws(() => byHand(`arc:${h}`, spokes), /not a transaction/, "an EVM hash starts with 0x");
+  assert.throws(() => byHand(`stellar:0x${h}`, spokes), /not a transaction/);
+  assert.throws(() => byHand(`eth:0x${h}`, spokes), /no spoke named eth; the spokes are arc, base/);
+  assert.throws(() => byHand(h.slice(2), spokes), /not a transaction/, "63 digits");
+});
+
+test("an event cursor names its ledger", () => {
+  // A cursor from the testnet RPC, saved by the relayer at ledger 6,375,006.
+  assert.equal(cursorLedger("0027380446576771071-4294967295"), 6_375_006);
+  assert.equal(cursorLedger(`${(1000n << 32n).toString().padStart(19, "0")}-0000000000`), 1000);
 });

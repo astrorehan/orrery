@@ -180,6 +180,7 @@ The design, the experiments behind it and the bugs they found are in
 | Console (pockets, D, flights, events, refusals) | `npm run console` then open http://localhost:8787 | |
 | Console with relayer and Pilot in one process | `npm run console -- --agents` | `EVM_KEY_FILE` to relay to EVM chains |
 | Relayer, both directions, every deployed spoke | `npm run relay` | `EVM_KEY_FILE` (gas on spoke chains) |
+| One transaction's messages, by hand | `npm run relay -- <tx>` (a Stellar hash, or `arc:0x…`) | `EVM_KEY_FILE` for a message to a spoke chain |
 | Pilot: greedy mover plus keeper duties | `npm run pilot` (`-- --grace 180` to leave moves to others first) | |
 | Owner cycle: push, recall, payout to Base | `npm run e2e` | owner key, `EVM_KEY_FILE` |
 | Deploy hub, spokes and the mock venue | `npm run deploy -- --fresh arc base yield` | owner key, `EVM_KEY_FILE`, stellar CLI, Foundry |
@@ -200,7 +201,9 @@ service ([ops/orrery-agents.service](ops/orrery-agents.service), which runs
 `npm run console -- --agents --grace 180`), so the challenge's honest move
 lands without you running anything. If they are down, any relayer will do:
 `npm run relay` with an EVM key that holds gas on the spoke chains (Arc pays
-gas in USDC).
+gas in USDC). A relayer stopped for more than RPC's 7 days reads again from
+the oldest ledger RPC keeps and says so; a transaction from before that is
+carried with `npm run relay -- <tx>`.
 
 The Pilot's explanations can come from an LLM (any OpenAI-compatible
 endpoint: `ORRERY_LLM_KEY`, `ORRERY_LLM_URL`, `ORRERY_LLM_MODEL`,
@@ -290,7 +293,7 @@ cd contracts/spoke && forge test   # spoke: 18 tests including a 1,000-run fuzz
 npm run fork-test               # the deployed spokes on forks of their chains, against Circle's real CCTP V2 contracts: 7 tests each
 cargo mutants -p orrery-hub -f contracts/hub/src/laws.rs -f contracts/hub/src/ledger.rs   # 292 of 301 mutants caught; the 9 left are equivalent
 (cd web && npm run lint && npm test) # the site: ESLint (with the rules of hooks), then 18 tests (its own copy of the laws at the same edges, its error codes and XDR)
-npm run typecheck && npm test   # TypeScript: 79 tests (codec vectors, laws and error codes in parity with Rust, MCP protocol, software passkey, the relayer's filter, its patience with Circle, its fallback for unforwarded payouts and its quiet retries, the treasury graph's numbers, measured flight and payout times, the site's XDR against the SDK, its amounts, its payment transactions and the payments it lists (references that could mislead shown as hex, the receipt that counted each), its CSV export, the books against the chains, the archive each Pages run hands to the next, and the verifier's wasm and bytecode checks)
+npm run typecheck && npm test   # TypeScript: 83 tests (codec vectors, laws and error codes in parity with Rust, MCP protocol, software passkey, the relayer's filter, its patience with Circle, its fallback for unforwarded payouts, its quiet retries and the transactions it carries by hand, the treasury graph's numbers, measured flight and payout times, the site's XDR against the SDK, its amounts, its payment transactions and the payments it lists (references that could mislead shown as hex, the receipt that counted each), its CSV export, the books against the chains, the archive each Pages run hands to the next and its paging past RPC's 10,000-ledger scans, and the verifier's wasm and bytecode checks)
 npm run verify                  # rebuilds every contract and compares it with testnet: all 8 are this source
 ```
 

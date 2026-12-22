@@ -9,7 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { stellar } from "./config.ts";
 import { ARCHIVE_DIR, PAYMENTS_FILE, hubs } from "./archive.ts";
-import { event, type RawEvent } from "../web/src/data/events.ts";
+import { event, lastPage, type RawEvent } from "../web/src/data/events.ts";
 import { countedBy, type PaymentArchive } from "../web/src/data/payments.ts";
 import { combine, measured, median, type Measured } from "../web/src/data/stats.ts";
 import type { ChainEvent } from "../web/src/data/model.ts";
@@ -35,12 +35,15 @@ async function hubEvents(hub: string, deployLedger: number): Promise<RawEvent[]>
   const start = Math.max(saved ? saved.to + 1 : deployLedger, health.oldestLedger);
   if (start <= health.latestLedger) {
     const filters = [{ type: "contract", contractIds: [hub] }];
-    type Page = { events: RawEvent[]; cursor?: string };
+    type Page = { events: RawEvent[]; cursor?: string; latestLedger: number };
+    // At most 200 events and 10,000 ledgers a call: follow the cursor to the latest ledger.
     let page = await rpc<Page>("getEvents", { startLedger: start, filters, pagination: { limit: 200 } });
+    let asked: string | undefined;
     for (;;) {
       for (const e of page.events) if (!known.has(e.id)) out.push(e);
-      if (page.events.length < 200 || !page.cursor) break;
-      page = await rpc<Page>("getEvents", { filters, pagination: { limit: 200, cursor: page.cursor } });
+      if (lastPage(page, 200, asked)) break;
+      asked = page.cursor;
+      page = await rpc<Page>("getEvents", { filters, pagination: { limit: 200, cursor: asked } });
     }
   }
   return out.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));

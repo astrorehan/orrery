@@ -9,7 +9,7 @@ import { evmTo32, parseUsdc, usdc7 } from "./cctp.ts";
 import { erc20Abi, evmAccount, publicClient, spokeAbi, walletClient } from "./evm.ts";
 import { approveStandingOrder, state, type Payee } from "./hub.ts";
 import { ownerSigner } from "./passkey.ts";
-import { cannotReceiveUsdc, ensureUsdcTrust, events, latestLedger, localKey, type ChainEvent } from "./stellar.ts";
+import { cannotReceiveUsdc, ensureUsdcTrust, events, lastPage, latestLedger, localKey, type ChainEvent } from "./stellar.ts";
 import { refProblem } from "../web/src/data/payments.ts";
 
 /** What Circle's Forwarding Service may charge to deliver a payout to another chain (it quotes about 0.05). */
@@ -111,10 +111,12 @@ async function delivered(key = "supplier"): Promise<void> {
   const latest = await latestLedger();
   let page = await events([d.hub.contractId], { startLedger: Math.max(d.hub.ledger, latest - 100_000) });
   const paid: ChainEvent[] = [];
+  let asked: string | undefined;
   for (;;) {
     paid.push(...page.events.filter((e) => e.name === "paid" && String(e.topics[0]) === order.id));
-    if (page.events.length < 200) break;
-    page = await events([d.hub.contractId], { cursor: page.cursor });
+    if (lastPage(page, 200, asked)) break;
+    asked = page.cursor;
+    page = await events([d.hub.contractId], { cursor: asked });
   }
   const last = paid.at(-1);
   if (!last) throw new Error(`order #${order.id} has no paid instalment in RPC's window yet`);

@@ -26,7 +26,7 @@ import { approveObligation, describe, executeObligation, flagOverdue, hubCall, m
 import { bestMove } from "./laws.ts";
 import { ownerSigner } from "./passkey.ts";
 import { Relayer } from "./relayer.ts";
-import { ContractError, cannotReceiveUsdc, ensureUsdcTrust, events, freshKey, latestLedger, simulate, sv } from "./stellar.ts";
+import { ContractError, cannotReceiveUsdc, ensureUsdcTrust, events, freshKey, lastPage, latestLedger, simulate, sv } from "./stellar.ts";
 import { payTheVault } from "./challenge.ts";
 
 const say = (line = "") => console.log(`${new Date().toISOString().slice(11, 19)} ${line}`);
@@ -35,10 +35,12 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** The hub's first event named `name` for flight `id`, from `startLedger`. */
 async function find(name: string, id: bigint, startLedger: number) {
   let page = await events([hubId()], { startLedger });
+  let asked: string | undefined;
   for (;;) {
     const hit = page.events.find((e) => e.name === name && BigInt((e.topics[0] as bigint) ?? -1n) === id);
-    if (hit || page.events.length < 200) return hit;
-    page = await events([hubId()], { cursor: page.cursor });
+    if (hit || lastPage(page, 200, asked)) return hit;
+    asked = page.cursor;
+    page = await events([hubId()], { cursor: asked });
   }
 }
 

@@ -6,9 +6,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { seedArchive, type Archive } from "../archive.ts";
+import { archiveHub, seedArchive, type Archive } from "../archive.ts";
 import { writeAtomic } from "../config.ts";
 import type { Payment, PaymentArchive } from "../../web/src/data/payments.ts";
+import { cursorLedger, lastPage } from "../../web/src/data/events.ts";
 
 const HUB_A = "C" + "A".repeat(55);
 const HUB_B = "C" + "B".repeat(55);
@@ -104,4 +105,57 @@ test("a state file is written whole or not at all", () => {
   assert.throws(() => writeAtomic(blocked, "new"));
   assert.ok(fs.statSync(blocked).isDirectory());
   assert.deepEqual(fs.readdirSync(own).sort(), ["blocked", "state.json"]);
+});
+
+// Testnet RPC answers a getEvents call with at most `limit` events and scans at
+// most 10,000 ledgers: a short page can end long before the latest ledger.
+const SCAN = 10_000;
+const toid = (ledger: number, low = 0n) => ((BigInt(ledger) << 32n) | low).toString().padStart(19, "0");
+const endOf = (ledger: number) => `${toid(ledger, 0xffffffffn)}-4294967295`;
+
+test("a short page is the last only once its cursor reaches the latest ledger", () => {
+  // As testnet answered: 96 events from ledger 6,360,044, scanned to 6,370,043 of 6,375,044.
+  assert.equal(lastPage({ events: new Array(96), cursor: endOf(6_370_043), latestLedger: 6_375_044 }, 200), false);
+  assert.equal(lastPage({ events: new Array(3), cursor: endOf(6_375_044), latestLedger: 6_375_044 }, 200), true);
+  assert.equal(lastPage({ events: new Array(200), cursor: `${toid(6_375_000)}-0000000003`, latestLedger: 6_375_044 }, 200), false, "a full page has more after it");
+  assert.equal(lastPage({ events: [], latestLedger: 6_375_044 }, 200), true, "no cursor, nothing to follow");
+  assert.equal(lastPage({ events: [], cursor: endOf(6_370_043), latestLedger: 6_375_044 }, 200, endOf(6_370_043)), true, "the cursor it was asked from: nothing further");
+  assert.equal(cursorLedger(endOf(6_370_043)), 6_370_043);
+});
+
+test("the archive reads every event up to the latest ledger, 10,000 ledgers a call", async () => {
+  const hubId = "CAXN6B7FIM2JJCDDKIB7BUFEILBZHLWUNJYSEGDKDFG33GVF7VFFG26C";
+  const latest = 47_000;
+  // One event every 150 ledgers from ledger 1,000: fewer than 200 in any 10,000.
+  const all = Array.from({ length: Math.floor((latest - 1_000) / 150) + 1 }, (_, i) => 1_000 + i * 150).map((ledger) => ({
+    id: `${toid(ledger)}-0000000000`, ledger, ledgerClosedAt: "", txHash: "", topic: [], value: "",
+  }));
+  const calls: string[] = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (_url: string, init: { body: string }) => {
+    const { method, params } = JSON.parse(init.body);
+    const result = (() => {
+      if (method === "getHealth") return { oldestLedger: 1, latestLedger: latest };
+      const { limit, cursor } = params.pagination;
+      const first = cursor ? cursorLedger(cursor) : params.startLedger;
+      const end = Math.min(latest, first + SCAN - 1);
+      const after = (e: { id: string; ledger: number }) => (cursor ? e.id > cursor : e.ledger >= first) && e.ledger <= end;
+      const events = all.filter(after).slice(0, limit);
+      calls.push(cursor ? `cursor ${first}` : `from ${first}`);
+      return { events, latestLedger: latest, cursor: events.length === limit ? events.at(-1)!.id : endOf(end) };
+    })();
+    return new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result }));
+  }) as typeof fetch;
+  try {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "orrery-archive-"));
+    const r = await archiveHub(hubId, 1_000, dir);
+    const saved = read<Archive>(dir, `${hubId}.json`);
+    assert.equal(r.added, all.length, `${calls.length} calls: ${calls.join(", ")}`);
+    assert.equal(saved.events.length, all.length);
+    assert.equal(saved.to, latest, "read to the latest ledger, not to the first call's 10,000");
+    assert.deepEqual(saved.gaps, []);
+    assert.ok(calls.length >= 5, "five scans of 10,000 ledgers at least");
+  } finally {
+    globalThis.fetch = real;
+  }
 });

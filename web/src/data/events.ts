@@ -28,3 +28,19 @@ export function chainEvent(at: Pick<ChainEvent, 'id' | 'ledger' | 'closedAt' | '
 export function event(raw: RawEvent): ChainEvent {
   return chainEvent({ id: raw.id, ledger: raw.ledger, closedAt: raw.ledgerClosedAt, txHash: raw.txHash }, raw.topic.map(scval), scval(raw.value))
 }
+
+/** The ledger an event cursor points into: a cursor is a TOID (the ledger in its high 32 bits), a dash, an index. */
+export function cursorLedger(cursor: string): number {
+  return Number(BigInt(cursor.split('-')[0]) >> 32n)
+}
+
+/**
+ * Whether a getEvents page is the last one up to the latest ledger. RPC
+ * returns at most `limit` events a call and scans at most 10,000 ledgers (about
+ * 14 hours), so a short page is not the end by itself: its cursor must also
+ * have reached the latest ledger. `asked` is the cursor the page was asked
+ * from: an RPC that answers with it again has nothing further.
+ */
+export function lastPage(page: { events: unknown[]; cursor?: string; latestLedger: number }, limit: number, asked?: string): boolean {
+  return !page.cursor || page.cursor === asked || (page.events.length < limit && cursorLedger(page.cursor) >= page.latestLedger)
+}

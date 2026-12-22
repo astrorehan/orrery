@@ -17,7 +17,7 @@ import { KIND_REPORT, STELLAR_DOMAIN, evmFrom32, evmTo32, isForwarded, parseBurn
 import { evmAccount, nonceUsed, publicClient, spokeAbi, transmitterAbi, usdcBalance6, walletClient } from "./evm.ts";
 import { lookup, type Attested, type Lookup } from "./iris.ts";
 import { settleInbound, state as hubState } from "./hub.ts";
-import { contract32, events, invoke, latestLedger, simulate, sv, type ChainEvent } from "./stellar.ts";
+import { contract32, cursorLedger, events, invoke, latestLedger, oldestLedger, simulate, sv, type ChainEvent } from "./stellar.ts";
 
 /** A transaction Circle still knows no message of after this long sent none: dropped. */
 const UNKNOWN_TTL_MS = 6 * 3600 * 1000;
@@ -46,6 +46,20 @@ export function forwardAction(minted: boolean, ageMs: number, destinationCaller:
 
 /** deliver(): the message cannot be delivered yet, so its job stays. */
 const WAIT = Symbol("wait");
+
+/**
+ * A transaction named by hand (npm run relay -- <tx>): a Stellar hash, 64
+ * hex digits, or `<spoke>:0x<hash>` for one on a spoke's chain.
+ */
+export function byHand(arg: string, spokes: { name: string; chain: { domain: number } }[]): { domain: number; tx: string } {
+  const m = /^(?:([a-z][a-z0-9]*):)?(0x)?([0-9a-fA-F]{64})$/.exec(arg.trim());
+  const name = m?.[1] ?? "stellar";
+  const spoke = spokes.find((s) => s.name === name);
+  if (m && name === "stellar" && !m[2]) return { domain: STELLAR_DOMAIN, tx: m[3].toLowerCase() };
+  if (m && spoke && m[2]) return { domain: spoke.chain.domain, tx: `0x${m[3].toLowerCase()}` };
+  if (m && name !== "stellar" && !spoke) throw new Error(`no spoke named ${name}; the spokes are ${spokes.map((s) => s.name).join(", ")}`);
+  throw new Error(`"${arg}" is not a transaction: give a Stellar hash (64 hex digits) or <spoke>:0x<hash>`);
+}
 
 /**
  * The transactions among these hub events that sent a CCTP message. A move
@@ -215,21 +229,74 @@ export class Relayer {
   // --------------------------------------------------------------------
 
   private async stellarLoop(): Promise<void> {
+    let failures = 0;
     while (this.running) {
       try {
         const from = this.saved.stellarCursor
           ? { cursor: this.saved.stellarCursor }
-          : { startLedger: Math.max(1, (await latestLedger()) - (this.opts.lookbackLedgers ?? 720)) };
+          : { startLedger: this.restart ?? Math.max(1, (await latestLedger()) - (this.opts.lookbackLedgers ?? 720)) };
         const page = await events([this.hub], from);
         for (const [tx, name] of sendingTxs(page.events)) this.watch(STELLAR_DOMAIN, tx, `hub ${name}`);
         this.saved.stellarCursor = page.cursor;
+        this.restart = undefined;
         this.save();
+        failures = 0;
         if (page.events.length === 200) continue;
       } catch (err) {
         this.failed("stellar events", err);
+        if (++failures % 3 === 0) await this.resume();
       }
       await sleep(3000);
     }
+  }
+
+  /** Where to read the hub's events from when there is no cursor to follow. */
+  private restart: number | undefined;
+
+  /**
+   * RPC refuses, on every call, a cursor older than the ledgers it keeps
+   * (about 7 days). A relayer stopped that long reads again from the oldest
+   * ledger RPC has, and says which ledgers it never saw.
+   */
+  private async resume(): Promise<void> {
+    try {
+      const oldest = await oldestLedger();
+      const cursor = this.saved.stellarCursor;
+      const at = cursor ? cursorLedger(cursor) : this.restart;
+      if (at === undefined || at >= oldest) return;
+      // The window moves one ledger every 5 s; start a little inside it.
+      this.restart = oldest + 10;
+      this.saved.stellarCursor = undefined;
+      this.save();
+      if (cursor) this.log(`relayer: RPC no longer keeps ledger ${at}, where this relayer stopped; reading again from ledger ${this.restart}. A hub transaction in between is not watched: carry it with npm run relay -- <tx>`);
+    } catch {}
+  }
+
+  /**
+   * Carry the messages of these transactions, then return how many still
+   * wait for Circle and how many carry no CCTP message Circle knows of: the
+   * manual relay, for a transaction no relayer saw. A message already
+   * delivered is left as it is.
+   */
+  async carry(txs: { domain: number; tx: string }[], limitMs = 15 * 60_000): Promise<{ waiting: number; unknown: number }> {
+    for (const t of txs) this.watch(t.domain, t.tx, "by hand");
+    this.running = true;
+    const loop = this.jobLoop();
+    const end = Date.now() + limitMs;
+    let unknown = 0;
+    while (this.saved.jobs.length && Date.now() < end) {
+      await sleep(1000);
+      // Circle lists a message within seconds of its transaction: a hash it
+      // still does not know after two minutes is a wrong one, or sent nothing.
+      for (const j of this.saved.jobs.filter((j) => j.answered && !j.known && Date.now() - j.seen > 120_000)) {
+        this.saved.jobs = this.saved.jobs.filter((x) => x !== j);
+        this.log(`relayer: Circle knows no CCTP message in ${j.tx}`);
+        unknown++;
+      }
+    }
+    this.running = false;
+    await loop;
+    return { waiting: this.saved.jobs.length, unknown };
   }
 
   private async evmLoop(name: string, chain: EvmChain, spoke: `0x${string}`): Promise<void> {

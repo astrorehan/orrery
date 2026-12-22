@@ -2,7 +2,7 @@
 //
 //   npm run challenge            attack the testnet treasury, then make one real move
 //   npm run state                print the hub's view
-//   npm run relay                carry CCTP messages both ways (EVM_KEY_FILE for EVM gas)
+//   npm run relay -- [tx...]     carry CCTP messages both ways (EVM_KEY_FILE for EVM gas); given txs, only theirs
 //   npm run pilot                the greedy agent plus keeper duties (--grace <s>)
 //   npm run console              minimal web console on http://localhost:8787
 //   npm run e2e                  owner cycle: push, recall, payout (owner key needed)
@@ -85,9 +85,18 @@ async function main(): Promise<void> {
     }
     case "relay": {
       pinHub();
-      const { Relayer } = await import("./relayer.ts");
+      const { Relayer, byHand } = await import("./relayer.ts");
       const { localKey } = await import("./stellar.ts");
-      await new Relayer({ stellarKey: await localKey("relayer") }).start();
+      const txs = args.map((a) => byHand(a, deployedSpokes()));
+      if (!txs.length) {
+        await new Relayer({ stellarKey: await localKey("relayer") }).start();
+        break;
+      }
+      // By hand: memory only, so a relayer already running keeps its own file.
+      const { waiting, unknown } = await new Relayer({ stellarKey: await localKey("relayer"), stateFile: "" }).carry(txs);
+      const done = txs.length - waiting - unknown;
+      console.log(`relay: ${done} of ${txs.length} delivered${unknown ? `, ${unknown} with no CCTP message` : ""}${waiting ? `, ${waiting} still waiting for Circle (run again later)` : ""}`);
+      process.exitCode = done === txs.length ? 0 : 1;
       break;
     }
     case "pilot": {

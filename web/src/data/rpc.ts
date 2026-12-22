@@ -4,7 +4,7 @@
 // submits anything, through sendTransaction below.
 
 import { contractEvent, invocation, scval, transfersInto, type Arg, type Native } from './xdr.ts'
-import { chainEvent, event, type RawEvent } from './events.ts'
+import { chainEvent, event, lastPage, type RawEvent } from './events.ts'
 import type { ChainEvent } from './model.ts'
 import { PAYMENT_TOPIC, type EvmLog, type PaymentArchive } from './payments.ts'
 import { RECEIPT_TOPIC } from './wallet.ts'
@@ -139,7 +139,7 @@ export async function events(rpc: string, contract: string, from: { startLedger:
     pagination: { limit, ...('cursor' in from ? { cursor: from.cursor } : {}) },
   }
   const page = await jsonRpc<EventPage>(rpc, 'getEvents', params, signal)
-  return { events: page.events.map(event), cursor: page.cursor, latestLedger: page.latestLedger, full: page.events.length === limit }
+  return { events: page.events.map(event), cursor: page.cursor, latestLedger: page.latestLedger, last: lastPage(page, limit, 'cursor' in from ? from.cursor : undefined) }
 }
 
 /** A USDC balance on an EVM chain, in 6-decimal units. */

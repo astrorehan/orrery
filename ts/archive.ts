@@ -20,7 +20,7 @@ import { toHex } from "viem";
 import { ROOT, deployedSpokes, loadDeployments, stellar, writeAtomic } from "./config.ts";
 import { publicClient } from "./evm.ts";
 import { tooWide } from "./relayer.ts";
-import { transfersInto } from "./stellar.ts";
+import { cursorLedger, lastPage, transfersInto } from "./stellar.ts";
 import { PAYMENT_TOPIC, mergePayments, paymentOf, receiptOf, withReceipts, type EvmLog, type Payment, type PaymentArchive, type ReceiptMark } from "../web/src/data/payments.ts";
 import { RECEIPT_TOPIC } from "../web/src/data/wallet.ts";
 
@@ -70,9 +70,9 @@ const LEDGERS_PER_DAY = 17_280;
 const keep = (e: RawEvent): RawEvent => ({ id: e.id, ledger: e.ledger, ledgerClosedAt: e.ledgerClosedAt, txHash: e.txHash, topic: e.topic, value: e.value });
 
 /** Bring one hub's archive up to the latest ledger. */
-export async function archiveHub(hub: string, deployLedger: number): Promise<{ added: number; total: number; gap?: [number, number] }> {
-  fs.mkdirSync(ARCHIVE_DIR, { recursive: true });
-  const file = path.join(ARCHIVE_DIR, `${hub}.json`);
+export async function archiveHub(hub: string, deployLedger: number, dir = ARCHIVE_DIR): Promise<{ added: number; total: number; gap?: [number, number] }> {
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `${hub}.json`);
   const archive: Archive = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : { hub, from: deployLedger, to: deployLedger - 1, gaps: [], events: [] };
   const health = await rpc<{ oldestLedger: number; latestLedger: number }>("getHealth");
   let start = Math.max(archive.to + 1, deployLedger);
@@ -86,8 +86,11 @@ export async function archiveHub(hub: string, deployLedger: number): Promise<{ a
   const known = new Set(archive.events.map((e) => e.id));
   let added = 0;
   type Page = { events: RawEvent[]; cursor?: string; latestLedger: number };
+  // One call returns at most 200 events and scans at most 10,000 ledgers:
+  // follow the cursor until it reaches the latest ledger.
   const read = async (startLedger: number, filters: unknown[]): Promise<Page> => {
     let page = await rpc<Page>("getEvents", { startLedger, filters, pagination: { limit: 200 } });
+    let asked: string | undefined;
     for (;;) {
       for (const e of page.events) {
         if (known.has(e.id)) continue;
@@ -95,8 +98,9 @@ export async function archiveHub(hub: string, deployLedger: number): Promise<{ a
         archive.events.push(keep(e));
         added++;
       }
-      if (page.events.length < 200 || !page.cursor) return page;
-      page = await rpc<Page>("getEvents", { filters, pagination: { limit: 200, cursor: page.cursor } });
+      if (lastPage(page, 200, asked)) return page;
+      asked = page.cursor;
+      page = await rpc<Page>("getEvents", { filters, pagination: { limit: 200, cursor: asked } });
     }
   };
   // An archive from before transfers were kept: add the ones RPC still has.
@@ -110,7 +114,7 @@ export async function archiveHub(hub: string, deployLedger: number): Promise<{ a
   // A quiet hub (a retired one) is rewritten about once a day, often enough
   // for `to` to stay inside RPC's window, so a quiet week is not a gap.
   const quiet = !backfill && !added && !gap && page.latestLedger - archive.to < LEDGERS_PER_DAY;
-  archive.to = page.latestLedger;
+  archive.to = page.cursor ? Math.min(page.latestLedger, cursorLedger(page.cursor)) : page.latestLedger;
   if (!quiet) writeAtomic(file, JSON.stringify(archive) + "\n");
   return { added, total: archive.events.length, gap };
 }
