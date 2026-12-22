@@ -14,16 +14,18 @@ export const SELECTOR = {
 /** The spoke's `Receipt(uint64 indexed seq, uint64 indexed id, uint256, uint256, uint256)` event. */
 export const RECEIPT_TOPIC = '0xd0ebeedd1048d5b5f5550de57797e5b1891c4ef7017e57cb853d2491756e4d19'
 
-export interface TxReceipt { status?: string; logs?: { address: string; topics: string[] }[] }
+export interface TxReceipt { status?: string; blockNumber?: string; logs?: { address: string; topics: string[] }[] }
 
 /**
  * The sequence number of the first receipt that counts a payment: the one
  * the payment's own transaction sent, or else the spoke's next one (`pay`
- * sends none when a report went out less than a minute before).
+ * sends none when a report went out less than a minute before). The spoke's
+ * count is read at the payment's block: a node a block behind would give an
+ * older count, and a receipt sent before the payment would seem to carry it.
  */
-export function receiptSeq(receipt: TxReceipt, spoke: string, seqAfter: () => Promise<bigint>): Promise<bigint> {
+export function receiptSeq(receipt: TxReceipt, spoke: string, seqAt: (block: string) => Promise<bigint>): Promise<bigint> {
   const log = receiptLog(receipt, spoke)
-  return log ? Promise.resolve(BigInt(log.topics[1])) : seqAfter().then(seq => seq + 1n)
+  return log ? Promise.resolve(BigInt(log.topics[1])) : seqAt(receipt.blockNumber ?? 'latest').then(seq => seq + 1n)
 }
 
 /** The spoke's receipt in this transaction, if it sent one. */
@@ -96,8 +98,21 @@ export async function switchChain(wallet: Provider, chain: WalletChain): Promise
   }
 }
 
-export async function read(wallet: Provider, to: string, data: string): Promise<bigint> {
-  const result = await wallet.request({ method: 'eth_call', params: [{ to, data }, 'latest'] })
+/**
+ * A view call at a block (hex), or the latest. A node that does not have
+ * that block yet is asked again; one that no longer keeps its state answers
+ * for the latest.
+ */
+export async function read(wallet: Provider, to: string, data: string, block = 'latest'): Promise<bigint> {
+  const call = (at: string) => wallet.request({ method: 'eth_call', params: [{ to, data }, at] })
+  let result: unknown
+  try {
+    result = await call(block)
+  } catch (error) {
+    if (block === 'latest') throw error
+    await new Promise(resolve => setTimeout(resolve, 2000))
+    result = await call(block).catch(() => call('latest'))
+  }
   return BigInt(String(result) === '0x' ? 0 : String(result))
 }
 

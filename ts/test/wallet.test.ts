@@ -23,8 +23,10 @@ test("a payment is counted by the receipt that carries it", async () => {
   const seq = (n: bigint) => "0x" + n.toString(16).padStart(64, "0");
   const sent = { status: "0x1", logs: [{ address: spoke.toUpperCase().replace("0X", "0x"), topics: [RECEIPT_TOPIC, seq(5n), seq(0n)] }] };
   assert.equal(await receiptSeq(sent, spoke, async () => 99n), 5n, "the payment sent receipt 5");
-  const quiet = { status: "0x1", logs: [{ address: "0x036cbd53842c5426634e7929541ec2318f3dcf7e", topics: ["0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"] }] };
-  assert.equal(await receiptSeq(quiet, spoke, async () => 4n), 5n, "rate limited: the next receipt counts it");
+  const quiet = { status: "0x1", blockNumber: "0x2a", logs: [{ address: "0x036cbd53842c5426634e7929541ec2318f3dcf7e", topics: ["0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"] }] };
+  const asked: string[] = [];
+  assert.equal(await receiptSeq(quiet, spoke, async (block) => (asked.push(block), 4n)), 5n, "rate limited: the next receipt counts it");
+  assert.deepEqual(asked, ["0x2a"], "the spoke's count is read at the payment's block, not at a node's latest");
 });
 
 test("calldata matches viem", () => {

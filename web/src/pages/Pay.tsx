@@ -94,7 +94,7 @@ function Payment({ amount6, reference, fixed }: { amount6: bigint; reference: st
       const tx = await send(wallet, from, spoke.address, payData(amount6, reference))
       setStep({ kind: 'busy', what: 'Paying' })
       const receipt = await mined(wallet, tx, 'The payment failed on chain.')
-      const seq = await receiptSeq(receipt, spoke.address, () => read(wallet, spoke.address, SELECTOR.seq))
+      const seq = await receiptSeq(receipt, spoke.address, block => read(wallet, spoke.address, SELECTOR.seq, block))
       setStep({ kind: 'paid', tx, spoke, seq, carried: Boolean(receiptLog(receipt, spoke.address)) })
     } catch (error) {
       setStep({ kind: 'error', text: rejected(error) ? 'Cancelled in the wallet.' : (error as Error).message })
