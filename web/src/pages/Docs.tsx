@@ -164,7 +164,7 @@ export function Docs({ section }: { section?: string }) {
                 </tbody>
               </table>
             </div>
-            <p><code>npm run relay</code> does the first four, and <code>npm run pilot</code> does moves and keeper duties. Both use throwaway testnet accounts and hold no power over the treasury.</p>
+            <p><code>npm run relay</code> does the first four (<code>npm run relay -- &lt;tx&gt;</code> carries one transaction’s messages by hand), and <code>npm run pilot</code> does moves and keeper duties. Both use throwaway testnet accounts and hold no power over the treasury.</p>
           </Section>
 
           <Section id="mcp" title="MCP server">
