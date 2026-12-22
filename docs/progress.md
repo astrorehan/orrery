@@ -669,6 +669,26 @@ Stellar to Arc, [accepted](https://stellar.expert/explorer/testnet/tx/cbdba4fd2d
 The hosted Pilot, which waits 180 s before taking a lawful move, left it to
 the attacker.
 
+Testnet RPC scans at most 10,000 ledgers (about 14 hours) in one `getEvents`
+call: asked from ledger 6,360,044 it answered with 96 events and a cursor at
+6,370,043, while the latest ledger was 6,375,044. The archive, `npm run
+stats`, the payroll proof, the drills and the site all took a page with fewer
+than 200 events as the end, and the archive would then have written the
+latest ledger as read, leaving a hole nobody would see. Hub v4's deploy
+ledger passed 10,000 back on 22 December. Every loop now follows the cursor
+until it reaches the latest ledger; a test with a fake RPC that has the same
+limit fails the old loop after one call. Every hub's archive was checked
+against what RPC still keeps: nothing was missing, since each archive had
+been read in steps shorter than 10,000 ledgers. RPC also refuses a cursor
+older than its 7 days on every call ("startLedger must be within the ledger
+range"): a treasury page left hidden that long, and a relayer stopped that
+long, never caught up. The page starts again from the archive after three
+failed rounds (checked in a browser that answered every cursor call with
+that error); the relayer reads again from the oldest ledger RPC keeps and
+logs which ledgers it never saw, and `npm run relay -- <tx>` carries one
+transaction's messages by hand (3.8 s for the challenge run's push above,
+already delivered; a hash Circle does not know ends after two minutes).
+
 ## Next
 
 - A spoke on Avalanche Fuji (no AVAX: its faucets need mainnet activity or a
