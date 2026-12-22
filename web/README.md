@@ -62,6 +62,13 @@ Pages say network, target, transfer, reward and helper; the contracts' words
   `chains/*.json`, the error codes in the hub's and the desk's `errors.rs`,
   and the number of tests in each suite.
 
+The folders and the open page share one reading per treasury. A folder on
+its own refreshes every 30 seconds. The open treasury checks state every
+6 seconds on chain or 4 seconds through the console. The tab and any open
+window tell `src/data/store.ts` when they also need events or other networks'
+balances. The console already includes balances. A payment link checks for
+earlier payments with that reference on every visit.
+
 ## Signing
 
 `src/data/xdr.ts` is a small codec for the few transactions the site sends,
@@ -112,3 +119,11 @@ Set `PLAYWRIGHT` to the path of a Playwright installation with Chromium. The
 check holds a script back to exercise the loading screens and blocks testnet.
 It checks navigation, form feedback, dialog focus and the overlay scrollbar
 on desktop and phone, with and without reduced motion.
+
+## Measuring the site
+
+[Performance](../docs/performance.md) has the before and after numbers and
+commands for cold visits, navigation, idle CPU, scrolling and a long history.
+The comparison scripts in `bench/` replay the same public testnet readings
+on both builds. They need no keys and send no transactions. The snapshot
+stays outside `dist/`.
