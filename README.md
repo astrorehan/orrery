@@ -137,8 +137,9 @@ Refusals carry codes grouped by law: 1xx Perimeter, 2xx Conservation,
 - **Invoices**: a customer pays any spoke with `pay(amount, ref)`, which logs
   the invoice reference and sends the hub a receipt, so the hub counts the
   money without anyone asking. The site makes a payment link for an invoice
-  (`#/pay`); the customer picks the chain that holds their USDC and pays with
-  their own wallet. A link paid on Arc was counted by the hub 12 s after its block.
+  (`#/pay`), with a QR code to print or scan; the customer picks the chain
+  that holds their USDC and pays with their own wallet (on a computer with no
+  wallet, the page shows its own code to open it on a phone). A link paid on Arc was counted by the hub 12 s after its block.
   A payment within a minute of the spoke's last receipt sends none; the Pilot
   asks for a report once one SLA has passed (on Arc, counted 7 min after paying).
   The treasury page lists every payment with its reference and payer
@@ -292,8 +293,8 @@ cargo test                      # hub: 76 tests, about 100 s (laws and their exa
 cd contracts/spoke && forge test   # spoke: 18 tests including a 1,000-run fuzz
 npm run fork-test               # the deployed spokes on forks of their chains, against Circle's real CCTP V2 contracts: 7 tests each
 cargo mutants -p orrery-hub -f contracts/hub/src/laws.rs -f contracts/hub/src/ledger.rs   # 292 of 301 mutants caught; the 9 left are equivalent
-(cd web && npm run lint && npm test) # the site: ESLint (with the rules of hooks), then 18 tests (its own copy of the laws at the same edges, its error codes and XDR)
-npm run typecheck && npm test   # TypeScript: 84 tests (codec vectors, laws and error codes in parity with Rust, MCP protocol, software passkey, the relayer's filter, its patience with Circle, its fallback for unforwarded payouts, its quiet retries and the transactions it carries by hand, the treasury graph's numbers, measured flight and payout times, the site's XDR against the SDK, its amounts, its payment transactions and the payments it lists (references that could mislead shown as hex, the receipt that counted each), its CSV export, the books against the chains, the archive each Pages run hands to the next and its paging past RPC's 10,000-ledger scans, and the verifier's wasm and bytecode checks)
+(cd web && npm run lint && npm test) # the site: ESLint (with the rules of hooks), then 20 tests (its own copy of the laws at the same edges, its error codes, XDR and the payment link's QR code)
+npm run typecheck && npm test   # TypeScript: 86 tests (codec vectors, laws and error codes in parity with Rust, MCP protocol, software passkey, the relayer's filter, its patience with Circle, its fallback for unforwarded payouts, its quiet retries and the transactions it carries by hand, the treasury graph's numbers, measured flight and payout times, the site's XDR against the SDK, its amounts, its payment transactions and the payments it lists (references that could mislead shown as hex, the receipt that counted each), its CSV export, the books against the chains, the archive each Pages run hands to the next and its paging past RPC's 10,000-ledger scans, the verifier's wasm and bytecode checks, and lockfiles that install from the public npm registry)
 npm run verify                  # rebuilds every contract and compares it with testnet: all 8 are this source
 ```
 

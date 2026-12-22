@@ -62,3 +62,6 @@
 .pay-link { display: flex; align-items: center; gap: 18px; margin-top: 6px; }
 .pay-form input[aria-invalid="true"] { border-color: #ffb3b3; }
 .pay-problem { font-size: 12.5px; color: #ffd9d9; overflow-wrap: anywhere; }
+
+/* A code to scan with a phone: white, with its quiet zone, as scanners expect. */
+.pay-card .qr { display: block; width: 152px; height: 152px; border-radius: 14px; overflow: hidden; box-shadow: 0 0 0 1px #ffffff4d, 0 12px 32px #00082a80; }

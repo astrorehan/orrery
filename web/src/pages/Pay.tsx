@@ -10,6 +10,7 @@
 import { useState, type CSSProperties, type FormEvent } from 'react'
 import { ArrowRight, Check, Copy, Wallet } from 'lucide-react'
 import { ChainLogo } from '../components/ChainLogo.tsx'
+import { Qr } from '../components/Qr.tsx'
 import { External, Tx } from '../components/Bits.tsx'
 import { CopyButton } from '../lumen/components/Copy.tsx'
 import { SPOKES, pocketInfo, type PocketInfo } from '../data/config.ts'
@@ -24,6 +25,8 @@ import '../styles/pay.css'
 const FAUCET = 'https://faucet.circle.com'
 /** Spokes a wallet can pay into. */
 const PAYABLE = SPOKES.filter(s => s.chainId && s.usdc)
+/** A mouse and a hover: a computer, where a code to scan with a phone helps. */
+const DESKTOP = typeof window !== 'undefined' && window.matchMedia?.('(hover: hover) and (pointer: fine)').matches
 
 function query() {
   const q = new URLSearchParams(window.location.hash.split('?')[1] ?? '')
@@ -141,7 +144,9 @@ function Payment({ amount6, reference, fixed }: { amount6: bigint; reference: st
         </button>
       ) : (
         <div className="pay-note">
-          <p>No EVM wallet in this browser. On a phone, open this link in your wallet app’s browser.</p>
+          {DESKTOP
+            ? <><p>No EVM wallet in this browser. Scan to pay from your phone’s wallet app.</p><Qr text={location.href} label="QR code of this payment page" /></>
+            : <p>No EVM wallet in this browser. On a phone, open this link in your wallet app’s browser.</p>}
           <CopyButton value={location.href} name="link" withText="Copy link" />
         </div>
       )}
@@ -202,6 +207,7 @@ function MakeLink({ chain, amount: linkAmount, reference: linkRef }: { chain: st
           </button>
           {link && <a className="more" href={link.slice(link.indexOf('#'))}>Open <ArrowRight size={16} aria-hidden="true" /></a>}
         </div>
+        {link && <Qr text={link} label="QR code of the payment link" />}
       </form>
     </section>
   )
