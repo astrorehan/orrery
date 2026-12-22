@@ -21,7 +21,7 @@ Notes for AI agents, and for people, in two roles:
 | Spoke tests | `cd contracts/spoke && forge test` | 18 tests, including a 1,000-run fuzz. Needs no network and no git submodules. |
 | Spoke fork tests | `npm run fork-test -- [spoke]` | 7 tests per deployed spoke, on a fork of its chain, against Circle's real CCTP V2 contracts. Needs each chain's public RPC; skipped by plain `forge test`. |
 | Spoke lint | `cd contracts/spoke && forge lint` | Expected: no findings |
-| TypeScript | `npm run typecheck && npm test` | 86 tests: the codec, parity of the laws and the error codes with Rust (venue rules included), the MCP protocol, the relayer's filter, how long it waits for Circle, when it mints a payout Circle did not forward and how often it logs a failure that repeats, the transactions it carries by hand, the treasury graph's numbers, the measured flight and payout times, the site's XDR against the SDK, its amounts, its payment transactions and the payments it lists and the receipt that counted each, its CSV export, the books against the chains, the archive each Pages run hands to the next and its paging past RPC's 10,000-ledger scans, the verifier's checks, and that both lockfiles install from the public npm registry |
+| TypeScript | `npm run typecheck && npm test` | 86 tests. They fail if the laws or the error codes drift from Rust, or if a lockfile points at anything but the public npm registry. |
 | Verify | `npm run verify` | Rebuilds the hub, the venue and the spoke and compares them with what is deployed. Expected: "every contract on chain is this source". The wasm records rustc 1.100.1 and stellar CLI 30.0.1; another toolchain gives other bytes. `-- --no-build` reuses the last build. |
 | Site | `cd web && npm run lint && npm test` | ESLint with the rules of hooks (expected: no findings), then 20 tests: the site's own copy of the laws (check order and exact edges), its error codes, its XDR and the payment link's QR code |
 
@@ -44,43 +44,33 @@ worlds, `ORRERY_SOAK_RUNS` the number of 2,000-action soak runs (5 by default,
 
 ### Map
 
+Only what a file name does not tell you. `ts/cli.ts` maps every `npm run`
+command to its file.
+
 ```
 contracts/hub/src/laws.rs     the three laws as pure functions (no Env, no storage)
 contracts/hub/src/ledger.rs   in-flight accounting as pure functions
 contracts/hub/src/lib.rs      the contract: registry, flights, obligations, breaker, CCTP in and out
 contracts/hub/src/cctp.rs     CCTP V2 message codec and Orrery's command/receipt formats
-contracts/hub/src/venue.rs    the interface the hub expects from a yield venue (deposit, withdraw, balance, rate)
-contracts/hub/src/errors.rs   error codes, grouped by law
 contracts/hub/src/test/       laws_props, world + world_props (P1–P5), hub_unit, venue_unit, codec, mock CCTP
 contracts/venue-mock/         the MOCK yield venue deployed on testnet (fixed APR from a reserve)
 contracts/spoke/src/          OrrerySpoke.sol (keyless, immutable), CCTP interfaces
-ts/cli.ts                     every npm run command, by name
 ts/config.ts                  chains/*.json, deployments.json, keys; writeAtomic() for state files
-ts/stellar.ts, ts/evm.ts      Soroban calls, events and classic operations; one viem client per spoke chain
 ts/cctp.ts, ts/iris.ts        CCTP V2 messages (mirrors cctp.rs and the spoke); Circle's attestation service
 ts/laws.ts                    TypeScript copy of laws.rs, used by the Pilot to plan moves
 ts/hub.ts                     typed client for the hub; CODES mirrors errors.rs
 ts/relayer.ts, ts/pilot.ts    the two off-chain agents; neither holds power over the treasury
 ts/console.ts                 serves the site and a read-only JSON API; with --agents, runs the relayer and the Pilot
-ts/mcp.ts                     MCP server (stdio): the mover loop as tools for any agent
 ts/challenge.ts               npm run challenge: a fresh account attacks the live hub, then makes one honest move
 ts/injection.ts               the prompt-injection demo: an agent obeys demo/poisoned-memo.md through MCP
-ts/llm.ts                     the optional OpenAI-compatible LLM client (ORRERY_LLM_KEY)
 ts/passkey.ts                 the owner as a passkey smart account (Smart Account Kit), and ownerSigner()
-ts/venue.ts                   the yield venue's status, and a payout covered from it
-ts/ttl.ts                     extends the TTL of every ledger entry the treasury reads
 ts/guardian.ts                the second key: veto, drills, timed recovery (propose, withdraw, apply)
 ts/business.ts                invoices, standing orders (payroll), proof that a payout reached another chain
 ts/migrate.ts                 moves the treasury to a new hub: evacuate, then one payout with notice
 ts/archive.ts                 keeps the hub's events beyond RPC's 7-day window, and every spoke's payments (web/public/archive)
-ts/stats.ts                   flight times per rail and refusals per law, measured from every hub's events
 ts/drill.ts                   live drills: a flight nobody relays (outage), a payee with no USDC trustline (payee)
-ts/forktest.ts                runs contracts/spoke/test/Fork.t.sol against every deployed spoke
-ts/verify.ts                  rebuilds every contract and compares it with what is deployed
 ts/books.ts                   the hub's count against every chain's balances (web/src/data/books.ts)
-ts/deploy.ts, ts/e2e.ts       deploys the hub and the spokes (--fresh for a new hub); the owner's push, recall and payout cycle
 chains/*.json                 one file per chain; deployments.json says what is live
-web/src/pages/                the site: Home, Treasury, Challenge, Docs, Pay (payment links), Terms
 web/src/data/                 what the site reads and computes: its copy of the laws, codes, XDR, payments, the graph's flows
 docs/                         progress.md (every run, with transactions), decisions.md, mutation.json
 ops/orrery-agents.service     the systemd unit that hosts the relayer, the Pilot and the console
