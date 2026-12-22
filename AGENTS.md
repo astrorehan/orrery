@@ -54,10 +54,16 @@ contracts/hub/src/errors.rs   error codes, grouped by law
 contracts/hub/src/test/       laws_props, world + world_props (P1–P5), hub_unit, venue_unit, codec, mock CCTP
 contracts/venue-mock/         the MOCK yield venue deployed on testnet (fixed APR from a reserve)
 contracts/spoke/src/          OrrerySpoke.sol (keyless, immutable), CCTP interfaces
+ts/cli.ts                     every npm run command, by name
+ts/config.ts                  chains/*.json, deployments.json, keys; writeAtomic() for state files
+ts/stellar.ts, ts/evm.ts      Soroban calls, events and classic operations; one viem client per spoke chain
+ts/cctp.ts, ts/iris.ts        CCTP V2 messages (mirrors cctp.rs and the spoke); Circle's attestation service
 ts/laws.ts                    TypeScript copy of laws.rs, used by the Pilot to plan moves
 ts/hub.ts                     typed client for the hub; CODES mirrors errors.rs
 ts/relayer.ts, ts/pilot.ts    the two off-chain agents; neither holds power over the treasury
+ts/console.ts                 serves the site and a read-only JSON API; with --agents, runs the relayer and the Pilot
 ts/mcp.ts                     MCP server (stdio): the mover loop as tools for any agent
+ts/challenge.ts               npm run challenge: a fresh account attacks the live hub, then makes one honest move
 ts/injection.ts               the prompt-injection demo: an agent obeys demo/poisoned-memo.md through MCP
 ts/llm.ts                     the optional OpenAI-compatible LLM client (ORRERY_LLM_KEY)
 ts/passkey.ts                 the owner as a passkey smart account (Smart Account Kit), and ownerSigner()
@@ -72,7 +78,13 @@ ts/drill.ts                   live drills: a flight nobody relays (outage), a pa
 ts/forktest.ts                runs contracts/spoke/test/Fork.t.sol against every deployed spoke
 ts/verify.ts                  rebuilds every contract and compares it with what is deployed
 ts/books.ts                   the hub's count against every chain's balances (web/src/data/books.ts)
+ts/deploy.ts, ts/e2e.ts       deploys the hub and the spokes (--fresh for a new hub); the owner's push, recall and payout cycle
 chains/*.json                 one file per chain; deployments.json says what is live
+web/src/pages/                the site: Home, Treasury, Challenge, Docs, Pay (payment links), Terms
+web/src/data/                 what the site reads and computes: its copy of the laws, codes, XDR, payments, the graph's flows
+docs/                         progress.md (every run, with transactions), decisions.md, mutation.json
+ops/orrery-agents.service     the systemd unit that hosts the relayer, the Pilot and the console
+scripts/ensure-deps.mjs       installs dependencies on a fresh clone before a command needs them
 ```
 
 ### Rules a change must keep
