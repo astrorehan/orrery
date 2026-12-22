@@ -699,6 +699,21 @@ found 1 of 5 payments in 90 s. It now reads 20,000 blocks a round with no
 cap, keeps what a round read when a request fails, and goes on at once: 5 of
 5 in 25 s. With a fresh archive it still makes one or two requests per chain.
 
+The site's lockfile named this server's npm mirror again: the commit that
+added ESLint wrote `http://mirrors.tencentyun.com` for 95 packages, as an
+earlier one had on 16 December, and CI would have failed to install them on
+the next push. `web/.npmrc` now names the public registry as the root's does,
+and a test fails if either lockfile resolves a package anywhere else. A clean
+clone with an empty npm cache then ran every CI step for TypeScript and the
+site: both installs from registry.npmjs.org, 86 and 20 tests, the lint and
+the Pages build.
+
+Payment links have a QR code, to print on an invoice or scan from a phone; on
+a computer with no wallet, the payment page shows its own code. The codes,
+rendered in a browser, decode back to their links with jsQR, a decoder
+independent of the one that drew them (uqr, pinned, its tarball read before
+it was added).
+
 ## Next
 
 - A spoke on Avalanche Fuji (no AVAX: its faucets need mainnet activity or a
