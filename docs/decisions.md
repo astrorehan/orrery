@@ -313,6 +313,13 @@ contributions can leave a surplus, and a transfer in from another network
 may arrive short by its fee. None of these checks reserves money or confers
 a right to a refund.
 
+**A receipt the group can keep.** The project archives its examples.
+For other treasuries a fresh browser can usually read only a week of events.
+Once a bill is paid, anyone can save a text copy. For another network the
+download waits for the destination transaction. The file gives addresses,
+amounts and explorer links, and flags earlier history that may be missing.
+It is a summary. Check the linked transactions for proof.
+
 **A key is handed out with two links.** Naming a guardian takes the
 signatures of both keys in one transaction, and the two people sit at two
 browsers with no server of ours between them. So the owner's link asks; the

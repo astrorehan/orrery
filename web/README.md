@@ -53,8 +53,9 @@ Pages say network, target, transfer, reward and helper; the contracts' words
   the hub's state, the card, the givers and the payouts' labels. Served by
   `npm run console`, the live treasury's state comes from its `/api` instead,
   unless `VITE_DATA=chain`.
-- **History**: `public/archive/<hub>.json`, then RPC's `getEvents` for what is
-  newer (RPC keeps about 7 days).
+- **History** comes from RPC's `getEvents` (about 7 days). The project's
+  hubs and examples also have `public/archive/<hub>.json` for older events.
+  A paid bill offers a text copy of its receipt with full transaction links.
 - **Balances on other networks**: `balanceOf` on each chain's public RPC.
 - **Payouts to other networks**: Circle's service names the transaction that
   brought one there (`src/data/delivered.ts`). Until it does, the page says
@@ -125,7 +126,7 @@ PLAYWRIGHT=/path/to/node_modules/playwright node bench/split.mjs
 The check opens the built site in Chromium and replays the [public testnet
 bill](../docs/progress.md#splitting-a-bill). It needs no server or keys and
 sends no transactions. It checks the calculator, a changing share, the QR
-code, the Send button, the receipt and an outage at three widths with motion
+code, the Send button, receipt downloads and an outage at three widths with motion
 on and off. Set `BROWSER=firefox` or `BROWSER=webkit` to change engines.
 For a live read of the same payments, run `npm run stats -- --bill` at
 the repository root.

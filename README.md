@@ -21,7 +21,9 @@ No wallet, no sign-up.
 Paid 24 USDC for dinner for four? **Split a bill** shows your 6 and the
 18 to get back, before you need an account. Name the dinner, approve the
 payout to yourself and send one link to your friends. Each sees 6 to put
-in. The same link shows how much is left, then the receipt.
+in. The same link shows how much is left, then the receipt. Once the
+money arrives, **Save receipt** keeps a text copy with the amounts,
+addresses and transaction links.
 
 Or pay someone else. In a [testnet run](docs/progress.md#splitting-a-bill)
 the owner approved a team entry fee. Two accounts put in 0.56 and 0.55.
@@ -277,8 +279,9 @@ and the people in the examples are made up. Their transactions ran on testnet.
 
 Stellar resets its testnet a few times a year; as of 22 December 2026 no date
 is announced ([networks](https://developers.stellar.org/docs/networks)).
-[web/public/archive](web/public/archive) keeps each treasury's events, with
-their transactions, beyond the seven days an RPC does.
+The [archive](web/public/archive) keeps the project's hubs and examples,
+including the paid bill. A treasury you open relies on the events Stellar
+RPC still serves, about seven days. Save the receipt while it is visible.
 
 ## Repository
 

@@ -14,11 +14,11 @@ import { Qr } from './Qr.tsx'
 import { linkTo } from './ShareWindow.tsx'
 import type { Collection } from '../data/bill.ts'
 import { shortOf, usdcExact, when } from '../data/format.ts'
-import { calledNow, news } from '../data/history.ts'
-import { big, partyKey, payeeFrom, type ChainEvent, type Payee } from '../data/model.ts'
+import { calledNow } from '../data/history.ts'
+import { big, partyKey, type ChainEvent } from '../data/model.ts'
 import type { PlanLine } from '../data/payouts.ts'
+import { billGifts, giverOf } from '../data/receipt.ts'
 import { useVisit } from '../data/visit.ts'
-import type { Native } from '../data/xdr.ts'
 import '../styles/collection.css'
 
 export function BillWindow({ bill, line, approval, wallet, onClose }: {
@@ -91,8 +91,7 @@ export function BillWindow({ bill, line, approval, wallet, onClose }: {
 export function BillContributions({ until }: { until?: ChainEvent }) {
   const { events, givers, isMe } = useVisit('history')
   const [shown, setShown] = useState(10)
-  const gifts = useMemo(() => news(until ? events.slice(0, events.indexOf(until)) : events)
-    .filter(e => e.name === 'put_in' || e.name === 'transfer'), [events, until])
+  const gifts = useMemo(() => billGifts(events, until), [events, until])
   if (!gifts.length) return null
   const names = calledNow(givers)
   return (
@@ -100,7 +99,7 @@ export function BillContributions({ until }: { until?: ChainEvent }) {
       <summary>{gifts.length} {gifts.length === 1 ? 'contribution' : 'contributions'}<ChevronDown size={16} aria-hidden="true" /></summary>
       <ul>
         {gifts.slice(0, shown).map(e => {
-          const who: Payee = e.name === 'put_in' ? payeeFrom(e.data.who as Native[]) : { tag: 'Stellar', address: String(e.topics[0]) }
+          const who = giverOf(e)
           const name = names.get(partyKey(who))
           return (
             <li key={e.id}>

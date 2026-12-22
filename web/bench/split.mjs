@@ -75,6 +75,27 @@ async function check(width, height, reduced) {
   })
 
   const button = name => page.getByRole('button', { name, exact: true })
+  const saveReceipt = async () => {
+    const file = page.waitForEvent('download')
+    await button('Save receipt').click()
+    const download = await file
+    assert.match(download.suggestedFilename(), /^orrery-[A-Z2-7]+-1\.txt$/)
+    const receipt = readFileSync(await download.path(), 'utf8')
+    const links = await page.locator('dialog a.ext').evaluateAll(a => a.map(el => el.href))
+    for (const url of links) assert.equal(receipt.split(url).length, 2, 'one copy of ' + url)
+    assert.equal(links.length, 5)
+    assert.match(receipt, /1\.01 USDC received on Base Sepolia/)
+    assert.match(receipt, /1\.11 USDC left the pot/)
+    assert.match(receipt, /Delivery cost 0\.10 USDC/)
+    assert.ok(receipt.includes(recorded.messages[0].decodedMessage.decodedMessageBody.mintRecipient))
+    assert.ok(receipt.includes(bill))
+    assert.equal(receipt.includes('Includes archived testnet records.'), offline)
+    for (const giver of scval(sample.paid.xdr).givers.list) {
+      assert.ok(receipt.includes(giver.who[1]))
+      assert.equal(receipt.split((Number(giver.total) / 1e7).toFixed(2) + ' USDC').length, 2)
+    }
+    await download.delete()
+  }
   const checkWidth = async () => {
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('body, main, dialog[open], .lm-window-inner, .bill-paper')]
       .filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.className)), [], `${engine}, ${width}px, ${stage} at ${page.url()}`)
@@ -110,6 +131,7 @@ async function check(width, height, reduced) {
   assert.deepEqual((await page.locator('dialog a.ext').evaluateAll(links => links.map(link => link.href.split('/').at(-1)))).sort(),
     [...visible().filter(e => ['obligation', 'paid', 'put_in'].includes(scval(e.topic[0]))).map(e => e.txHash), recorded.messages[0].destinationMintTxHash].sort())
   assert.equal(await page.locator('dialog .submit, dialog .send, dialog .lm-slide').count(), 0)
+  await saveReceipt()
 
   // A missing RPC and a missing Circle response must leave the real archive
   // readable and clearly labelled. This view must have no payment controls.
@@ -118,6 +140,7 @@ async function check(width, height, reduced) {
   await page.getByText('Saved testnet receipt').waitFor()
   await page.locator('dialog .way[data-state="done"]').waitFor()
   assert.equal(await page.locator('dialog a.ext').count(), 5)
+  await saveReceipt()
   assert.equal(await page.locator('dialog .submit, dialog .send, dialog .lm-slide').count(), 0)
   await checkWidth()
   offline = false
@@ -166,6 +189,7 @@ async function check(width, height, reduced) {
   await page.reload()
   await page.locator('dialog .way[data-state="busy"]').waitFor()
   assert.equal(await page.locator('dialog a[href*="basescan.org"]').count(), 0)
+  assert.equal(await button('Save receipt').count(), 0)
   arrived = true
   await page.reload()
   await page.locator('dialog .way[data-state="done"]').waitFor()
