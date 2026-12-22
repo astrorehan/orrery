@@ -634,6 +634,32 @@ left a 30-minute gap in the graph's history. Each is now tried again within
 a minute, and an RPC that answers HTTP 413 (too much to return) gets a
 narrower block range instead of failing that chain's read every round.
 
+Payouts are now measured the way flights are: from each instalment's due
+time to its payment. Of the 8 whose events carry the due time (hubs v3 and
+v4), the median was paid 10 s after it fell due; the slowest, 3 min, waited
+for the payee in the trustline drill. `npm run stats` prints it, and the
+treasury page shows it over the payouts ahead ("5 paid, a median 10 s after
+due" on hub v4).
+
+The public site could have lost history: the Pages workflow rebuilt the
+archive every hour but kept nothing between runs, so once the committed
+archive was more than RPC's seven days old, every build would have had a
+gap. Each run now hands its archive to the next (`npm run archive --
+--seed`, which takes whatever an earlier copy read further), tested from a
+clean clone with a stale archive. The agents' state files (the relayer's
+cursors, the archive, deployments.json, keys, the owner's software passkey)
+are now written to a temporary file and renamed, so a restart mid-write
+leaves the old file instead of half of the new one. The agents' log
+survives restarts too.
+
+`npm run challenge` from a clean clone with an empty home (22 December,
+00:05 UTC): 19 of 19 attacks refused, then the honest move, 1.00 USDC from
+Stellar to Arc, [accepted](https://stellar.expert/explorer/testnet/tx/cbdba4fd2d9f82633e95d6acbf4b43731b4fe7dbb08622f7489238e130fb62af),
+[landed](https://stellar.expert/explorer/testnet/tx/a7ddf03447c32258607e28e8f6ec6ffcaca1fc87bd63d988544841ac43ddc9a7)
+21 s later on time, and its tip [claimed](https://stellar.expert/explorer/testnet/tx/8621c98370a090653d0d5b5410cce0a29955cc888dc6587a9ba6543fe98926c5).
+The hosted Pilot, which waits 180 s before taking a lawful move, left it to
+the attacker.
+
 ## Next
 
 - A spoke on Avalanche Fuji (no AVAX: its faucets need mainnet activity or a
