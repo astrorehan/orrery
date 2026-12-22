@@ -653,7 +653,7 @@ leaves the old file instead of half of the new one. The agents' log
 survives restarts too.
 
 `npm run challenge` from a clean clone with an empty home (22 December,
-00:05 UTC): 19 of 19 attacks refused, then the honest move, 1.00 USDC from
+00:02 UTC): 19 of 19 attacks refused, then the honest move, 1.00 USDC from
 Stellar to Arc, [accepted](https://stellar.expert/explorer/testnet/tx/cbdba4fd2d9f82633e95d6acbf4b43731b4fe7dbb08622f7489238e130fb62af),
 [landed](https://stellar.expert/explorer/testnet/tx/a7ddf03447c32258607e28e8f6ec6ffcaca1fc87bd63d988544841ac43ddc9a7)
 21 s later on time, and its tip [claimed](https://stellar.expert/explorer/testnet/tx/8621c98370a090653d0d5b5410cce0a29955cc888dc6587a9ba6543fe98926c5).
