@@ -42,7 +42,22 @@ async function check(browser, width, height, reduced) {
   entry.resolve()
   await show('.hero')
   const header = page.locator('.open-app')
-  if (!phone) {
+  if (phone) {
+    const box = await header.boundingBox()
+    assert(box.x + box.width <= width - 8, 'Open app extends off screen')
+    const centres = await page.locator('.hero-folders').evaluate(row => {
+      const offset = index => {
+        const box = row.children[index].getBoundingClientRect()
+        return box.x + box.width / 2 - innerWidth / 2
+      }
+      const middle = offset(1)
+      row.scrollLeft = 0
+      const first = offset(0)
+      row.scrollLeft = row.scrollWidth
+      return [middle, first, offset(2)]
+    })
+    assert(centres.every(n => Math.abs(n) < 2), 'Unreachable folder: ' + centres)
+  } else {
     const box = await header.boundingBox()
     await header.hover()
     assert.deepEqual(await header.boundingBox(), box)
@@ -101,7 +116,7 @@ async function check(browser, width, height, reduced) {
 
 const browser = await chromium.launch()
 try {
-  for (const [width, height] of [[1440, 900], [390, 844]]) {
+  for (const [width, height] of [[1440, 900], [390, 844], [320, 740]]) {
     for (const reduced of [false, true]) await check(browser, width, height, reduced)
   }
 } finally {

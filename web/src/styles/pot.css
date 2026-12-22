@@ -75,6 +75,10 @@
 .pot-worlds > span > * + * { margin-left: -9px; }
 .pot-worlds > svg { transition: translate var(--lm-fast); }
 .pot-worlds:hover > svg { translate: 3px 0; }
+@container (max-width: 290px) {
+  .pot-worlds { flex-wrap: wrap; justify-content: center; gap: 5px; }
+  .pot-worlds > span { flex-basis: 100%; justify-content: center; margin: 0; }
+}
 
 /* A payout: who, how much, where it stands. */
 .payout-list { display: grid; }

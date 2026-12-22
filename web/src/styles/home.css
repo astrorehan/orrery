@@ -127,8 +127,19 @@
   .hero-actions { gap: 9px; }
   .hero-actions .lm-slide { padding-right: 19px; font-size: 14.5px; }
   .hero-actions .glass-button { padding-inline: 18px; font-size: 14.5px; }
-  .hero-folders { display: flex; align-items: end; gap: 16px; margin: 0; padding: 40px 22px 8px; overflow-x: auto; scroll-snap-type: x mandatory; }
-  .hero-folders .lm-folder { flex: none; width: min(74vw, 300px); scroll-snap-align: center; }
+  /* Centre with end padding. A centred flex row overflows on the left too,
+     beyond the start of the scrollable area. */
+  .hero-folders {
+    --folder: min(74vw, 300px);
+    display: flex;
+    justify-content: flex-start;
+    align-items: end;
+    gap: 16px;
+    padding: 40px calc((100% - var(--folder)) / 2) 8px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+  }
+  .hero-folders .lm-folder { flex: none; width: var(--folder); scroll-snap-align: center; }
   .hero-folders .lm-folder:is(:first-child, :last-child) { rotate: none; translate: none; }
   .home-section { width: calc(100% - 32px); }
   .day-title { font-size: min(9.6vw, 60px); }
