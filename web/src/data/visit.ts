@@ -5,7 +5,7 @@ import { HUB } from './config.ts'
 import type { Card } from './desk.ts'
 import type { Payee } from './model.ts'
 import { roleOf, type Role } from './payouts.ts'
-import { useTreasury, type Snapshot } from './store.ts'
+import { useTreasury, type Reading, type Snapshot } from './store.ts'
 
 /** The live treasury's words, where the desk has none for it. */
 const LIVE: Card = { name: 'The live treasury', about: 'An example, on seven networks.', kind: 'cash', goal: 0n }
@@ -18,8 +18,8 @@ export interface Visit extends Snapshot {
   isMe: (who: Payee) => boolean
 }
 
-export function useVisit(): Visit {
-  const treasury = useTreasury()
+export function useVisit(reading: Reading = 'state'): Visit {
+  const treasury = useTreasury(reading)
   const mine = useAccounts()
   return {
     ...treasury,

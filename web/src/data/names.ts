@@ -4,21 +4,21 @@
 
 import { useMemo } from 'react'
 import { AGENT_ACCOUNTS } from './config.ts'
-import { breakerMover, challengeRun, injectionRun, passkeyRun, venueRun } from './evidence.ts'
 import { calledNow, guardiansOff, settledAtOnce, type Words } from './history.ts'
 import type { ChainEvent } from './model.ts'
 import { useVisit } from './visit.ts'
 
 const PILOT = 'Pilot, this project’s helper'
 
+const participants = __RUN_ACCOUNTS__
 const KNOWN: [string | undefined, string][] = [
   [AGENT_ACCOUNTS.pilot, PILOT],
   [AGENT_ACCOUNTS.relayer, 'Relayer, this project’s helper'],
-  [challengeRun()?.attacker, 'Challenge run'],
-  [injectionRun()?.mover, 'Injection demo'],
-  [venueRun()?.move?.mover, 'Yield payout run'],
-  [breakerMover(), 'Breaker drill'],
-  [passkeyRun()?.previousOwner, 'Owner key, before the passkey'],
+  [participants.challenge, 'Challenge run'],
+  [participants.injection, 'Injection demo'],
+  [participants.venue, 'Yield payout run'],
+  [participants.breaker, 'Breaker drill'],
+  [participants.previousOwner, 'Owner key, before the passkey'],
 ]
 
 /**
@@ -51,5 +51,6 @@ export function useNames(): Map<string, string> {
 /** What the lines of a treasury's history need besides the events (describe). */
 export function useWords(): Words {
   const { events, labels, givers } = useVisit()
-  return useMemo(() => ({ atOnce: settledAtOnce(events), off: guardiansOff(events), labels, called: calledNow(givers) }), [events, labels, givers])
+  const past = useMemo(() => ({ atOnce: settledAtOnce(events), off: guardiansOff(events) }), [events])
+  return useMemo(() => ({ ...past, labels, called: calledNow(givers) }), [past, labels, givers])
 }

@@ -58,7 +58,9 @@
 }
 .lm-beam {
   position: absolute;
-  inset: -8%;
+  inset: -72px -8% auto;
+  height: 1220px;
+  mask-image: linear-gradient(black 72%, transparent);
   background:
     radial-gradient(ellipse 48% 70% at 50% 33%, #8cd5ff24, transparent 80%),
     linear-gradient(106deg, transparent 35%, #a9d7ff09 42%, transparent 45%),
@@ -83,7 +85,9 @@
 }
 .lm-dust {
   position: absolute;
-  inset: -1%;
+  inset: 0 -1%;
+  /* Position dust relative to this layer, outside page layout as data arrives. */
+  container-type: size;
   transform: translate3d(calc(var(--px, 0) * 8px), calc(var(--py, 0) * 7px), 0);
   transition: transform .9s var(--lm-out);
 }
@@ -95,16 +99,16 @@
   border-radius: 50%;
   opacity: .38;
   box-shadow: 0 0 9px #cfeaff;
-  /* In steps that all dust takes at the same moment: the screen is redrawn four times a second for it, not sixty. */
-  animation: lm-drift 6s steps(24) var(--delay) infinite alternate;
+  /* One drift on arrival. No continuous repaint behind the glass at rest. */
+  animation: lm-drift 1.8s steps(8) var(--delay) backwards;
 }
 /* Soft ones are drawn soft: a blur filter is a pass of its own on every redraw. */
 .lm-dust i:nth-child(5n) { width: 5px; background: radial-gradient(closest-side, #e4f6ffb3, transparent); box-shadow: none; }
 .lm-dust i:nth-child(9n) { width: 18px; background: radial-gradient(closest-side, #e4f6ff66, transparent); box-shadow: none; }
 .lm-backdrop:not(.lm-sky-studio) .lm-dust { opacity: .28; }
 @keyframes lm-drift {
-  from { opacity: .1; transform: translateY(-5px); }
-  to { opacity: .65; transform: translateY(10px); }
+  from { opacity: .1; transform: translateY(8px); }
+  50% { opacity: .65; }
 }
 
 .lm-guides {

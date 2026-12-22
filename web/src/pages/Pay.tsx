@@ -73,7 +73,7 @@ type Step =
 function Payment({ amount6, reference, fixed }: { amount6: bigint; reference: string; fixed?: PayingNetwork }) {
   const [chosen, setChosen] = useState(FROM[0])
   const [step, setStep] = useState<Step>({ kind: 'idle' })
-  const { events, card } = useVisit()
+  const { events, card } = useVisit(step.kind === 'paid' ? 'history' : 'state')
   const wallet = injected()
   const spoke = fixed ?? chosen
   const busy = step.kind === 'busy'
@@ -81,7 +81,7 @@ function Payment({ amount6, reference, fixed }: { amount6: bigint; reference: st
   const paid = step.kind === 'paid' ? step : undefined
   // Payments already made with this reference, on any chain. Anyone may have made them: whose they
   // are is said only when the wallet already shows this page its accounts.
-  const received = useReceived()
+  const received = useReceived('checkout')
   const mine = useMyWallets(wallet)
   const ref = ref32(reference)
   const all = paid ? [] : (received?.payments ?? []).filter(p => p.ref === ref)
@@ -92,7 +92,7 @@ function Payment({ amount6, reference, fixed }: { amount6: bigint; reference: st
 
   // The treasury counts the payment with the receipt that carries it, once that chain is final.
   const counted = paid && events.find(e => e.name === 'receipt' && String(e.topics[0]) === paid.spoke.name && BigInt(String(e.data.seq)) >= paid.seq)
-  const usual = median(measured(events).rails.find(r => r.way === 'out' && r.rail === spoke.name)?.seconds ?? [])
+  const usual = paid && median(measured(events).rails.find(r => r.way === 'out' && r.rail === spoke.name)?.seconds ?? [])
 
   async function pay() {
     if (!wallet) return

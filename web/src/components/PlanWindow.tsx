@@ -62,7 +62,7 @@ function soon(notice: number) {
 }
 
 export function PlanWindow({ onClose }: { onClose: () => void }) {
-  const { id, card, state, me, events } = useVisit()
+  const { id, card, state, me, events } = useVisit('history')
   const notice = Number(state?.notice ?? 0n)
   /** The first plan starts with the labels its kind usually has. */
   const blank = () => (state?.obligations.length || events.some(e => e.name === 'paid') ? [''] : KINDS[card?.kind ?? 'cash'].plan).map(label => row(label))

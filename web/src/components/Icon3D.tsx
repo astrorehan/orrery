@@ -29,15 +29,28 @@ import tin from '../assets/3d/tin.webp'
 import trophy from '../assets/3d/trophy.webp'
 import vault from '../assets/3d/vault.webp'
 
-export const ICONS = {
+const ICONS = {
   antenna, bolt, calendar, chart, clock, coins, comet, dollar, graph, guardian, invoice, key,
   logo, magnet, mandate, orbit, passkey, people, planet, plane, robot, shield, stop, tin, trophy, vault,
 } as const
 export type IconName = keyof typeof ICONS
 
+// The hub is 720px, the rest 256px. Keep originals available for large
+// pictures and high-density displays. Smaller files come from art/thumbnails.py.
+const small = import.meta.glob<string>('../assets/3d/small/*.webp', { eager: true, import: 'default' })
+export function sources(name: string, src: string) {
+  const at = (width: number) => small[`../assets/3d/small/${name}-${width}.webp`]
+  const candidates = [128, 256].filter(width => at(width)).map(width => `${at(width)} ${width}w`)
+  return [...candidates, `${src} ${name === 'hub' ? 720 : 256}w`].join(', ')
+}
+
+export function iconImage(name: IconName, size: number) {
+  return { src: ICONS[name], srcSet: sources(name, ICONS[name]), sizes: `${size}px` }
+}
+
 export function Icon3D({ name, size = 48, className = '', alt = '' }: { name: IconName; size?: number; className?: string; alt?: string }) {
   return (
-    <img className={`icon3d ${className}`.trim()} src={ICONS[name]} width={size} height={size} alt={alt}
+    <img className={`icon3d ${className}`.trim()} {...iconImage(name, size)} width={size} height={size} alt={alt}
       aria-hidden={alt ? undefined : true} loading="lazy" decoding="async" draggable={false} />
   )
 }

@@ -59,7 +59,7 @@ export function SlideButton({ children, onActivate, disabled }: {
     <button type="button" ref={ref}
       className={`lm-slide lm-rim${sliding ? ' is-sliding' : ''}`}
       onClick={activate} disabled={disabled} aria-busy={sliding}>
-      <span className="lm-slide-arrow"><ArrowRight /></span>
+      <span className="lm-slide-track"><span className="lm-slide-arrow"><ArrowRight /></span></span>
       <span className="lm-slide-label">{children}</span>
     </button>
   )

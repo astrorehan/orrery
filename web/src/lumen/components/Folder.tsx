@@ -34,7 +34,7 @@ export function Folder({ href, title, note, art, papers, order = 0, onClick, pre
   title: string
   note: ReactNode
   /** The picture on the pocket. */
-  art: string
+  art: { src: string; srcSet: string; sizes: string }
   /** Up to three, the middle one highest. */
   papers: ReactNode[]
   order?: number
@@ -49,7 +49,7 @@ export function Folder({ href, title, note, art, papers, order = 0, onClick, pre
       </span>
       <span className="lm-pocket lm-rim">
         <span className="lm-pocket-glass" />
-        <img className="lm-folder-art" src={art} alt="" draggable={false} />
+        <img className="lm-folder-art" {...art} alt="" draggable={false} />
         <span className="lm-folder-info">
           <span>{title}</span>
           <small>{note}</small>

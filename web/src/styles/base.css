@@ -1,7 +1,8 @@
 /* Base from the UI Collection, plus a scrollbar that takes no space. */
 @font-face {
   font-family: "Inter Variable";
-  src: url("@fontsource-variable/inter/files/inter-latin-standard-normal.woff2") format("woff2");
+  /* Lumen fixes the optical size. Only the weight axis varies. */
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2");
   font-weight: 100 900;
   font-display: swap;
 }

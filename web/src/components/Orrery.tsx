@@ -141,12 +141,14 @@ export function Orrery({ state, balances = {}, reduced, onSelect, label = 'The t
     const el = stage.current!
     const svg = rings.current!
     let frame = 0
-    let visible = true
+    let visible = false
     let width = el.clientWidth
     let height = el.clientHeight
     let last = performance.now()
     let lean = 0
     let shownOut = ''
+    let shownLeash = ''
+    let placed = false
     const shownDepth = new Map<string, string>()
     let leanTo = 0
     for (const body of bodies) if (!angles.current.has(body.name)) angles.current.set(body.name, body.start)
@@ -176,6 +178,7 @@ export function Orrery({ state, balances = {}, reduced, onSelect, label = 'The t
     const outward = (x: number, y: number) => Math.hypot((x - g.cx) / g.rx(WALL), (y - g.cy) / g.ry(WALL))
 
     const drawRings = () => {
+      placed = false
       g = geometry()
       svg.setAttribute('viewBox', `0 0 ${width} ${height}`)
       svg.querySelectorAll<SVGEllipseElement>('ellipse').forEach(ellipse => {
@@ -216,7 +219,8 @@ export function Orrery({ state, balances = {}, reduced, onSelect, label = 'The t
       const outNow = c.mode === 'rest' ? '0' : out.toFixed(3)
       if (outNow !== shownOut) { shownOut = outNow; el.style.setProperty('--out', outNow) }
       const away = Math.hypot(c.x - r.x, c.y - r.y)
-      leash.current?.setAttribute('d', away > 14 ? `M${g.cx} ${g.cy}L${c.x.toFixed(1)} ${c.y.toFixed(1)}` : 'M0 0')
+      const line = away > 14 ? `M${g.cx} ${g.cy}L${c.x.toFixed(1)} ${c.y.toFixed(1)}` : 'M0 0'
+      if (line !== shownLeash) { shownLeash = line; leash.current?.setAttribute('d', line) }
       const v = verdictRef.current
       if (v && c.mode !== 'rest') {
         // Wide enough for the longest answer, so the pill never grows past the edge.
@@ -227,12 +231,13 @@ export function Orrery({ state, balances = {}, reduced, onSelect, label = 'The t
     }
 
     const draw = (time: number) => {
-      const dt = Math.min(0.034, (time - last) / 1000)
+      frame = 0
+      const dt = Math.max(0, Math.min(0.034, (time - last) / 1000))
       last = time
       const moving = !reduced && !held.current && coin.current.mode === 'rest'
       if (moving) for (const body of bodies) angles.current.set(body.name, angles.current.get(body.name)! + SPEED[body.ring] * dt)
       if (!reduced && Math.abs(leanTo - lean) > 0.0005) { lean += (leanTo - lean) * Math.min(1, dt * 4); drawRings() }
-      for (const body of bodies) {
+      if (moving || !placed) for (const body of bodies) {
         const node = bodyRefs.current.get(body.name)
         if (!node) continue
         const { x, y, depth } = place(body.name)
@@ -247,6 +252,7 @@ export function Orrery({ state, balances = {}, reduced, onSelect, label = 'The t
         const tag = tagRefs.current.get(body.name)
         if (tag) tag.style.transform = `translateX(-50%) scale(${Math.max(1, 0.92 / (0.62 + 0.5 * Number(lit))).toFixed(3)})`
       }
+      placed = true
       moveCoin(time, dt)
       const { flights: open, names: order } = live.current
       for (const f of open) {
@@ -266,9 +272,11 @@ export function Orrery({ state, balances = {}, reduced, onSelect, label = 'The t
           dot.setAttribute('cy', (u * u * a.y + 2 * u * t * my + t * t * b.y).toFixed(1))
         }
       }
-      if (visible && (!reduced || open.length || coin.current.mode !== 'rest')) frame = requestAnimationFrame(draw)
+      if (!reduced) wake.current()
     }
-    wake.current = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(draw) }
+    // Resize, input and the observer can all ask for the next frame. Keep
+    // one request so resizing never leaves extra loops running.
+    wake.current = () => { if (visible && !frame) frame = requestAnimationFrame(draw) }
 
     // The view leans a little with the pointer, and opens up as the page scrolls.
     let nod = 0
@@ -321,25 +329,30 @@ export function Orrery({ state, balances = {}, reduced, onSelect, label = 'The t
     window.addEventListener('pointercancel', drop)
 
     const resize = new ResizeObserver(() => {
+      if (width === el.clientWidth && height === el.clientHeight) return
       width = el.clientWidth
       height = el.clientHeight
       drawRings()
       if (coin.current.mode === 'rest') Object.assign(coin.current, rest())
-      draw(performance.now())
+      wake.current()
     })
     resize.observe(el)
     const seen = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting
-      cancelAnimationFrame(frame)
+      el.toggleAttribute('data-visible', visible)
       if (visible) {
         last = performance.now()
-        frame = requestAnimationFrame(draw)
+        wake.current()
+      } else {
+        cancelAnimationFrame(frame)
+        frame = 0
       }
-    })
+    }, { rootMargin: '100px 0px' })
     seen.observe(el)
     drawRings()
-    frame = requestAnimationFrame(draw)
+    draw(performance.now())
     return () => {
+      visible = false
       cancelAnimationFrame(frame)
       resize.disconnect()
       seen.disconnect()
@@ -349,7 +362,10 @@ export function Orrery({ state, balances = {}, reduced, onSelect, label = 'The t
       window.removeEventListener('pointerup', drop)
       window.removeEventListener('pointercancel', drop)
     }
-  }, [bodies, reduced, flights.length])
+  }, [bodies, reduced])
+
+  // With motion off, a new transfer needs a single still frame.
+  useEffect(() => { if (reduced) wake.current() }, [reduced, state?.flights])
 
   /** Without a drag (a tap, a click, the keyboard), the coin is thrown at the wall. */
   const throwCoin = () => {

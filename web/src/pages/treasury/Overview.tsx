@@ -18,6 +18,7 @@ import { useAccounts } from '../../data/account.ts'
 import { useTrips } from '../../data/arriving.ts'
 import { infoFor, pocketInfo } from '../../data/config.ts'
 import { toPlan } from '../../data/draft.ts'
+import { eventKind } from '../../data/events.ts'
 import { shortOf, usdc, usdc6, when } from '../../data/format.ts'
 import { describe, news } from '../../data/history.ts'
 import { big, partyKey, payeeFrom, type ChainEvent } from '../../data/model.ts'
@@ -39,8 +40,10 @@ export function Overview({ onAct }: { onAct: (act: Act) => void }) {
   const plan = state && planOf(state)
   const paid = useMemo(() => events.filter(e => e.name === 'paid').reverse(), [events])
   // What people did. Transfers between networks, reports and refusals are on the other pages.
-  const recent = useMemo(() => news(events).filter(e => !['receipt', 'report_requested', 'labelled', 'provisional'].includes(e.name)).map(e => ({ e, line: describe(e, words) }))
-    .filter(({ line }) => line.kind !== 'move' && line.kind !== 'refusal').slice(-SHOWN).reverse(), [events, words])
+  const latest = useMemo(() => news(events).filter(e =>
+    !['receipt', 'report_requested', 'labelled', 'provisional'].includes(e.name) && !['move', 'refusal'].includes(eventKind(e)),
+  ).slice(-SHOWN).reverse(), [events])
+  const recent = latest.map(e => ({ e, line: describe(e, words) }))
   if (!state || !plan) return <Loading>{error ? 'Stellar testnet is not answering. Trying again…' : 'Reading the treasury from testnet…'}</Loading>
 
   const paidOut = paid.reduce((sum, e) => sum + big(e.data.amount), 0n)

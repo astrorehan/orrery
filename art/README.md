@@ -33,3 +33,7 @@ python3.11 -m venv .venv-art
 ```
 
 `art/.proofs` is ignored by git.
+
+After replacing any of the renders, run `.venv-art/bin/python art/thumbnails.py`
+with Pillow. The site offers these smaller versions in `3d/small/` alongside
+the originals. The browser chooses by display size and pixel density.

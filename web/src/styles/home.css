@@ -104,6 +104,7 @@
 .finale > p:not(.home-coda) { margin-top: 16px; font-size: 17px; color: #e0efff; }
 .finale-worlds { position: absolute; left: 50%; top: 34px; }
 .finale-worlds > span { position: absolute; width: clamp(38px, 5vw, 70px); left: calc(var(--i) * clamp(52px, 8.6vw, 132px)); top: calc(var(--i) * var(--i) * 7px); translate: -50% 0; animation: world-bob 5s ease-in-out calc(var(--i) * .7s) infinite alternate; }
+.finale:not([data-visible]) .finale-worlds > span { animation-play-state: paused; }
 @keyframes world-bob { to { transform: translateY(-14px); } }
 .home-coda { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 46px 0 50px; font-size: 13px; color: #cfe2ff; }
 .page-home .footer::before { content: none; }

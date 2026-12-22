@@ -31,7 +31,7 @@ const isReply = (p: Payee, r?: Reply) => !!r && (p.tag === 'Stellar' ? p.address
 
 /** `label` is what the payout is for, as the owner wrote it; `after` is the newest payout there was when they asked. */
 export function GetPaid({ label, after, onClose }: { label: string; after: bigint; onClose: () => void }) {
-  const { id, card, state, events, history, labels, me, isMe } = useVisit()
+  const { id, card, state, events, history, labels, me, isMe } = useVisit('history')
   const [reply, setReply] = useState(() => replyTo(id, label))
   /** The form is wanted, whatever is known already. */
   const [form, setForm] = useState(false)

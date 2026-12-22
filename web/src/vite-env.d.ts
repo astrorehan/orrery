@@ -9,3 +9,11 @@ interface ImportMetaEnv {
 
 /** Tests per suite, counted in the sources at build time (vite.config.ts). */
 declare const __TESTS__: { hub: number; desk: number; spoke: number; fork: number; ts: number; site: number }
+
+/** The public deployment file, split so a visit need not load all past runs. */
+type DeploymentFile = import('./data/config.ts').Deployments
+declare const __ADDRESSES__: Omit<DeploymentFile, 'history' | 'evidence'> & {
+  history: Pick<import('./data/config.ts').RetiredHub, 'hub' | 'retiredAt'>[]
+}
+declare const __RUNS__: Record<string, unknown>[]
+declare const __RUN_ACCOUNTS__: ReturnType<typeof import('./data/runs.ts').runAccounts>

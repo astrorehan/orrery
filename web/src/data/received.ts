@@ -4,7 +4,7 @@
 
 import { useEffect, useState } from 'react'
 import { SPOKES, type PocketInfo } from './config.ts'
-import { archivedTo, currentPayments, mergePayments, paymentOf, readFrom, readTo, receiptOf, spans, withReceipts, type EvmLog, type Payment, type ReceiptMark } from './payments.ts'
+import { archivedTo, currentPayments, mergePayments, paymentOf, readFrom, readTo, receiptOf, spans, withReceipts, type EvmLog, type Payment, type PaymentArchive, type ReceiptMark } from './payments.ts'
 import { blockNumber, blockTime, paymentArchive, spokeLogs } from './rpc.ts'
 
 const POLL_MS = 30_000
@@ -92,33 +92,47 @@ async function bounded<T>(parent: AbortSignal, ms: number, job: (signal: AbortSi
 }
 
 const sleep = (ms: number, signal: AbortSignal) => new Promise<void>(resolve => {
-  const timer = setTimeout(resolve, ms)
-  signal.addEventListener('abort', () => { clearTimeout(timer); resolve() }, { once: true })
+  function done() {
+    clearTimeout(timer)
+    signal.removeEventListener('abort', done)
+    resolve()
+  }
+  const timer = setTimeout(done, ms)
+  signal.addEventListener('abort', done, { once: true })
 })
 
 /** What the list shows changes with these: the payments, and which have their receipt. */
 const shape = (list: Payment[]) => list.map(p => `${p.spoke}:${p.tx}:${p.log}=${p.seq === undefined ? '?' : p.seq}`).join(',')
+
+// Activity and People show the same public payments. Carry a successful
+// reading across that tab switch, with the original deadline for its next
+// poll. A checkout always checks its invoice against the chains on entry.
+let lastRound: { saved: PaymentArchive; list: Payment[]; read: Map<string, number>; until: number } | undefined
 
 /**
  * The payments into the spokes, oldest first. `complete` says whether the
  * list goes back to each spoke's deployment (the archive loaded) or holds only
  * what the newest blocks show. Undefined until a source has answered.
  */
-export function useReceived(): { payments: Payment[]; complete: boolean } | undefined {
+export function useReceived(view: 'history' | 'checkout' | 'off' = 'history'): { payments: Payment[]; complete: boolean } | undefined {
   const [received, setReceived] = useState<{ payments: Payment[]; complete: boolean }>()
   useEffect(() => {
+    if (view === 'off') return
     const ctl = new AbortController()
     const { signal } = ctl
     const times = new Map<string, number>()
     void (async () => {
-      const saved = await paymentArchive(signal)
+      const cached = view === 'history' && lastRound && lastRound.until > Date.now() ? lastRound : undefined
+      const saved = cached?.saved ?? await paymentArchive(signal)
+      if (signal.aborted) return
       const complete = saved !== undefined
-      let list = saved ? currentPayments(saved) : []
+      let list = cached?.list ?? (saved ? currentPayments(saved) : [])
       let shown = complete ? shape(list) : undefined
       if (complete) setReceived({ payments: list, complete })
       const spokes = SPOKES.filter(s => s.rpc)
       // Per spoke, the last block read with no gap since the archive's last one.
-      const read = new Map(spokes.map(s => [s.name, archivedTo(saved, s.name, s.address)]))
+      const read = cached ? new Map(cached.read) : new Map(spokes.map(s => [s.name, archivedTo(saved, s.name, s.address)]))
+      if (cached) await sleep(cached.until - Date.now(), signal)
       while (!signal.aborted) {
         if (!document.hidden) {
           const reads = await Promise.allSettled(spokes.map(s => bounded(signal, CHAIN_MS, chain => recent(s, archivedTo(saved, s.name, s.address), read.get(s.name) ?? 0, times, chain))))
@@ -144,11 +158,14 @@ export function useReceived(): { payments: Payment[]; complete: boolean } | unde
             await sleep(1000, signal)
             continue
           }
+          if (saved && reads.every(r => r.status === 'fulfilled')) {
+            lastRound = { saved, list, read: new Map(read), until: Date.now() + POLL_MS }
+          }
         }
         await sleep(POLL_MS, signal)
       }
     })()
     return () => ctl.abort()
-  }, [])
-  return received
+  }, [view])
+  return view === 'off' ? undefined : received
 }

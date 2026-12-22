@@ -6,7 +6,7 @@ import { KeyRound, Plus } from 'lucide-react'
 import { Folder } from '../lumen/components/Folder.tsx'
 import { Avatar } from '../components/Avatar.tsx'
 import { Field, Problem, Submit } from '../components/Form.tsx'
-import { ICONS, Icon3D } from '../components/Icon3D.tsx'
+import { Icon3D, iconImage } from '../components/Icon3D.tsx'
 import { PageHead } from '../components/Shell.tsx'
 import { Medal, Paper } from '../components/TreasuryFolder.tsx'
 import { useAction } from '../components/useAction.ts'
@@ -80,7 +80,7 @@ export function Open() {
           <Problem>{action.error ?? (canSign ? undefined : 'This page can sign only over https.')}</Problem>
         </form>
         <div className="open-folder" key={kind}>
-          <Folder title={name.trim() || k.example} note={units ? `Goal ${usdc(units * 10n)} USDC` : k.name} art={ICONS[k.icon]} papers={PAPERS[kind]} onClick={() => document.querySelector<HTMLInputElement>('.open-form .field input')?.focus()} />
+          <Folder title={name.trim() || k.example} note={units ? `Goal ${usdc(units * 10n)} USDC` : k.name} art={iconImage(k.icon, 108)} papers={PAPERS[kind]} onClick={() => document.querySelector<HTMLInputElement>('.open-form .field input')?.focus()} />
         </div>
       </div>
     </main>

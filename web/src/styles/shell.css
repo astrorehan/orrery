@@ -16,7 +16,6 @@
     radial-gradient(ellipse 79vw 1500px at 70% 100%, #1649c961, transparent),
     linear-gradient(180deg, var(--lm-cobalt), #082681 510px, #061648 1060px, var(--lm-midnight) 1820px);
 }
-.lumen > .lm-backdrop .lm-beam { max-height: 1220px; }
 .lumen.page-home > .lm-backdrop {
   background:
     radial-gradient(ellipse 60vw 60svh at 50% -4%, #4ea0fa 0%, #2972e8ba 40%, #1649c100 78%),

@@ -4,6 +4,19 @@
 import { scval, type Native } from './xdr.ts'
 import type { ChainEvent } from './model.ts'
 
+export type Kind = 'in' | 'move' | 'refusal' | 'payout' | 'system'
+
+/** Filter and take a page before formatting the descriptions and amounts. */
+export function eventKind(e: Pick<ChainEvent, 'name'>): Kind {
+  switch (e.name) {
+    case 'put_in': case 'transfer': case 'inflow': return 'in'
+    case 'moved': case 'landed': case 'tip_claimed': case 'redirected': case 'forwarded': return 'move'
+    case 'rejected': case 'quarantined': return 'refusal'
+    case 'labelled': case 'obligation': case 'paid': case 'cancelled': case 'vetoed': return 'payout'
+    default: return 'system'
+  }
+}
+
 /** An event as `getEvents` returns it (also the format of the site's archive). */
 export interface RawEvent {
   id: string

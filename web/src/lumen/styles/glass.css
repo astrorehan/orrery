@@ -105,15 +105,19 @@
   background: #fff;
   color: #155dd4;
   border-radius: 50%;
-  transition: left 350ms var(--lm-travel), box-shadow var(--lm-fast);
+  transition: transform 350ms var(--lm-travel), box-shadow var(--lm-fast);
 }
 .lm-slide-arrow svg { height: 55%; width: 55%; stroke-width: 2.15; }
-.lm-slide-label { transition: opacity .16s, filter .18s; }
+/* The track supplies the travel distance without changing the intrinsic
+   width of a button or laying out the arrow on every frame. */
+.lm-slide-track { position: absolute; inset: 7px; container-type: inline-size; pointer-events: none; }
+.lm-slide-track .lm-slide-arrow { left: 0; top: 0; }
+.lm-slide-label { transition: opacity .16s; }
 .lm-slide.is-sliding .lm-slide-arrow {
-  left: calc(100% - var(--size) + 7px);
+  transform: translateX(calc(100cqw - 100%));
   box-shadow: 0 0 16px 3px #fff9;
 }
-.lm-slide.is-sliding .lm-slide-label { opacity: 0; filter: blur(5px); }
+.lm-slide.is-sliding .lm-slide-label { opacity: 0; }
 .lm-window {
   color: #fff;
   width: min(92vw, 620px);

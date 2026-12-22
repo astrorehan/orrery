@@ -69,8 +69,8 @@
 }
 
 @keyframes lm-rise {
-  from { opacity: 0; transform: translateY(18px) scale(.975); filter: blur(5px); }
-  to { opacity: 1; transform: none; filter: blur(0); }
+  from { opacity: .35; transform: translateY(18px) scale(.975); }
+  to { opacity: 1; transform: none; }
 }
 @keyframes lm-focus {
   from { opacity: 0; transform: translateY(12%); filter: blur(6px); }

@@ -3,7 +3,7 @@
 
 import type { ReactNode } from 'react'
 import { Folder } from '../lumen/components/Folder.tsx'
-import { ICONS } from './Icon3D.tsx'
+import { iconImage } from './Icon3D.tsx'
 import { Avatar } from './Avatar.tsx'
 import type { Kind, Page } from '../data/desk.ts'
 import { usdc } from '../data/format.ts'
@@ -45,5 +45,5 @@ export function TreasuryFolder({ id, order, use }: { id: string; order?: number;
   if (missing && !use) return null
   const kind = page?.card.kind ?? use ?? 'cash'
   const note = page ? use ? `${page.card.name} · ${potOf(page)}` : potOf(page) : missing ? KINDS[kind].line : 'Reading testnet…'
-  return <Folder href={treasuryHref(id)} title={use ? KINDS[use].name : page?.card.name ?? '…'} note={note} art={ICONS[KINDS[kind].icon]} papers={papersOf(page, kind)} order={order} />
+  return <Folder href={treasuryHref(id)} title={use ? KINDS[use].name : page?.card.name ?? '…'} note={note} art={iconImage(KINDS[kind].icon, 108)} papers={papersOf(page, kind)} order={order} />
 }

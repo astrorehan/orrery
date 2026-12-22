@@ -125,6 +125,8 @@
   box-shadow: 0 6px 16px #02114a59;
 }
 .coin-hint svg { color: var(--lm-accent); animation: hint-wag 2.2s ease-in-out infinite; }
+.orrery:not([data-visible]) .coin::before,
+.orrery:not([data-visible]) .coin-hint svg { animation-play-state: paused; }
 @keyframes hint-wag { 0%, 60%, 100% { transform: none; } 75% { transform: translateX(4px) rotate(14deg); } }
 
 .orrery-verdict { position: absolute; z-index: 7; left: 50%; top: 50%; transform: translate(-50%, calc(-100% - 40px)); pointer-events: none; }

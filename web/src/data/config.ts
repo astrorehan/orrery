@@ -2,7 +2,6 @@
 // (deployments.json), how each chain is reached (chains/*.json), and the law
 // codes (errors.rs). Rebuilding the site picks up any change to them.
 
-import deployments from '../../../deployments.json'
 import errorsSource from '../../../contracts/hub/src/errors.rs?raw'
 import deskErrorsSource from '../../../contracts/desk/src/errors.rs?raw'
 import { parseCodes, type LawCode } from './codes.ts'
@@ -56,12 +55,12 @@ export interface Deployments {
   agents?: { relayer?: string; pilot?: string }
 }
 
-export const DEPLOYMENTS = deployments as unknown as Deployments
+export const DEPLOYMENTS = __ADDRESSES__
 export const HUB = DEPLOYMENTS.hub!
 export const DESK = import.meta.env.VITE_DESK || DEPLOYMENTS.desk?.contractId
 /** Treasuries that show each use, the live one on seven chains last. */
 export const EXAMPLES = [...(DEPLOYMENTS.desk?.examples ?? []), HUB.contractId]
-export const HISTORY: RetiredHub[] = DEPLOYMENTS.history ?? []
+export const HISTORY = DEPLOYMENTS.history
 export const AGENT_ACCOUNTS = DEPLOYMENTS.agents ?? {}
 /** The hub's version: 1 for the first hub, one more for every retired one. */
 export const HUB_VERSION = HISTORY.length + 1

@@ -3,8 +3,16 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+import type { Deployments } from './src/data/config.ts'
+import { runAccounts } from './src/data/runs.ts'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
+
+// Addresses are needed at startup. The recorded runs travel with the pages
+// that use them, indexed by hub version (oldest first, live hub last).
+const { history = [], evidence, ...deployed } = JSON.parse(fs.readFileSync(path.join(root, 'deployments.json'), 'utf8')) as Deployments
+const addresses = { ...deployed, history: history.map(({ hub, retiredAt }) => ({ hub, retiredAt })) }
+const runs = [...history.map(h => h.evidence ?? {}), evidence ?? {}]
 
 /** How many tests each suite has, counted in its sources when the site is built. */
 function testCounts() {
@@ -32,7 +40,6 @@ function testCounts() {
 function csp(): Plugin {
   const origins = new Set<string>()
   // Stellar, and each chain with a deployed spoke: a chain file alone (Fuji) is never read.
-  const deployed = JSON.parse(fs.readFileSync(path.join(root, 'deployments.json'), 'utf8')) as { spokes?: Record<string, unknown> }
   for (const name of ['stellar', ...Object.keys(deployed.spokes ?? {})]) {
     const chain = JSON.parse(fs.readFileSync(path.join(root, 'chains', `${name}.json`), 'utf8'))
     for (const key of ['rpc', 'friendbot', 'iris']) if (typeof chain[key] === 'string') origins.add(new URL(chain[key]).origin)
@@ -64,7 +71,12 @@ const shared = ['.', '../deployments.json', '../chains', '../contracts/hub/src/e
 export default defineConfig({
   base: './',
   plugins: [react(), csp()],
-  define: { __TESTS__: JSON.stringify(testCounts()) },
+  define: {
+    __TESTS__: JSON.stringify(testCounts()),
+    __ADDRESSES__: JSON.stringify(addresses),
+    __RUNS__: JSON.stringify(runs),
+    __RUN_ACCOUNTS__: JSON.stringify(runAccounts(runs)),
+  },
   server: {
     host,
     port: Number(process.env.PORT ?? 5180),

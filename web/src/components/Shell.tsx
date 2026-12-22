@@ -5,19 +5,19 @@
 
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import { ArrowRight, BookOpen, ChevronsUpDown, CodeXml, FolderOpen, HandCoins, History, LayoutDashboard, Orbit, Plus, Swords, UserRound, UsersRound, type LucideIcon } from 'lucide-react'
-import { HUB, REPO } from '../data/config.ts'
+import { DATA_MODE, HUB, REPO } from '../data/config.ts'
 import { clockUtc, short } from '../data/format.ts'
 import { KINDS } from '../data/kinds.ts'
 import { treasuryHref, type Place, type SectionId } from '../data/route.ts'
+import type { Reading } from '../data/store.ts'
 import { useVisit } from '../data/visit.ts'
 import { AccountWindow } from './AccountWindow.tsx'
 import { Avatar } from './Avatar.tsx'
-import { Icon3D } from './Icon3D.tsx'
-import logo from '../assets/3d/logo.webp'
+import { Icon3D, iconImage } from './Icon3D.tsx'
 import '../styles/app.css'
 
 export function Mark() {
-  return <img className="brand-mark" src={logo} width={34} height={34} alt="" aria-hidden="true" draggable={false} />
+  return <img className="brand-mark" {...iconImage('logo', 34)} width={34} height={34} alt="" aria-hidden="true" draggable={false} />
 }
 
 function subscribe(onChange: () => void) {
@@ -103,8 +103,19 @@ function Switcher() {
   )
 }
 
+/** Start data and page code together on a direct link. The other sections
+ *  show past payments, activity, or the history behind the graph. */
+function readingFor(place?: Place): Reading {
+  if (!place || (place.section === 'people' && place.id !== HUB.contractId)) return 'state'
+  if (place.section === 'networks') {
+    if (place.tab === 'balances') return 'balances'
+    if (place.pocket) return 'all'
+  }
+  return 'history'
+}
+
 export function AppShell({ page, place, children }: { page: string; place?: Place; children: ReactNode }) {
-  const { state } = useVisit()
+  const { state } = useVisit(readingFor(place))
   // Only a treasury that uses more than Stellar has networks to show.
   const sections = SECTIONS.filter(s => s.id !== 'networks' || (state ? state.pockets.length > 1 : place?.id === HUB.contractId) || place?.section === 'networks')
   const items = place
@@ -143,8 +154,12 @@ export function PayHeader() {
   return <header className="site-header pay-header"><span className="site-brand"><Mark /><span>Orrery</span></span></header>
 }
 
-export function Footer({ app }: { app?: boolean }) {
+function ConsoleLink() {
   const { source } = useVisit()
+  return source === 'console' ? <a href="plain">Plain console</a> : null
+}
+
+export function Footer({ app }: { app?: boolean }) {
   if (app) {
     return (
       <footer className="footer app-footer">
@@ -152,7 +167,7 @@ export function Footer({ app }: { app?: boolean }) {
         <nav aria-label="More">
           <a href="#/terms">Terms</a>
           <a href={REPO} target="_blank" rel="noreferrer">GitHub</a>
-          {source === 'console' && <a href="plain">Plain console</a>}
+          {DATA_MODE !== 'chain' && <ConsoleLink />}
         </nav>
       </footer>
     )

@@ -37,7 +37,6 @@ const TABS: { id: NetworkTab; name: string }[] = [
 export function Networks({ place, reduced }: { place: Place; reduced: boolean }) {
   const { state, balances, events, history, offset, agents, error } = useVisit()
   const names = useNames()
-  const m = useMemo(() => measured(events), [events])
   const pending = error ? 'Waiting for testnet…' : 'Reading the networks…'
   const at = (rest?: string) => treasuryHref(place.id, 'networks', rest)
   // A network's window is a route, so it can be linked. Opening it here adds
@@ -72,7 +71,7 @@ export function Networks({ place, reduced }: { place: Place; reduced: boolean })
             <NextMove id={place.id} state={state} pending={pending} />
           </div>
           <TreasuryGraph state={state} events={events} history={history} reduced={reduced} onSelect={open} />
-          <FlightTimes m={m} history={history} />
+          {history && <FlightTimes events={events} />}
         </>
       )}
 
@@ -302,8 +301,9 @@ function NextMove({ id, state, pending }: { id: string; state?: HubState; pendin
 }
 
 /** How long transfers took to arrive, per pair, measured from this hub's events. */
-function FlightTimes({ m, history }: { m: ReturnType<typeof measured>; history: boolean }) {
-  if (!history || !m.rails.length) return null
+function FlightTimes({ events }: { events: ChainEvent[] }) {
+  const m = useMemo(() => measured(events), [events])
+  if (!m.rails.length) return null
   const ends = (r: Rail) => (r.way === 'across' ? r.rail.split('>') : r.way === 'out' ? ['vault', r.rail] : [r.rail, 'vault'])
   return (
     <section className="panel" aria-labelledby="times-title">

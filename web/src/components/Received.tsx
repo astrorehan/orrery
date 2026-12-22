@@ -14,7 +14,7 @@ import { useReceived } from '../data/received.ts'
 import { useVisit } from '../data/visit.ts'
 
 export function Received() {
-  const { readAt, events, history } = useVisit()
+  const { readAt, events, history } = useVisit('history')
   const received = useReceived()
   const [all, setAll] = useState(false)
   // Without the archive only the newest blocks were read: an empty list would say nothing true.

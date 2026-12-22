@@ -3,8 +3,9 @@
 // newest retired hub in `history`, and says which hub it ran on. Every field
 // is optional: the site shows what the file has and skips the rest.
 
-import { DEPLOYMENTS, HISTORY, HUB, HUB_VERSION } from './config.ts'
+import { HISTORY, HUB, HUB_VERSION } from './config.ts'
 import { CIRCLE_CODES } from './codes.ts'
+import { findRun } from './runs.ts'
 
 /** The hub a run was recorded on. */
 export interface Source {
@@ -21,18 +22,20 @@ export interface Source {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- see above
 type Run = Record<string, any>
 
+const runs = __RUNS__ as Record<string, Run | undefined>[]
+
 type Found = { run: Run; source: Source }
 
-/** The newest run recorded under `key` (that has `field`, when given). */
-function newest(key: string, field?: string): Found | undefined {
-  const has = (run: Run | undefined): run is Run => !!run && (field === undefined || run[field] !== undefined)
-  const current = (DEPLOYMENTS.evidence as Record<string, Run | undefined>)[key]
-  if (has(current)) return { run: current, source: { version: HUB_VERSION, current: true, hub: HUB.contractId } }
-  for (let i = HISTORY.length - 1; i >= 0; i--) {
-    const run = HISTORY[i].evidence?.[key] as Run | undefined
-    if (has(run)) return { run, source: { version: i + 1, current: false, hub: HISTORY[i].hub.contractId, retiredAt: HISTORY[i].retiredAt } }
-  }
-  return undefined
+/** The newest run recorded under `key` that has `field`. */
+function newest(key: string, field: string): Found | undefined {
+  const found = findRun(runs, key, field)
+  if (!found) return undefined
+  const { run, index } = found
+  const retired = HISTORY[index]
+  const source = retired
+    ? { version: index + 1, current: false, hub: retired.hub.contractId, retiredAt: retired.retiredAt }
+    : { version: HUB_VERSION, current: true, hub: HUB.contractId }
+  return { run, source }
 }
 
 /** The newest run under `key`, in the shape our scripts record it (they are this repository's own). */
@@ -83,7 +86,7 @@ export function challengeRun(): ChallengeRun | undefined {
   if (!found) return undefined
   const { run, source } = found
   // A run names a signer it does not know by its address; the guardian it knows.
-  const evidence = (source.current ? DEPLOYMENTS.evidence : HISTORY[source.version - 1]?.evidence) as Run | undefined
+  const evidence = runs[source.version - 1]
   const guardian = String(evidence?.guardian?.guardian ?? '')
   const named = (got: string) => (guardian ? got.replace(`${guardian.slice(0, 8)}…`, 'the guardian') : got)
     // Runs recorded before the challenge named Circle's codes say "Circle error 6908".
@@ -226,8 +229,6 @@ export function venueRun(): VenueRun | undefined {
 export const vetoProof = () => proof('guardianDrill', 'vetoTx')
 /** The breaker drill: a flight nobody relayed, then a move on its rail refused with 408. */
 export const breakerProof = () => proof('breakerDrill', 'refused', run => run.refused?.tx)
-/** The breaker drill's account (a fresh one: it paid the vault, pushed, flagged and relayed). */
-export const breakerMover = (): string | undefined => newest('breakerDrill', 'mover')?.run.mover
 /** The payee drill: a payout to an account with no USDC trustline waited, then a keeper paid it. */
 export const payeeProof = () => proof('payeeDrill', 'paid', run => run.paid?.tx)
 

@@ -1,7 +1,7 @@
 // The landing page: what a group's treasury is for, who may do what in it, and
 // what keeps it honest. The numbers are read from testnet as the page opens.
 
-import { useCallback, type CSSProperties } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { ArrowRight, KeyRound, Orbit, Target, UsersRound } from 'lucide-react'
 import { SlideButton } from '../lumen/components/Glass.tsx'
 import { CopyButton } from '../lumen/components/Copy.tsx'
@@ -21,7 +21,7 @@ import { KIND_IDS } from '../data/kinds.ts'
 import { counted, partyKey, standing } from '../data/model.ts'
 import { planOf } from '../data/payouts.ts'
 import { treasuryHref } from '../data/route.ts'
-import { useGlance, useTreasury } from '../data/store.ts'
+import { useGlance, useTreasury, type Reading } from '../data/store.ts'
 import '../styles/pot.css'
 import '../styles/home.css'
 
@@ -35,6 +35,13 @@ const SHOWN = KIND_IDS.map(kind => ({ kind, id: { pool: POOL, prizes: PRIZES, ca
 export function Home({ reduced }: { reduced: boolean }) {
   // On a phone the folders are a row to swipe: it starts at the middle one, with the others in sight.
   const middle = useCallback((row: HTMLDivElement | null) => { row?.scrollTo({ left: (row.scrollWidth - row.clientWidth) / 2, behavior: 'instant' }) }, [])
+  const finale = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const section = finale.current!
+    const observer = new IntersectionObserver(([entry]) => section.toggleAttribute('data-visible', entry.isIntersecting))
+    observer.observe(section)
+    return () => observer.disconnect()
+  }, [])
   return (
     <main id="main" className="home" tabIndex={-1}>
       <section className="hero" aria-labelledby="hero-title">
@@ -60,7 +67,7 @@ export function Home({ reduced }: { reduced: boolean }) {
 
       <Engine reduced={reduced} />
 
-      <section className="finale" aria-labelledby="finale-title">
+      <section ref={finale} className="finale" aria-labelledby="finale-title">
         <span className="horizon" aria-hidden="true" />
         <span className="finale-worlds" aria-hidden="true">{SPOKES.map((s, i) => <span key={s.name} style={{ '--i': i - (SPOKES.length - 1) / 2 } as CSSProperties}><World info={s} /></span>)}</span>
         <h2 id="finale-title">Open one for your group.</h2>
@@ -118,12 +125,31 @@ const Reading = () => <>{[0, 1, 2].map(i => <li key={i} className="reading-row" 
 
 /** The networks a treasury can use, and what anyone may do between them. */
 function Engine({ reduced }: { reduced: boolean }) {
-  const { state, balances, events, history, card } = useTreasury()
+  // The hero already reads the hub's page. The laws link to past transfers,
+  // and only the orrery needs all six other networks' balances.
+  const example = useRef<HTMLDivElement>(null)
+  const stage = useRef<HTMLElement>(null)
+  const [reading, setReading] = useState<Reading>('glance')
+  useEffect(() => {
+    const near = new Set<Element>()
+    const orrery = stage.current!
+    const observer = new IntersectionObserver(entries => {
+      for (const item of entries) {
+        if (item.isIntersecting) near.add(item.target)
+        else near.delete(item.target)
+      }
+      setReading(near.has(orrery) ? 'all' : near.size ? 'history' : 'glance')
+    }, { rootMargin: '560px 0px' })
+    observer.observe(example.current!)
+    observer.observe(orrery)
+    return () => observer.disconnect()
+  }, [])
+  const { state, balances, events, history, card } = useTreasury(reading)
   const last = history ? lastMove(events) : undefined
   const refused = history ? [...refusals(events).values()].reduce((sum, n) => sum + n, 0) : 0
   return (
-    <>
-      <section className="engine" aria-labelledby="engine-title">
+    <div ref={example}>
+      <section ref={stage} className="engine" aria-labelledby="engine-title">
         <div className="hero-copy">
           <h2 id="engine-title">Pay people where they are.</h2>
           <p className="hero-lead">Every treasury collects and pays on Stellar and {inWords(SPOKES.length)} more networks. {card?.name ?? 'This one'} also keeps some money on each.</p>
@@ -143,6 +169,6 @@ function Engine({ reduced }: { reduced: boolean }) {
         last && <External href={txUrl(last.moveTx)} className="more">The last one: {usdc(last.amount)} USDC to {pocketInfo(last.to).short}{last.landedAt !== undefined && (last.atOnce ? ', at once' : `, in ${duration(last.landedAt - last.movedAt)}`)}</External>,
         refused > 0 && <a className="more" href="#/docs/laws">Refused {refused} {refused === 1 ? 'time' : 'times'} on chain<ArrowRight size={16} aria-hidden="true" /></a>,
       ]} />
-    </>
+    </div>
   )
 }

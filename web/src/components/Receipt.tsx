@@ -25,7 +25,7 @@ const at = (e: ChainEvent) => when(Date.parse(e.closedAt) / 1000)
 
 /** Any payout by its number, with the link that shows it to somebody else. */
 export function PayoutWindow({ number, onClose }: { number: string; onClose: () => void }) {
-  const { id, card, state, events, history, labels, isMe } = useVisit()
+  const { id, card, state, events, history, labels, isMe } = useVisit('history')
   const [payout] = state ? storiesOf(planOf(state).lines, events, n => n === number) : []
   return (
     <GlassWindow title={`A payout from ${card?.name ?? 'this treasury'}`} onClose={onClose}>
@@ -40,7 +40,7 @@ export function PayoutWindow({ number, onClose }: { number: string; onClose: () 
 }
 
 export function Receipt({ payout: { id, payee, amount, line, approved, paid, dropped }, name, mine }: { payout: Story; name: string; mine: boolean }) {
-  const { card, events } = useVisit()
+  const { card, events } = useVisit('history')
   const last = paid.at(-1)
   const delivery = useDelivery(last, useMemo(() => events.filter(e => e.name === 'paid'), [events]))
   const network = payee.tag === 'Cctp' ? networkOf(payee.domain) : undefined

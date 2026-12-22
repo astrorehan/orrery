@@ -57,8 +57,8 @@ export function TreasuryGraph({ state, events, history, reduced, onSelect }: Pro
   const from = secs === undefined ? undefined : now - secs
   // A window's start moves with the ledger clock; minutes are precise enough.
   const fromKey = from === undefined ? undefined : Math.floor(from / 60) * 60
-  const f = useMemo(() => flows(events, state, fromKey), [events, state, fromKey])
-  const series = useMemo(() => balanceSeries(events, state), [events, state])
+  const f = useMemo(() => view === 'flows' ? flows(events, state, fromKey) : undefined, [view, events, state, fromKey])
+  const series = useMemo(() => view === 'balances' ? balanceSeries(events, state) : [], [view, events, state])
   const shown = useMemo(() => windowed(series, fromKey), [series, fromKey])
 
   return (
@@ -74,12 +74,12 @@ export function TreasuryGraph({ state, events, history, reduced, onSelect }: Pro
         <div className="lm-filter graph-small" role="group" aria-label="Window">
           {SPANS.map(s => <button key={s.id} type="button" aria-pressed={span === s.id} onClick={() => setSpan(s.id)}>{s.name}</button>)}
         </div>
-        {view === 'flows' ? <FlowTotals flows={f} /> : <BalanceTotals points={shown} />}
+        {f ? <FlowTotals flows={f} /> : <BalanceTotals points={shown} />}
         <div className="lm-filter graph-small graph-table-toggle">
           <button type="button" aria-pressed={table} onClick={() => setTable(!table)}>Table</button>
         </div>
       </div>
-      {view === 'flows'
+      {f
         ? table ? <FlowTable flows={f} /> : <FlowMap state={state} flows={f} reduced={reduced} history={history} onSelect={onSelect} />
         : table ? <BalanceTable points={shown} /> : <BalanceChart points={shown} history={history} />}
     </section>

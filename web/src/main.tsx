@@ -1,9 +1,9 @@
-import { lazy, StrictMode, Suspense, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from 'react'
+import { StrictMode, Suspense, use, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ComponentType, type RefObject } from 'react'
 import { createRoot } from 'react-dom/client'
+import './styles/base.css'
 import './lumen/styles/tokens.css'
 import './lumen/styles/backdrop.css'
 import './lumen/styles/glass.css'
-import './styles/base.css'
 import './styles/shell.css'
 import './styles/ui.css'
 import './styles/motion.css'
@@ -16,24 +16,40 @@ import { HUB } from './data/config.ts'
 import { placeOf, queryOf } from './data/route.ts'
 import { TreasuryId, useTreasury } from './data/store.ts'
 import { Home } from './pages/Home.tsx'
+import { Open } from './pages/Open.tsx'
+import { Treasuries } from './pages/Treasuries.tsx'
 
-const load = {
-  treasury: () => import('./pages/Treasury.tsx'),
-  treasuries: () => import('./pages/Treasuries.tsx'),
-  open: () => import('./pages/Open.tsx'),
-  challenge: () => import('./pages/Challenge.tsx'),
-  docs: () => import('./pages/Docs.tsx'),
-  terms: () => import('./pages/Terms.tsx'),
-  pay: () => import('./pages/Pay.tsx'),
+// Keep a single import per page. If a hover, focus or touch has already
+// finished the import, the next render needs no loading screen.
+function page<P extends object>(load: () => Promise<ComponentType<P>>) {
+  let ready: ComponentType<P> | undefined
+  let pending: Promise<ComponentType<P>> | undefined
+  const preload = () => pending ??= load().then(component => ready = component)
+  function Page(props: P) {
+    const View = ready ?? use(preload())
+    return <View {...props} />
+  }
+  return Object.assign(Page, { preload })
 }
-const Treasury = lazy(() => load.treasury().then(m => ({ default: m.Treasury })))
-const Treasuries = lazy(() => load.treasuries().then(m => ({ default: m.Treasuries })))
-const Open = lazy(() => load.open().then(m => ({ default: m.Open })))
-const Challenge = lazy(() => load.challenge().then(m => ({ default: m.Challenge })))
-const Docs = lazy(() => load.docs().then(m => ({ default: m.Docs })))
-const Terms = lazy(() => load.terms().then(m => ({ default: m.Terms })))
-const Pay = lazy(() => load.pay().then(m => ({ default: m.Pay })))
-const NotFound = lazy(() => load.terms().then(m => ({ default: m.NotFound })))
+
+const Treasury = page(() => import('./pages/Treasury.tsx').then(m => m.Treasury))
+const Challenge = page(() => import('./pages/Challenge.tsx').then(m => m.Challenge))
+const Docs = page(() => import('./pages/Docs.tsx').then(m => m.Docs))
+const Terms = page(() => import('./pages/Terms.tsx').then(m => m.Terms))
+const Pay = page(() => import('./pages/Pay.tsx').then(m => m.Pay))
+const NotFound = page(() => import('./pages/Terms.tsx').then(m => m.NotFound))
+
+const pages = new Map<string, { preload(): Promise<unknown> }>([
+  ['challenge', Challenge],
+  ['t', Treasury], ['treasury', Treasury], ['docs', Docs], ['terms', Terms], ['pay', Pay],
+])
+
+function warm({ target }: { target: EventTarget }) {
+  const href = target instanceof Element && target.closest('a[href^="#/"]')?.getAttribute('href')
+  if (!href) return
+  const route = href.slice(2).split(/[/?]/, 1)[0]
+  void pages.get(route)?.preload().catch(() => {}) // Guard handles an error on navigation.
+}
 
 const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
 function onMotion(change: () => void) {
@@ -84,17 +100,6 @@ function App() {
     : page === 'docs' || page === 'challenge' ? `${page}/${route[1] ?? ''}` : screen
   const previous = useRef(where)
 
-  // Fetch the other pages once the first one is idle, so navigation is instant.
-  useEffect(() => {
-    const warm = () => Object.values(load).forEach(get => void get())
-    if (typeof window.requestIdleCallback === 'function') {
-      const id = window.requestIdleCallback(warm, { timeout: 3000 })
-      return () => window.cancelIdleCallback(id)
-    }
-    const id = setTimeout(warm, 1500)
-    return () => clearTimeout(id)
-  }, [])
-
   // A payment link with an invoice in it is a customer's checkout; without one, someone is making the link.
   const asked = queryOf(window.location.hash)
   const invoice = page === 'pay' && asked.has('amount') && asked.has('ref')
@@ -107,17 +112,19 @@ function App() {
     : page === 'terms' ? <Terms />
     : page === 'pay' ? <Pay />
     : <NotFound />
+  const inApp = !!place || IN_APP.includes(page) || (page === 'pay' && !invoice)
   const body = (
     <Suspense fallback={<main id="main" className="page opening" tabIndex={-1}><Loading>Loading…</Loading></main>}>
       <Guard key={screen}>{view}</Guard>
       <PagePosition where={where} previous={previous} />
+      <Footer app={inApp || invoice} />
     </Suspense>
   )
-  const inApp = !!place || IN_APP.includes(page) || (page === 'pay' && !invoice)
 
   return (
     <TreasuryId.Provider value={place?.id ?? HUB.contractId}>
-    <div className={`lumen page-${place ? 'treasury' : known ? page || 'home' : 'missing'}`} data-motion={reduced ? 'off' : 'on'}>
+    <div className={`lumen page-${place ? 'treasury' : known ? page || 'home' : 'missing'}`} data-motion={reduced ? 'off' : 'on'}
+      onPointerOver={warm} onFocus={warm} onPointerDown={warm}>
       <button type="button" className="skip-link" onClick={() => {
         const target = document.getElementById('main')
         target?.focus()
@@ -126,8 +133,8 @@ function App() {
       <Backdrop sky="grid" />
       {place && <TreasuryTitle section={sectionName(place.section)} />}
       {inApp
-        ? <AppShell page={page} place={place}>{body}<Footer app /></AppShell>
-        : <>{invoice ? <PayHeader /> : <SiteHeader page={page} />}{body}<Footer app={invoice} /></>}
+        ? <AppShell page={page} place={place}>{body}</AppShell>
+        : <>{invoice ? <PayHeader /> : <SiteHeader page={page} />}{body}</>}
       <PageScrollbar />
     </div>
     </TreasuryId.Provider>
