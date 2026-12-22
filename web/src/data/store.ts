@@ -128,6 +128,8 @@ function addEvents(fresh: ChainEvent[]) {
 }
 
 let cursor: string | undefined
+/** Rounds in a row that failed. */
+let failures = 0
 
 async function eventLoop(signal: AbortSignal) {
   while (!signal.aborted) {
@@ -158,8 +160,12 @@ async function eventLoop(signal: AbortSignal) {
         }
         if (page.cursor) cursor = page.cursor
       }
+      failures = 0
     } catch {
       // The next round retries; the rest of the page keeps working meanwhile.
+      // A cursor older than RPC keeps (a tab hidden for more than its ~7 days)
+      // fails every time: after three rounds, start again from the archive.
+      if (++failures >= 3) cursor = undefined
     }
     await sleep(EVENTS_MS, signal)
   }
