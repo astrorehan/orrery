@@ -66,6 +66,7 @@
   top: calc(100% + 7px);
   left: 50%;
   transform: translateX(-50%);
+  transform-origin: top;
   display: inline-flex;
   align-items: baseline;
   gap: 6px;

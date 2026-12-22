@@ -79,8 +79,7 @@
   position: absolute;
   inset: 0;
   background-image: url('../art/grain.webp');
-  opacity: .035;
-  mix-blend-mode: soft-light;
+  opacity: .02;
 }
 .lm-dust {
   position: absolute;
@@ -96,10 +95,12 @@
   border-radius: 50%;
   opacity: .38;
   box-shadow: 0 0 9px #cfeaff;
-  animation: lm-drift 6s ease-in-out var(--delay) infinite alternate;
+  /* In steps that all dust takes at the same moment: the screen is redrawn four times a second for it, not sixty. */
+  animation: lm-drift 6s steps(24) var(--delay) infinite alternate;
 }
-.lm-dust i:nth-child(5n) { filter: blur(1.4px); }
-.lm-dust i:nth-child(9n) { width: 7px; filter: blur(4px); }
+/* Soft ones are drawn soft: a blur filter is a pass of its own on every redraw. */
+.lm-dust i:nth-child(5n) { width: 5px; background: radial-gradient(closest-side, #e4f6ffb3, transparent); box-shadow: none; }
+.lm-dust i:nth-child(9n) { width: 18px; background: radial-gradient(closest-side, #e4f6ff66, transparent); box-shadow: none; }
 .lm-backdrop:not(.lm-sky-studio) .lm-dust { opacity: .28; }
 @keyframes lm-drift {
   from { opacity: .1; transform: translateY(-5px); }

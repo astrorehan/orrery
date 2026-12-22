@@ -9,7 +9,7 @@ const points = Array.from({ length: 46 }, (_, i) => ({
   left: ((i * 41.27 + 5.9) % 100) + '%',
   top: ((i * i * 5.36 + 7.3) % 83) + '%',
   '--p': (i % 4) + 1,
-  '--delay': -i * .43 + 's',
+  '--delay': -i * .5 + 's',
 } as CSSProperties))
 
 export function Backdrop({ sky = 'studio', compact = false }: { sky?: Sky; compact?: boolean }) {

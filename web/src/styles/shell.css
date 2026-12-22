@@ -97,6 +97,9 @@
   height: 1px;
   background: linear-gradient(90deg, #dbf3ff00, #dbf3ff4d 30%, #dbf3ff4d 70%, #dbf3ff00);
 }
+/* The links sit in the middle of the page, whatever is on either side. */
+.footer:not(.app-footer) { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+.footer:not(.app-footer) small { justify-self: end; text-align: right; }
 .footer .site-brand { font-size: 16px; gap: 9px; color: #fff; }
 .footer .brand-mark { width: 26px; height: 26px; }
 .footer nav { display: flex; flex-wrap: wrap; gap: 6px 22px; }
@@ -106,12 +109,18 @@
 @media (max-width: 830px) {
   .page { padding-top: 38px; }
 }
+@media (max-width: 1080px) {
+  .footer:not(.app-footer) { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+  .footer:not(.app-footer) > :is(a, nav, small) { justify-self: center; text-align: center; }
+  .footer:not(.app-footer) nav { justify-content: center; }
+}
 @media (max-width: 690px) {
   .page { width: calc(100% - 32px); }
   .eyebrow { font-size: 10px; }
   .lm-filter { gap: 5px; }
   .lm-filter :is(button, a) { font-size: clamp(12px, 3.3vw, 14px); padding: 10px clamp(10px, 3vw, 14px); }
-  .footer { flex-direction: column; align-items: flex-start; padding-inline: 16px; }
+  .footer { padding-inline: 16px; }
+  .app-footer { flex-direction: column; align-items: flex-start; }
   .footer::before { left: 16px; right: 16px; }
 }
 

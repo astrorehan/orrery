@@ -17,7 +17,8 @@
   content: "";
   position: absolute;
   z-index: -1;
-  inset: 0 calc(50% - 50vw);
+  /* Taller than the stage, so the lamp fades out before it ends. */
+  inset: -14vh calc(50% - 50vw);
   background:
     radial-gradient(1.5px 1.5px at 12% 18%, #fffc, transparent), radial-gradient(1px 1px at 27% 71%, #fff9, transparent),
     radial-gradient(1.5px 1.5px at 41% 12%, #fff9, transparent), radial-gradient(1px 1px at 48% 88%, #fffc, transparent),
@@ -30,8 +31,8 @@
 .law-names { display: grid; gap: clamp(14px, 2.6vh, 28px); }
 .law-names li { position: relative; padding-left: 28px; }
 /* Each law's own line fills as its scene plays. */
-.law-names li::before, .law-names li::after { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 3px; background: #ffffff24; }
-.law-names li::after { background: linear-gradient(#fff, #8ccaff); transform: scaleY(var(--done, 0)); transform-origin: top; box-shadow: 0 0 14px #8ccaff8c; }
+.law-names li::before, .law-fill { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 3px; background: #ffffff24; }
+.law-fill { background: linear-gradient(#fff, #8ccaff); transform: scaleY(0); transform-origin: top; box-shadow: 0 0 14px #8ccaff8c; }
 .law-name { text-align: left; font-size: clamp(32px, 3.9vw, 58px); font-weight: 550; line-height: 1.04; letter-spacing: -.058em; text-shadow: 0 0 28px #8dd3ff40; text-wrap: balance; opacity: .42; transition: opacity var(--lm-move); }
 .law-names li[data-on] .law-name, .law-name:hover { opacity: 1; }
 .law-more { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows var(--lm-move) var(--lm-out), opacity var(--lm-move); }
@@ -42,8 +43,8 @@
 .law-more .more, .law-still .more { margin: 2px 0 8px; font-size: 14px; color: #a9d2ff; }
 
 .scene-stage { position: relative; width: 100%; aspect-ratio: 1.16; max-height: 78svh; container-type: size; }
-.scene-slot { position: absolute; inset: 0; opacity: 0; transform: scale(.94); filter: blur(8px); transition: opacity .5s var(--lm-out), transform .6s var(--lm-out), filter .5s; }
-.scene-slot[data-on] { opacity: 1; transform: none; filter: none; }
+.scene-slot { position: absolute; inset: 0; opacity: 0; visibility: hidden; transform: scale(.94); transition: opacity .5s var(--lm-out), transform .6s var(--lm-out), visibility .5s; }
+.scene-slot[data-on] { opacity: 1; visibility: visible; transform: none; }
 .scene { position: absolute; inset: 0; }
 .scene > * { position: absolute; }
 .scene .world, .scene .icon3d { filter: drop-shadow(0 2cqw 2cqw #010a3399); }
@@ -60,15 +61,18 @@
   border: 2px dashed #cfe9ff80;
   background: radial-gradient(circle at 36% 24%, #ffffff30, transparent 34%), radial-gradient(closest-side, #3f8bff24 60%, #7fc0ff4d 97%, #c9e8ff73);
   box-shadow: 0 0 9cqw #4a98ff40;
-  transition: border-color .2s, box-shadow .3s;
+  transition: border-color .2s;
 }
-.scene-perimeter[data-hit] .dome { border-color: #ff9d94; animation: dome-hit .9s var(--lm-out); }
-@keyframes dome-hit { from { box-shadow: 0 0 14cqw #ff7d72, inset 0 0 12cqw #ff7d7299; } }
+.dome::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; box-shadow: 0 0 14cqw #ff7d72, inset 0 0 12cqw #ff7d7299; opacity: 0; }
+.scene-perimeter[data-hit] .dome { border-color: #ff9d94; }
+.scene-perimeter[data-hit] .dome::after { animation: dome-hit .9s var(--lm-out); }
+@keyframes dome-hit { from { opacity: 1; } }
 .scene-hub { left: 38%; top: 50%; width: 25cqw; translate: -50% -50%; }
 .scene-moon { width: 9.4cqw; translate: -50% -50%; }
-.scene-perimeter .scene-coin { left: calc(50% + var(--pull) * 21.5%); top: 54%; width: 9cqw; translate: -50% -50%; rotate: calc(var(--pull) * 40deg); z-index: 2; }
+/* What moves with the scroll moves by transform, on a layer of its own (Laws.tsx). */
+.scene-perimeter .scene-coin { left: 50%; top: 54%; width: 9cqw; translate: -50% -50%; will-change: transform; z-index: 2; }
 .scene-coin .icon3d { width: 100%; height: auto; filter: drop-shadow(0 0 2.4cqw #ffc64a99); }
-.scene-magnet { right: calc(-26% + var(--near) * 26%); top: 54%; width: 24cqw; translate: 0 -50%; rotate: calc(var(--pull) * -5deg); }
+.scene-magnet { right: -26%; top: 54%; width: 24cqw; translate: 0 -50%; will-change: transform; }
 .scene-magnet .icon3d { width: 100%; height: auto; }
 .scene-stamp { left: 70%; top: 24%; translate: -50% -50%; opacity: 0; scale: .5; transition: opacity .2s, scale .45s var(--lm-pop); }
 .scene-perimeter[data-hit] .scene-stamp { opacity: 1; scale: 1; rotate: -6deg; }
@@ -97,7 +101,7 @@
 .rail-band { inset: 0 30%; border-radius: inherit; background: linear-gradient(90deg, #bfe1ff8c, #e8f5ffbf, #bfe1ff8c); transition: background .3s, box-shadow .3s; }
 .rail[data-in] .rail-band { background: linear-gradient(90deg, #5fe598, #a6f7c7, #5fe598); box-shadow: 0 0 4cqw #37da7980; }
 .rail-ghost { left: calc(var(--start) * 100%); top: 50%; width: 9cqw; aspect-ratio: 1; border-radius: 50%; border: 1.5px dashed #ffffff73; translate: -50% -50%; }
-.rail-world { position: absolute; left: calc(var(--at) * 100%); top: 50%; width: 15cqw; translate: -50% -50%; }
+.rail-world { position: absolute; left: 0; top: 50%; width: 15cqw; translate: -50% -50%; will-change: transform; }
 .distance { left: 50%; bottom: 0; translate: -50% 0; display: flex; align-items: baseline; gap: 2cqw; font-size: clamp(38px, 12cqw, 88px); line-height: 1; font-weight: 520; letter-spacing: -.06em; transition: color .3s, text-shadow .3s; }
 .distance small { font-size: .3em; color: #a9d2ff; letter-spacing: -.02em; }
 .distance[data-zero] { color: #a6f7c7; text-shadow: 0 0 30px #37da7980; }

@@ -88,6 +88,7 @@ export function Orrery({ state, balances = {}, reduced, onSelect, label = 'The t
   const wall = useRef<SVGPathElement>(null)
   const verdictRef = useRef<HTMLDivElement>(null)
   const bodyRefs = useRef(new Map<string, HTMLElement>())
+  const tagRefs = useRef(new Map<string, HTMLElement>())
   const pathRefs = useRef(new Map<string, SVGPathElement>())
   const dotRefs = useRef(new Map<string, SVGCircleElement>())
   const angles = useRef(new Map<string, number>())
@@ -144,6 +145,8 @@ export function Orrery({ state, balances = {}, reduced, onSelect, label = 'The t
     let height = el.clientHeight
     let last = performance.now()
     let lean = 0
+    let shownOut = ''
+    const shownDepth = new Map<string, string>()
     let leanTo = 0
     for (const body of bodies) if (!angles.current.has(body.name)) angles.current.set(body.name, body.start)
 
@@ -151,7 +154,8 @@ export function Orrery({ state, balances = {}, reduced, onSelect, label = 'The t
       const wide = width > 760
       const span = Math.min(width, 1760)
       const reach = wide ? [0, 0.185, 0.3, 0.405, 0.487] : [0, 0.32, 0.38, 0.43, 0.485]
-      const tilt = (wide ? 0.33 : 0.86) + lean
+      // However far it leans, the wall stays inside the stage.
+      const tilt = Math.min((wide ? 0.33 : 0.86) + lean, Math.max(0, height / 2 - 14) / Math.max(1, span * reach[WALL]))
       return { cx: width / 2, cy: height / 2, rx: (r: number) => span * reach[r], ry: (r: number) => span * reach[r] * tilt, wide }
     }
     let g = geometry()
@@ -207,7 +211,9 @@ export function Orrery({ state, balances = {}, reduced, onSelect, label = 'The t
       if (c.mode === 'throw' && (outward(c.x, c.y) > 0.985 || reduced)) release.current(OUTSIDE)
       const out = Math.min(1, outward(c.x, c.y))
       node.style.transform = `translate3d(${c.x.toFixed(1)}px, ${c.y.toFixed(1)}px, 0) translate(-50%, -50%) rotate(${((c.x - r.x) * 0.12).toFixed(1)}deg)`
-      el.style.setProperty('--out', c.mode === 'rest' ? '0' : out.toFixed(3))
+      // A custom property restyles everything under it, so only when it changes.
+      const outNow = c.mode === 'rest' ? '0' : out.toFixed(3)
+      if (outNow !== shownOut) { shownOut = outNow; el.style.setProperty('--out', outNow) }
       const away = Math.hypot(c.x - r.x, c.y - r.y)
       leash.current?.setAttribute('d', away > 14 ? `M${g.cx} ${g.cy}L${c.x.toFixed(1)} ${c.y.toFixed(1)}` : 'M0 0')
       const v = verdictRef.current
@@ -230,8 +236,15 @@ export function Orrery({ state, balances = {}, reduced, onSelect, label = 'The t
         if (!node) continue
         const { x, y, depth } = place(body.name)
         node.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%) scale(${(0.62 + 0.5 * depth).toFixed(3)})`
-        node.style.zIndex = depth < 0.46 ? '1' : '3'
-        node.style.setProperty('--depth', depth.toFixed(2))
+        // The light on a world repaints it, so it changes in small steps.
+        const lit = (Math.round(depth * 25) / 25).toFixed(2)
+        if (shownDepth.get(body.name) === lit) continue
+        shownDepth.set(body.name, lit)
+        node.style.zIndex = Number(lit) < 0.46 ? '1' : '3'
+        node.style.setProperty('--depth', lit)
+        // A far world is small; its name stays readable.
+        const tag = tagRefs.current.get(body.name)
+        if (tag) tag.style.transform = `translateX(-50%) scale(${Math.max(1, 0.92 / (0.62 + 0.5 * Number(lit))).toFixed(3)})`
       }
       moveCoin(time, dt)
       const { flights: open, names: order } = live.current
@@ -404,7 +417,7 @@ export function Orrery({ state, balances = {}, reduced, onSelect, label = 'The t
             aria-label={describe(p, info, balances[body.name])} onClick={() => onSelect(body.name)}
             onPointerEnter={hold(true)} onPointerLeave={hold(false)} onFocus={hold(true)} onBlur={hold(false)}>
             <World info={info} />
-            <span className="orrery-tag" aria-hidden="true"><b>{info.short}</b>{info.mock && <i>Mock</i>}{p && <span>{usdc(p.e)}</span>}</span>
+            <span className="orrery-tag" aria-hidden="true" ref={node => { if (node) tagRefs.current.set(body.name, node); else tagRefs.current.delete(body.name) }}><b>{info.short}</b>{info.mock && <i>Mock</i>}{p && <span>{usdc(p.e)}</span>}</span>
           </button>
         )
       })}

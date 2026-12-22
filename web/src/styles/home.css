@@ -66,28 +66,39 @@
 .reading-row span { width: 46px; height: 14px; }
 
 /* The networks, with the orrery to play with. */
-.engine { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); height: clamp(800px, 106svh, 1100px); padding-top: clamp(40px, 8svh, 90px); overflow: clip; }
+.engine { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); height: clamp(800px, 106svh, 1100px); padding-top: clamp(40px, 8svh, 90px); }
 .engine h2 { font-size: clamp(38px, 5.8vw, 84px); }
 .engine .hero-lead { max-width: 620px; }
-.hero-stage { position: relative; min-height: 0; margin-top: -20px; }
+.hero-stage { position: relative; min-height: 0; }
 .engine-facts { position: absolute; z-index: 5; left: var(--lm-gutter); bottom: 24px; display: grid; gap: 9px; font-size: 13.5px; color: #bfd8fa; }
 .engine-facts li { display: flex; align-items: center; gap: 9px; }
 .engine-facts svg { color: #8ec8ff; }
 .engine-facts b { font-weight: 570; color: #fff; }
 
 /* The end: a world's edge at dawn. */
-.finale { position: relative; display: grid; justify-items: center; align-content: start; min-height: 620px; margin-top: clamp(110px, 13vw, 190px); padding: 210px var(--lm-gutter) 0; text-align: center; clip-path: inset(-500px 0 0); }
+.finale { position: relative; display: grid; justify-items: center; align-content: start; min-height: 620px; margin-top: clamp(110px, 13vw, 190px); padding: 210px var(--lm-gutter) 0; text-align: center; isolation: isolate; }
+/* The planet runs on under the footer; the page clips it. Its light is drawn as
+   gradients around the same centre: a blurred shadow this large shows seams.
+   The glow starts just inside the rim, so no dark line shows between them. */
 .horizon {
+  --r: max(120vw, 1100px);
+  --at: 50% calc(480px + var(--r));
   position: absolute;
   z-index: -1;
-  top: 120px;
-  left: 50%;
-  width: max(240vw, 2200px);
-  aspect-ratio: 1;
-  translate: -50% 0;
-  border-radius: 50%;
-  background: radial-gradient(ellipse 34% 12% at 50% 0, #5db0ff, #1f63e6 38%, #0c2f93 74%, #061a5a);
-  box-shadow: inset 0 3px 2px #fff, inset 0 26px 60px #9fdcff, 0 -14px 60px #79c4ffb3, 0 -60px 190px #3f8bff8c;
+  inset: -360px 0 -400px;
+  background:
+    radial-gradient(circle at var(--at), transparent calc(var(--r) - 4px), #79c4ff79 calc(var(--r) - 4px), #79c4ff59 calc(var(--r) + 14px), #79c4ff37 calc(var(--r) + 29px), #79c4ff1c calc(var(--r) + 44px), #79c4ff0c calc(var(--r) + 59px), #79c4ff04 calc(var(--r) + 74px), transparent calc(var(--r) + 95px)),
+    radial-gradient(circle at var(--at), transparent calc(var(--r) - 4px), #3f8bff67 calc(var(--r) - 4px), #3f8bff46 calc(var(--r) + 60px), #3f8bff2b calc(var(--r) + 107px), #3f8bff16 calc(var(--r) + 155px), #3f8bff09 calc(var(--r) + 202px), #3f8bff03 calc(var(--r) + 250px), transparent calc(var(--r) + 330px));
+}
+.horizon::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  clip-path: circle(var(--r) at var(--at));
+  background:
+    radial-gradient(circle at var(--at), transparent calc(var(--r) - 5px), #fff calc(var(--r) - 2px)),
+    radial-gradient(circle at var(--at), transparent calc(var(--r) - 112px), #9fdcff05 calc(var(--r) - 86px), #9fdcff12 calc(var(--r) - 71px), #9fdcff29 calc(var(--r) - 56px), #9fdcff4f calc(var(--r) - 41px), #9fdcff80 calc(var(--r) - 26px), #9fdcffa3 calc(var(--r) - 15px), #9fdcffcf var(--r)),
+    radial-gradient(ellipse calc(var(--r) * .68) calc(var(--r) * .24) at 50% 480px, #5db0ff, #1f63e6 38%, #0c2f93 74%, #061a5a);
 }
 .finale h2 { font-size: clamp(44px, 7.4vw, 112px); font-weight: 555; line-height: .97; letter-spacing: -.066em; text-shadow: 0 0 40px #b3e8ff99; text-wrap: balance; }
 .finale > p:not(.home-coda) { margin-top: 16px; font-size: 17px; color: #e0efff; }
@@ -95,6 +106,7 @@
 .finale-worlds > span { position: absolute; width: clamp(38px, 5vw, 70px); left: calc(var(--i) * clamp(52px, 8.6vw, 132px)); top: calc(var(--i) * var(--i) * 7px); translate: -50% 0; animation: world-bob 5s ease-in-out calc(var(--i) * .7s) infinite alternate; }
 @keyframes world-bob { to { transform: translateY(-14px); } }
 .home-coda { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 46px 0 50px; font-size: 13px; color: #cfe2ff; }
+.page-home .footer::before { content: none; }
 .home-coda a:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 @media (max-width: 1180px) {
@@ -121,7 +133,6 @@
   .home-section { width: calc(100% - 32px); }
   .day-title { font-size: min(9.6vw, 60px); }
   .engine { height: max(720px, 100svh); }
-  .hero-stage { margin-top: 0; }
   .engine-facts { left: 0; right: 0; bottom: 16px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; font-size: 12.5px; }
   .engine-facts li:nth-child(3) { display: none; }
   .orrery .score { bottom: 48px; }
