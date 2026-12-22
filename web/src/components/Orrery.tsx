@@ -96,6 +96,7 @@ export function Orrery({ state, balances = {}, reduced, onSelect, label = 'The t
   const live = useRef<{ flights: Flight[]; names: string[] }>({ flights: [], names: [] })
   const coin = useRef<Coin>({ mode: 'rest', x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0 })
   const press = useRef<{ x: number; y: number; moved: boolean } | null>(null)
+  const dragged = useRef(false)
   const release = useRef<(to: string) => void>(() => {})
   const wake = useRef<() => void>(() => {})
   const [verdict, setVerdict] = useState<Verdict | null>(null)
@@ -290,6 +291,7 @@ export function Orrery({ state, balances = {}, reduced, onSelect, label = 'The t
       const c = coin.current
       if (!p.moved) {
         p.moved = true
+        dragged.current = true
         c.mode = 'drag'
         setGrabbed(true)
         setVerdict(null)
@@ -368,8 +370,9 @@ export function Orrery({ state, balances = {}, reduced, onSelect, label = 'The t
     if (event.button !== 0 || coin.current.mode !== 'rest') return
     press.current = { x: event.clientX, y: event.clientY, moved: false }
   }
-  const dragged = useRef(false)
-  const click = () => { if (!dragged.current) throwCoin() }
+  // A drag can end in a pointer click. Keyboard and assistive clicks have
+  // no pointer count and must still work after the visitor lets go.
+  const click = ({ detail }: { detail: number }) => { if (!dragged.current || detail === 0) throwCoin() }
   const key = (event: KeyboardEvent) => { if (event.key === 'Escape') setVerdict(null) }
 
   const vault = pockets.get(VAULT.name)
@@ -423,7 +426,6 @@ export function Orrery({ state, balances = {}, reduced, onSelect, label = 'The t
       })}
       <button type="button" className="coin" ref={coinRef} aria-label="Try to take 1 USDC out of the treasury"
         onPointerDown={event => { dragged.current = false; down(event) }}
-        onPointerMove={() => { if (press.current?.moved) dragged.current = true }}
         onClick={click} onKeyDown={key}>
         <Icon3D name="dollar" size={64} />
         {!tries && !verdict && !grabbed && <span className="coin-hint" aria-hidden="true"><Hand size={14} />Take it</span>}

@@ -65,6 +65,23 @@ async function check(browser, width, height, reduced) {
       const arrow = getComputedStyle(document.querySelector('.open-app svg'))
       return new DOMMatrix(arrow.transform).m41 > 0
     })
+    // Dragging the coin should suppress that pointer's click only. A keyboard
+    // activation immediately afterwards still gets the offline response.
+    await page.locator('.engine').evaluate(el => el.scrollIntoView({ block: 'center' }))
+    const coin = page.locator('.coin')
+    const rect = await coin.boundingBox()
+    const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x - 22, y - 7, { steps: 4 })
+    await show('.orrery[data-grabbed]')
+    await page.mouse.up()
+    await show('.orrery:not([data-grabbed])')
+    await coin.press('Enter')
+    await show('.orrery[data-verdict="offline"]')
+    await coin.press('Escape')
+    await show('.orrery:not([data-verdict])')
+    await page.evaluate(() => window.scrollTo(0, 0))
   }
   await page.locator('.site-header a[aria-label="Docs"]').click()
   await show('main.opening [role="status"]')
