@@ -542,6 +542,22 @@ The first winner's page, still open, turned from the line to send back into
 the receipt 2 s after the owner's page said "sent". The second one's, opened
 again, said "on its way" after 4 s and "on Base Sepolia" after 11.
 
+### Retiring hub v4 (22 December, 15:40–16:25 UTC)
+
+With the public site on hub v5, v4's money moved over under v4's own rules
+(`npm run migrate`), as v3's had. v5 closes a hole v4 has
+([decisions.md](decisions.md)), so nothing should stay there.
+
+| Step | Transaction |
+|---|---|
+| The passkey cancels the two open payouts | [`dd100de0…`](https://stellar.expert/explorer/testnet/tx/dd100de098898243eb5139a7a9d8bf8b17a2d288a0dd4d9e0f5e2674f43df082), [`80caf42c…`](https://stellar.expert/explorer/testnet/tx/80caf42c806ce1a2e217ccb7d1660ab45c5051f06dccfd9f2d6b54f4abb45cda) |
+| Both keys set every band to zero and the vault's to unbounded | [`f58900eb…`](https://stellar.expert/explorer/testnet/tx/f58900ebd4c1e55097c097049e2a009bf18bfa0b1e6d361070115d17f8f3bf6c) |
+| `evacuate`: moves frozen, the venue pays back 21.03 USDC, RECALL to all six spokes | [`fa1c20ae…`](https://stellar.expert/explorer/testnet/tx/fa1c20aeceef6ce031e8b6ea0e7cfa96d4bdcc8dd62ffd2091bc11aaeab8e8c0) |
+| Every recall landed: the passkey approves one payout of the whole vault, 45.8039664 USDC, to hub v5, due after the notice | [`aa9129fb…`](https://stellar.expert/explorer/testnet/tx/aa9129fb824f2f7ec91da2737170aa45af1c43196ca99f32e8a410ae36628384) |
+| A keeper account executes it, and hub v5 receives it | [`437c05f3…`](https://stellar.expert/explorer/testnet/tx/437c05f30d5edf6a88f716a54a9aaf56cc8abaabdc438a91799e445677fa8f8f) |
+
+What is left in v4 is 0.0300017 USDC of rewards its helpers may still claim.
+
 ### What a testnet day costs (22 December)
 
 The price of rent on testnet depends on how much state the network holds.

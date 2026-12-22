@@ -34,11 +34,16 @@ export const guardianKey = () => localKey("guardian");
 /** A guardian proposed by the owner alone, until the change applies. */
 const nextGuardianKey = () => localKey("guardian-next");
 
-/** The local guardian key, checked against the hub's guardian. */
+/** The local key of the hub's guardian. A hub being retired may still have an earlier one, kept as guardian-retired-*.key. */
 export async function guardianKeyFor(address: string): Promise<Keypair> {
   const kp = await guardianKey();
-  if (kp.publicKey() !== address) throw new Error(`the hub's guardian is ${address}; this machine holds ${kp.publicKey()}`);
-  return kp;
+  if (kp.publicKey() === address) return kp;
+  for (const name of fs.readdirSync(STATE_DIR)) {
+    if (!/^guardian-retired-.*\.key$/.test(name)) continue;
+    const old = await localKey(name.slice(0, -".key".length));
+    if (old.publicKey() === address) return old;
+  }
+  throw new Error(`the hub's guardian is ${address}; this machine holds ${kp.publicKey()}`);
 }
 
 /** Owner and current guardian, plus `extra` (a new guardian must accept). */
