@@ -104,3 +104,11 @@ one object (a tin, a cup, a safe) and a network one planet
 [art/](../art/README.md). Under reduced motion the landing page's orrery and
 its scenes stand still. Chain marks in `src/assets/chains/` come from web3icons
 (MIT); the licenses are in `public/third-party-notices.txt`.
+
+## Motion checks
+
+Run `node bench/motion.mjs http://127.0.0.1:5181/` against a built preview.
+Set `PLAYWRIGHT` to the path of a Playwright installation with Chromium. The
+check holds a script back to exercise the loading screens and blocks testnet.
+It checks navigation, form feedback, dialog focus and the overlay scrollbar
+on desktop and phone, with and without reduced motion.

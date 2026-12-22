@@ -8,7 +8,7 @@
 .plan-row > .field-problem.warn { color: #ffe0a8; }
 /* Room for "me" and "ask them" beside what the empty field says. */
 .plan-row .field:nth-child(2) input:placeholder-shown { padding-right: 118px; }
-.plan-drop { display: grid; place-items: center; width: 38px; height: 50px; border-radius: 14px; color: #b9d3f5; transition: background var(--lm-fast), color var(--lm-fast); }
+.plan-drop { display: grid; place-items: center; width: 38px; height: 50px; border-radius: 14px; color: #b9d3f5; transition: background var(--lm-fast), color var(--lm-fast), scale var(--lm-fast) var(--lm-out); }
 .plan-drop:hover:not(:disabled) { background: #ffffff1f; color: #fff; }
 .plan-drop:disabled { opacity: .3; }
 .to-me { padding: 1px 9px; border-radius: 99px; background: #ffffff24; color: #fff; font-size: 12px; }

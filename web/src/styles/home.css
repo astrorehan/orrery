@@ -138,3 +138,16 @@
   .orrery .score { bottom: 48px; }
   .finale { min-height: 520px; }
 }
+
+/* The next scene comes up with the scroll. These are already in their final
+   positions if the browser has no view timelines or the visitor wants less motion. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .day-title, .who-does .side-art, .engine .hero-copy, .finale h2 {
+      animation: approach linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 18%;
+    }
+  }
+}
+@keyframes approach { from { opacity: .45; translate: 0 22px; } to { opacity: 1; translate: none; } }

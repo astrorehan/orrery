@@ -7,7 +7,7 @@
 .field-box { position: relative; display: block; }
 .field-box > i { position: absolute; right: 18px; top: 50%; translate: 0 -50%; font-style: normal; font-size: 14px; font-weight: 520; color: #b9d3f5; pointer-events: none; }
 .field-tool { position: absolute; right: 9px; top: 50%; translate: 0 -50%; display: flex; gap: 5px; }
-.field-tool button { min-height: 30px; padding: 0 11px; border-radius: 99px; background: #ffffff24; color: #fff; font-size: 12.5px; font-weight: 520; transition: background var(--lm-fast); }
+.field-tool button { min-height: 30px; padding: 0 11px; border-radius: 99px; background: #ffffff24; color: #fff; font-size: 12.5px; font-weight: 520; transition: background var(--lm-fast), scale var(--lm-fast) var(--lm-out); }
 .field-tool button:hover { background: #ffffff40; }
 .field input, .field select {
   width: 100%;
@@ -36,7 +36,7 @@
 .choice { min-width: 0; margin: 0; padding: 0; border: 0; }
 .choice legend { padding: 0 4px; margin-bottom: 7px; font-size: 13.5px; font-weight: 500; color: #dcebff; }
 .choice > div { display: flex; flex-wrap: wrap; gap: 6px; }
-.choice label { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 17px; border-radius: var(--lm-pill); border: var(--lm-border); background: #c8e5ff14; font-size: 14px; font-weight: 500; cursor: pointer; transition: background var(--lm-fast), color var(--lm-fast); }
+.choice label { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 17px; border-radius: var(--lm-pill); border: var(--lm-border); background: #c8e5ff14; font-size: 14px; font-weight: 500; cursor: pointer; transition: background var(--lm-fast), color var(--lm-fast), scale var(--lm-fast) var(--lm-out); }
 .choice label:hover { background: #c8e5ff36; }
 .choice input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .choice label:has(:checked) { background: #fff; color: #134aa4; box-shadow: var(--lm-shadow); }

@@ -8,6 +8,7 @@ import { HUB, infoFor, pocketInfo, stellarAccount, stellarTx, txUrl } from '../d
 import { ago, duration, short, usdc, usdc6 } from '../data/format.ts'
 import { UNBOUNDED, standing, type Pocket } from '../data/model.ts'
 import { External } from './Bits.tsx'
+import { Loading } from './Loading.tsx'
 import { World } from './World.tsx'
 
 /**
@@ -64,7 +65,7 @@ export function PocketWindow({ pockets, name, balance, now, onClose, onPick }: {
   if (!p) {
     return (
       <GlassWindow title={info.label} onClose={onClose} className="pocket-window">
-        <p className="empty">{pockets.length ? `This treasury has no network called “${name}”.` : 'Reading testnet…'}</p>
+        {pockets.length ? <p className="empty">This treasury has no network called “{name}”.</p> : <Loading>Reading testnet…</Loading>}
       </GlassWindow>
     )
   }

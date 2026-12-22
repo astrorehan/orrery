@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { Download } from 'lucide-react'
 import { EventRow } from '../../components/EventRow.tsx'
+import { Loading } from '../../components/Loading.tsx'
 import { HUB } from '../../data/config.ts'
 import { download } from '../../data/csv.ts'
 import { when } from '../../data/format.ts'
@@ -68,10 +69,10 @@ export function Activity() {
           )}
         </div>
       </div>
-      {!history && !events.length ? <p className="empty">{error ? 'Waiting for testnet…' : 'Reading its history from testnet…'}</p>
+      {!history && !events.length ? <Loading>{error ? 'Waiting for testnet…' : 'Reading its history from testnet…'}</Loading>
         : !visible.length ? <p className="empty">Nothing yet.</p> : (
           <>
-            <ul className="rows events">
+            <ul key={filter} className="rows events">
               {visible.slice(0, shown).map(({ e, line }) => <EventRow key={e.id} e={e} line={line} now={now} names={names} fresh={arrived.current.has(e.id)} />)}
             </ul>
             {visible.length > shown && (

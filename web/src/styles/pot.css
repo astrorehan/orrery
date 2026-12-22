@@ -96,7 +96,7 @@
 .state { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 12px; border-radius: 99px; background: #ffffff1a; font-size: 13px; font-weight: 500; white-space: nowrap; }
 .state.short { background: #ffe9bd; color: #6b4300; }
 .state.paid { background: color-mix(in srgb, var(--lm-positive) 22%, transparent); color: #c9f9dc; }
-.send { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 0 16px; border-radius: 99px; background: linear-gradient(#fff, #e8f1ff); color: #134cae; font-size: 14px; font-weight: 590; box-shadow: 0 5px 14px #02114a59; transition: transform var(--lm-fast), box-shadow var(--lm-fast); }
+.send { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 0 16px; border-radius: 99px; background: linear-gradient(#fff, #e8f1ff); color: #134cae; font-size: 14px; font-weight: 590; box-shadow: 0 5px 14px #02114a59; transition: transform var(--lm-fast), box-shadow var(--lm-fast), scale var(--lm-fast) var(--lm-out); }
 .send:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 8px 18px #02114a73; }
 .send:disabled { font-weight: 500; opacity: .85; }
 .drop { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: #b9d3f5; }

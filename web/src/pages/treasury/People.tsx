@@ -8,6 +8,7 @@ import { Account } from '../../components/Bits.tsx'
 import { Choice, Field, Problem, Submit } from '../../components/Form.tsx'
 import { Icon3D, type IconName } from '../../components/Icon3D.tsx'
 import { KeyChanges } from '../../components/KeyChanges.tsx'
+import { Loading } from '../../components/Loading.tsx'
 import { Received } from '../../components/Received.tsx'
 import { useAction } from '../../components/useAction.ts'
 import { holds, useAccounts } from '../../data/account.ts'
@@ -26,7 +27,7 @@ import '../../styles/people.css'
 export function People({ onAct }: { onAct: (act: Act) => void }) {
   const { id, state, card, role, givers, others, error } = useVisit()
   const mine = useAccounts()
-  if (!state) return <p className="empty">{error ? 'Waiting for testnet…' : 'Reading who is who…'}</p>
+  if (!state) return <Loading>{error ? 'Waiting for testnet…' : 'Reading who is who…'}</Loading>
   const networks = state.pockets.length > 1
   return (
     <>

@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import { CalendarPlus, Check, Coins, Download, Lock } from 'lucide-react'
 import { Icon3D } from '../../components/Icon3D.tsx'
+import { Loading } from '../../components/Loading.tsx'
 import { PaidRow, PayoutRow } from '../../components/PayoutRow.tsx'
 import { download } from '../../data/csv.ts'
 import { toPlan } from '../../data/draft.ts'
@@ -19,7 +20,7 @@ const SHOWN = 8
 export function Payouts({ onAct }: { onAct: (act: Act) => void }) {
   const { id, state, role, error, events, labels } = useVisit()
   const paid = useMemo(() => events.filter(e => e.name === 'paid').reverse(), [events])
-  if (!state) return <p className="empty">{error ? 'Waiting for testnet…' : 'Reading the plan…'}</p>
+  if (!state) return <Loading>{error ? 'Waiting for testnet…' : 'Reading the plan…'}</Loading>
   const plan = planOf(state)
   const covered = plan.promised ? Number(((plan.promised - plan.short) * 100n) / plan.promised) : 100
   const { runsOut } = plan

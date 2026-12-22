@@ -1,4 +1,4 @@
-import { lazy, StrictMode, Suspense, useEffect, useRef, useSyncExternalStore } from 'react'
+import { lazy, StrictMode, Suspense, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from 'react'
 import { createRoot } from 'react-dom/client'
 import './lumen/styles/tokens.css'
 import './lumen/styles/backdrop.css'
@@ -6,9 +6,11 @@ import './lumen/styles/glass.css'
 import './styles/base.css'
 import './styles/shell.css'
 import './styles/ui.css'
+import './styles/motion.css'
 import { Backdrop } from './lumen/components/Backdrop.tsx'
 import { AppShell, Footer, PayHeader, SiteHeader, sectionName, useRoute } from './components/Shell.tsx'
 import { Guard } from './components/Guard.tsx'
+import { Loading } from './components/Loading.tsx'
 import { PageScrollbar } from './components/Scrollbar.tsx'
 import { HUB } from './data/config.ts'
 import { placeOf, queryOf } from './data/route.ts'
@@ -52,6 +54,18 @@ function TreasuryTitle({ section }: { section: string }) {
   return null
 }
 
+// Only move focus when the destination is on screen. A slow import can replace
+// the loading screen (and its focus) long after the hash has changed.
+function PagePosition({ where, previous }: { where: string; previous: RefObject<string> }) {
+  useLayoutEffect(() => {
+    if (previous.current === where) return
+    previous.current = where
+    window.scrollTo(0, 0)
+    if (!document.querySelector('dialog[open]')) document.getElementById('main')?.focus({ preventScroll: true })
+  }, [where, previous])
+  return null
+}
+
 function App() {
   const route = useRoute()
   const reduced = useReducedMotion()
@@ -63,16 +77,12 @@ function App() {
     if (!place) document.title = page && known ? `${TITLES[page]} · Orrery` : known ? 'Orrery · The group’s money, in plain sight' : 'Not found · Orrery'
   }, [page, known, place])
 
-  // A network's window opens over its section, so it is not a new place.
-  const where = place ? [place.id, place.section, place.section === 'networks' ? place.tab : ''].join('/') : page === 'docs' ? `docs/${route[1] ?? ''}` : page
-  // A new page starts at the top, and focus moves to it so screen readers
-  // announce it. The first load keeps the browser's own starting point.
-  const first = useRef(true)
-  useEffect(() => {
-    window.scrollTo(0, 0)
-    if (first.current) { first.current = false; return }
-    document.getElementById('main')?.focus({ preventScroll: true })
-  }, [where])
+  // Keep the navigation in place across chapters and tabs. A window over a
+  // network is still the same tab, so opening it preserves the scroll position.
+  const screen = place ? `${place.id}/${place.section}` : page
+  const where = place?.section === 'networks' ? `${screen}/${place.tab}`
+    : page === 'docs' || page === 'challenge' ? `${page}/${route[1] ?? ''}` : screen
+  const previous = useRef(where)
 
   // Fetch the other pages once the first one is idle, so navigation is instant.
   useEffect(() => {
@@ -98,8 +108,9 @@ function App() {
     : page === 'pay' ? <Pay />
     : <NotFound />
   const body = (
-    <Suspense fallback={<main id="main" className="page" tabIndex={-1} />}>
-      <Guard key={where}>{view}</Guard>
+    <Suspense fallback={<main id="main" className="page opening" tabIndex={-1}><Loading>Loading…</Loading></main>}>
+      <Guard key={screen}>{view}</Guard>
+      <PagePosition where={where} previous={previous} />
     </Suspense>
   )
   const inApp = !!place || IN_APP.includes(page) || (page === 'pay' && !invoice)

@@ -22,12 +22,12 @@
   font-size: 14.5px;
   font-weight: 520;
   color: #e3f0ff;
-  transition: background var(--lm-fast), color var(--lm-fast), gap var(--lm-fast);
+  transition: background var(--lm-fast), color var(--lm-fast), scale var(--lm-fast) var(--lm-out);
 }
 .site-header nav a:hover { background: #ffffff1c; color: #fff; }
 .site-header nav a[aria-current] { background: #ffffff24; color: #fff; }
 .site-header nav .open-app { margin-left: 8px; padding-inline: 20px 16px; background: linear-gradient(#fff, #eef5ff); color: #134cae; font-weight: 580; box-shadow: 0 5px 16px #06154a33; }
-.site-header nav .open-app:hover { gap: 11px; background: #fff; color: #0b3fa0; }
+.site-header nav .open-app:hover { background: #fff; color: #0b3fa0; }
 .pay-header { justify-content: center; }
 
 .app {
@@ -53,7 +53,22 @@
   backdrop-filter: blur(18px) saturate(130%);
 }
 .app-rail .site-brand { margin: 0 8px 26px; }
-.app-nav { display: grid; gap: 4px; }
+.app-nav { display: grid; gap: 4px; position: relative; isolation: isolate; }
+/* A pool of light travels behind the selected tab. Its first grid cell gives
+   it the right size even on the narrow, icon-only rail. */
+.app-nav:has([aria-current])::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  grid-area: 1 / 1 / 2 / 2;
+  inset: 0;
+  border-radius: 16px;
+  background: #9ad6ff52;
+  box-shadow: 0 0 22px #8bcaff52, inset 0 0 0 1px #c9e9ff47;
+  transform: translateY(calc(var(--current) * (100% + 4px)));
+  transition: transform 320ms var(--lm-out);
+  pointer-events: none;
+}
 .app-nav a, .app-foot > a {
   display: flex;
   align-items: center;
@@ -64,12 +79,12 @@
   font-size: 15px;
   font-weight: 500;
   color: #cfe2ff;
-  transition: background var(--lm-fast), color var(--lm-fast);
+  transition: background var(--lm-fast), scale var(--lm-fast) var(--lm-out);
 }
 .app-nav a:hover, .app-foot > a:hover { background: #ffffff17; color: #fff; }
 .app-nav a[aria-current] { background: linear-gradient(#fff, #eaf2ff); color: #134cae; font-weight: 570; box-shadow: 0 6px 16px #02114a40, inset 0 1px 2px #fff; }
 /* The treasury the rail is about; a press goes to all of them. */
-.switcher { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 11px; margin: -8px 0 18px; padding: 10px 12px 10px 10px; border-radius: 20px; background: #04184759; box-shadow: inset 0 0 0 1px #ffffff1a; transition: background var(--lm-fast); }
+.switcher { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 11px; margin: -8px 0 18px; padding: 10px 12px 10px 10px; border-radius: 20px; background: #04184759; box-shadow: inset 0 0 0 1px #ffffff1a; transition: background var(--lm-fast), scale var(--lm-fast) var(--lm-out); }
 .switcher:hover { background: #041847a6; }
 .switcher .icon3d { filter: drop-shadow(0 4px 5px #02134a66); }
 .switcher span { display: grid; gap: 1px; min-width: 0; }
@@ -77,7 +92,7 @@
 .switcher small, .you small { font-size: 12.5px; font-weight: 450; color: #a9c6ee; }
 .switcher > svg { color: #a9c6ee; }
 /* The visitor: who they are here, and the way to their account. */
-.you { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 16px 9px 11px; border-radius: 18px; background: #04184759; text-align: left; font-size: 14.5px; font-weight: 560; transition: background var(--lm-fast); }
+.you { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 16px 9px 11px; border-radius: 18px; background: #04184759; text-align: left; font-size: 14.5px; font-weight: 560; transition: background var(--lm-fast), scale var(--lm-fast) var(--lm-out); }
 .you:hover { background: #041847a6; }
 .you > span:last-child { display: flex; justify-content: space-between; align-items: baseline; flex: 1; gap: 8px; min-width: 0; }
 .you-none { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #ffffff24; }
@@ -147,7 +162,9 @@
     box-shadow: var(--lm-highlight), inset 0 0 0 1px #ffffff2e, 0 14px 34px #00082a99;
     backdrop-filter: blur(20px) saturate(140%);
   }
+  .app-nav:has([aria-current])::before { border-radius: 19px; transform: translateX(calc(var(--current) * 100%)); }
   .app-nav a { flex-direction: column; justify-content: center; gap: 3px; height: 52px; margin: 0; padding: 0; font-size: 11px; letter-spacing: -.02em; border-radius: 19px; }
+  .app-body { flex: 1; }
   .app-body > main { width: calc(100% - 32px); padding-block: 20px 28px; }
   .app-body .footer { padding-bottom: 100px; }
   .app-head h1 { font-size: 30px; }

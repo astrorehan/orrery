@@ -39,7 +39,7 @@
 .docs-intro h1 { font-size: clamp(56px, 8vw, 108px); font-weight: 540; letter-spacing: -.075em; line-height: .9; text-shadow: 0 0 40px #8dd3ff59; }
 .docs-intro p { font-size: 17px; line-height: 1.5; color: #dcecff; }
 .docs-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.docs-cards a { position: relative; display: grid; align-content: end; height: 100%; min-height: 216px; padding: 20px 22px; border-radius: 28px; background: linear-gradient(155deg, #dcedff2b, #c8e6ff0f 55%, #dcedff17); box-shadow: var(--lm-highlight), inset 0 0 0 1px #ffffff1f; transition: transform var(--lm-fast) var(--lm-out), background-color var(--lm-fast); }
+.docs-cards a { position: relative; display: grid; align-content: end; height: 100%; min-height: 216px; padding: 20px 22px; border-radius: 28px; background: linear-gradient(155deg, #dcedff2b, #c8e6ff0f 55%, #dcedff17); box-shadow: var(--lm-highlight), inset 0 0 0 1px #ffffff1f; transition: transform var(--lm-fast) var(--lm-out), background-color var(--lm-fast), scale var(--lm-fast) var(--lm-out); }
 .docs-cards .icon3d { position: absolute; left: 20px; top: 20px; filter: drop-shadow(0 12px 16px #02124a80); transition: transform .4s var(--lm-pop); }
 .docs-cards b { font-size: 19px; font-weight: 560; letter-spacing: -.04em; }
 .docs-cards small { margin-top: 3px; font-size: 13.5px; color: #c5dcff; }

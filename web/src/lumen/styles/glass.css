@@ -91,7 +91,7 @@
   gap: 12px;
   transition: box-shadow var(--lm-fast), transform var(--lm-fast);
 }
-.lm-slide:active { transform: scale(.97); }
+.lm-slide:active:not(:disabled) { transform: scale(.97); }
 .lm-slide:disabled { opacity: .45; }
 .lm-slide:hover:not(:disabled) { box-shadow: var(--lm-highlight), var(--lm-glow); }
 .lm-slide-arrow {
@@ -128,9 +128,10 @@
   overflow: hidden;
 }
 /* The inside scrolls, not the window: its rim stays where it is. */
-.lm-window[open] { display: flex; flex-direction: column; animation: lm-rise var(--lm-move) var(--lm-out); }
+.lm-window[open] { display: flex; flex-direction: column; animation: window-in 320ms var(--lm-out); }
 .lm-window:focus-visible { outline: none; }
-.lm-window::backdrop { background: #05143580; backdrop-filter: blur(10px); }
+.lm-window::backdrop { background: #05143580; backdrop-filter: blur(10px); animation: lm-reveal var(--lm-fast) var(--lm-out); }
+@keyframes window-in { from { opacity: 0; transform: translateY(14px) scale(.965); } }
 .lm-window-inner { min-height: 0; padding: 16px; overflow-y: auto; overscroll-behavior: contain; }
 .lm-window-inner > header, .lm-window-nav {
   display: flex;

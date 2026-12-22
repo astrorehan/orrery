@@ -1,0 +1,104 @@
+/* The mark on the way in. The satellite follows the tilted ring, passing
+   behind the planet on its far side. Both stand still under reduced motion. */
+.boot, .opening { display: grid; place-items: center; }
+.boot { min-height: 100svh; background: radial-gradient(ellipse at 50% 10%, #256fe5, #1038a6 48%, #071546); }
+@media (scripting: none) { .boot { display: none; } }
+.reading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #cfe2ff;
+}
+:is(.opening, .treasury) > .reading {
+  flex-direction: column;
+  justify-content: center;
+  min-height: min(36svh, 280px);
+  text-align: center;
+  gap: 8px;
+}
+.treasury:has(> .reading) { display: flex; flex-direction: column; }
+.treasury > .reading { flex: 1; }
+.orbit-loader { flex: none; width: 36px; aspect-ratio: 1; position: relative; transform-style: preserve-3d; }
+.boot > .orbit-loader,
+:is(.opening, .treasury) > .reading .orbit-loader { width: 84px; }
+.orbit-loader::before, .orbit-loader::after { content: ""; position: absolute; border-radius: 50%; }
+.orbit-loader::before {
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 8%, white 2%, #95d8ff 5%, #428ff4 8%, transparent 9%),
+    radial-gradient(closest-side, transparent 81%, #ace0ff80 84%, #f4fcff 88%, #82c0ff 91%, transparent 94%);
+  transform: rotate(22deg) rotateX(59deg);
+}
+.orbit-loader::after {
+  inset: 27%;
+  background: radial-gradient(circle at 30% 26%, white 5%, #def0ff 24%, #a5c8fd 62%, #548ee4 86%);
+  box-shadow: inset 0 1px 3px white, 0 0 22px #b9e5ff80;
+}
+@keyframes orbit-turn { to { transform: rotate(22deg) rotateX(59deg) rotate(1turn); } }
+@keyframes settle { from { opacity: .18; translate: 0 10px; } }
+@keyframes choose { from { scale: .91; } }
+@keyframes spring { from { scale: .78; rotate: -9deg; } }
+@keyframes fill-meter { from { scale: 0 1; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* No flash on a warm route, and no timer holding the next page back. */
+  .boot .orbit-loader, .reading { animation: lm-reveal 180ms ease-out 100ms backwards; }
+  .orbit-loader::before { animation: orbit-turn 1.35s linear infinite; }
+
+  /* Move the new content, keeping the frame, tab controls and dialogs still.
+     A refresh of the ledger does not restart an entrance. */
+  .page:not(.opening, .docs, .treasury, .challenge), .docs-index, .legal, .docs-body.doc-section,
+  .challenge > :is(.arena, .panel), .treasury > :is(.flow, .roles, .panel, .cover, .pockets, .split, .kpis),
+  .events, .graph-panel > :is(.graph-chart, .graph-map, .table-wrap), .account-restore,
+  .lm-window .done, .pay-done, .form-problem:not(:empty), .field-problem, .pay-status:not(:empty) {
+    animation: settle 300ms var(--lm-out);
+  }
+  .app-head h1, .pot-head h1 { animation: settle 240ms var(--lm-out); }
+  .pockets .world, .doc-head .icon3d, .lm-window .done > .icon3d { animation: spring var(--lm-move) var(--lm-pop); }
+  .pockets > li:nth-child(2n) .world { animation-delay: 45ms; animation-fill-mode: backwards; }
+  .cover-bar i, .meter i { transform-origin: left; animation: fill-meter 480ms var(--lm-out); }
+  .cover-bar svg { animation: lm-dot 320ms var(--lm-pop) 240ms backwards; }
+  .lm-copy .lucide-check, .live[data-state="live"] i, .sent-move .lucide-check { animation: lm-dot 320ms var(--lm-pop); }
+
+  /* Signal the selected item without moving the hit area or its neighbours. */
+  .app-nav a[aria-current] svg, .docs-nav [aria-current] .icon3d,
+  :is(.kinds, .picker, .choice) input:checked + :is(.icon3d, .world, svg) {
+    animation: spring 350ms var(--lm-pop);
+  }
+  .lm-filter :is([aria-current], [aria-pressed="true"]), .choice label:has(:checked) {
+    animation: choose 280ms var(--lm-pop);
+  }
+
+  /* The icon leads the link. Touch gets the same press feedback. */
+  :is(.app-nav a, .site-header nav a, .lm-copy, .lm-folder-object, .lm-filter > *, .you,
+      .choice label, .kinds label, .picker label, .pocket-card, .send, .attack-run,
+      .docs-cards a, .folder-new, .field-tool button, .switcher, .plan-drop):not(:disabled, :has(:disabled)):active {
+    scale: .965;
+  }
+  .lm-folder-object, .attack-run { transition: scale var(--lm-fast) var(--lm-out); }
+  :is(.site-header nav a, .app-nav a, .app-foot > a, .glass-button, .lm-icon-button, .lm-slide-arrow,
+      .lm-copy, .ext, .more, .doc-turn a, .folder-new, .send, .attack-own) > svg,
+  .site-brand .brand-mark, .switcher .icon3d, .you > :first-child, .attack-orb, .docs-nav .icon3d {
+    transition: transform 300ms var(--lm-pop);
+  }
+  .lm-folder-object:focus-visible .lm-insert { translate: 0 -3cqw; }
+  .lm-folder-object:focus-visible .lm-folder-art { transform: translateY(-1cqw) rotate(-5deg) scale(1.05); }
+  .footer nav a { transition: color var(--lm-fast), translate 250ms var(--lm-out); }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :is(a.site-brand, .switcher, .docs-nav a):hover :is(.brand-mark, .icon3d) { transform: rotate(-12deg) scale(1.1); }
+  :is(.app-nav a, .app-foot > a, .site-header nav a:not(.open-app), .glass-button, .lm-copy):hover:not(:disabled) > svg,
+  .you:hover > :first-child, .attack-run:enabled:hover .attack-orb {
+    transform: translateY(-2px) scale(1.1);
+  }
+  :is(.folder-new, .attack-own):hover > svg { transform: rotate(90deg) scale(1.12); }
+  .lm-icon-button:hover:enabled .lucide-x { transform: rotate(90deg); }
+  :is(.open-app, .more, .doc-turn a, .lm-icon-button):hover > :is(.lucide-arrow-right, .lucide-chevron-right),
+  .lm-slide:enabled:not(.is-sliding):hover .lm-slide-arrow > svg { transform: translateX(3px); }
+  :is(.doc-turn a, .lm-icon-button):hover > :is(.lucide-arrow-left, .lucide-chevron-left) { transform: translateX(-3px); }
+  .ext:hover > svg { transform: translate(2px, -2px); }
+  .footer nav a:hover { translate: 0 -2px; }
+}

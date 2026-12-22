@@ -63,9 +63,9 @@ a.inline:hover { color: #fff; text-decoration-color: #fff; }
 }
 .glass-button::before { opacity: .7; }
 @media (hover: hover) {
-  .glass-button:hover { background: #c9e5ff3b; box-shadow: var(--lm-highlight), 0 0 20px #89c9ff45; }
+  .glass-button:hover:not(:disabled) { background: #c9e5ff3b; box-shadow: var(--lm-highlight), 0 0 20px #89c9ff45; }
 }
-.glass-button:active { transform: scale(.97); }
+.glass-button:active:not(:disabled) { transform: scale(.97); }
 
 .lm-copy {
   display: inline-flex;
@@ -79,7 +79,7 @@ a.inline:hover { color: #fff; text-decoration-color: #fff; }
   position: relative;
   gap: 7px;
   flex: none;
-  transition: background var(--lm-fast);
+  transition: background var(--lm-fast), scale var(--lm-fast) var(--lm-out);
 }
 .lm-copy:hover { background: #fff2; }
 .lm-copy.with-text { padding-inline: 14px; font-size: 13px; }
@@ -109,9 +109,9 @@ a.inline:hover { color: #fff; text-decoration-color: #fff; }
   font-weight: 540;
   border-radius: 8px;
   color: #e6f2ff;
-  transition: gap var(--lm-fast) var(--lm-out), color var(--lm-fast);
+  transition: color var(--lm-fast);
 }
-.more:hover { gap: 10px; color: #fff; }
+.more:hover { color: #fff; }
 
 .panel {
   position: relative;

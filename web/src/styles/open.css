@@ -17,7 +17,7 @@
   background: linear-gradient(155deg, #dcedff24, #c8e6ff0d 60%, #dcedff17), #0a2a7a33;
   box-shadow: var(--lm-highlight);
   cursor: pointer;
-  transition: background var(--lm-fast), color var(--lm-fast), transform var(--lm-fast);
+  transition: background var(--lm-fast), color var(--lm-fast), transform var(--lm-fast), scale var(--lm-fast) var(--lm-out);
 }
 .kinds .icon3d { margin: 0 0 8px -4px; filter: drop-shadow(0 9px 9px #02114a73); transition: transform var(--lm-move) var(--lm-pop); }
 .kinds b { font-size: 18px; font-weight: 570; letter-spacing: -.04em; }

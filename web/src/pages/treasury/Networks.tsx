@@ -8,6 +8,7 @@ import { Account, Countdown, Tx } from '../../components/Bits.tsx'
 import { ChainLogo } from '../../components/ChainLogo.tsx'
 import { Problem } from '../../components/Form.tsx'
 import { Icon3D } from '../../components/Icon3D.tsx'
+import { Loading } from '../../components/Loading.tsx'
 import { Moved, Rewards } from '../../components/Moved.tsx'
 import { BandBar, PocketWindow, bandText, standingText } from '../../components/Pocket.tsx'
 import { TreasuryGraph } from '../../components/TreasuryGraph.tsx'
@@ -115,7 +116,7 @@ function onChain(p: Pocket, chain: bigint | null | undefined, vault: bigint): st
 }
 
 function Balances({ state, balances, onOpen, pending }: { state?: HubState; balances: Record<string, bigint | null>; onOpen: (name: string) => void; pending: string }) {
-  if (!state) return <p className="empty">{pending}</p>
+  if (!state) return <Loading>{pending}</Loading>
   return (
     <>
       <ul className="pockets">
@@ -266,7 +267,7 @@ function NextMove({ id, state, pending }: { id: string; state?: HubState; pendin
   return (
     <section className="panel next-move" aria-labelledby="next-title" aria-live="polite">
       <div className="panel-head"><h2 id="next-title"><Icon3D name="orbit" size={34} />What would help</h2></div>
-      {!answer ? <p className="empty">{state ? 'Asking the contract…' : pending}</p>
+      {!answer ? <Loading>{state ? 'Asking the contract…' : pending}</Loading>
         : 'error' in answer ? <p className="empty">{answer.error}</p>
         : 'none' in answer ? (
           <>
@@ -358,7 +359,7 @@ const MOVERS = 8
 function Helpers({ events, history, names, pending }: { events: ChainEvent[]; history: boolean; names: Map<string, string>; pending: string }) {
   const rows = useMemo(() => movers(events), [events])
   const [all, setAll] = useState(false)
-  if (!history) return <p className="empty">{pending}</p>
+  if (!history) return <Loading>{pending}</Loading>
   if (!rows.length) return <p className="empty">No one yet.</p>
   // The busiest, and every account the page can name; the rest on request.
   const shown = all ? rows : rows.filter((r, i) => i < MOVERS || names.has(r.address))

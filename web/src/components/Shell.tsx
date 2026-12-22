@@ -115,7 +115,8 @@ export function AppShell({ page, place, children }: { page: string; place?: Plac
       <header className="app-rail">
         <a className="site-brand" href="#/" aria-label="Orrery, home" title="Home"><Mark /><span>Orrery</span></a>
         {place && <Switcher />}
-        <nav aria-label={place ? 'This treasury' : 'App'} className="app-nav" style={{ '--tabs': items.length } as React.CSSProperties}>
+        <nav aria-label={place ? 'This treasury' : 'App'} className="app-nav"
+          style={{ '--tabs': items.length, '--current': items.findIndex(item => item.current) } as React.CSSProperties}>
           {items.map(({ id, href, name, icon: Icon, current }) => (
             <a key={id} href={href} aria-label={name} title={name} aria-current={current ? 'page' : undefined}>
               <Icon size={20} aria-hidden="true" /><span>{name}</span>

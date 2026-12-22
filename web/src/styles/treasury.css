@@ -65,7 +65,7 @@
   text-align: left;
   background: linear-gradient(155deg, #dcedff26, #c8e6ff0d 60%, #dcedff17), #0a2a7a33;
   box-shadow: var(--lm-highlight), var(--lm-shadow);
-  transition: transform var(--lm-move) var(--lm-out), background var(--lm-fast), box-shadow var(--lm-move);
+  transition: transform var(--lm-move) var(--lm-out), background var(--lm-fast), box-shadow var(--lm-move), scale var(--lm-fast) var(--lm-out);
 }
 .pocket-card::before { opacity: .55; }
 .pocket-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }

@@ -41,7 +41,6 @@
   margin: 0 auto;
   width: min(calc(100% - var(--lm-gutter) * 2), 1160px);
   padding-block: clamp(46px, 7.7vh, 86px) clamp(40px, 6vw, 90px);
-  animation: lm-reveal .45s var(--lm-out);
 }
 .eyebrow {
   font-size: 12px;
@@ -66,7 +65,7 @@
   background: #c8e5ff14;
   font-size: 14px;
   font-weight: 500;
-  transition: background var(--lm-fast), color var(--lm-fast);
+  transition: background var(--lm-fast), color var(--lm-fast), scale var(--lm-fast) var(--lm-out);
 }
 .lm-filter :is(button, a):hover { background-color: #c8e5ff36; }
 .lm-filter :is(button[aria-pressed="true"], a[aria-current]) {
@@ -126,6 +125,7 @@
 
 /* Motion off: everything rests at its final state (Lumen). */
 .lumen[data-motion="off"] *,
+.lumen[data-motion="off"] *::backdrop,
 .lumen[data-motion="off"] *::after,
 .lumen[data-motion="off"] *::before {
   animation: none !important;

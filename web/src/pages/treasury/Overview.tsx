@@ -10,6 +10,7 @@ import { EventRow } from '../../components/EventRow.tsx'
 import { Arrow, Side } from '../../components/Flow.tsx'
 import { Icon3D } from '../../components/Icon3D.tsx'
 import { KeyChanges } from '../../components/KeyChanges.tsx'
+import { Loading } from '../../components/Loading.tsx'
 import { PaidRow, PayoutRow, payoutHref } from '../../components/PayoutRow.tsx'
 import { Pot } from '../../components/Pot.tsx'
 import { World } from '../../components/World.tsx'
@@ -40,7 +41,7 @@ export function Overview({ onAct }: { onAct: (act: Act) => void }) {
   // What people did. Transfers between networks, reports and refusals are on the other pages.
   const recent = useMemo(() => news(events).filter(e => !['receipt', 'report_requested', 'labelled', 'provisional'].includes(e.name)).map(e => ({ e, line: describe(e, words) }))
     .filter(({ line }) => line.kind !== 'move' && line.kind !== 'refusal').slice(-SHOWN).reverse(), [events, words])
-  if (!state || !plan) return <p className="empty">{error ? 'Stellar testnet is not answering. Trying again…' : 'Reading the treasury from testnet…'}</p>
+  if (!state || !plan) return <Loading>{error ? 'Stellar testnet is not answering. Trying again…' : 'Reading the treasury from testnet…'}</Loading>
 
   const paidOut = paid.reduce((sum, e) => sum + big(e.data.amount), 0n)
   const fees = paid.reduce((sum, e) => sum + feeOf(e), 0n)

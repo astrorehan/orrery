@@ -99,7 +99,7 @@ export function Docs({ section }: { section?: string }) {
             ))}
           </ul>
         </nav>
-        <article className="docs-body doc-section">
+        <article key={chapter.id} className="docs-body doc-section">
           <header className="doc-head"><Icon3D name={chapter.icon} size={92} /><h1>{chapter.title}</h1></header>
           <Body />
           <nav className="doc-turn" aria-label="Next chapter">
