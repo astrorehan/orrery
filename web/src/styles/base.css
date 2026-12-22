@@ -63,10 +63,4 @@ html { scroll-padding-top: 24px; }
 }
 .skip-link:focus-visible { transform: none; outline-offset: 3px; }
 
-.boot {
-  display: grid;
-  place-items: center;
-  min-height: 100svh;
-  background: radial-gradient(ellipse at top, #347bea, #123fb0 45%, #091334);
-}
 main[tabindex="-1"]:focus { outline: none; }

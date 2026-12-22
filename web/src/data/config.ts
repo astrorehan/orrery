@@ -4,6 +4,7 @@
 
 import deployments from '../../../deployments.json'
 import errorsSource from '../../../contracts/hub/src/errors.rs?raw'
+import deskErrorsSource from '../../../contracts/desk/src/errors.rs?raw'
 import { parseCodes, type LawCode } from './codes.ts'
 import type { PocketKind } from './model.ts'
 
@@ -19,8 +20,12 @@ interface ChainFile {
   friendbot?: string
   networkPassphrase?: string
   usdcIssuer?: string
+  messageTransmitter?: string
+  tokenMessenger?: string
+  iris?: string
   slaSecs?: number
   gas?: string
+  chainId?: number
   note?: string
 }
 
@@ -33,6 +38,8 @@ export interface HubDeployment { contractId: string; owner: string; deployTx?: s
 export interface SpokeDeployment { domain: number; address: string; deployTx: string; registerTx?: string; block?: number }
 /** A yield venue on Stellar; on testnet, the mock in contracts/venue-mock. */
 export interface VenueDeployment { contractId: string; aprBps: number; deployTx?: string; reserveTx?: string; registerTx?: string; admin?: string; wasmHash?: string }
+/** The desk (contracts/desk): opens treasuries, and keeps their names and labels. */
+export interface DeskDeployment { contractId: string; wasmHash?: string; deployTx?: string; ledger: number; examples?: string[] }
 /** An earlier hub, retired with its spokes and the runs recorded on it. */
 export interface RetiredHub { hub: HubDeployment; spokes: Record<string, SpokeDeployment>; evidence?: Record<string, unknown>; retiredAt?: string }
 
@@ -41,6 +48,7 @@ export interface Deployments {
   hub?: HubDeployment
   spokes: Record<string, SpokeDeployment>
   venues?: Record<string, VenueDeployment>
+  desk?: DeskDeployment
   evidence: Record<string, unknown>
   /** Earlier hubs, oldest first. */
   history?: RetiredHub[]
@@ -50,6 +58,9 @@ export interface Deployments {
 
 export const DEPLOYMENTS = deployments as unknown as Deployments
 export const HUB = DEPLOYMENTS.hub!
+export const DESK = import.meta.env.VITE_DESK || DEPLOYMENTS.desk?.contractId
+/** Treasuries that show each use, the live one on seven chains last. */
+export const EXAMPLES = [...(DEPLOYMENTS.desk?.examples ?? []), HUB.contractId]
 export const HISTORY: RetiredHub[] = DEPLOYMENTS.history ?? []
 export const AGENT_ACCOUNTS = DEPLOYMENTS.agents ?? {}
 /** The hub's version: 1 for the first hub, one more for every retired one. */
@@ -58,12 +69,16 @@ export const HUB_VERSION = HISTORY.length + 1
 export const MOCK_VENUES = DEPLOYMENTS.network === 'testnet'
 export const REPO = 'https://github.com/astrorehan/orrery'
 export const RPC = stellar.rpc
-export const HORIZON = stellar.horizon ?? 'https://horizon-testnet.stellar.org'
 /** Testnet only: friendbot funds the throwaway account the site signs with. */
 export const FRIENDBOT = stellar.friendbot
 export const PASSPHRASE = stellar.networkPassphrase ?? 'Test SDF Network ; September 2015'
 /** USDC on Stellar as a classic asset: a mover needs a trustline to it to claim tips. */
 export const USDC_ISSUER = stellar.usdcIssuer
+/** Circle's service that signs for USDC burned on another network, and its contract on Stellar that checks the signature. */
+export const IRIS = stellar.iris!
+export const TRANSMITTER = stellar.messageTransmitter!
+/** Circle gives out test USDC on every network. */
+export const FAUCET = 'https://faucet.circle.com'
 
 export interface PocketInfo {
   name: string
@@ -77,6 +92,10 @@ export interface PocketInfo {
   note?: string
   rpc?: string
   usdc?: string
+  /** EVM chains: Circle's contract that burns USDC for another network; and for a wallet, the chain id and the gas token. */
+  tokenMessenger?: string
+  chainId?: number
+  gas?: string
   deployTx?: string
   registerTx?: string
   /** Venues: the interest rate, and whether it is the testnet mock. */
@@ -115,12 +134,19 @@ export const SPOKES: PocketInfo[] = Object.entries(DEPLOYMENTS.spokes).flatMap((
     note: chain.note,
     rpc: chain.rpc,
     usdc: chain.usdc,
+    tokenMessenger: chain.tokenMessenger,
+    chainId: chain.chainId,
+    gas: chain.gas,
     deployTx: spoke.deployTx,
     registerTx: spoke.registerTx,
   }]
 })
 
 const title = (name: string) => name.charAt(0).toUpperCase() + name.slice(1)
+
+export interface PayingNetwork extends PocketInfo { chainId: number; usdc: string; tokenMessenger: string }
+/** The networks someone can put money in from, with a wallet of their own. */
+export const FROM = SPOKES.filter((s): s is PayingNetwork => !!s.chainId && !!s.usdc && !!s.tokenMessenger)
 
 /** Every registered yield venue: contracts on Stellar that only the vault trades with. */
 export const VENUES: PocketInfo[] = Object.entries(DEPLOYMENTS.venues ?? {}).map(([name, venue]) => ({
@@ -178,9 +204,10 @@ export function txUrl(hash: string, pocket?: string): string {
 }
 
 export const CODES: LawCode[] = parseCodes(errorsSource)
-const codeMap = new Map(CODES.map(item => [item.code, item]))
+export const DESK_CODES: LawCode[] = parseCodes(deskErrorsSource)
+const codeMap = new Map([...CODES, ...DESK_CODES].map(item => [item.code, item]))
 export const lawCode = (code: number): LawCode =>
-  codeMap.get(code) ?? { code, name: `Code ${code}`, meaning: '', law: 'Other' }
+  codeMap.get(code) ?? { code, name: `Code ${code}`, say: `Code ${code}`, meaning: '', law: 'Other' }
 
 /** `chain` reads testnet straight from the browser; `auto` tries the console's /api first. */
 export const DATA_MODE: 'auto' | 'chain' = import.meta.env.VITE_DATA === 'chain' ? 'chain' : 'auto'

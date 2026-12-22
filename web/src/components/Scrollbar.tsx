@@ -3,7 +3,7 @@
 // while scrolling or when the pointer nears the edge, and it can be dragged.
 // Keyboard, wheel and touch scrolling stay native.
 
-import { useEffect, useRef, type ReactNode, type HTMLAttributes } from 'react'
+import { useEffect, useRef } from 'react'
 
 type Axis = 'x' | 'y'
 
@@ -110,20 +110,4 @@ export function PageScrollbar() {
   const thumb = useRef<HTMLDivElement>(null)
   useEffect(() => attach(thumb.current!, null, 'y'), [])
   return <div className="scroll-thumb" ref={thumb} aria-hidden="true" hidden />
-}
-
-/** A scrollable box with the same overlay thumb. */
-export function ScrollArea({ axis = 'y', children, className = '', ...props }: {
-  axis?: Axis
-  children: ReactNode
-} & HTMLAttributes<HTMLDivElement>) {
-  const area = useRef<HTMLDivElement>(null)
-  const thumb = useRef<HTMLDivElement>(null)
-  useEffect(() => attach(thumb.current!, area.current!, axis), [axis])
-  return (
-    <div ref={area} className={`scroll-area ${className}`} {...props}>
-      {children}
-      <div className="scroll-thumb" data-axis={axis} ref={thumb} aria-hidden="true" hidden />
-    </div>
-  )
 }

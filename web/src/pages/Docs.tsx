@@ -1,26 +1,37 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Circle, FileSearch, FlaskConical, Flag, FolderPlus, Forward, Gift, HandCoins, ListChecks, OctagonAlert, PlaneLanding, Radio, RefreshCw, Send, Share2, Signature, Tag, Undo2 } from 'lucide-react'
 import { CopyButton } from '../lumen/components/Copy.tsx'
 import { Account, Code, External, Meaning, Tx } from '../components/Bits.tsx'
-import { ChainLogo } from '../components/ChainLogo.tsx'
-import { AGENT_ACCOUNTS, CODES, HISTORY, HUB, HUB_VERSION, REPO, SPOKES, VAULT, VENUES, stellarAccount, stellarTx, txUrl } from '../data/config.ts'
+import { Icon3D, type IconName } from '../components/Icon3D.tsx'
+import { Route } from '../components/Route.tsx'
+import { World } from '../components/World.tsx'
+import { AGENT_ACCOUNTS, CODES, DEPLOYMENTS, DESK, DESK_CODES, FROM, HISTORY, HUB, HUB_VERSION, REPO, SPOKES, VAULT, VENUES, stellarAccount, stellarTx, txUrl } from '../data/config.ts'
 import { LAWS } from '../data/codes.ts'
 import { dateUtc, duration, short } from '../data/format.ts'
-import { mandateProof, oldKeyProof, onHub, passkeyRun, venueRun } from '../data/evidence.ts'
+import { treasuryHref } from '../data/route.ts'
+import { breakerProof, guardianRun, mandateProof, migrationRun, oldKeyProof, onHub, passkeyRun, payeeProof, recoveryRun, vetoProof, venueRun } from '../data/evidence.ts'
+import mutation from '../../../docs/mutation.json'
 import '../styles/docs.css'
 
-const SECTIONS = [
-  { id: 'overview', title: 'Overview' },
-  { id: 'laws', title: 'The three laws' },
-  { id: 'codes', title: 'Refusal codes' },
-  { id: 'agents', title: 'Move the treasury' },
-  { id: 'mcp', title: 'MCP server' },
-  { id: 'architecture', title: 'How it fits together' },
-  { id: 'owner', title: 'The owner' },
-  { id: 'deployments', title: 'Deployments' },
-  { id: 'api', title: 'Console API' },
-  { id: 'threats', title: 'Threat model' },
-  { id: 'status', title: 'Real, mocked, not done' },
+/** One chapter to a page. `hint` is all the index says about it. */
+const CHAPTERS: { id: string; title: string; hint: string; icon: IconName }[] = [
+  { id: 'start', title: 'Get started', hint: 'Open one, share it, pay people', icon: 'tin' },
+  { id: 'owner', title: 'Who may do what', hint: 'Anyone, the owner, a guardian', icon: 'people' },
+  { id: 'architecture', title: 'How money travels', hint: 'In, across and out', icon: 'comet' },
+  { id: 'laws', title: 'The three laws', hint: 'What every move must obey', icon: 'shield' },
+  { id: 'codes', title: 'Refusals', hint: 'Every no, by number', icon: 'stop' },
+  { id: 'agents', title: 'Become a helper', hint: 'Move money, earn the reward', icon: 'robot' },
+  { id: 'mcp', title: 'For AI agents', hint: 'Five tools over MCP', icon: 'bolt' },
+  { id: 'threats', title: 'What can go wrong', hint: 'And what it costs', icon: 'magnet' },
+  { id: 'deployments', title: 'Contracts', hint: 'Every address, every network', icon: 'planet' },
+  { id: 'tests', title: 'Tests', hint: 'What is proven, and how', icon: 'chart' },
+  { id: 'api', title: 'Console API', hint: 'Read-only JSON', icon: 'antenna' },
+  { id: 'status', title: 'Real, mocked, not done', hint: 'No surprises', icon: 'mandate' },
 ]
+
+/** The order the hub checks a move in: its route, then the move itself. */
+const ROUTE_CHECKS = [101, 102, 411, 108, 405, 408, 410, 409, 414]
+const MOVE_CHECKS = [405, 401, 403, 402, 301, 407, 406]
 
 const LOOP = `import { quoteMove, moveFunds, state } from "./ts/hub.ts";
 import { bestMove } from "./ts/laws.ts";
@@ -34,6 +45,28 @@ if (best) {
   console.log(r.result.accepted, r.result.code, r.hash);
 }`
 
+const DESK_COMMANDS = `npm run desk -- open "Comet Cup" --kind prizes --goal 20
+npm run desk -- put-in 10 --name "A local cafe" --to C…
+npm run desk -- plan demo/plans/comet-cup.json --to C…
+npm run desk -- pay C…
+npm run desk -- show C…`
+
+/** What the pages call a thing, and what the contracts call it. */
+const WORDS: [string, string][] = [
+  ['A treasury', 'hub'],
+  ['A network it keeps money on', 'pocket, spoke'],
+  ['The yield account', 'venue'],
+  ['A payout', 'obligation'],
+  ['A transfer', 'move, flight'],
+  ['A helper, and the reward', 'mover, tip'],
+  ['Target range', 'band'],
+  ['Off target', 'D'],
+  ['Transfers paused', 'quarantine'],
+  ['Late, not counted', 'suspense'],
+  ['The treasury’s rules', 'mandate'],
+  ['Balance snapshot', 'checkpoint'],
+]
+
 const MCP = 'claude mcp add orrery -- /path/to/orrery/node_modules/.bin/tsx /path/to/orrery/ts/cli.ts mcp'
 
 function Block({ code, name }: { code: string; name: string }) {
@@ -45,229 +78,457 @@ function Block({ code, name }: { code: string; name: string }) {
   )
 }
 
-function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
-  return (
-    <section id={`doc-${id}`} className="doc-section" aria-labelledby={`doc-${id}-title`}>
-      <h2 id={`doc-${id}-title`}><a href={`#/docs/${id}`}>{title}</a></h2>
-      {children}
-    </section>
-  )
-}
-
 export function Docs({ section }: { section?: string }) {
-  const [current, setCurrent] = useState(section ?? 'overview')
-  const lawGroups = useMemo(() => Object.entries(LAWS).map(([n, law]) => ({ law, codes: CODES.filter(c => Math.floor(c.code / 100) === Number(n)) })), [])
-  const passkey = passkeyRun()
-  const mandate = mandateProof()
-  const oldKey = oldKeyProof()
-  const venue = VENUES[0]
-  const venueCover = venueRun()
-
-  useEffect(() => {
-    if (!section) return
-    document.getElementById(`doc-${section}`)?.scrollIntoView({ block: 'start' })
-    setCurrent(section)
-  }, [section])
-
-  // The nav follows the reader.
-  useEffect(() => {
-    const seen = new IntersectionObserver(entries => {
-      const top = entries.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0]
-      if (top) setCurrent(top.target.id.replace('doc-', ''))
-    }, { rootMargin: '-15% 0px -70% 0px' })
-    document.querySelectorAll('.doc-section').forEach(node => seen.observe(node))
-    return () => seen.disconnect()
-  }, [])
-
+  const at = CHAPTERS.findIndex(c => c.id === section)
+  const chapter = CHAPTERS[at]
+  if (!chapter) return <Index />
+  const before = CHAPTERS[at - 1]
+  const after = CHAPTERS[at + 1]
+  const Body = BODY[chapter.id]
   return (
     <main id="main" className="page docs" tabIndex={-1}>
-      <header className="page-header">
-        <div>
-          <p className="eyebrow">Orrery<span>·</span>Stellar testnet</p>
-          <h1>Docs</h1>
-        </div>
-      </header>
       <div className="docs-layout">
-        <nav className="docs-nav" aria-label="Sections">
+        <nav className="docs-nav" aria-label="Chapters">
+          <a className="docs-up" href="#/docs"><ArrowLeft size={16} aria-hidden="true" />Docs</a>
           <ul>
-            {SECTIONS.map(s => (
-              <li key={s.id}><a href={`#/docs/${s.id}`} aria-current={current === s.id ? 'location' : undefined}>{s.title}</a></li>
+            {CHAPTERS.map(c => (
+              <li key={c.id}><a href={`#/docs/${c.id}`} aria-current={c === chapter ? 'page' : undefined}><Icon3D name={c.icon} size={26} />{c.title}</a></li>
             ))}
           </ul>
         </nav>
-        <article className="docs-body">
-          <Section id="overview" title="Overview">
-            <p>Orrery is a USDC treasury spread over Stellar and {SPOKES.length} EVM chains, connected by Circle’s CCTP V2. The money sits in a vault inside a Soroban contract, the hub, in keyless spoke contracts on the other chains{venue && <>, and in a yield venue on Stellar that the owner approved{venue.mock && ' (a mock on testnet)'}</>}.</p>
-            <p>Moving money between them is a public function. Anyone, including any AI agent, may call <code>move_funds</code>. The hub accepts a move only if it obeys three laws, so a mover can only ever do what the owner wants: bring the treasury closer to the owner’s targets. Movers earn a small tip for each move that lands on time.</p>
-            <p>Bots and AI agents rebalance fast, but they usually hold keys, and whoever steers them can send the money anywhere. Orrery does not try to make agents impossible to fool. It makes fooling them pointless: the key that moves the money cannot take it.</p>
-            <p>Everything here runs on testnets. No real money is involved, and the contracts are not audited.</p>
-          </Section>
-
-          <Section id="laws" title="The three laws">
-            <ol className="doc-laws">
-              <li><b>Perimeter.</b> Money only moves between registered pockets: the vault on Stellar, spokes on other CCTP chains, and yield venues on Stellar, which trade only with the vault. Burn destinations come from the hub’s registry, never from the caller. A spoke can only burn home to the hub. Money leaves the treasury only through an obligation the owner signed.</li>
-              <li><b>Conservation.</b> Every unit is at rest in a known pocket or in flight with an id and a deadline. Money in flight clears only through Circle attestations. Late money stops counting, and anyone can trip the breaker.</li>
-              <li><b>Convergence.</b> Each pocket has a target band. D is the weighted distance of all pockets from their bands. A move must lower D by at least <code>max(epsilon, kappa × fee)</code>. D cannot cycle, so funds cannot be ping-ponged, drained or drifted, and a mover’s tip is paid per unit of D it removed.</li>
-            </ol>
-            <p>A move is checked in a fixed order. First the route: 101, 102, 411, 108, 405, 408, 410, 409, 414. Then the move itself: 405, 401, 403, 402, 301, 407, 406. A refusal always names the first rule broken. A refused move is still a successful transaction: it emits <code>rejected(mover, code)</code> and changes nothing else, so every refusal stays visible on chain.</p>
-          </Section>
-
-          <Section id="codes" title="Refusal codes">
-            <p>Read from the hub’s source (<External href={`${REPO}/blob/main/contracts/hub/src/errors.rs`}>errors.rs</External>) when this site was built.</p>
-            {lawGroups.map(group => (
-              <div key={group.law} className="code-group">
-                <h3>{group.law}</h3>
-                <ul>
-                  {group.codes.map(c => (
-                    <li key={c.code}><Code code={c.code} /><span><Meaning text={c.meaning} /></span></li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </Section>
-
-          <Section id="agents" title="Move the treasury">
-            <p>Any Stellar account may call <code>move_funds</code>. No API key, registration or permission is needed, because the hub refuses every move that breaks a law.</p>
-            <ol className="doc-steps">
-              <li><b>Read</b> <code>state()</code>. It is free to simulate and returns every pocket’s <code>e</code> (counted), <code>w</code> (landed), effective band, deviation, quarantine and suspense, plus open flights, obligations and today’s budgets.</li>
-              <li><b>Pick</b> a move <code>(from, to, amount)</code>. Pocket names are symbols (<code>vault</code>, <code>arc</code>, …). Amounts are in stroops (1 USDC = 10,000,000), rounded down to whole CCTP units.</li>
-              <li><b>Quote</b> with <code>quote_move(from, to, amount)</code>, also a free simulation. It returns the amount, fee, credit, gain, required gain, tip and deadline, or the code of the law that would refuse the move.</li>
-              <li><b>Move</b> with <code>move_funds(mover, from, to, amount)</code>, signed by the mover. A refused move costs only the transaction fee.</li>
-              <li><b>Get paid.</b> If the flight lands by its deadline, its tip is credited to <code>tips_owed(mover)</code>. <code>claim_tips(mover)</code> pays it out; the mover needs a USDC trustline.</li>
-            </ol>
-            <Block code={LOOP} name="TypeScript loop" />
-            <p>From this site, with no setup: <a className="inline" href="#/challenge">Sign and send</a> on the challenge page signs each move with a throwaway testnet account made in your tab.</p>
-            <h3>Other public duties</h3>
-            <div className="doc-table" tabIndex={0} role="region" aria-label="Public duties table">
-              <table className="table">
-                <thead><tr><th scope="col">Call</th><th scope="col">When</th><th scope="col">Effect</th></tr></thead>
-                <tbody>
-                  <tr><th scope="row"><code>settle_inbound</code></th><td>A spoke burned home</td><td>Mints to the hub, lands the flight, sends a spoke-to-spoke second hop</td></tr>
-                  <tr><th scope="row"><code>receive_message</code> on Stellar</th><td>A spoke sent a receipt</td><td>Delivers the receipt to the hub</td></tr>
-                  <tr><th scope="row"><code>completeInbound</code> on a spoke</th><td>The hub pushed to a spoke</td><td>Mints to the spoke and answers with a receipt</td></tr>
-                  <tr><th scope="row"><code>receiveMessage</code> on EVM</th><td>The hub sent RECALL or REPORT</td><td>The spoke burns home, or reports</td></tr>
-                  <tr><th scope="row"><code>execute_obligation</code></th><td>A payout is due and funded</td><td>Pays the payee; other chains through Circle’s Forwarding Service</td></tr>
-                  <tr><th scope="row"><code>flag_overdue</code></th><td>A flight is past its deadline</td><td>Quarantines that rail: the circuit breaker</td></tr>
-                  <tr><th scope="row"><code>request_report</code></th><td>A spoke’s balance looks stale</td><td>Asks the spoke for a fresh receipt, at most once per 60 s</td></tr>
-                </tbody>
-              </table>
-            </div>
-            <p><code>npm run relay</code> does the first four, and <code>npm run pilot</code> does moves and keeper duties. Both use throwaway testnet accounts and hold no power over the treasury.</p>
-          </Section>
-
-          <Section id="mcp" title="MCP server">
-            <p><code>npx tsx ts/cli.ts mcp</code> serves the same loop on stdio as five tools: <code>orrery_state</code>, <code>orrery_best_move</code>, <code>orrery_quote_move</code>, <code>orrery_move_funds</code> and <code>orrery_claim_tips</code>, with amounts as decimal USDC strings. It checks argument types and nothing else: whether a move happens is the hub’s call. Moves are signed by <code>ORRERY_MOVER_SECRET</code>, or by a throwaway testnet key that friendbot funds on first use.</p>
-            <Block code={MCP} name="MCP command" />
-            <p>A compromised agent, or one talked into something by a prompt injection, is still just a mover: its worst case is a lawful move that is not optimal. <a className="inline" href="#/challenge/injection">See the recorded injection run.</a></p>
-          </Section>
-
-          <Section id="architecture" title="How it fits together">
-            <ul className="doc-list">
-              <li><b>Push</b>, vault to spoke. The hub burns with the spoke as mint recipient and destination caller, so only the spoke can complete it and count it. The spoke sends a receipt (sequence, flight id, balance, cumulative counters) back.</li>
-              <li><b>Recall</b>, spoke to vault. The hub sends a RECALL command; the spoke burns home with the hub as mint recipient and destination caller, so the money passes <code>settle_inbound</code> and the ledger sees every dollar.</li>
-              <li><b>Spoke to spoke</b> is one logical move. The second hop leaves inside the same <code>settle_inbound</code> transaction that lands the first.</li>
-              <li><b>Payouts.</b> The owner approves an obligation (payee, amount, due time). The vault’s band rises inside the lead window, which makes recalls into the vault lawful and drains out of it unlawful. At the due time anyone executes it; payouts to other chains use Circle’s Forwarding Service.</li>
-              <li><b>Spokes</b> are Solidity contracts with no owner and no upgrade path. Changing one means deploying again.</li>
-              <li><b>Venues.</b> A yield venue is a contract on Stellar that the owner registers. A move between it and the vault settles in the same transaction, with no fee and no flight: the hub authorizes exactly one USDC transfer of exactly the amount. Any other route is refused (108). If the venue’s share rate falls below the hub’s mark, the breaker refuses new money into it (414); withdrawals still work, and <code>evacuate</code> withdraws everything.{venueCover?.move && <> On testnet a payout was covered this way: <Tx hash={venueCover.move.tx}>{venueCover.move.amount} USDC came back from {venueCover.move.from}</Tx>{venueCover.obligation?.payTx && <>, then the payout was <Tx hash={venueCover.obligation.payTx}>paid</Tx></>}.</>}</li>
-            </ul>
-            <p>State stays bounded: 16 pockets, 24 flights, 32 obligations, so a mover can never make a check more expensive. A law check costs 1.1–1.7 million CPU instructions on testnet, under 0.5% of a transaction’s limit.</p>
-          </Section>
-
-          <Section id="owner" title="The owner">
-            <p>The testnet hub’s owner is a passkey: an OpenZeppelin smart account, deployed with Smart Account Kit, whose only signer is a WebAuthn (secp256r1) credential. Every owner call (the mandate, spoke registration, payouts) carries a WebAuthn signature that the account checks on chain. For the project’s scripts a software authenticator stands in for a device.</p>
-            <p>Only the owner can call <code>set_mandate</code> (bands and budgets), <code>set_route</code>, <code>register_spoke</code>, <code>register_venue</code>, <code>approve_obligation</code>, <code>cancel_obligation</code>, <code>unquarantine</code>, <code>freeze</code> and <code>evacuate</code>. <code>transfer_ownership</code> needs both the old and the new owner to sign.</p>
-            {passkey && (
-              <dl className="facts doc-facts">
-                <div><dt>Owner account</dt><dd><External href={stellarAccount(passkey.account)} className="mono">{short(passkey.account, 6, 6)}</External></dd></div>
-                {passkey.transferTx && <div><dt>Handed over{onHub(passkey.source, ', ')}</dt><dd><External href={stellarTx(passkey.transferTx)} className="mono">{short(passkey.transferTx, 6, 4)}</External></dd></div>}
-                {mandate && <div><dt>Mandate signed by the passkey{onHub(mandate.source, ', ')}</dt><dd><External href={stellarTx(mandate.tx)} className="mono">{short(mandate.tx, 6, 4)}</External></dd></div>}
-                {oldKey && <div><dt>Old owner key refused{onHub(oldKey.source, ', ')}</dt><dd><External href={stellarTx(oldKey.tx)} className="mono">{short(oldKey.tx, 6, 4)}</External></dd></div>}
-              </dl>
-            )}
-          </Section>
-
-          <Section id="deployments" title="Deployments">
-            <p>From <External href={`${REPO}/blob/main/deployments.json`}>deployments.json</External>. All on testnets.</p>
-            <div className="doc-table" tabIndex={0} role="region" aria-label="Deployments table">
-              <table className="table">
-                <thead><tr><th scope="col">Pocket</th><th scope="col">Chain</th><th scope="col">Domain</th><th scope="col">Contract</th><th scope="col">Settles within</th><th scope="col">Deployed</th></tr></thead>
-                <tbody>
-                  <tr>
-                    <th scope="row">{VAULT.name}</th><td><span className="with-logo"><ChainLogo info={VAULT} />Stellar testnet</span></td><td className="num">{VAULT.domain}</td>
-                    <td><External href={stellarAccount(HUB.contractId)} className="mono">{short(HUB.contractId, 5, 4)}</External></td><td>—</td>
-                    <td>{HUB.deployTx ? <External href={stellarTx(HUB.deployTx)} className="mono">{short(HUB.deployTx, 5, 4)}</External> : '—'}</td>
-                  </tr>
-                  {SPOKES.map(s => (
-                    <tr key={s.name}>
-                      <th scope="row">{s.name}</th><td><span className="with-logo"><ChainLogo info={s} />{s.label}</span></td><td className="num">{s.domain}</td>
-                      <td><External href={`${s.explorer}/address/${s.address}`} className="mono">{short(s.address, 6, 4)}</External></td>
-                      <td className="num">{duration(s.sla)}</td>
-                      <td>{s.deployTx ? <External href={txUrl(s.deployTx, s.name)} className="mono">{short(s.deployTx, 6, 4)}</External> : '—'}</td>
-                    </tr>
-                  ))}
-                  {VENUES.map(v => (
-                    <tr key={v.name}>
-                      <th scope="row">{v.name}</th><td><span className="with-logo"><ChainLogo info={v} />Stellar testnet, {v.mock ? 'mock venue' : 'venue'}</span></td><td className="num">{v.domain}</td>
-                      <td><External href={stellarAccount(v.address)} className="mono">{short(v.address, 5, 4)}</External></td>
-                      <td>Same transaction</td>
-                      <td>{v.deployTx ? <External href={stellarTx(v.deployTx)} className="mono">{short(v.deployTx, 5, 4)}</External> : '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {HISTORY.length > 0 && (
-              <p>This is hub v{HUB_VERSION}, deployed {dateUtc(Date.parse(HUB.deployedAt) / 1000)}. {HISTORY.map((h, i) => (
-                <span key={h.hub.contractId}>Hub v{i + 1} (<External href={stellarAccount(h.hub.contractId)} className="mono">{short(h.hub.contractId, 5, 4)}</External>) was retired{h.retiredAt ? ` ${dateUtc(Date.parse(h.retiredAt) / 1000)}` : ''}; its spokes and recorded runs stay in the file’s <code>history</code>. </span>
-              ))}</p>
-            )}
-            {(AGENT_ACCOUNTS.relayer || AGENT_ACCOUNTS.pilot) && (
-              <p>The project’s own agents move and relay as anyone could, from throwaway testnet accounts with no power over the treasury:{AGENT_ACCOUNTS.relayer && <> the relayer <Account address={AGENT_ACCOUNTS.relayer} /></>}{AGENT_ACCOUNTS.relayer && AGENT_ACCOUNTS.pilot && ' and'}{AGENT_ACCOUNTS.pilot && <> the Pilot <Account address={AGENT_ACCOUNTS.pilot} /></>}.</p>
-            )}
-          </Section>
-
-          <Section id="api" title="Console API">
-            <p><code>npm run console</code> serves this site and a read-only JSON API on port 8787. Any origin may read it.</p>
-            <ul className="doc-list">
-              <li><code>GET /api</code>: <code>hub</code>, <code>hubExplorer</code>, <code>contractExplorer</code>, <code>txExplorer</code>, <code>state</code> (the hub’s view), <code>spokes</code> (each with its on-chain USDC balance, 6 decimals), <code>codes</code>, <code>events</code> (the latest 200), <code>agents</code> (the relayer and Pilot log) and <code>agentAccounts</code> (their testnet accounts). Big integers are decimal strings. Cached for 2.5 s.</li>
-              <li><code>GET /api/deployments</code>: deployments.json.</li>
-              <li><code>/plain</code>: the console’s plain page.</li>
-            </ul>
-            <p>Without a console, this site reads Stellar testnet RPC and each spoke chain’s RPC straight from the browser.</p>
-          </Section>
-
-          <Section id="threats" title="Threat model">
-            <div className="doc-table" tabIndex={0} role="region" aria-label="Threat model table">
-              <table className="table wrap">
-                <thead><tr><th scope="col">Threat</th><th scope="col">Worst case</th><th scope="col">Defense</th></tr></thead>
-                <tbody>
-                  <tr><th scope="row">A malicious mover (anyone)</th><td>A move that helps, but not optimally</td><td>Laws 1–3, <code>min_move</code>, daily fee budget</td></tr>
-                  <tr><th scope="row">An agent’s key or prompt is compromised</th><td>Same as above</td><td>The key carries no extra power; the chain refuses with the law’s code</td></tr>
-                  <tr><th scope="row">Fake or replayed receipts</th><td>None</td><td>Only Circle’s MessageTransmitter can deliver; source domain and sender must be a registered spoke; nonces are single use</td></tr>
-                  <tr><th scope="row">Receipts out of order or held back</th><td>None</td><td>Cumulative counters and highest sequence; money in flight valued at <code>amount − max_fee</code>; backlog rule</td></tr>
-                  <tr><th scope="row">Moving money that has not landed</th><td>None</td><td>Capacity uses landed money (406)</td></tr>
-                  <tr><th scope="row">Covering a payout with money that arrives late</th><td>None</td><td>407 TooSlow; late money leaves the count (suspense)</td></tr>
-                  <tr><th scope="row">Grabbing money in transit between spokes</th><td>None</td><td>The second hop leaves in the same transaction</td></tr>
-                  <tr><th scope="row">Donating to farm fees and tips</th><td>The donor loses</td><td>The mandate must satisfy <code>2 × ω<sub>max</sub> × (1/κ + tip rate) ≤ 1</code>, or it is refused (501)</td></tr>
-                  <tr><th scope="row">Using a venue as a bridge</th><td>None</td><td>Only the vault trades with a venue (108)</td></tr>
-                  <tr><th scope="row">A venue loses money</th><td>Loss of what sits in that venue</td><td>Only the owner registers venues; its band and cap limit what goes in; the breaker refuses new money once the share rate falls (414); <code>evacuate</code></td></tr>
-                  <tr><th scope="row">A stuck bridge</th><td>Delay</td><td>Deadlines, suspense, the breaker (<code>flag_overdue</code>), <code>evacuate</code></td></tr>
-                  <tr><th scope="row">Circle’s attester compromised</th><td>Forged commands can only send spoke money home</td><td>Spokes burn home only; payouts leave from the hub to owner-approved obligations</td></tr>
-                  <tr><th scope="row">The owner’s passkey</th><td>Fake obligations</td><td>A passkey smart account, not a seed phrase; spending limits, timelocks and guardians are not done</td></tr>
-                  <tr><th scope="row"><code>report()</code> spam</th><td>The caller pays gas</td><td>Rate limits on the spoke and on <code>request_report</code></td></tr>
-                </tbody>
-              </table>
-            </div>
-          </Section>
-
-          <Section id="status" title="Real, mocked, not done">
-            <p><b>Real, on testnet:</b> the hub on Stellar; spokes on {SPOKES.map(s => s.label).join(', ')}; Circle’s CCTP V2 contracts and attestation service (sandbox); Circle’s Forwarding Service for payouts; the OpenZeppelin smart account and WebAuthn verifier that own the hub; the testnet DEX the challenge buys USDC on.</p>
-            <p><b>Mocked:</b> {venue?.mock && <>the yield venue, a contract that pays a fixed {venue.aprBps !== undefined ? `${venue.aprBps / 100}% APR` : 'rate'} from a reserve and whose admin can only cut the rate, to show the breaker. </>}The contract tests replace CCTP with mock contracts. The owner’s passkey is a software authenticator, not a device.</p>
-            <p><b>Not done:</b> a spoke on Avalanche Fuji is configured but not deployed. The LLM parts (the Pilot’s explanations, the injection demo’s model mode) have not been run with an LLM key yet; nothing depends on them, because the LLM never decides anything the hub has not checked. Spending limits, timelocks and guardians for the owner are not done. No audit.</p>
-            <p>Source and full write-ups: <External href={REPO}>GitHub</External>.</p>
-          </Section>
+        <article className="docs-body doc-section">
+          <header className="doc-head"><Icon3D name={chapter.icon} size={92} /><h1>{chapter.title}</h1></header>
+          <Body />
+          <nav className="doc-turn" aria-label="Next chapter">
+            {before && <a href={`#/docs/${before.id}`} aria-label={before.title}><ArrowLeft size={18} aria-hidden="true" /><Icon3D name={before.icon} size={38} /><span>{before.title}</span></a>}
+            {after && <a className="doc-next" href={`#/docs/${after.id}`}><span>{after.title}</span><Icon3D name={after.icon} size={38} /><ArrowRight size={18} aria-hidden="true" /></a>}
+          </nav>
         </article>
       </div>
     </main>
   )
+}
+
+function Index() {
+  return (
+    <main id="main" className="page docs docs-index" tabIndex={-1}>
+      <header className="docs-intro">
+        <h1>Docs</h1>
+        <p>Orrery lets a group collect USDC, show everyone its payout plan, and pay people on Stellar and other networks. Only the owner decides what goes out.</p>
+      </header>
+      <ul className="docs-cards">
+        {CHAPTERS.map(c => (
+          <li key={c.id}><a href={`#/docs/${c.id}`}><Icon3D name={c.icon} size={76} /><b>{c.title}</b><small>{c.hint}</small></a></li>
+        ))}
+        <li><a href="#/challenge" className="docs-try"><Icon3D name="key" size={76} /><b>Try to steal from it</b><small>The fastest way to learn it</small></a></li>
+      </ul>
+    </main>
+  )
+}
+
+function Start() {
+  return (
+    <>
+      <ol className="doc-steps">
+        <li><FolderPlus size={22} aria-hidden="true" /><div><h2>Open it</h2><p>Say what it is for, give it a name, and you are its owner. The site makes a testnet account in your browser and fills it with test money; a wallet of your own works too. <a className="inline" href="#/new">Open a treasury.</a></p></div></li>
+        <li><Share2 size={22} aria-hidden="true" /><div><h2>Share the link</h2><p>Whoever has it sees the pot, the plan and every transaction. Looking needs no account.</p></div></li>
+        <li><HandCoins size={22} aria-hidden="true" /><div><h2>Collect</h2><p>Anyone may put money in under a name, from Stellar or from {FROM.length} other networks. It is a contribution: it buys no share and no vote, and only the owner can send it back.</p></div></li>
+        <li><ListChecks size={22} aria-hidden="true" /><div><h2>Plan the payouts</h2><p>Who, how much and when: one by one, pasted as a list, or repeating. One signature covers up to 16 of them, and everyone sees the plan.</p></div></li>
+        <li><Send size={22} aria-hidden="true" /><div><h2>They get paid</h2><p>Once a payout is due and the pot covers it, anyone can press Send; the project’s keeper does if nobody has. The money goes to whom the plan names, on Stellar or, through Circle, on another network.</p></div></li>
+      </ol>
+      <h2>Good to know</h2>
+      <ul className="doc-list">
+        <li>A plan does not set money aside. When the pot falls short of it, the page says by how much.</li>
+        <li>The owner can cancel a payout until it is paid. That stays in the history, like everything else.</li>
+        <li>A treasury opened here keeps its money on Stellar, and takes in and pays out USDC on any of the {SPOKES.length + 1} networks. <a className="inline" href="#/treasury">Comet Club</a> also keeps some on each of them, which takes a deployment: <code>npm run deploy</code>.</li>
+      </ul>
+      <h2>From a terminal</h2>
+      <Block code={DESK_COMMANDS} name="Desk commands" />
+      <p>The commands make their own testnet accounts, funded by friendbot. A treasury’s address (<code>C…</code>) is in its link.</p>
+    </>
+  )
+}
+
+function Laws() {
+  const checks = (codes: number[]) => <ol className="doc-checks">{codes.map(c => <li key={c}><Code code={c} named /></li>)}</ol>
+  return (
+    <>
+      <ul className="doc-laws">
+        <li>
+          <Icon3D name="magnet" size={84} /><small>Perimeter</small><h2>Nothing gets out</h2>
+          <p>Money moves only between the treasury’s own pockets. Destinations come from the hub’s registry, never from the caller.</p>
+          <p>A spoke can only burn home to the hub, and a yield venue trades only with the vault. Money leaves only through a payout the owner signed.</p>
+        </li>
+        <li>
+          <Icon3D name="comet" size={84} /><small>Conservation</small><h2>Nothing gets lost</h2>
+          <p>Every unit is at rest in a known pocket, or in flight with an id and a deadline.</p>
+          <p>Flights clear only through Circle’s attestations. Late money stops counting, and anyone can trip the breaker.</p>
+        </li>
+        <li>
+          <Icon3D name="orbit" size={84} /><small>Convergence</small><h2>Nothing gets wasted</h2>
+          <p>Each pocket has a target band. D is the weighted distance of all pockets from their bands.</p>
+          <p>A move must lower D by at least <code>max(epsilon, kappa × fee)</code>, so money cannot be ping-ponged, drained or drifted. The tip is paid per unit of D removed.</p>
+        </li>
+      </ul>
+      <h2>Checked in this order</h2>
+      <h3>The route</h3>
+      {checks(ROUTE_CHECKS)}
+      <h3>The move</h3>
+      {checks(MOVE_CHECKS)}
+      <p>The first rule broken names the refusal. A refused move is still a successful transaction: it emits <code>rejected(mover, code)</code> and changes nothing else, so every refusal stays visible on chain.</p>
+    </>
+  )
+}
+
+function Codes() {
+  const [law, setLaw] = useState('')
+  const groups = useMemo(() => Object.entries(LAWS).map(([n, name]) => ({ law: name, codes: [...CODES, ...DESK_CODES].filter(c => Math.floor(c.code / 100) === Number(n)) })), [])
+  return (
+    <>
+      <div className="lm-filter" role="group" aria-label="Law">
+        <button type="button" aria-pressed={!law} onClick={() => setLaw('')}>All</button>
+        {groups.map(g => <button key={g.law} type="button" aria-pressed={law === g.law} onClick={() => setLaw(g.law)}>{g.law}</button>)}
+      </div>
+      {groups.filter(g => !law || g.law === law).map(g => (
+        <section key={g.law} className="code-group" aria-label={g.law}>
+          <h3>{g.law}</h3>
+          <ul>{g.codes.map(c => <li key={c.code}><Code code={c.code} named /><span><Meaning text={c.meaning} /></span></li>)}</ul>
+        </section>
+      ))}
+      <p className="doc-source">From the source of the <External href={`${REPO}/blob/main/contracts/hub/src/errors.rs`}>hub</External> and the <External href={`${REPO}/blob/main/contracts/desk/src/errors.rs`}>desk</External>, when this site was built.</p>
+    </>
+  )
+}
+
+function Agents() {
+  return (
+    <>
+      <ol className="doc-steps">
+        <li><FileSearch size={22} aria-hidden="true" /><div><h2>Read</h2><p><code>state()</code> is free to simulate: every pocket’s <code>e</code> (counted), <code>w</code> (landed), band, deviation, quarantine and suspense, plus flights, obligations and today’s budgets.</p></div></li>
+        <li><Signature size={22} aria-hidden="true" /><div><h2>Pick</h2><p>A move <code>(from, to, amount)</code>. Pockets are symbols (<code>vault</code>, <code>arc</code>, …). Amounts are in stroops, 1 USDC = 10,000,000, rounded down to whole CCTP units.</p></div></li>
+        <li><Tag size={22} aria-hidden="true" /><div><h2>Quote</h2><p><code>quote_move(from, to, amount)</code>, also free: the fee, credit, gain, required gain, tip and deadline, or the code that would refuse it.</p></div></li>
+        <li><Send size={22} aria-hidden="true" /><div><h2>Move</h2><p><code>move_funds(mover, from, to, amount)</code>, signed by any Stellar account. A refused move costs only the transaction fee.</p></div></li>
+        <li><Gift size={22} aria-hidden="true" /><div><h2>Get paid</h2><p>Land by the deadline and the tip is yours: <code>claim_tips(mover)</code>. The mover needs a USDC trustline.</p></div></li>
+      </ol>
+      <Block code={LOOP} name="TypeScript loop" />
+      <p>No setup at all: open Comet Club’s <a className="inline" href={treasuryHref(HUB.contractId, 'networks')}>Networks</a> and move money there, signed by your account on this site.</p>
+      <h2>Two names for the same thing</h2>
+      <dl className="doc-words">{WORDS.map(([page, contract]) => <div key={page}><dt>{page}</dt><dd><code>{contract}</code></dd></div>)}</dl>
+      <h2>Other public duties</h2>
+      <ul className="doc-duties">
+              <li><PlaneLanding size={20} aria-hidden="true" /><div><b><code>settle_inbound</code></b><small>A spoke burned home</small></div><p>Mints to the hub, lands the flight, sends a spoke-to-spoke second hop</p></li>
+              <li><HandCoins size={20} aria-hidden="true" /><div><b><code>settle</code> on the desk</b><small>Someone put money in from another network</small></div><p>The treasury collects it, and the desk writes down who gave it</p></li>
+              <li><Radio size={20} aria-hidden="true" /><div><b><code>receive_message</code> on Stellar</b><small>A spoke sent a receipt</small></div><p>Delivers the receipt to the hub</p></li>
+              <li><PlaneLanding size={20} aria-hidden="true" /><div><b><code>completeInbound</code> on a spoke</b><small>The hub pushed to a spoke</small></div><p>Mints to the spoke and answers with a receipt</p></li>
+              <li><Undo2 size={20} aria-hidden="true" /><div><b><code>receiveMessage</code> on EVM</b><small>The hub sent RECALL or REPORT</small></div><p>The spoke burns home, or reports</p></li>
+              <li><Forward size={20} aria-hidden="true" /><div><b><code>receiveMessage</code> on EVM</b><small>A payout is not forwarded in 10 min</small></div><p>Mints it at the payee</p></li>
+              <li><Send size={20} aria-hidden="true" /><div><b><code>execute_obligation</code></b><small>A payout is due and funded</small></div><p>Pays the payee; other chains through Circle’s Forwarding Service</p></li>
+              <li><OctagonAlert size={20} aria-hidden="true" /><div><b><code>flag_overdue</code></b><small>A flight is past its deadline</small></div><p>Quarantines that rail: the circuit breaker</p></li>
+              <li><RefreshCw size={20} aria-hidden="true" /><div><b><code>request_report</code></b><small>A spoke’s balance looks stale</small></div><p>Asks the spoke for a fresh receipt, at most once per 60 s</p></li>
+              <li><Flag size={20} aria-hidden="true" /><div><b><code>checkpoint</code></b><small>Every 30 min or so</small></div><p>Writes D and every pocket against its band to the ledger, at most once per 15 min: the treasury graph’s history</p></li>
+      </ul>
+      <p><code>npm run relay</code> does the first five (<code>npm run relay -- &lt;tx&gt;</code> carries one transaction’s messages by hand), and <code>npm run pilot</code> does moves and keeper duties. Both use throwaway testnet accounts and hold no power over the treasury.</p>
+    </>
+  )
+}
+
+function Mcp() {
+  return (
+    <>
+      <Block code={MCP} name="MCP command" />
+      <ul className="doc-tools">
+        <li><FileSearch size={20} aria-hidden="true" /><code>orrery_state</code></li>
+        <li><Signature size={20} aria-hidden="true" /><code>orrery_best_move</code></li>
+        <li><Tag size={20} aria-hidden="true" /><code>orrery_quote_move</code></li>
+        <li><Send size={20} aria-hidden="true" /><code>orrery_move_funds</code></li>
+        <li><Gift size={20} aria-hidden="true" /><code>orrery_claim_tips</code></li>
+      </ul>
+      <p>On stdio, with amounts as decimal USDC strings. The server checks argument types and nothing else: whether a move happens is the hub’s call. <code>ORRERY_MOVER_SECRET</code> signs, or a throwaway testnet key that friendbot funds on first use.</p>
+      <p>An agent talked into something by a prompt injection is still just a mover: its worst case is a lawful move that is not optimal. <a className="inline" href="#/challenge/injection">See the recorded run.</a></p>
+    </>
+  )
+}
+
+function Architecture() {
+  const venueCover = venueRun()
+  const hub = <World info={VAULT} />
+  const world = (i: number) => SPOKES[i] ? <World info={SPOKES[i]} /> : hub
+  const icon = (name: IconName) => <Icon3D name={name} size={96} />
+  return (
+    <>
+      <p>A treasury is a contract on Stellar, the <b>hub</b>. Where it also keeps money on another network, a <b>spoke</b> holds it: a vault with no owner, which obeys only the hub.</p>
+      <ul className="doc-ways">
+        <li><Route from={icon('people')} to={hub} label="From a giver to the hub" /><h2>Put in</h2><p>One transfer of USDC straight to the hub. The <b>desk</b> writes down who gave and under what name; a plain transfer from any wallet counts too, without a name.</p></li>
+        <li><Route from={world(4)} to={hub} label="From a giver on another network to the hub" /><h2>Put in from another network</h2><p>The giver’s own wallet burns USDC through Circle’s CCTP, for this one treasury. Circle signs for it within seconds, and then anyone may have the treasury collect it with the desk’s <code>settle</code>: the giver’s browser does, or a relayer after a minute. The name travels with the money.</p></li>
+        <li><Route from={hub} to={icon('plane')} label="From the hub to a payee" /><h2>Pay out</h2><p>The owner approves payee, amount and due time. As it comes closer, the vault’s target rises: bringing money home becomes a lawful move, draining it an unlawful one. When it is due, anyone executes it; other networks go through Circle’s Forwarding Service.</p></li>
+        <li><Route from={hub} to={world(0)} label="From the hub to a spoke" /><h2>Push</h2><p>The hub burns with the spoke as mint recipient and destination caller, so only the spoke can complete it. A receipt comes back with its sequence, balance and counters.</p></li>
+        <li><Route from={world(1)} to={hub} label="From a spoke to the hub" /><h2>Recall</h2><p>The hub sends a RECALL command and the spoke burns home. The money passes <code>settle_inbound</code>, so the ledger sees every dollar.</p></li>
+        <li><Route from={world(2)} to={world(3)} label="From a spoke to another spoke" /><h2>Spoke to spoke</h2><p>One logical move. The second hop leaves in the same <code>settle_inbound</code> transaction that lands the first.</p></li>
+        {VENUES[0] && <li><Route from={hub} to={<World info={VENUES[0]} />} label="From the hub to a yield venue" /><h2>Yield venue</h2><p>Settles in the same transaction, with no fee and no flight: the hub authorizes one USDC transfer of exactly the amount. If the venue’s share rate falls, the breaker refuses new money (414), while withdrawals and <code>evacuate</code> still work.{venueCover?.move && <> On testnet a payout was covered this way: <Tx hash={venueCover.move.tx}>{venueCover.move.amount} USDC came back from {venueCover.move.from}</Tx>{venueCover.obligation?.payTx && <>, then the payout was <Tx hash={venueCover.obligation.payTx}>paid</Tx></>}.</>}</p></li>}
+        <li><Route from={icon('invoice')} to={world(1)} label="From a payer to a spoke" /><h2>Pay an invoice</h2><p>Anyone calls <code>pay(amount, ref)</code> on a spoke, which logs the reference and sends the hub a receipt. Within a minute of its last receipt it sends none; the Pilot asks for a report once the rail’s SLA has passed. <a className="inline" href="#/pay">Make a payment link.</a></p></li>
+      </ul>
+      <div className="doc-numbers">
+        <span><b className="num">16</b>pockets at most</span><span><b className="num">24</b>flights at most</span><span><b className="num">32</b>obligations at most</span>
+      </div>
+      <p>The desk opens treasuries, each a hub of its own with its own owner, and keeps their names, givers and labels. It holds no money and has no power over any of them.</p>
+      <p>State stays bounded, so a mover can never make a check more expensive. A law check costs 1.1–1.7 million CPU instructions on testnet, under 0.5% of a transaction’s limit. Spokes have no owner and no upgrade path: changing one means deploying again.</p>
+    </>
+  )
+}
+
+function Keys() {
+  const passkey = passkeyRun()
+  const mandate = mandateProof()
+  const oldKey = oldKeyProof()
+  const guard = guardianRun()
+  const veto = vetoProof()
+  const recovery = recoveryRun()
+  const notice = guard ? duration(guard.notice) : 'the notice'
+  const delay = guard?.recovery ? duration(guard.recovery) : 'the recovery delay'
+  return (
+    <>
+      <ul className="doc-keys">
+        <li><Icon3D name="people" size={64} /><h2>Anyone</h2><p>Sees everything and puts money in. Sends a payout once it is due, and moves money between the treasury’s own networks when that helps. Never picks where money goes.</p></li>
+        <li><Icon3D name="passkey" size={64} /><h2>The owner</h2><p>Approves payouts and cancels them: the only way money leaves. Can also stop transfers (<code>freeze</code>), bring everything home (<code>evacuate</code>), and end a pause (<code>unquarantine</code>).</p></li>
+        <li><Icon3D name="guardian" size={64} /><h2>A guardian</h2><p>Optional. May <code>veto</code> any payout before it is paid. Cannot move or approve money.</p></li>
+        <li><Icon3D name="mandate" size={64} /><h2>Both together</h2><p>Change the rules, add a network or a yield account, name a new owner or guardian.</p></li>
+        <li><Icon3D name="clock" size={64} /><h2>One key, after {delay}</h2><p>The owner replaces or drops the guardian, which cannot stop it. The guardian names a new owner, unless the owner withdraws it.</p></li>
+      </ul>
+      <p>A treasury opened here starts with an owner and no guardian: that one key decides alone. Under People the owner can make every payout wait in public first, for up to 3 days. The contract takes a guardian too (<code>set_guardian</code>, signed by both keys), but this site has no page for it yet.</p>
+      <h2>Comet Club’s keys</h2>
+      <dl className="facts doc-facts">
+              {passkey && <div><dt>Owner</dt><dd><External href={stellarAccount(passkey.account)} className="mono">{short(passkey.account, 6, 6)}</External></dd></div>}
+              {guard && <div><dt>Guardian{onHub(guard.source, ', ')}</dt><dd><External href={stellarAccount(guard.guardian)} className="mono">{short(guard.guardian, 6, 6)}</External></dd></div>}
+              {mandate && <div><dt>Mandate, both keys{onHub(mandate.source, ', ')}</dt><dd><External href={stellarTx(mandate.tx)} className="mono">{short(mandate.tx, 6, 4)}</External></dd></div>}
+              {oldKey && <div><dt>Old owner key refused{onHub(oldKey.source, ', ')}</dt><dd><External href={stellarTx(oldKey.tx)} className="mono">{short(oldKey.tx, 6, 4)}</External></dd></div>}
+              {veto && <div><dt>Payout vetoed{onHub(veto.source, ', ')}</dt><dd><External href={stellarTx(veto.tx)} className="mono">{short(veto.tx, 6, 4)}</External></dd></div>}
+              {recovery?.takeover && <div><dt>Guardian’s takeover withdrawn{onHub(recovery.source, ', ')}</dt><dd><External href={stellarTx(recovery.takeover.withdrawTx)} className="mono">{short(recovery.takeover.withdrawTx, 6, 4)}</External></dd></div>}
+              {recovery?.replace?.applyTx && <div><dt>Lost guardian replaced{onHub(recovery.source, ', ')}</dt><dd><External href={stellarTx(recovery.replace.applyTx)} className="mono">{short(recovery.replace.applyTx, 6, 4)}</External></dd></div>}
+            </dl>
+      <p>Its owner is an OpenZeppelin smart account whose only signer is a WebAuthn credential, checked on chain. Its payouts wait {notice} in public. On testnet a software authenticator stands in for the device, and the guardian key sits on the same server: that shows the mechanism, not the separation.</p>
+    </>
+  )
+}
+
+function Threats() {
+  const guard = guardianRun()
+  const breaker = breakerProof()
+  const payee = payeeProof()
+  const notice = guard ? duration(guard.notice) : 'the notice'
+  const delay = guard?.recovery ? duration(guard.recovery) : 'the recovery delay'
+  return (
+    <div className="doc-threats">
+              <details name="threat">
+                <summary><span>The owner does not keep a promise</span><em>What was put in</em><ChevronDown size={17} aria-hidden="true" /></summary>
+                <p>No contract can make an owner pay a prize. This one makes it public: every plan, every cancelled payout and every transaction stays on show. Give to owners you trust</p>
+              </details>
+              <details name="threat">
+                <summary><span>Someone gives under another person’s name</span><em>A misleading name</em><ChevronDown size={17} aria-hidden="true" /></summary>
+                <p>The account is shown beside every name, and the owner can remove a name (<code>unname</code>); the money stays counted</p>
+              </details>
+              <details name="threat">
+                <summary><span>A helper with bad intentions (anyone)</span><em>A move that helps, but not optimally</em><ChevronDown size={17} aria-hidden="true" /></summary>
+                <p>Laws 1–3, <code>min_move</code>, daily fee budget</p>
+              </details>
+              <details name="threat">
+                <summary><span>An agent’s key or prompt is compromised</span><em>A move that helps, but not optimally</em><ChevronDown size={17} aria-hidden="true" /></summary>
+                <p>The key carries no extra power; the chain refuses with the law’s code</p>
+              </details>
+              <details name="threat">
+                <summary><span>Fake or replayed receipts</span><em data-none="">Nothing lost</em><ChevronDown size={17} aria-hidden="true" /></summary>
+                <p>Only Circle’s MessageTransmitter can deliver; source domain and sender must be a registered spoke; nonces are single use</p>
+              </details>
+              <details name="threat">
+                <summary><span>Receipts out of order or held back</span><em data-none="">Nothing lost</em><ChevronDown size={17} aria-hidden="true" /></summary>
+                <p>Cumulative counters and highest sequence; money in flight valued at <code>amount − max_fee</code>; backlog rule</p>
+              </details>
+              <details name="threat">
+                <summary><span>Moving money that has not landed</span><em data-none="">Nothing lost</em><ChevronDown size={17} aria-hidden="true" /></summary>
+                <p>Capacity uses landed money (406)</p>
+              </details>
+              <details name="threat">
+                <summary><span>Covering a payout with money that arrives late</span><em data-none="">Nothing lost</em><ChevronDown size={17} aria-hidden="true" /></summary>
+                <p>407 TooSlow; late money leaves the count (suspense)</p>
+              </details>
+              <details name="threat">
+                <summary><span>Grabbing money in transit between spokes</span><em data-none="">Nothing lost</em><ChevronDown size={17} aria-hidden="true" /></summary>
+                <p>The second hop leaves in the same transaction</p>
+              </details>
+              <details name="threat">
+                <summary><span>Donating to farm fees and tips</span><em>The donor loses</em><ChevronDown size={17} aria-hidden="true" /></summary>
+                <p>The mandate must satisfy <code>2 × ω<sub>max</sub> × (1/κ + tip rate) ≤ 1</code>, or it is refused (501)</p>
+              </details>
+              <details name="threat">
+                <summary><span>Using a venue as a bridge</span><em data-none="">Nothing lost</em><ChevronDown size={17} aria-hidden="true" /></summary>
+                <p>Only the vault trades with a venue (108)</p>
+              </details>
+              <details name="threat">
+                <summary><span>A venue loses money</span><em>Loss of what sits in that venue</em><ChevronDown size={17} aria-hidden="true" /></summary>
+                <p>Only the owner registers venues; its band and cap limit what goes in; the breaker refuses new money once the share rate falls (414); <code>evacuate</code></p>
+              </details>
+              <details name="threat">
+                <summary><span>A stuck bridge, or no relayer</span><em>Delay</em><ChevronDown size={17} aria-hidden="true" /></summary>
+                <p>Deadlines, suspense, the breaker (<code>flag_overdue</code>), <code>evacuate</code>; anyone relays late{breaker && <> (<External href={stellarTx(breaker.tx)}>drill: 408</External>{onHub(breaker.source, ', ')})</>}</p>
+              </details>
+              <details name="threat">
+                <summary><span>A payee cannot receive USDC</span><em>That payout waits</em><ChevronDown size={17} aria-hidden="true" /></summary>
+                <p>The USDC contract refuses the transfer, so nothing leaves and the vault keeps the money; the site says why; the next keeper pays once the payee adds a trustline{payee && <> (<External href={stellarTx(payee.tx)}>drill</External>{onHub(payee.source, ', ')})</>}</p>
+              </details>
+              <details name="threat">
+                <summary><span>Circle’s Forwarding Service down</span><em>A payout to another chain is late</em><ChevronDown size={17} aria-hidden="true" /></summary>
+                <p>Payout burns name no destination caller: after 10 min the relayer mints it at the payee itself</p>
+              </details>
+              <details name="threat">
+                <summary><span>Circle’s attester compromised</span><em>Forged commands can only send spoke money home</em><ChevronDown size={17} aria-hidden="true" /></summary>
+                <p>Spokes burn home only; payouts leave from the hub to owner-approved obligations</p>
+              </details>
+              <details name="threat">
+                <summary><span>The owner’s passkey is stolen</span><em>The treasury, if neither key acts within {delay}</em><ChevronDown size={17} aria-hidden="true" /></summary>
+                <p>Payouts wait {notice} in public and the guardian vetoes them; rules need both keys; dropping the guardian waits {delay}, while both keys replace the passkey at once</p>
+              </details>
+              <details name="threat">
+                <summary><span>The guardian is lost or hostile</span><em>Payouts vetoed for up to {delay}: money delayed, none lost</em><ChevronDown size={17} aria-hidden="true" /></summary>
+                <p>The guardian cannot move or approve money; the owner alone replaces it after {delay}; a new owner it names waits too, and the owner withdraws it</p>
+              </details>
+              <details name="threat">
+                <summary><span>Both keys stolen</span><em>The treasury</em><ChevronDown size={17} aria-hidden="true" /></summary>
+                <p>Two people, two devices</p>
+              </details>
+              <details name="threat">
+                <summary><span>A payer’s reference made to pass for another payment</span><em>A misleading line under From other networks</em><ChevronDown size={17} aria-hidden="true" /></summary>
+                <p>References with right-to-left overrides, zero-width or odd spaces, or bytes that are not UTF-8 show as hex; the amount and the payer are on chain</p>
+              </details>
+              <details name="threat">
+                <summary><span>A token other than USDC sent to a spoke or the hub by mistake</span><em>That token</em><ChevronDown size={17} aria-hidden="true" /></summary>
+                <p>None: neither has a function that moves anything but USDC, and the spokes have no owner. It is the price of having no key that can take money out</p>
+              </details>
+              <details name="threat">
+                <summary><span><code>report()</code> spam</span><em>The caller pays gas</em><ChevronDown size={17} aria-hidden="true" /></summary>
+                <p>Rate limits on the spoke and on <code>request_report</code></p>
+              </details>
+    </div>
+  )
+}
+
+function Deployments() {
+  const guard = guardianRun()
+  const migration = migrationRun()
+  const notice = guard ? duration(guard.notice) : 'the notice'
+  const desk = DEPLOYMENTS.desk
+  const all = [
+    { info: VAULT, label: 'Comet Club, on Stellar testnet', href: stellarAccount(HUB.contractId), address: HUB.contractId, deploy: HUB.deployTx && stellarTx(HUB.deployTx), settles: 'The hub' },
+    ...SPOKES.map(s => ({ info: s, label: s.label, href: `${s.explorer}/address/${s.address}`, address: s.address, deploy: s.deployTx && txUrl(s.deployTx, s.name), settles: `Settles within ${duration(s.sla)}` })),
+    ...VENUES.map(v => ({ info: v, label: v.mock ? 'Mock yield venue' : 'Yield venue', href: stellarAccount(v.address), address: v.address, deploy: v.deployTx && stellarTx(v.deployTx), settles: 'Settles at once' })),
+  ]
+  return (
+    <>
+      <ul className="doc-deployed">
+        {DESK && (
+          <li>
+            <Icon3D name="tin" size={68} />
+            <div>
+              <h2>The desk</h2>
+              <small>Opens treasuries, on Stellar testnet</small>
+              <p><External href={stellarAccount(DESK)} className="mono">{short(DESK, 6, 4)}</External>{desk?.contractId === DESK && desk.deployTx && <External href={stellarTx(desk.deployTx)}>Deployed</External>}</p>
+            </div>
+          </li>
+        )}
+        {all.map(d => (
+          <li key={d.info.name}>
+            <World info={d.info} size={68} />
+            <div>
+              <h2>{d.label}</h2>
+              <small><code>{d.info.name}</code> · domain {d.info.domain} · {d.settles}</small>
+              <p><External href={d.href} className="mono">{short(d.address, 6, 4)}</External>{d.deploy && <External href={d.deploy}>Deployed</External>}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p>From <External href={`${REPO}/blob/main/deployments.json`}>deployments.json</External>. <code>npm run verify</code> rebuilds each contract from this source and compares it with the one on chain.</p>
+            {HISTORY.length > 0 && (
+              <p>This is hub v{HUB_VERSION}, deployed {dateUtc(Date.parse(HUB.deployedAt) / 1000)}. Retired: {HISTORY.map((h, i) => (
+                <span key={h.hub.contractId}>{i > 0 && ', '}v{i + 1} (<External href={stellarAccount(h.hub.contractId)} className="mono">{short(h.hub.contractId, 5, 4)}</External>){h.retiredAt && ` on ${dateUtc(Date.parse(h.retiredAt) / 1000).split(',')[0]}`}</span>
+              ))}. Their spokes and recorded runs stay in the file’s <code>history</code>.</p>
+            )}
+            {migration?.executeTx && (
+              <p>Money leaves a retired hub as one of its own payouts. From v{migration.source.version - 1} to v{migration.source.version}: approved by the passkey, open to the guardian’s veto for {notice}, then <External href={stellarTx(migration.executeTx)} className="mono">paid</External>.</p>
+            )}
+            {(AGENT_ACCOUNTS.relayer || AGENT_ACCOUNTS.pilot) && (
+              <p>The project’s own agents move and relay as anyone could, from throwaway testnet accounts with no power over the treasury:{AGENT_ACCOUNTS.relayer && <> the relayer <Account address={AGENT_ACCOUNTS.relayer} /></>}{AGENT_ACCOUNTS.relayer && AGENT_ACCOUNTS.pilot && ' and'}{AGENT_ACCOUNTS.pilot && <> the Pilot <Account address={AGENT_ACCOUNTS.pilot} /></>}.</p>
+            )}
+    </>
+  )
+}
+
+function Api() {
+  return (
+    <>
+      <p><code>npm run console</code> serves this site and a read-only JSON API on port 8787. Any origin may read it.</p>
+      <ul className="doc-list">
+              <li><code>GET /api</code>: <code>hub</code>, <code>hubExplorer</code>, <code>contractExplorer</code>, <code>txExplorer</code>, <code>state</code> (the hub’s view), <code>spokes</code> (each with its on-chain USDC balance, 6 decimals), <code>codes</code>, <code>events</code> (the latest 200), <code>agents</code> (the relayer and Pilot log) and <code>agentAccounts</code> (their testnet accounts). Big integers are decimal strings. Cached for 2.5 s.</li>
+              <li><code>GET /api/deployments</code>: deployments.json.</li>
+              <li><code>/plain</code>: the console’s plain page.</li>
+            </ul>
+      <p>Without a console, this site reads Stellar testnet RPC and each spoke chain’s RPC straight from the browser.</p>
+    </>
+  )
+}
+
+function Tests() {
+  const suites: { n: ReactNode; name: string; what: string }[] = [
+    { n: __TESTS__.hub, name: 'Hub, Rust', what: 'Each law at its exact edge, the ledger, the codec against Circle’s bytes, the venue, key recovery against a model, random worlds and a 10,000-action soak' },
+    { n: __TESTS__.desk, name: 'Desk, Rust', what: 'Opening, giving, planning and paying, against the wasm of the hub that is deployed' },
+    { n: __TESTS__.spoke, name: 'Spoke, Foundry', what: 'Every command and receipt, with a 1,000-run fuzz' },
+    { n: <>{__TESTS__.fork}<i>per spoke</i></>, name: 'Fork, Foundry', what: 'Each deployed spoke against Circle’s real CCTP V2 contracts, on a fork of its chain' },
+    { n: __TESTS__.ts, name: 'TypeScript', what: 'The Pilot’s laws in parity with Rust, the relayer’s decisions, MCP, the site’s XDR and payments' },
+    { n: __TESTS__.site, name: 'This site', what: 'Its own copy of the laws at the same edges, what a plan promises and lacks, pasted lists, its error codes and its XDR' },
+    { n: <>{mutation.caught}<i>of {mutation.mutants - mutation.unviable}</i></>, name: 'Mutants caught', what: 'cargo mutants on laws.rs and ledger.rs' },
+  ]
+  return (
+    <>
+      <ul className="doc-suites">{suites.map(s => <li key={s.name}><b className="num">{s.n}</b><h2>{s.name}</h2><p>{s.what}</p></li>)}</ul>
+      <p>The {mutation.equivalent.length} mutants left change no answer, such as <code>&gt;</code> for <code>&gt;=</code> where both branches give the same value: <External href={`${REPO}/blob/main/docs/mutation.json`}>each one, and why</External>.</p>
+    </>
+  )
+}
+
+function Status() {
+  const venue = VENUES[0]
+  return (
+    <div className="doc-status">
+      <section>
+        <h2><Check size={18} strokeWidth={3} aria-hidden="true" />Real, on testnet</h2>
+        <ul>
+          <li>Every treasury on this site, and the desk that opens them</li>
+          <li>Comet Club’s vaults on {SPOKES.map(s => s.label).join(', ')}</li>
+          <li>Circle’s CCTP V2 contracts and attestation service (sandbox), and its Forwarding Service for payouts</li>
+          <li>The OpenZeppelin smart account and WebAuthn verifier that own Comet Club</li>
+          <li>Stellar’s testnet exchange, where the site buys test USDC for a new account</li>
+        </ul>
+      </section>
+      <section>
+        <h2><FlaskConical size={18} aria-hidden="true" />Mocked</h2>
+        <ul>
+          <li>Comet Club, Comet Cup and Team Halley are examples by this project: made-up names, real testnet transactions</li>
+          {venue?.mock && <li>The yield venue: it pays a fixed {venue.aprBps !== undefined ? `${venue.aprBps / 100}% APR` : 'rate'} from a reserve, and its admin can only cut the rate, to show the breaker</li>}
+          <li>CCTP, in the hub’s contract tests only; the spoke’s fork tests run against Circle’s real contracts</li>
+          <li>The owner’s passkey: a software authenticator, not a device</li>
+        </ul>
+      </section>
+      <section>
+        <h2><Circle size={17} aria-hidden="true" />Not done</h2>
+        <ul>
+          <li>Networks of its own, a yield venue or a guardian for a treasury opened here: the contracts take all three, this site has no page for them yet</li>
+          <li>A spoke on Avalanche Fuji is configured, not deployed</li>
+          <li>The guardian is a plain key on the project’s server, not someone else’s device</li>
+          <li>No audit</li>
+        </ul>
+      </section>
+    </div>
+  )
+}
+
+const BODY: Record<string, () => ReactNode> = {
+  start: Start, laws: Laws, codes: Codes, architecture: Architecture, agents: Agents, mcp: Mcp, owner: Keys,
+  threats: Threats, deployments: Deployments, tests: Tests, api: Api, status: Status,
 }

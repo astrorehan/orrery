@@ -1,25 +1,24 @@
-import { useSyncExternalStore } from 'react'
-import { BookOpen, CodeXml, Orbit, Swords, Vault } from 'lucide-react'
-import { REPO } from '../data/config.ts'
-import { clockUtc } from '../data/format.ts'
-import { useTreasury } from '../data/store.ts'
+// The frames around a page. The site (landing, docs, terms) has a light header
+// with one way into the app. The app has a rail: the treasury that is open and
+// its sections, or the way to all of them, and who the visitor is. A
+// customer's invoice has neither, only the mark.
+
+import { useState, useSyncExternalStore, type ReactNode } from 'react'
+import { ArrowRight, BookOpen, ChevronsUpDown, CodeXml, FolderOpen, HandCoins, History, LayoutDashboard, Orbit, Plus, Swords, UserRound, UsersRound, type LucideIcon } from 'lucide-react'
+import { HUB, REPO } from '../data/config.ts'
+import { clockUtc, short } from '../data/format.ts'
+import { KINDS } from '../data/kinds.ts'
+import { treasuryHref, type Place, type SectionId } from '../data/route.ts'
+import { useVisit } from '../data/visit.ts'
+import { AccountWindow } from './AccountWindow.tsx'
+import { Avatar } from './Avatar.tsx'
+import { Icon3D } from './Icon3D.tsx'
+import logo from '../assets/3d/logo.webp'
+import '../styles/app.css'
 
 export function Mark() {
-  return (
-    <svg className="brand-mark" viewBox="0 0 38 38" fill="none" aria-hidden="true">
-      <ellipse cx="19" cy="19" rx="16.4" ry="7.1" transform="rotate(-24 19 19)" stroke="currentColor" strokeWidth="2.3" opacity=".55" />
-      <circle cx="19" cy="19" r="6.7" fill="currentColor" />
-      <circle cx="34" cy="12.3" r="3.3" fill="currentColor" opacity=".9" />
-    </svg>
-  )
+  return <img className="brand-mark" src={logo} width={34} height={34} alt="" aria-hidden="true" draggable={false} />
 }
-
-export const pages = [
-  { id: '', name: 'Overview', icon: Orbit, title: 'Orrery' },
-  { id: 'treasury', name: 'Treasury', icon: Vault, title: 'Treasury' },
-  { id: 'challenge', name: 'Challenge', icon: Swords, title: 'Challenge' },
-  { id: 'docs', name: 'Docs', icon: BookOpen, title: 'Docs' },
-]
 
 function subscribe(onChange: () => void) {
   window.addEventListener('hashchange', onChange)
@@ -29,64 +28,146 @@ function subscribe(onChange: () => void) {
 /** `#/docs/laws` → `['docs', 'laws']`. */
 export function useRoute(): string[] {
   const hash = useSyncExternalStore(subscribe, () => window.location.hash)
-  return hash.replace(/^#\/?/, '').split(/[/?]/).filter(Boolean)
+  return hash.replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean)
 }
 
+const SECTIONS: { id: SectionId; name: string; icon: LucideIcon }[] = [
+  { id: 'overview', name: 'Overview', icon: LayoutDashboard },
+  { id: 'payouts', name: 'Payouts', icon: HandCoins },
+  { id: 'activity', name: 'Activity', icon: History },
+  { id: 'people', name: 'People', icon: UsersRound },
+  { id: 'networks', name: 'Networks', icon: Orbit },
+]
+export const sectionName = (id: SectionId) => SECTIONS.find(s => s.id === id)?.name ?? ''
+
+/** The rail outside any one treasury. */
+const PAGES: { id: string; href: string; name: string; icon: LucideIcon }[] = [
+  { id: 'app', href: '#/app', name: 'Treasuries', icon: FolderOpen },
+  { id: 'new', href: '#/new', name: 'Open one', icon: Plus },
+  { id: 'challenge', href: '#/challenge', name: 'Challenge', icon: Swords },
+]
+
 function Live() {
-  const { state, readAt, error, source } = useTreasury()
+  const { state, readAt, error, source } = useVisit()
   const fresh = state && readAt !== undefined && Date.now() - readAt < 30_000
   const status = !state ? (error ? 'offline' : 'loading') : fresh ? 'live' : 'offline'
   const label = status === 'live' ? 'Live' : status === 'loading' ? 'Connecting' : 'Offline'
   const detail = state
-    ? `Stellar testnet, ledger time ${clockUtc(Number(state.now))}. ${source === 'console' ? 'Served by the Orrery console.' : 'Read straight from testnet RPC.'}`
+    ? `Stellar testnet, ledger time ${clockUtc(Number(state.now))}. ${source === 'console' ? 'Served by the Orrery console.' : 'Read straight from testnet.'}`
     : error ?? 'Reading Stellar testnet'
   return (
-    <a href="#/treasury" className="live lm-rim" data-state={status} title={detail} aria-label={`${label}: ${detail}`}>
-      <i aria-hidden="true" /><span>{label}</span>
-    </a>
+    <span className="live" data-state={status} title={detail} role="img" aria-label={`${label}: ${detail}`}>
+      <i /><span>{label}<small>Testnet</small></span>
+    </span>
   )
 }
 
-export function Header({ page }: { page: string }) {
+export function SiteHeader({ page }: { page: string }) {
   return (
-    <header className="lm-header">
-      <a className="site-brand" href="#/" aria-label="Orrery, overview">
-        <Mark />
-        <span>Orrery</span>
-      </a>
-      <nav aria-label="Pages" className="lm-nav lm-rim">
-        {pages.map(({ id, name, icon: Icon }) => (
-          <a key={id} href={'#/' + id} aria-current={id === page ? 'page' : undefined}>
-            <Icon size={17} aria-hidden="true" />
-            {name}
-          </a>
-        ))}
+    <header className="site-header">
+      <a className="site-brand" href="#/" aria-label="Orrery, home"><Mark /><span>Orrery</span></a>
+      <nav aria-label="Site">
+        <a href="#/docs" aria-label="Docs" aria-current={page === 'docs' ? 'page' : undefined}><BookOpen size={17} aria-hidden="true" /><span>Docs</span></a>
+        <a href={REPO} target="_blank" rel="noreferrer" aria-label="GitHub"><CodeXml size={18} aria-hidden="true" /><span>GitHub</span></a>
+        <a className="open-app" href="#/app">Open app<ArrowRight size={16} aria-hidden="true" /></a>
       </nav>
-      <div className="lm-tools">
-        <Live />
-        <a href={REPO} target="_blank" rel="noreferrer" className="lm-icon-button lm-rim" aria-label="Source code on GitHub" title="Source code on GitHub">
-          <CodeXml size={19} />
-        </a>
-      </div>
     </header>
   )
 }
 
-export function Footer() {
-  const { source } = useTreasury()
+/** Who the visitor is here, and the way to their account. */
+function You({ inside }: { inside: boolean }) {
+  const { me, role } = useVisit()
+  const [open, setOpen] = useState(false)
+  const what = inside ? { owner: 'Owner', guardian: 'Guardian', guest: 'Guest' }[role] : 'Your account'
+  return (
+    <>
+      <button type="button" className="you" data-role={inside ? role : undefined} onClick={() => setOpen(true)} title={me ? `Your account, ${me}` : 'Your account'}>
+        {me ? <Avatar seed={me} size={30} /> : <span className="you-none"><UserRound size={17} aria-hidden="true" /></span>}
+        <span>You<small>{me && !inside ? short(me, 4, 4) : what}</small></span>
+      </button>
+      {open && <AccountWindow onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
+/** The treasury the rail is about; choosing another goes to the list. */
+function Switcher() {
+  const { card, missing } = useVisit()
+  return (
+    <a className="switcher" href="#/app" title="All treasuries">
+      <Icon3D name={KINDS[card?.kind ?? 'cash'].icon} size={34} />
+      <span><b>{card?.name ?? (missing ? 'Not found' : '…')}</b><small>{card ? KINDS[card.kind].name : 'Treasury'}</small></span>
+      <ChevronsUpDown size={16} aria-hidden="true" />
+    </a>
+  )
+}
+
+export function AppShell({ page, place, children }: { page: string; place?: Place; children: ReactNode }) {
+  const { state } = useVisit()
+  // Only a treasury that uses more than Stellar has networks to show.
+  const sections = SECTIONS.filter(s => s.id !== 'networks' || (state ? state.pockets.length > 1 : place?.id === HUB.contractId) || place?.section === 'networks')
+  const items = place
+    ? sections.map(s => ({ id: s.id as string, href: treasuryHref(place.id, s.id), name: s.name, icon: s.icon, current: s.id === place.section }))
+    : PAGES.map(p => ({ ...p, current: p.id === page }))
+  return (
+    <div className="app">
+      <header className="app-rail">
+        <a className="site-brand" href="#/" aria-label="Orrery, home" title="Home"><Mark /><span>Orrery</span></a>
+        {place && <Switcher />}
+        <nav aria-label={place ? 'This treasury' : 'App'} className="app-nav" style={{ '--tabs': items.length } as React.CSSProperties}>
+          {items.map(({ id, href, name, icon: Icon, current }) => (
+            <a key={id} href={href} aria-label={name} title={name} aria-current={current ? 'page' : undefined}>
+              <Icon size={20} aria-hidden="true" /><span>{name}</span>
+            </a>
+          ))}
+        </nav>
+        <div className="app-foot">
+          <a href="#/docs" aria-label="Docs" title="Docs"><BookOpen size={19} aria-hidden="true" /><span>Docs</span></a>
+          <Live />
+          <You inside={!!place} />
+        </div>
+      </header>
+      <div className="app-body">{children}</div>
+    </div>
+  )
+}
+
+/** The head of an app page: its name, and what can be done here. */
+export function PageHead({ title, children }: { title: string; children?: ReactNode }) {
+  return <header className="app-head"><h1>{title}</h1>{children && <div className="app-actions">{children}</div>}</header>
+}
+
+export function PayHeader() {
+  return <header className="site-header pay-header"><span className="site-brand"><Mark /><span>Orrery</span></span></header>
+}
+
+export function Footer({ app }: { app?: boolean }) {
+  const { source } = useVisit()
+  if (app) {
+    return (
+      <footer className="footer app-footer">
+        <small>Stellar testnet only. Not audited.</small>
+        <nav aria-label="More">
+          <a href="#/terms">Terms</a>
+          <a href={REPO} target="_blank" rel="noreferrer">GitHub</a>
+          {source === 'console' && <a href="plain">Plain console</a>}
+        </nav>
+      </footer>
+    )
+  }
   return (
     <footer className="footer">
-      <a className="site-brand" href="#/" aria-label="Orrery, overview"><Mark /><span>Orrery</span></a>
+      <a className="site-brand" href="#/" aria-label="Orrery, home"><Mark /><span>Orrery</span></a>
       <nav aria-label="More">
-        <a href="#/treasury">Treasury</a>
+        <a href="#/app">Treasuries</a>
+        <a href="#/new">Open one</a>
         <a href="#/challenge">Challenge</a>
         <a href="#/docs">Docs</a>
         <a href="#/terms">Terms</a>
         <a href={REPO} target="_blank" rel="noreferrer">GitHub</a>
-        {source === 'console' && <a href="plain">Plain console</a>}
       </nav>
       <small>Stellar testnet only. Not audited. MIT licensed.</small>
     </footer>
   )
 }
-

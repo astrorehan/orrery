@@ -44,9 +44,9 @@ export function ClockFace({ progress, marks, elapsed }: ClockFaceProps) {
                 <path d={flip ? 'M-30 0h-142' : 'M30 0h142'} stroke="white" strokeWidth=".85" strokeOpacity=".56" />
                 <text x={flip ? -168 : 168} y={flip ? -6 : 15} textAnchor={flip ? 'start' : 'end'}
                   opacity={visibility} fill="white" fontWeight={active ? 610 : 480}>
-                  {flip && <tspan fontSize="11.5">{time}  </tspan>}
+                  {flip && <tspan fontSize="11.5">{time}{'\u2009 '}</tspan>}
                   {name}
-                  {!flip && <tspan fontSize="11.5">  {time}</tspan>}
+                  {!flip && <tspan fontSize="11.5">{'\u2009 '}{time}</tspan>}
                 </text>
               </g>
             )

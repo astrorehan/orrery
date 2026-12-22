@@ -1,0 +1,154 @@
+/* The frames of Shell.tsx: the site's header, and the app with its rail. */
+.lumen { --site-header: 96px; }
+.site-header {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: var(--site-header);
+  padding-inline: var(--lm-gutter);
+}
+.site-header nav { display: flex; align-items: center; gap: 6px; }
+.site-header nav a {
+  display: inline-flex;
+  white-space: nowrap;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding-inline: 16px;
+  border-radius: var(--lm-pill);
+  font-size: 14.5px;
+  font-weight: 520;
+  color: #e3f0ff;
+  transition: background var(--lm-fast), color var(--lm-fast), gap var(--lm-fast);
+}
+.site-header nav a:hover { background: #ffffff1c; color: #fff; }
+.site-header nav a[aria-current] { background: #ffffff24; color: #fff; }
+.site-header nav .open-app { margin-left: 8px; padding-inline: 20px 16px; background: linear-gradient(#fff, #eef5ff); color: #134cae; font-weight: 580; box-shadow: 0 5px 16px #06154a33; }
+.site-header nav .open-app:hover { gap: 11px; background: #fff; color: #0b3fa0; }
+.pay-header { justify-content: center; }
+
+.app {
+  --rail: 236px;
+  flex: 1;
+  display: grid;
+  grid-template-columns: var(--rail) minmax(0, 1fr);
+}
+.app-rail {
+  position: sticky;
+  z-index: 20;
+  top: 14px;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 28px);
+  height: calc(100svh - 28px);
+  margin: 14px 0 14px 14px;
+  padding: 20px 12px 12px;
+  border-radius: 28px;
+  background: linear-gradient(170deg, #dcedff29, #c8e6ff0d 40%, #dcedff14), #0a2a7a4d;
+  box-shadow: var(--lm-highlight), inset 0 0 0 1px #ffffff1f, var(--lm-shadow);
+  backdrop-filter: blur(18px) saturate(130%);
+}
+.app-rail .site-brand { margin: 0 8px 26px; }
+.app-nav { display: grid; gap: 4px; }
+.app-nav a, .app-foot > a {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  height: 46px;
+  padding-inline: 15px;
+  border-radius: 16px;
+  font-size: 15px;
+  font-weight: 500;
+  color: #cfe2ff;
+  transition: background var(--lm-fast), color var(--lm-fast);
+}
+.app-nav a:hover, .app-foot > a:hover { background: #ffffff17; color: #fff; }
+.app-nav a[aria-current] { background: linear-gradient(#fff, #eaf2ff); color: #134cae; font-weight: 570; box-shadow: 0 6px 16px #02114a40, inset 0 1px 2px #fff; }
+/* The treasury the rail is about; a press goes to all of them. */
+.switcher { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 11px; margin: -8px 0 18px; padding: 10px 12px 10px 10px; border-radius: 20px; background: #04184759; box-shadow: inset 0 0 0 1px #ffffff1a; transition: background var(--lm-fast); }
+.switcher:hover { background: #041847a6; }
+.switcher .icon3d { filter: drop-shadow(0 4px 5px #02134a66); }
+.switcher span { display: grid; gap: 1px; min-width: 0; }
+.switcher b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 580; letter-spacing: -.03em; }
+.switcher small, .you small { font-size: 12.5px; font-weight: 450; color: #a9c6ee; }
+.switcher > svg { color: #a9c6ee; }
+/* The visitor: who they are here, and the way to their account. */
+.you { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 16px 9px 11px; border-radius: 18px; background: #04184759; text-align: left; font-size: 14.5px; font-weight: 560; transition: background var(--lm-fast); }
+.you:hover { background: #041847a6; }
+.you > span:last-child { display: flex; justify-content: space-between; align-items: baseline; flex: 1; gap: 8px; min-width: 0; }
+.you-none { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #ffffff24; }
+.you[data-role="owner"] small, .you[data-role="guardian"] small { padding: 2px 9px; border-radius: 99px; background: linear-gradient(145deg, #ffe08a, #f0a51c); color: #3d2600; font-weight: 600; }
+.app-foot { display: grid; gap: 6px; margin-top: auto; }
+.app-foot .live { display: flex; align-items: center; gap: 17px; padding: 9px 16px 9px 21px; font-size: 14px; font-weight: 500; color: #cfe2ff; }
+.app-foot .live span { display: flex; justify-content: space-between; flex: 1; }
+.app-foot .live small { font-size: 12.5px; font-weight: 450; color: #a9c6ee; }
+.live i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--lm-positive); box-shadow: 0 0 0 3px #37da7930, 0 0 10px #37da79aa; }
+.live[data-state="loading"] i { background: #cee1ff; box-shadow: 0 0 0 3px #cee1ff26; animation: live-pulse 1.4s ease-in-out infinite; }
+.live[data-state="offline"] i { background: transparent; box-shadow: inset 0 0 0 1.6px #cee1ff; }
+@keyframes live-pulse { 50% { opacity: .35; } }
+
+.app-body { min-width: 0; display: flex; flex-direction: column; }
+.app-body > main { flex: 1; width: min(calc(100% - 56px), 1180px); padding-block: 30px 56px; }
+.app-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; min-height: 46px; }
+.app-head h1 { font-size: 34px; font-weight: 560; letter-spacing: -.055em; line-height: 1.1; }
+.app-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+
+.app-body .app-footer { padding: 20px 28px 26px; }
+.app-body .app-footer::before { left: 28px; right: 28px; }
+
+@media (max-width: 1100px) and (min-width: 761px) {
+  .app { --rail: 88px; }
+  .app-rail { padding-inline: 10px; align-items: center; }
+  .app-rail .site-brand { margin-inline: 0; }
+  .app-rail .site-brand span, .app-nav a span, .app-foot > a span, .app-foot .live span { display: none; }
+  .app-nav a, .app-foot > a { justify-content: center; width: 50px; height: 50px; padding: 0; }
+  .switcher { grid-template-columns: auto; padding: 8px; }
+  .switcher > span, .switcher > svg, .you > span:last-child { display: none; }
+  .you { justify-content: center; padding: 10px 0; }
+  .app-foot .live { justify-content: center; padding: 14px 0; }
+  .app-foot { width: 50px; }
+}
+/* On a phone the rail is a tab bar at the thumb, and the brand scrolls away with the page. */
+@media (max-width: 760px) {
+  .lumen { --site-header: 72px; }
+  .site-header { padding-inline: 16px; }
+  .site-header nav a:not(.open-app) { padding-inline: 12px; }
+  .site-header nav a:not(.open-app) span { display: none; }
+  .site-header nav .open-app { margin-left: 2px; }
+  .app { display: flex; flex-direction: column; }
+  .app-rail { position: static; align-self: stretch; display: flex; flex-direction: row; align-items: center; justify-content: space-between; height: auto; margin: 0; padding: 14px 16px 0; background: none; box-shadow: none; backdrop-filter: none; }
+  .app-rail { gap: 10px; }
+  .app-rail .site-brand { margin: 0; }
+  .app-rail:has(.switcher) .site-brand span { display: none; }
+  .switcher { flex: 0 1 auto; min-width: 0; margin: 0; padding: 6px 12px 6px 8px; border-radius: 99px; }
+  .switcher .icon3d { width: 28px; height: 28px; }
+  .switcher small { display: none; }
+  .app-foot { display: flex; align-items: center; margin: 0 0 0 auto; }
+  .app-foot > a, .app-foot .live { display: none; }
+  .you { width: auto; padding: 6px; border-radius: 99px; }
+  .you[data-role] { padding-right: 12px; }
+  .you > span:last-child { font-size: 0; }
+  .you:not([data-role]) > span:last-child { display: none; }
+  .app-nav {
+    position: fixed;
+    z-index: 40;
+    left: 10px;
+    right: 10px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    grid-template-columns: repeat(var(--tabs, 4), minmax(0, 1fr));
+    gap: 0;
+    padding: 5px;
+    border-radius: 24px;
+    background: #0b2a80e6;
+    box-shadow: var(--lm-highlight), inset 0 0 0 1px #ffffff2e, 0 14px 34px #00082a99;
+    backdrop-filter: blur(20px) saturate(140%);
+  }
+  .app-nav a { flex-direction: column; justify-content: center; gap: 3px; height: 52px; margin: 0; padding: 0; font-size: 11px; letter-spacing: -.02em; border-radius: 19px; }
+  .app-body > main { width: calc(100% - 32px); padding-block: 20px 28px; }
+  .app-body .footer { padding-bottom: 100px; }
+  .app-head h1 { font-size: 30px; }
+}

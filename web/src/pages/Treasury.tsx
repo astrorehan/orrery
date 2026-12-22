@@ -1,468 +1,81 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeftRight, ArrowRight, Ban, Banknote, Check, Radio } from 'lucide-react'
-import { Chip } from '../lumen/components/Glass.tsx'
-import { Orrery } from '../components/Orrery.tsx'
-import { ChainLogo } from '../components/ChainLogo.tsx'
-import { Account, Code, Countdown, Tx } from '../components/Bits.tsx'
-import { BandBar, PocketWindow, bandText, standingText } from '../components/Pocket.tsx'
-import { useRoute } from '../components/Shell.tsx'
-import { AGENT_ACCOUNTS, HUB, chainLabel, infoFor, lawCode, pocketInfo, stellarAccount } from '../data/config.ts'
-import { ago, clockUtc, dateUtc, duration, short, usdc, usdc6, weighted } from '../data/format.ts'
-import { describe, lastMove, movers, settledAtOnce, type Kind } from '../data/history.ts'
-import { bestMove } from '../data/laws.ts'
-import { U, counted, standing, type HubState, type Pocket, type Quote } from '../data/model.ts'
-import { ContractError, type ChainEvent } from '../data/rpc.ts'
-import { askHub, useTreasury } from '../data/store.ts'
-import { canSign, useMoverAddress } from '../data/signer.ts'
-import { challengeRun, injectionRun, passkeyRun, venueRun } from '../data/evidence.ts'
+// One treasury: its sections, and the windows that act on it.
+
+import { useEffect, useState } from 'react'
+import { CalendarPlus, Coins, Share2 } from 'lucide-react'
+import { Icon3D } from '../components/Icon3D.tsx'
+import { PlanWindow } from '../components/PlanWindow.tsx'
+import { PutIn } from '../components/PutIn.tsx'
+import { ShareWindow } from '../components/ShareWindow.tsx'
+import { PageHead, sectionName } from '../components/Shell.tsx'
+import { EXAMPLES } from '../data/config.ts'
+import { KINDS } from '../data/kinds.ts'
+import { remember } from '../data/mine.ts'
+import { queryOf, treasuryHref, type Place } from '../data/route.ts'
+import { useVisit } from '../data/visit.ts'
+import { Activity } from './treasury/Activity.tsx'
+import { Networks } from './treasury/Networks.tsx'
+import { Overview } from './treasury/Overview.tsx'
+import { Payouts } from './treasury/Payouts.tsx'
+import { People } from './treasury/People.tsx'
 import '../lumen/styles/activity.css'
 import '../styles/treasury.css'
+import '../styles/pot.css'
 
-const PILOT = 'Pilot, this project’s agent'
+export type Act = 'put' | 'plan' | 'share' | 'opened'
 
-/** Accounts the project's agents and recorded runs use, so the lists can say who they are. */
-const KNOWN = new Map<string, string>(
-  ([
-    [AGENT_ACCOUNTS.pilot, PILOT],
-    [AGENT_ACCOUNTS.relayer, 'Relayer, this project’s agent'],
-    [challengeRun()?.attacker, 'Challenge run'],
-    [injectionRun()?.mover, 'Injection demo'],
-    [venueRun()?.move?.mover, 'Venue payout run'],
-    [passkeyRun()?.previousOwner, 'Owner key, before the passkey'],
-  ] as [string | undefined, string][]).filter((entry): entry is [string, string] => !!entry[0]),
-)
-
-/**
- * The Pilot's account when deployments.json does not name it, from the
- * console's agent log: the mover of an event whose transaction the log
- * reports as the Pilot's.
- */
-function pilotAccount(agents: string[] | null, events: ChainEvent[]): string | undefined {
-  if (AGENT_ACCOUNTS.pilot) return undefined
-  // The log holds only the lines since the agents last started, so a tip
-  // claim names the Pilot too: both events carry the mover first.
-  const hashes = new Set((agents ?? []).flatMap(line => /pilot: (?:moved|claimed) .*stellar tx ([0-9a-f]{64})/.exec(line)?.[1] ?? []))
-  return hashes.size ? events.find(e => (e.name === 'moved' || e.name === 'tip_claimed') && hashes.has(e.txHash))?.topics[0] as string | undefined : undefined
-}
-
-const FILTERS: { id: 'all' | Kind; name: string }[] = [
-  { id: 'all', name: 'All' },
-  { id: 'move', name: 'Moves' },
-  { id: 'refusal', name: 'Refusals' },
-  { id: 'payout', name: 'Payouts' },
-]
-const ICONS = { move: ArrowLeftRight, refusal: Ban, payout: Banknote, system: Radio }
-const PAGE = 12
-const MOVERS = 8
-
-export function Treasury({ reduced }: { reduced: boolean }) {
-  const route = useRoute()
-  const selected = route[1] ? decodeURIComponent(route[1]) : null
-  const { state, balances, events, history, since, offset, readAt, agents, source, error } = useTreasury()
-  // What the panels say until the first read lands.
-  const pending = error ? 'Waiting for testnet…' : 'Reading the hub…'
-  const mover = useMoverAddress()
-  const labels = useMemo(() => {
-    const pilot = pilotAccount(agents, events)
-    const more: [string, string][] = [...(pilot ? [[pilot, PILOT] as [string, string]] : []), ...(mover ? [[mover, 'You, from this tab'] as [string, string]] : [])]
-    return more.length ? new Map([...KNOWN, ...more]) : KNOWN
-  }, [agents, events, mover])
-  // The window is a route (#/treasury/arc), so it can be linked. Opening it
-  // here adds one history entry; closing it goes back instead of adding one.
-  const openedHere = useRef(false)
-  const open = (name: string) => {
-    openedHere.current = true
-    window.location.hash = '#/treasury/' + encodeURIComponent(name)
-  }
-  const pick = (name: string) => window.location.replace('#/treasury/' + encodeURIComponent(name))
+export function Treasury({ place, reduced }: { place: Place; reduced: boolean }) {
+  const { id, section } = place
+  const { state, card, missing, role } = useVisit()
+  // `?opened` is where opening a treasury ends, with the link to share; `?put=network` where a wallet's own browser starts.
+  const [asked] = useState(() => queryOf(window.location.hash))
+  const [act, setAct] = useState<Act | undefined>(() => (asked.has('opened') ? 'opened' : asked.has('put') ? 'put' : undefined))
+  const found = !!state
+  useEffect(() => {
+    if (found && !EXAMPLES.includes(id)) remember(id)
+  }, [found, id])
   const close = () => {
-    if (openedHere.current) {
-      openedHere.current = false
-      window.history.back()
-    } else {
-      window.location.replace('#/treasury')
-    }
+    if (asked.size) window.history.replaceState(null, '', treasuryHref(id, section))
+    setAct(undefined)
   }
+
+  if (missing) {
+    return (
+      <main id="main" className="page treasury nothing" tabIndex={-1}>
+        <Icon3D name="magnet" size={120} />
+        <h1>No treasury here</h1>
+        <p>The address may be cut short, or belong to something else.</p>
+        <a className="glass-button lm-rim" href="#/app">All treasuries</a>
+      </main>
+    )
+  }
+
+  const actions = (
+    <>
+      <button type="button" className="glass-button lm-rim head-action" onClick={() => setAct('share')}><Share2 size={17} aria-hidden="true" />Share</button>
+      {role === 'owner' && section === 'payouts' && <button type="button" className="glass-button lm-rim head-action" onClick={() => setAct('plan')}><CalendarPlus size={17} aria-hidden="true" />Plan a payout</button>}
+      {section === 'people' && <button type="button" className="glass-button lm-rim head-action" onClick={() => setAct('put')}><Coins size={17} aria-hidden="true" />Put money in</button>}
+    </>
+  )
 
   return (
     <main id="main" className="page treasury" tabIndex={-1}>
-      <header className="page-header">
-        <div>
-          <p className="eyebrow">Stellar testnet<span>·</span><a href={stellarAccount(HUB.contractId)} target="_blank" rel="noreferrer">{short(HUB.contractId, 4, 4)}</a></p>
-          <h1>Treasury</h1>
-        </div>
-        {state && <p className="read-at">Ledger time {clockUtc(Number(state.now))}<span>{source === 'console' ? 'via the Orrery console' : 'read from testnet RPC'}</span></p>}
-      </header>
+      {section === 'overview' ? (
+        <header className="pot-head">
+          <Icon3D name={KINDS[card?.kind ?? 'cash'].icon} size={74} />
+          <div><h1>{card?.name ?? '…'}</h1>{card?.about && <p>{card.about}</p>}</div>
+          <div className="app-actions">{actions}</div>
+        </header>
+      ) : <PageHead title={sectionName(section)}>{actions}</PageHead>}
 
-      <Summary state={state} error={error} />
+      {section === 'overview' && <Overview onAct={setAct} />}
+      {section === 'payouts' && <Payouts onAct={setAct} />}
+      {section === 'activity' && <Activity />}
+      {section === 'people' && <People />}
+      {section === 'networks' && <Networks place={place} reduced={reduced} />}
 
-      <section className="panel stage-panel" aria-label="Pockets in orbit">
-        <Orrery state={state} balances={balances} reduced={reduced} onSelect={open} />
-      </section>
-
-      <section className="panel" aria-labelledby="pockets-title">
-        <div className="panel-head">
-          <h2 id="pockets-title">Pockets</h2>
-          <p className="band-key" aria-hidden="true"><i className="key-band" />Band<i className="key-floor" />Floor</p>
-        </div>
-        <Pockets state={state} balances={balances} onOpen={open} pending={pending} />
-      </section>
-
-      <div className="split">
-        <Flights state={state} offset={offset} events={events} pending={pending} labels={labels} />
-        <NextMove state={state} pending={pending} />
-      </div>
-
-      <Payouts state={state} offset={offset} />
-
-      <Events events={events} history={history} since={since} readAt={readAt} pending={error ? pending : undefined} labels={labels} />
-
-      <Movers events={events} history={history} labels={labels} />
-
-      {agents && agents.length > 0 && (
-        <section className="panel" aria-labelledby="agents-title">
-          <div className="panel-head"><h2 id="agents-title">Agents <small>relayer and Pilot on the project server</small></h2></div>
-          <pre className="agent-log" tabIndex={0}>{agents.slice(-40).join('\n')}</pre>
-        </section>
-      )}
-
-      {selected && (
-        <PocketWindow pockets={state?.pockets ?? []} name={selected} balance={balances[selected]}
-          now={state ? Number(state.now) : Date.now() / 1000} onClose={close} onPick={pick} />
-      )}
+      {act === 'put' && <PutIn from={asked.get('put') === 'network' ? 'network' : undefined} onClose={close} />}
+      {act === 'plan' && <PlanWindow onClose={close} />}
+      {(act === 'share' || act === 'opened') && <ShareWindow onClose={close} opened={act === 'opened'} />}
     </main>
-  )
-}
-
-function Summary({ state, error }: { state?: HubState; error?: string }) {
-  if (!state) {
-    return (
-      <section className="summary" aria-busy="true">
-        <div className="target lm-rim">
-          <span className="target-label">Distance from target</span>
-          <strong className="target-value">—</strong>
-          {error && <Chip tone="paper">Stellar testnet is not answering. Trying again…</Chip>}
-        </div>
-      </section>
-    )
-  }
-  const off = state.pockets.filter(p => standing(p).kind !== 'in').length
-  const total = counted(state)
-  const p = state.params
-  return (
-    <section className="summary" aria-label="Summary">
-      <div className="target lm-rim">
-        <span className="target-label">Distance from target, D</span>
-        <strong className="target-value num">{weighted(state.d)}</strong>
-        {state.d === 0n
-          ? <Chip tone="positive"><Check size={14} aria-hidden="true" />Every pocket in band</Chip>
-          : <Chip tone="paper">{off} of {state.pockets.length} pockets off band</Chip>}
-      </div>
-      <dl className="kpis">
-        <div><dt>Total, counted</dt><dd className="num">{usdc(total)}<small>USDC</small></dd></div>
-        <div><dt>In flight</dt><dd className="num">{state.flights.length}<small>{state.flights.length === 1 ? 'move' : 'moves'}</small></dd></div>
-        <div><dt>Fee budget today</dt><dd className="num">{usdc(state.budget.fee_left)}<small>of {usdc(p.fee_budget)}</small></dd></div>
-        <div><dt>Tip budget today</dt><dd className="num">{usdc(state.budget.tip_left)}<small>of {usdc(p.tip_budget)}</small></dd></div>
-      </dl>
-      {state.frozen && <p className="frozen">The owner has frozen the hub: moves are refused with code 411.</p>}
-    </section>
-  )
-}
-
-/** What a pocket is, under its name. */
-function kindText(p: Pocket): string {
-  switch (p.kind.tag) {
-    case 'Vault': return 'Vault, in the hub'
-    case 'Spoke': return `CCTP domain ${p.kind.domain}`
-    case 'Venue': {
-      const info = infoFor(p.name, p.kind)
-      return `${info.mock ? 'Mock venue' : 'Venue'}${info.aprBps !== undefined ? `, ${info.aprBps / 100}% APR` : ''}`
-    }
-    default: return p.kind.name
-  }
-}
-
-/** USDC the pocket's own contract holds: the vault's balance, a spoke's on its chain, a venue's own count. */
-function onChain(p: Pocket, chain: bigint | null | undefined, vault: bigint): string {
-  switch (p.kind.tag) {
-    case 'Vault': return usdc(vault)
-    case 'Spoke': return chain === undefined ? '…' : chain === null ? '—' : usdc6(chain)
-    case 'Venue': return usdc(p.w)
-    default: return '—'
-  }
-}
-
-const onChainTitle = (p: Pocket) =>
-  p.kind.tag === 'Spoke' ? 'USDC the spoke holds on its own chain'
-    : p.kind.tag === 'Venue' ? 'What the venue says the hub’s shares are worth'
-    : 'USDC the hub contract holds'
-
-function Pockets({ state, balances, onOpen, pending }: { state?: HubState; balances: Record<string, bigint | null>; onOpen: (name: string) => void; pending: string }) {
-  if (!state) return <p className="empty">{pending}</p>
-  return (
-    <ul className="pockets">
-      <li className="pockets-head" aria-hidden="true"><span>Pocket</span><span>Band, USDC</span><span>Counted</span><span>On chain</span><span /></li>
-      {state.pockets.map(p => {
-        const info = infoFor(p.name, p.kind)
-        const s = standing(p)
-        const chain = balances[p.name]
-        return (
-          <li key={p.name}>
-            <button type="button" className="pocket-row" onClick={() => onOpen(p.name)}>
-              <span className="pocket-name"><ChainLogo info={info} size={30} /><b>{info.short}</b><small>{kindText(p)}</small></span>
-              <span className="pocket-band"><BandBar pocket={p} /><small className="num"><span className="sr-only">band </span>{bandText(p)}</small></span>
-              <span className="pocket-amount num"><span className="sr-only">counted </span>{usdc(p.e)}</span>
-              <span className="pocket-chain num" title={onChainTitle(p)}><span className="sr-only">on chain </span>{onChain(p, chain, state.vault_balance)}</span>
-              <span className={`pocket-state lm-chip ${s.kind === 'in' && !p.quarantined && !p.impaired ? 'lm-chip-positive' : 'lm-chip-paper'}`}>{standingText(p)}</span>
-            </button>
-          </li>
-        )
-      })}
-    </ul>
-  )
-}
-
-function Flights({ state, offset, events, pending, labels }: { state?: HubState; offset: number; events: ReturnType<typeof useTreasury>['events']; pending: string; labels: Map<string, string> }) {
-  const flights = state?.flights ?? []
-  const last = lastMove(events)
-  return (
-    <section className="panel" aria-labelledby="flights-title">
-      <div className="panel-head"><h2 id="flights-title">In flight</h2></div>
-      {!state ? <p className="empty">{pending}</p> : !flights.length ? (
-        <>
-          <p className="empty">Nothing in flight. Money is at rest in its pockets.</p>
-          {last && (
-            <div className="last-move">
-              <Route from={last.from} to={last.to} />
-              <p className="row-title">Last move: {usdc(last.amount)} USDC, {pocketInfo(last.from).short} → {pocketInfo(last.to).short}</p>
-              <p className="row-detail">
-                {last.atOnce
-                  ? <>Settled in the transaction that sent it · tip {usdc(last.tip)} · <Tx hash={last.moveTx}>transaction</Tx></>
-                  : <>
-                    {last.landedAt !== undefined
-                      ? <>Landed {last.onTime ? 'on time' : 'late'}, {duration(last.landedAt - last.movedAt)} after it was sent · tip {usdc(last.tip)} · </>
-                      : <>Sent {dateUtc(last.movedAt)} · </>}
-                    <Tx hash={last.moveTx}>sent</Tx>{last.landTx && <> · <Tx hash={last.landTx}>landed</Tx></>}
-                  </>}
-              </p>
-            </div>
-          )}
-        </>
-      ) : (
-        <ul className="rows">
-          {flights.map(f => {
-            const from = state.pockets[f.from]
-            const to = state.pockets[f.to]
-            const span = Number((from?.band.sla_secs ?? 0n) + (to?.band.sla_secs ?? 0n))
-            const left = Number(f.deadline) - (Date.now() / 1000 + offset)
-            const done = span > 0 ? Math.min(1, Math.max(0, 1 - left / span)) : 0
-            return (
-              <li key={String(f.id)} className="lm-activity flight">
-                <Route from={from?.name ?? ''} to={to?.name ?? ''} />
-                <span className="lm-day">
-                  <span className="row-title">{usdc(f.amount)} USDC · {pocketInfo(from?.name ?? '').short} → {pocketInfo(to?.name ?? '').short}</span>
-                  <span className="lm-progress" aria-hidden="true"><i style={{ width: `${done * 100}%` }} /></span>
-                  <small className="row-detail">Flight {String(f.id)} · {f.stage} · tip {usdc(f.tip)} · by <span className="nowrap">{labels.get(f.mover) ?? short(f.mover, 4, 4)}</span></small>
-                </span>
-                <span className="lm-total" title="Time left before the deadline">
-                  <Countdown deadline={Number(f.deadline)} offset={offset} done="late" />
-                </span>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-    </section>
-  )
-}
-
-/** A move's two chains, as overlapping marks. */
-function Route({ from, to }: { from: string; to: string }) {
-  return <span className="route" aria-hidden="true"><ChainLogo info={pocketInfo(from)} size={30} /><ChainLogo info={pocketInfo(to)} size={30} /></span>
-}
-
-function Payouts({ state, offset }: { state?: HubState; offset: number }) {
-  const list = state?.obligations ?? []
-  if (!state || !list.length) return null
-  return (
-    <section className="panel" aria-labelledby="payouts-title">
-      <div className="panel-head"><h2 id="payouts-title">Payouts ahead <small>approved by the owner</small></h2></div>
-      <ul className="rows">
-        {list.map(o => (
-          <li key={String(o.id)} className="lm-activity">
-            <span className="lm-day">
-              <span className="row-title">{usdc(o.amount)} USDC to {o.payee.tag === 'Stellar' ? <span className="nowrap">{short(o.payee.address, 4, 4)}</span> : chainLabel(o.payee.domain)}</span>
-              <small className="row-detail">Obligation {String(o.id)} · due {dateUtc(Number(o.due))}</small>
-            </span>
-            <span className="lm-total"><Countdown deadline={Number(o.due)} offset={offset} done="due: anyone can execute" /></span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
-type Suggestion = { from: string; to: string; quote: Quote } | { none: string; inBand?: boolean } | { error: string }
-
-/** Stroops as a plain decimal for a link, e.g. 2.015. */
-const decimal = (stroops: bigint) => `${stroops / U}${(stroops % U).toString().padStart(7, '0').replace(/0+$/, '').replace(/^(?=.)/, '.')}`
-
-/** Moves into or out of a venue settle in the transaction that makes them. */
-const atOnce = (st: HubState | undefined, from: string, to: string) =>
-  !!st?.pockets.some(p => (p.name === from || p.name === to) && p.kind.tag === 'Venue')
-
-function NextMove({ state, pending }: { state?: HubState; pending: string }) {
-  const [answer, setAnswer] = useState<Suggestion | null>(null)
-  const key = state ? [state.d, state.flights.length, state.budget.fee_left, ...state.pockets.map(p => `${p.e}:${p.w}`)].join('|') : ''
-  useEffect(() => {
-    if (!state) return
-    const best = bestMove(state)
-    if (!best) {
-      setAnswer(state.d === 0n
-        ? { none: 'Every pocket is in its band, so any move would raise D. The hub would refuse it with 301.', inBand: true }
-        : { none: 'No move gains more than it costs right now, or the money it needs is still in flight.' })
-      return
-    }
-    const from = state.pockets[best.from].name
-    const to = state.pockets[best.to].name
-    const controller = new AbortController()
-    askHub(from, to, best.quote.amount, controller.signal)
-      .then(result => setAnswer(result instanceof ContractError
-        ? { none: `The hub refused the best candidate with ${result.code} ${lawCode(result.code).name}.` }
-        : { from, to, quote: result }))
-      .catch(() => { if (!controller.signal.aborted) setAnswer({ error: 'Could not reach testnet to confirm it.' }) })
-    return () => controller.abort()
-    // The key holds everything bestMove reads.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key])
-
-  return (
-    <section className="panel next-move" aria-labelledby="next-title" aria-live="polite">
-      <div className="panel-head"><h2 id="next-title">Next lawful move</h2></div>
-      {!answer ? <p className="empty">{state ? 'Asking the hub…' : pending}</p>
-        : 'error' in answer ? <p className="empty">{answer.error}</p>
-        : 'none' in answer ? (
-          <>
-            {answer.inBand && state && (
-              <span className="in-band" aria-hidden="true">
-                {state.pockets.map(p => <span key={p.name}><ChainLogo info={infoFor(p.name, p.kind)} size={30} /><i><Check size={10} strokeWidth={3.4} /></i></span>)}
-              </span>
-            )}
-            <p className="empty">{answer.none}</p>
-          </>
-        )
-        : (
-          <>
-            <p className="move-line"><b><ChainLogo info={pocketInfo(answer.from)} size={28} />{pocketInfo(answer.from).short}</b><ArrowRight size={16} aria-hidden="true" /><span className="sr-only">to</span><b><ChainLogo info={pocketInfo(answer.to)} size={28} />{pocketInfo(answer.to).short}</b><span className="num">{usdc(answer.quote.amount)} USDC</span></p>
-            <dl className="facts compact">
-              <div><dt>D falls by</dt><dd className="num">{weighted(answer.quote.gain)}</dd></div>
-              <div><dt>Fee</dt><dd className="num">{usdc(answer.quote.fee)}</dd></div>
-              <div><dt>Tip</dt><dd className="num">{usdc(answer.quote.tip)}</dd></div>
-              {atOnce(state, answer.from, answer.to)
-                ? <div><dt>Settles</dt><dd>At once</dd></div>
-                : <div><dt>Lands within</dt><dd className="num">{duration(Number(answer.quote.deadline) - Number(state?.now ?? 0n))}</dd></div>}
-            </dl>
-            <p className="fine">Confirmed by <code>quote_move</code> just now. Any account can send it with <code>move_funds</code>.</p>
-            {canSign && <a className="more" href={`#/challenge/move/${answer.from}/${answer.to}/${decimal(answer.quote.amount)}`}>Send it yourself <ArrowRight size={16} aria-hidden="true" /></a>}
-          </>
-        )}
-    </section>
-  )
-}
-
-function Events({ events, history, since, readAt, pending, labels }: { events: ReturnType<typeof useTreasury>['events']; history: boolean; since?: number; readAt?: number; pending?: string; labels: Map<string, string> }) {
-  const [filter, setFilter] = useState<'all' | Kind>('all')
-  const [shown, setShown] = useState(PAGE)
-  const lines = useMemo(() => {
-    const atOnce = settledAtOnce(events)
-    return events.map(e => ({ e, line: describe(e, atOnce) })).reverse()
-  }, [events])
-  const visible = filter === 'all' ? lines : lines.filter(item => item.line.kind === filter)
-  // Events that arrive while the page is open rise in, once. (Idempotent, so safe in render.)
-  const known = useRef<Set<string> | null>(null)
-  const arrived = useRef(new Set<string>())
-  if (history) {
-    if (!known.current) known.current = new Set(events.map(e => e.id))
-    else for (const e of events) if (!known.current.has(e.id)) { known.current.add(e.id); arrived.current.add(e.id) }
-  }
-  const first = events[0]
-  const now = (readAt ?? Date.now()) / 1000
-  return (
-    <section className="panel" aria-labelledby="events-title">
-      <div className="panel-head">
-        <h2 id="events-title">Events{first && <small>{events.length} since {dateUtc(Date.parse(first.closedAt) / 1000).split(',')[0]}{since !== undefined && since > HUB.ledger ? ', the RPC’s 7-day window' : ''}</small>}</h2>
-        <div className="lm-filter" role="group" aria-label="Show">
-          {FILTERS.map(f => (
-            <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => { setFilter(f.id); setShown(PAGE) }}>{f.name}</button>
-          ))}
-        </div>
-      </div>
-      {!history && !events.length ? <p className="empty">{pending ?? 'Reading the hub’s events from Stellar RPC…'}</p>
-        : !visible.length ? <p className="empty">None yet.</p> : (
-          <>
-            <ul className="rows events">
-              {visible.slice(0, shown).map(({ e, line }) => {
-                const Icon = ICONS[line.kind]
-                return (
-                  <li key={e.id} className="event" data-kind={line.kind} data-fresh={arrived.current.has(e.id) || undefined}>
-                    <span className="event-icon" aria-hidden="true"><Icon size={16} /></span>
-                    <span className="event-text">
-                      <span className="row-title">{line.code ? <>Refused <Code code={line.code} /></> : line.title}</span>
-                      <small className="row-detail">{line.detail}{line.actor && <> · <span className="nowrap">{labels.get(line.actor) ?? short(line.actor, 4, 4)}</span></>}</small>
-                    </span>
-                    <span className="event-meta">
-                      <time dateTime={e.closedAt} title={dateUtc(Date.parse(e.closedAt) / 1000)}>{ago(now - Date.parse(e.closedAt) / 1000)}</time>
-                      <Tx hash={e.txHash} />
-                    </span>
-                  </li>
-                )
-              })}
-            </ul>
-            {visible.length > shown && (
-              <button type="button" className="glass-button lm-rim show-more" onClick={() => setShown(shown + PAGE * 2)}>
-                Show more <small className="muted">{visible.length - shown} left</small>
-              </button>
-            )}
-          </>
-        )}
-    </section>
-  )
-}
-
-function Movers({ events, history, labels }: { events: ReturnType<typeof useTreasury>['events']; history: boolean; labels: Map<string, string> }) {
-  const rows = useMemo(() => movers(events), [events])
-  const [all, setAll] = useState(false)
-  if (!history || !rows.length) return null
-  // The busiest movers, and every account the page can name; the rest on request.
-  const shown = all ? rows : rows.filter((r, i) => i < MOVERS || labels.has(r.address))
-  return (
-    <section className="panel" aria-labelledby="movers-title">
-      <div className="panel-head"><h2 id="movers-title">Movers <small>anyone who moved the treasury, or tried</small></h2></div>
-      <div className="table-wrap" tabIndex={0} role="region" aria-label="Movers table">
-        <table className="table movers-table">
-          <thead>
-            <tr><th scope="col">Account</th><th scope="col">Moves</th><th scope="col">Landed on time</th><th scope="col">D removed</th><th scope="col">Tips earned</th><th scope="col">Refused</th></tr>
-          </thead>
-          <tbody>
-            {shown.map(r => (
-              <tr key={r.address}>
-                <th scope="row"><Account address={r.address} />{labels.has(r.address) && <small className="muted"> {labels.get(r.address)}</small>}</th>
-                <td className="num">{r.moves}</td>
-                <td className="num">{r.landed}</td>
-                <td className="num">{weighted(r.gain)}</td>
-                <td className="num">{usdc(r.tips)}</td>
-                <td className="num">{r.refused}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {shown.length < rows.length && (
-        <button type="button" className="glass-button lm-rim show-more" onClick={() => setAll(true)}>
-          Show all <small className="muted">{rows.length - shown.length} more</small>
-        </button>
-      )}
-      <p className="fine">Tips come out of the daily tip budget, paid per unit of D removed, and only when the money lands on time. <a className="inline" href="#/docs/agents">How to move it</a></p>
-    </section>
   )
 }

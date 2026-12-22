@@ -1,12 +1,15 @@
-// What the hub's events say, in the words the site uses: one line per event,
+// What a treasury's events say, in the words the site uses: one line per event,
 // refusals per law, and who moved the treasury.
 
-import { MOCK_VENUES, chainLabel, lawCode, pocketInfo } from './config.ts'
-import { short, usdc, weighted } from './format.ts'
+import { HISTORY, MOCK_VENUES, chainLabel, lawCode, pocketInfo } from './config.ts'
+import { dateUtc, duration, short, usdc, usdcPlain, weighted, when } from './format.ts'
 import { big } from './model.ts'
+import { transferAmount } from './flows.ts'
+import { csv } from './csv.ts'
+import { toHex } from './xdr.ts'
 import type { ChainEvent } from './rpc.ts'
 
-export type Kind = 'move' | 'refusal' | 'payout' | 'system'
+export type Kind = 'in' | 'move' | 'refusal' | 'payout' | 'system'
 
 export interface Line {
   kind: Kind
@@ -17,6 +20,10 @@ export interface Line {
   /** The pocket the event is about, for explorer links on its chain. */
   pocket?: string
   code?: number
+  /** The USDC the event names, for the CSV export. */
+  amount?: bigint
+  /** A payout's payee in full, for the CSV export. */
+  payee?: string
 }
 
 const name = (value: unknown) => pocketInfo(String(value)).short
@@ -25,8 +32,25 @@ const id = (e: ChainEvent) => String(e.topics[0] ?? '')
 function payee(value: unknown): string {
   const [tag, body] = (value as [string, Record<string, unknown>]) ?? []
   if (tag === 'Stellar') return short(String(body), 4, 4)
-  if (tag === 'Cctp') return chainLabel(Number(body?.domain))
+  if (tag === 'Cctp') return `an address on ${chainLabel(Number(body?.domain))}`
   return 'payee'
+}
+
+/** Whoever put money in: the name they gave, or their address. */
+function giver(d: ChainEvent['data']): string {
+  if (d.name) return String(d.name)
+  const [tag, body] = (d.who as unknown as [string, Record<string, unknown>]) ?? []
+  return tag === 'Stellar' ? short(String(body), 4, 4) : `Someone on ${chainLabel(Number(body?.domain))}`
+}
+
+/** The payee in full: a Stellar address, or the chain and 0x address of one on a CCTP chain. */
+function payeeFull(value: unknown): string | undefined {
+  const [tag, body] = (value as [string, Record<string, unknown>]) ?? []
+  if (tag === 'Stellar') return String(body)
+  if (tag !== 'Cctp') return undefined
+  const raw = body?.address
+  const hex = raw instanceof Uint8Array ? toHex(raw) : String(raw ?? '').replace(/^0x/, '')
+  return `${chainLabel(Number(body?.domain))} 0x${hex.slice(-40)}`
 }
 
 /**
@@ -45,78 +69,161 @@ export function settledAtOnce(events: ChainEvent[]): Set<string> {
 
 function registered(kind: unknown): string {
   const [tag, body] = (kind as [string, unknown]) ?? []
-  if (tag === 'Vault') return 'The vault'
-  if (tag === 'Spoke') return `Spoke on ${chainLabel(Number((body as Record<string, unknown>)?.domain))}`
-  if (tag === 'Venue') return `Yield venue on Stellar${MOCK_VENUES ? ' (mock)' : ''}`
-  return String(tag ?? 'Pocket')
+  if (tag === 'Vault') return 'Where payouts leave from'
+  if (tag === 'Spoke') return `Its own vault on ${chainLabel(Number((body as Record<string, unknown>)?.domain))}`
+  if (tag === 'Venue') return `A yield account on Stellar${MOCK_VENUES ? ' (mock)' : ''}`
+  return String(tag ?? '')
 }
 
-export function describe(e: ChainEvent, atOnce?: Set<string>): Line {
+/**
+ * The events worth a line. One transaction can say a thing twice: a
+ * contribution is also a USDC transfer, a payout's label also has its own
+ * event, and a payout for now is approved and paid at once.
+ */
+export function news(events: ChainEvent[]): ChainEvent[] {
+  const inTx = new Map<string, Set<string>>()
+  for (const e of events) {
+    const names = inTx.get(e.txHash) ?? new Set()
+    inTx.set(e.txHash, names.add(e.name === 'obligation' || e.name === 'paid' ? `${e.name}:${id(e)}` : e.name))
+  }
+  return events.filter(e => {
+    const names = inTx.get(e.txHash)!
+    switch (e.name) {
+      // The snapshots are the graph's data points.
+      case 'checkpoint': return false
+      case 'transfer': case 'inflow': return !names.has('put_in')
+      case 'labelled': return !names.has(`obligation:${String(e.topics[1])}`)
+      case 'obligation': return !names.has(`paid:${id(e)}`)
+      case 'pocket': return !names.has('opened') || String(e.topics[0]) !== 'vault'
+      default: return true
+    }
+  })
+}
+
+/** Why the contract paused transfers with a network, by the reason in its event. */
+const PAUSED: Record<string, string> = {
+  late: 'A transfer missed its deadline',
+  amount: 'A transfer arrived with another amount',
+  no_cmd: 'Money came back that nobody had called for',
+  overclaim: 'Its report claims more than was sent there or called home',
+}
+
+/** `labels` are the payouts' names by id; `atOnce` the moves that landed in the transaction that made them. */
+export function describe(e: ChainEvent, atOnce?: Set<string>, labels: Record<string, string> = {}): Line {
   const d = e.data
+  const payout = labels[id(e)] ? `“${labels[id(e)]}”` : `Payout ${id(e)}`
   switch (e.name) {
+    case 'opened':
+      return { kind: 'system', title: 'Treasury opened', detail: 'By its owner' }
+    case 'described':
+      return { kind: 'system', title: 'Name, purpose or goal changed', detail: 'By the owner' }
+    case 'put_in': {
+      const [tag, body] = (d.who as unknown as [string, unknown]) ?? []
+      const here = tag === 'Stellar'
+      return { kind: 'in', title: `${giver(d)} put in ${usdc(big(d.amount))} USDC`, detail: here ? 'On Stellar' : `From ${chainLabel(Number((body as Record<string, unknown>)?.domain))}`, actor: here && d.name ? String(body) : undefined, amount: big(d.amount) }
+    }
+    case 'labelled':
+      return { kind: 'payout', title: `Payout ${String(e.topics[1])} named “${String(d.label)}”`, detail: 'By the owner' }
     case 'moved':
       return {
         kind: 'move',
         title: `Moved ${usdc(big(d.amount))} USDC, ${name(d.from)} → ${name(d.to)}`,
-        detail: `${atOnce?.has(String(d.id)) ? `Move ${d.id}, settled at once` : `Flight ${d.id}`} · D down ${weighted(big(d.gain))} · tip ${usdc(big(d.tip))}`,
+        detail: `${atOnce?.has(String(d.id)) ? 'Arrived at once' : `Transfer ${d.id}`} · ${weighted(big(d.gain))} closer to target · reward ${usdc(big(d.tip))}`,
         actor: String(e.topics[0]),
+        amount: big(d.amount),
       }
     case 'rejected': {
       const code = Number(e.topics[1])
       return {
         kind: 'refusal',
-        title: `Refused ${code} ${lawCode(code).name}`,
+        title: `Refused, ${code}: ${lawCode(code).say.toLowerCase()}`,
         detail: `${usdc(big(d.amount))} USDC, ${name(d.from)} → ${name(d.to)}`,
         actor: String(e.topics[0]),
         code,
+        amount: big(d.amount),
       }
     }
     case 'landed':
       return {
         kind: 'move',
-        title: `${atOnce?.has(id(e)) ? 'Move' : 'Flight'} ${id(e)} landed in ${name(d.pocket)}`,
-        detail: d.on_time ? `On time · tip ${usdc(big(d.tip))}` : 'Late · no tip',
+        title: `Transfer ${id(e)} arrived on ${name(d.pocket)}`,
+        detail: d.on_time ? `On time · reward ${usdc(big(d.tip))}` : 'Late · no reward',
         pocket: String(d.pocket),
       }
     case 'tip_claimed':
-      return { kind: 'move', title: `Tips paid: ${usdc(big(d.amount))} USDC`, detail: 'Claimed by the mover', actor: String(e.topics[0]) }
+      return { kind: 'move', title: `Reward of ${usdc(big(d.amount))} USDC paid`, detail: 'To a helper, for transfers that arrived on time', actor: String(e.topics[0]), amount: big(d.amount) }
     case 'redirected':
-      return { kind: 'move', title: `Flight ${d.id} arrived in the vault`, detail: `Meant for ${name(d.intended)} · ${usdc(big(d.received))} USDC` }
+      return { kind: 'move', title: `Transfer ${d.id} stopped on Stellar`, detail: `Meant for ${name(d.intended)} · ${usdc(big(d.received))} USDC`, amount: big(d.received) }
+    case 'transfer': {
+      const from = String(e.topics[0] ?? '')
+      const retired = HISTORY.findIndex(h => h.hub.contractId === from)
+      return {
+        kind: 'in',
+        title: `${usdc(transferAmount(e))} USDC arrived`,
+        detail: retired >= 0 ? `The last payout of hub v${retired + 1}` : 'Sent straight to the address',
+        actor: retired >= 0 ? undefined : from,
+        amount: transferAmount(e),
+      }
+    }
     case 'inflow':
-      return { kind: 'move', title: `Inflow of ${usdc(big(d.amount))} USDC`, detail: `From ${chainLabel(Number(d.source_domain))}` }
+      return { kind: 'in', title: `${usdc(big(d.amount))} USDC arrived`, detail: `From ${chainLabel(Number(d.source_domain))}`, amount: big(d.amount) }
     case 'forwarded':
-      return { kind: 'move', title: `Flight ${id(e)} sent on to ${name(d.to)}`, detail: `Second hop · ${usdc(big(d.amount))} USDC`, pocket: String(d.to) }
-    case 'obligation':
-      return { kind: 'payout', title: `Payout ${id(e)} approved: ${usdc(big(d.amount))} USDC`, detail: `To ${payee(d.payee)} · signed by the owner` }
-    case 'paid':
-      return { kind: 'payout', title: `Payout ${id(e)} paid: ${usdc(big(d.amount))} USDC`, detail: `To ${payee(d.payee)}` }
+      return { kind: 'move', title: `Transfer ${id(e)} sent on to ${name(d.to)}`, detail: `Through Stellar · ${usdc(big(d.amount))} USDC`, pocket: String(d.to), amount: big(d.amount) }
+    case 'obligation': {
+      const left = Number(d.left ?? 1)
+      const every = Number(d.every ?? 0)
+      if (left > 1 && every > 0)
+        return { kind: 'payout', title: `${payout} planned: ${left} × ${usdc(big(d.amount))} USDC`, detail: `Every ${duration(every)} from ${when(Number(d.due))}, to ${payee(d.payee)} · by the owner`, amount: big(d.amount), payee: payeeFull(d.payee) }
+      return { kind: 'payout', title: `${payout} planned: ${usdc(big(d.amount))} USDC`, detail: `For ${when(Number(d.due))}, to ${payee(d.payee)} · by the owner`, amount: big(d.amount), payee: payeeFull(d.payee) }
+    }
+    case 'paid': {
+      const left = d.left === undefined ? 0 : Number(d.left)
+      return { kind: 'payout', title: `${payout} paid: ${usdc(big(d.amount))} USDC`, detail: `To ${payee(d.payee)}${left > 0 ? ` · ${left} more to come` : ''}`, amount: big(d.amount), payee: payeeFull(d.payee) }
+    }
     case 'cancelled':
-      return { kind: 'payout', title: `Payout ${id(e)} cancelled`, detail: 'By the owner' }
+      return { kind: 'payout', title: `${payout} cancelled`, detail: 'By the owner' }
+    case 'vetoed':
+      return { kind: 'payout', title: `${payout} stopped`, detail: 'By the guardian, before it was paid' }
+    case 'guardian':
+      return d.guardian
+        ? { kind: 'system', title: 'Guardian named', detail: `Can stop a payout · payouts are shown ${duration(Number(d.notice))} ahead` }
+        : { kind: 'system', title: Number(d.notice) > 0 ? `Payouts now shown ${duration(Number(d.notice))} ahead` : 'No guardian, no notice', detail: 'By the owner' }
+    case 'proposed': {
+      const at = dateUtc(Number(d.at))
+      if (id(e) === 'owner') return { kind: 'system', title: 'New owner proposed', detail: `By the guardian alone · applies ${at} unless the owner withdraws it` }
+      return { kind: 'system', title: d.key ? 'New guardian proposed' : 'Guardian removal proposed', detail: `By the owner alone · applies ${at}` }
+    }
+    case 'withdrawn':
+      return { kind: 'system', title: `${id(e) === 'owner' ? 'Owner' : 'Guardian'} change withdrawn`, detail: 'By the owner, or overtaken by a newer key change' }
+    case 'rearmed':
+      return { kind: 'system', title: `${name(e.topics[0])} back in use`, detail: 'Owner and guardian accepted the yield account’s loss' }
+    case 'checkpoint':
+      return { kind: 'system', title: 'Balance snapshot', detail: `${weighted(big(d.d))} from target · ${usdc(big(d.vault_balance))} USDC on Stellar` }
     case 'quarantined':
-      return { kind: 'refusal', title: `Breaker: ${name(e.topics[0])} quarantined`, detail: `Reason: ${String(d.reason).replace('_', ' ')}${big(d.flight) ? ` · flight ${d.flight}` : ''}`, pocket: String(e.topics[0]) }
+      return { kind: 'refusal', title: `Transfers with ${name(e.topics[0])} paused`, detail: `${PAUSED[String(d.reason)] ?? String(d.reason)}${big(d.flight) ? ` · transfer ${d.flight}` : ''}`, pocket: String(e.topics[0]) }
     case 'unquarantined':
-      return { kind: 'system', title: `${name(e.topics[0])} back in service`, detail: 'Quarantine lifted' }
+      return { kind: 'system', title: `Transfers with ${name(e.topics[0])} resumed`, detail: 'By the owner' }
     case 'receipt':
       return {
         kind: 'system',
-        title: `Receipt from ${name(e.topics[0])}`,
-        detail: `Balance ${usdc(big(d.bal))} USDC · seq ${d.seq}${d.fresh ? '' : ' · already known'}`,
+        title: `${name(e.topics[0])} reported its balance`,
+        detail: `${usdc(big(d.bal))} USDC · report ${d.seq}${d.fresh ? '' : ' · already known'}`,
         pocket: String(e.topics[0]),
       }
     case 'report_requested':
-      return { kind: 'system', title: `Report requested from ${name(e.topics[0])}`, detail: 'A fresh receipt is on its way' }
+      return { kind: 'system', title: `${name(e.topics[0])} asked for its balance`, detail: 'The report is on its way' }
     case 'mandate':
-      return { kind: 'system', title: 'Mandate set', detail: 'Bands, routes and budgets, signed by the owner' }
+      return { kind: 'system', title: 'Rules changed', detail: 'Targets, routes and daily budgets, by the owner' }
     case 'pocket':
-      return { kind: 'system', title: `${name(e.topics[0])} registered`, detail: registered(d.kind) }
+      return { kind: 'system', title: `${name(e.topics[0])} added`, detail: registered(d.kind) }
     case 'owner':
       return { kind: 'system', title: 'Owner changed', detail: `Now ${short(String(d.owner), 4, 4)}` }
     case 'frozen':
-      return { kind: 'system', title: d.frozen ? 'Hub frozen' : 'Hub unfrozen', detail: 'By the owner' }
+      return { kind: 'system', title: d.frozen ? 'Transfers stopped' : 'Transfers allowed again', detail: 'By the owner' }
     case 'evacuated':
-      return { kind: 'system', title: `${name(e.topics[0])} evacuated`, detail: `${usdc(big(d.amount))} USDC sent home` }
+      return { kind: 'system', title: `Everything called home from ${name(e.topics[0])}`, detail: `${usdc(big(d.amount))} USDC`, amount: big(d.amount) }
     case 'provisional':
-      return { kind: 'system', title: `${name(e.topics[0])} on provisional finality`, detail: `Finality ${d.finality}` }
+      return { kind: 'system', title: `${name(e.topics[0])} reports sooner than final`, detail: `Finality ${d.finality}` }
     default:
       return { kind: 'system', title: e.name, detail: '' }
   }
@@ -220,3 +327,12 @@ export function lastMove(events: ChainEvent[]): LastMove | undefined {
   }
   return undefined
 }
+
+const CSV_HEAD = ['Time (UTC)', 'Kind', 'Event', 'Detail', 'Amount (USDC)', 'Account or payee', 'Transaction']
+
+/** Event lines as CSV, for a spreadsheet or an accountant. */
+export const eventsCsv = (rows: { e: ChainEvent; line: Line }[]): string =>
+  csv([
+    CSV_HEAD,
+    ...rows.map(({ e, line }) => [e.closedAt, line.kind, line.title, line.detail, line.amount === undefined ? '' : usdcPlain(line.amount), line.actor ?? line.payee ?? '', e.txHash]),
+  ])

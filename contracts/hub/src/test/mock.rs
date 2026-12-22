@@ -4,8 +4,10 @@
 //! - `receive_message` requires an attestation ("Circle's signature"), uses
 //!   each nonce once, and enforces `destination_caller`;
 //! - burns pull the caller's USDC through an allowance;
-//! - inbound burns mint `amount - fee_executed` to the mint recipient;
-//! - generic messages call the recipient's `handle_recv_finalized_message`.
+//! - a burn is a message to the token minter from one of its counterparts, and
+//!   mints `amount - fee_executed` to the mint recipient;
+//! - any other message calls its recipient's `handle_recv_finalized_message`,
+//!   whatever its body says.
 
 use soroban_sdk::address_payload::AddressPayload;
 use soroban_sdk::{
@@ -161,7 +163,9 @@ impl MockTransmitter {
             panic!("invalid destination caller");
         }
         assert_eq!(h.destination_domain, STELLAR);
-        if h.sender == BytesN::from_array(&env, &REMOTE_MESSENGER) {
+        let messenger: Address = env.storage().instance().get(&MKey::Messenger).unwrap();
+        if h.recipient == payload(&messenger) {
+            assert_eq!(h.sender, BytesN::from_array(&env, &REMOTE_MESSENGER));
             let b = crate::cctp::parse_burn(&message).unwrap();
             let usdc: Address = env.storage().instance().get(&MKey::Usdc).unwrap();
             let to = contract_at(&env, &b.mint_recipient);
@@ -255,5 +259,16 @@ impl MockMessenger {
             &min_finality_threshold,
             &body,
         );
+    }
+}
+
+/// An attacker's CCTP receiver: it takes every message.
+#[contract]
+pub struct Accomplice;
+
+#[contractimpl]
+impl Accomplice {
+    pub fn handle_recv_finalized_message(_env: Env, _source: u32, _sender: BytesN<32>, _finality: u32, _body: Bytes) -> bool {
+        true
     }
 }

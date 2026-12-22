@@ -52,3 +52,12 @@ test("USDC amounts parse exactly and print without grouping", () => {
   assert.equal(plainUsdc(10_000_000n), "1");
   assert.equal(plainUsdc(-5n), "-0.0000005");
 });
+
+test("an amount that is not one is the caller's mistake, named as such, and never reaches the chain", async () => {
+  for (const amount of ["all", "1e3", "", "1".repeat(40)]) {
+    const r = (await call(7, "tools/call", { name: "orrery_quote_move", arguments: { from: "vault", to: "arc", amount } })) as { result: { isError: boolean; content: { text: string }[] } };
+    assert.equal(r.result.isError, true);
+    assert.match(r.result.content[0].text, /is not a USDC amount|out of range/);
+    assert.doesNotMatch(r.result.content[0].text, /^failed/);
+  }
+});

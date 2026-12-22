@@ -62,7 +62,8 @@ export interface Flight {
   tip: bigint
 }
 
-export interface Obligation { id: bigint; payee: Payee; amount: bigint; max_fee: bigint; due: bigint }
+/** A payout; `every` > 0 and `left` > 1 make it a standing order (the current instalment is `due`). */
+export interface Obligation { id: bigint; payee: Payee; amount: bigint; max_fee: bigint; due: bigint; every: bigint; left: number }
 
 export interface HubState {
   now: bigint
@@ -76,10 +77,40 @@ export interface HubState {
   tips_owed: bigint
   vault_balance: bigint
   owner: string
+  /** The second key, when the owner named one (hub v3). */
+  guardian?: string
+  /** Seconds of notice a payout needs before its due time (hub v3). */
+  notice: bigint
+  /** Seconds a key change asked for by one key alone waits (hub v4). */
+  recovery: bigint
+  /** Key changes waiting out the recovery delay (hub v4). */
+  proposals: Proposal[]
+}
+
+/** A key change one key asked for: "owner" by the guardian, "guardian" by the owner. */
+export interface Proposal {
+  change: 'owner' | 'guardian'
+  /** The new key; none means the guardian is to be removed. */
+  key?: string
+  /** From when anyone may apply it, unix seconds. */
+  at: bigint
+}
+
+/** One hub event, decoded: its name, the topics after the name, and its data map. */
+export interface ChainEvent {
+  id: string
+  ledger: number
+  closedAt: string
+  txHash: string
+  name: string
+  topics: Native[]
+  data: Record<string, Native>
 }
 
 export interface Quote { amount: bigint; fee: bigint; credit: bigint; gain: bigint; required: bigint; tip: bigint; deadline: bigint }
 
+/** A contract value as the XDR decoder returns it; the readers below convert each field. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- see above
 type Raw = Record<string, any>
 
 export const big = (value: unknown): bigint => {
@@ -93,8 +124,6 @@ export const big = (value: unknown): bigint => {
 export const hex = (value: unknown): string =>
   value instanceof Uint8Array ? '0x' + toHex(value) : String(value ?? '')
 
-/** A 32-byte CCTP address as a 20-byte EVM address when it is one. */
-export const evmAddress = (value: string) => value.length === 66 && /^0x0{24}/.test(value) ? '0x' + value.slice(26) : value
 
 const band = (r: Raw): Band => ({ lo: big(r.lo), hi: big(r.hi), floor: big(r.floor), weight_bps: big(r.weight_bps), lead_secs: big(r.lead_secs), sla_secs: big(r.sla_secs) })
 const route = (r: Raw): Route => ({ max_fee_out: big(r.max_fee_out), max_fee_home: big(r.max_fee_home), cap: big(r.cap) })
@@ -148,8 +177,26 @@ function common(r: Raw, pockets: Pocket[], flights: Flight[], obligations: Oblig
     tips_owed: big(r.tips_owed),
     vault_balance: big(r.vault_balance),
     owner: String(r.owner),
+    guardian: r.guardian ? String(r.guardian) : undefined,
+    notice: big(r.notice ?? 0),
+    recovery: big(r.recovery ?? 0),
+    proposals: ((r.proposals ?? []) as Raw[]).map(p => ({
+      change: String(p.change) as Proposal['change'],
+      key: p.key ? String(p.key) : undefined,
+      at: big(p.at),
+    })),
   }
 }
+
+const obligation = (o: Raw, payee: Payee): Obligation => ({
+  id: big(o.id), payee, amount: big(o.amount), max_fee: big(o.max_fee), due: big(o.due),
+  every: big(o.every ?? 0), left: Number(o.left ?? 1),
+})
+
+/** A payee, or anyone else on Stellar or a CCTP chain, from its SCVal. */
+export const payeeFrom = (p: Native[]): Payee => p[0] === 'Stellar'
+  ? { tag: 'Stellar', address: String(p[1]) }
+  : { tag: 'Cctp', domain: Number((p[1] as Raw).domain), address: hex((p[1] as Raw).address) }
 
 /** From SCVal values (`state()` simulated in the browser). */
 export function fromNative(value: Native): HubState {
@@ -160,14 +207,11 @@ export function fromNative(value: Native): HubState {
     if (k[0] === 'Venue') return { tag: 'Venue', address: String(k[1]) }
     return { tag: 'Other', name: String(k[0]) }
   }
-  const payee = (p: Native[]): Payee => p[0] === 'Stellar'
-    ? { tag: 'Stellar', address: String(p[1]) }
-    : { tag: 'Cctp', domain: Number((p[1] as Raw).domain), address: hex((p[1] as Raw).address) }
   return common(
     r,
     (r.pockets as Raw[]).map(p => pocket(p, kind(p.pocket.kind), p.pocket)),
     (r.flights as Raw[]).map(f => flight(f, String((f.stage as Native[])[0]))),
-    (r.obligations as Raw[]).map(o => ({ id: big(o.id), payee: payee(o.payee), amount: big(o.amount), max_fee: big(o.max_fee), due: big(o.due) })),
+    (r.obligations as Raw[]).map(o => obligation(o, payeeFrom(o.payee))),
   )
 }
 
@@ -186,7 +230,7 @@ export function fromConsole(r: Raw): HubState {
     r,
     (r.pockets as Raw[]).map(p => pocket(p, kind(p.kind), { name: p.name, band: p.band, route: p.route })),
     (r.flights as Raw[]).map(f => flight(f, String(f.stage))),
-    (r.obligations as Raw[]).map(o => ({ id: big(o.id), payee: payee(o.payee), amount: big(o.amount), max_fee: big(o.max_fee), due: big(o.due) })),
+    (r.obligations as Raw[]).map(o => obligation(o, payee(o.payee))),
   )
 }
 
@@ -198,9 +242,14 @@ export function quoteFrom(value: Native): Quote {
 /** The total the hub counts, landed or on its way: Σ e over every pocket. */
 export const counted = (st: HubState) => st.pockets.reduce((sum, p) => sum + p.e, 0n)
 
-/** Where a pocket sits against its effective band. */
+/** The least a transfer can carry: one unit of the other networks' USDC, which has 6 decimals to Stellar's 7. */
+const UNIT = 10n
+
+/** Where a pocket sits against its effective band. A sliver no transfer could carry counts as on target. */
 export function standing(p: Pocket): { kind: 'short' | 'over' | 'in'; by: bigint } {
-  if (p.e < p.lo_eff) return { kind: 'short', by: p.lo_eff - p.e }
-  if (p.hi_eff !== UNBOUNDED && p.e > p.hi_eff) return { kind: 'over', by: p.e - p.hi_eff }
+  const short = p.lo_eff - p.e
+  if (short >= UNIT) return { kind: 'short', by: short }
+  const over = p.e - p.hi_eff
+  if (p.hi_eff !== UNBOUNDED && over >= UNIT) return { kind: 'over', by: over }
   return { kind: 'in', by: 0n }
 }

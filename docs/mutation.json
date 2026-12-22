@@ -1,0 +1,53 @@
+{
+  "tool": "cargo-mutants 27.1.0",
+  "date": "2026-12-21",
+  "command": "ORRERY_WORLD_CASES=4 ORRERY_SOAK_RUNS=1 cargo mutants -p orrery-hub -f contracts/hub/src/laws.rs -f contracts/hub/src/ledger.rs --cargo-test-arg=--lib",
+  "scope": ["contracts/hub/src/laws.rs", "contracts/hub/src/ledger.rs"],
+  "mutants": 304,
+  "unviable": 3,
+  "caught": 292,
+  "timeout": 0,
+  "history": [
+    "The first run caught 281 of 301 viable mutants; 20 survived.",
+    "11 of the 20 were real gaps: an edge no test reached exactly (a gain of exactly the required amount, a payout due exactly when the money arrives, landed money exactly at the floor, the fee budget spent to its last stroop, a flight at its deadline, the 30-day limits, -1 as 'no upper limit', a positive min_move and epsilon). Tests now pin each edge (laws_props.rs: the_move_laws_hold_at_their_exact_edges, documented_limits_hold_at_their_edges, a_flight_is_late_only_after_its_deadline), and a second run caught all 11.",
+    "The other 9 are equivalent: no input tells them apart from the original."
+  ],
+  "equivalent": [
+    {
+      "mutant": "contracts/hub/src/laws.rs:73:41: replace > with >= in owed_and_next_due",
+      "why": "left is clamped to at least 1, so with left == 1 the repeating branch counts min(n, 1) = 1 instalment and finds no instalment after now: the same as the one-off branch."
+    },
+    {
+      "mutant": "contracts/hub/src/laws.rs:88:40: replace < with <= in owed_and_next_due",
+      "why": "On a tie the earliest due time is the same value either way."
+    },
+    {
+      "mutant": "contracts/hub/src/laws.rs:143:22: replace < with <= in deviation",
+      "why": "At e == lo the distance lo - e is 0 either way."
+    },
+    {
+      "mutant": "contracts/hub/src/laws.rs:145:40: replace > with >= in deviation",
+      "why": "At e == hi the distance e - hi is 0 either way."
+    },
+    {
+      "mutant": "contracts/hub/src/laws.rs:213:44: replace > with >= in required_gain",
+      "why": "When kappa * fee == epsilon, both branches return the same value."
+    },
+    {
+      "mutant": "contracts/hub/src/laws.rs:221:15: replace < with <= in tip_for",
+      "why": "When the linear tip equals the cap, both branches return the same value."
+    },
+    {
+      "mutant": "contracts/hub/src/laws.rs:299:25: replace > with >= in validate_mandate",
+      "why": "On a tie the largest weight is unchanged."
+    },
+    {
+      "mutant": "contracts/hub/src/laws.rs:302:23: replace > with >= in validate_mandate",
+      "why": "On a tie the slowest SLA is unchanged."
+    },
+    {
+      "mutant": "contracts/hub/src/laws.rs:309:35: replace + with - in validate_mandate",
+      "why": "The vault's SLA is 0 (validate_band refuses any other, and runs first), so adding it and subtracting it are the same."
+    }
+  ]
+}

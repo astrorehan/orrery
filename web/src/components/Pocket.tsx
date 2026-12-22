@@ -1,13 +1,14 @@
-// A pocket's band as a bar, and everything the hub knows about one pocket.
+// A network's target as a bar, and everything the treasury knows about one
+// network. The contract calls it a pocket, and its target a band.
 
 import type { CSSProperties } from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ArrowLeftRight, ChevronLeft, ChevronRight, Link2 } from 'lucide-react'
 import { GlassWindow, IconButton } from '../lumen/components/Glass.tsx'
 import { HUB, infoFor, pocketInfo, stellarAccount, stellarTx, txUrl } from '../data/config.ts'
-import { ago, duration, short, usdc, usdc6, weighted } from '../data/format.ts'
+import { ago, duration, short, usdc, usdc6 } from '../data/format.ts'
 import { UNBOUNDED, standing, type Pocket } from '../data/model.ts'
 import { External } from './Bits.tsx'
-import { ChainLogo } from './ChainLogo.tsx'
+import { World } from './World.tsx'
 
 /**
  * Position on the bar, 0–1: below the band takes the first 30%, the band the
@@ -43,10 +44,10 @@ export const bandText = (p: Pocket) =>
   `${usdc(p.lo_eff)}–${p.hi_eff === UNBOUNDED ? 'no limit' : usdc(p.hi_eff)}`
 
 export function standingText(p: Pocket) {
-  if (p.quarantined) return 'Quarantined'
-  if (p.impaired) return 'Impaired'
+  if (p.quarantined) return 'Paused'
+  if (p.impaired) return 'Closed to new money'
   const s = standing(p)
-  return s.kind === 'in' ? 'In band' : s.kind === 'short' ? `${usdc(s.by)} short` : `${usdc(s.by)} over`
+  return s.kind === 'in' ? 'On target' : s.kind === 'short' ? `${usdc(s.by)} short` : `${usdc(s.by)} over`
 }
 
 export function PocketWindow({ pockets, name, balance, now, onClose, onPick }: {
@@ -63,7 +64,7 @@ export function PocketWindow({ pockets, name, balance, now, onClose, onPick }: {
   if (!p) {
     return (
       <GlassWindow title={info.label} onClose={onClose} className="pocket-window">
-        <p className="empty">{pockets.length ? `The hub has no pocket called “${name}”.` : 'Reading the hub…'}</p>
+        <p className="empty">{pockets.length ? `This treasury has no network called “${name}”.` : 'Reading testnet…'}</p>
       </GlassWindow>
     )
   }
@@ -74,57 +75,58 @@ export function PocketWindow({ pockets, name, balance, now, onClose, onPick }: {
   const next = pockets[(index + 1) % pockets.length]
   const lastReport = Number(p.book.last_report)
   const rows: [string, string][] = [
-    ['Counted', `${usdc(p.e)} USDC`],
-    ['Landed', `${usdc(p.w)} USDC`],
-    ...(spoke && balance !== undefined && balance !== null ? [['On chain', `${usdc6(balance)} USDC`] as [string, string]] : []),
-    ['Band', `${bandText(p)} USDC`],
-    ['Floor', `${usdc(p.band.floor)} USDC`],
-    ['Weight', `${Number(p.band.weight_bps) / 100}%`],
+    ['Arrived', `${usdc(p.w)} USDC`],
+    ...(spoke && balance !== undefined && balance !== null ? [['Held there', `${usdc6(balance)} USDC`] as [string, string]] : []),
+    ['Always kept', `${usdc(p.band.floor)} USDC`],
     ...(spoke ? [
-      ['Settles within', duration(Number(p.band.sla_secs))] as [string, string],
-      ['Cap in flight', `${usdc(p.route.cap)} USDC`] as [string, string],
-      ['Max fee out / home', `${usdc(p.route.max_fee_out)} / ${usdc(p.route.max_fee_home)}`] as [string, string],
-      ['Receipts', p.book.seq > 0n ? `#${p.book.seq}${lastReport ? `, ${ago(now - lastReport)}` : ''}` : 'None yet'] as [string, string],
+      ['Transfers arrive within', duration(Number(p.band.sla_secs))] as [string, string],
+      ['Most on its way', `${usdc(p.route.cap)} USDC`] as [string, string],
+      ['Most it costs, there / back', `${usdc(p.route.max_fee_out)} / ${usdc(p.route.max_fee_home)}`] as [string, string],
+      ['Last report', p.book.seq > 0n ? `#${p.book.seq}${lastReport ? `, ${ago(now - lastReport)}` : ''}` : 'None yet'] as [string, string],
     ] : []),
     ...(venue ? [
-      ['Interest', info.aprBps !== undefined ? `${info.aprBps / 100}% APR${info.mock ? ', mock' : ''}` : 'From the venue'] as [string, string],
-      ['Settles', 'In the same transaction'] as [string, string],
-      ['Trades with', 'The vault only'] as [string, string],
-      ['Cap per move', `${usdc(p.route.cap)} USDC`] as [string, string],
-      ['Breaker', p.impaired ? 'Tripped: deposits refused' : 'Clear'] as [string, string],
+      ['Interest', info.aprBps !== undefined ? `${info.aprBps / 100}% a year${info.mock ? ', mock' : ''}` : 'Its own'] as [string, string],
+      ['Transfers arrive', 'At once'] as [string, string],
+      ['Reached from', 'Stellar only'] as [string, string],
+      ['Most per transfer', `${usdc(p.route.cap)} USDC`] as [string, string],
     ] : []),
-    ...(p.owed > 0n ? [['Owed soon', `${usdc(p.owed)} USDC`] as [string, string]] : []),
-    ...(p.suspense > 0n ? [['Suspense', `${usdc(p.suspense)} USDC`] as [string, string]] : []),
-    ...(p.backlog > 0n ? [['Backlog', `${usdc(p.backlog)} USDC`] as [string, string]] : []),
+    ...(p.owed > 0n ? [['Promised soon', `${usdc(p.owed)} USDC`] as [string, string]] : []),
+    ...(p.suspense > 0n ? [['Late, not counted', `${usdc(p.suspense)} USDC`] as [string, string]] : []),
+    ...(p.backlog > 0n ? [['Late, still counted', `${usdc(p.backlog)} USDC`] as [string, string]] : []),
   ]
 
   return (
     <GlassWindow title={info.label} onClose={onClose} className="pocket-window">
       <div className="pocket-hero" data-standing={p.quarantined ? 'quarantined' : s.kind}>
-        <ChainLogo info={info} size={40} />
-        <strong className="num">{usdc(p.e)}</strong>
-        <span>USDC</span>
+        <World key={name} info={info} size={104} />
+        <p><strong className="num">{usdc(p.e)}</strong> USDC</p>
         <span className={`lm-chip ${s.kind === 'in' && !p.quarantined && !p.impaired ? 'lm-chip-positive' : 'lm-chip-paper'}`}>{standingText(p)}</span>
       </div>
       <BandBar pocket={p} />
       <p className="band-scale" aria-hidden="true"><span>0</span><span>{usdc(p.lo_eff)}</span><span>{p.hi_eff === UNBOUNDED ? '' : usdc(p.hi_eff)}</span><span /></p>
-      {p.dev > 0n && <p className="pocket-note">Off its band by {usdc(p.dev)} USDC, adding {weighted(p.dev * p.band.weight_bps)} to D.</p>}
-      {p.impaired && <p className="pocket-note">The venue’s share rate fell below the hub’s mark. New money into it is refused (414); withdrawals still work.</p>}
-      {venue && info.mock && <p className="pocket-note">A mock for testnet: it pays a fixed rate from a reserve. Its admin can only cut the rate, which trips the breaker.</p>}
+      {p.quarantined && <p className="pocket-note">Something went wrong with a transfer here, so no new one starts until the owner has looked.</p>}
+      {p.impaired && <p className="pocket-note">It lost money, so nothing new goes in until the owner has looked. Taking money out still works.</p>}
+      {venue && info.mock && <p className="pocket-note">A mock for testnet: it pays a fixed rate from a reserve.</p>}
       <dl className="facts">
         {rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="num">{v}</dd></div>)}
       </dl>
       <p className="pocket-links">
         {spoke
-          ? <External href={`${info.explorer}/address/${info.address}`}>Spoke {short(info.address, 6, 4)}</External>
+          ? <External href={`${info.explorer}/address/${info.address}`}>Contract {short(info.address, 6, 4)}</External>
           : p.kind.tag === 'Venue'
-            ? <External href={stellarAccount(p.kind.address)}>Venue {short(p.kind.address, 4, 4)}</External>
-            : <External href={stellarAccount(HUB.contractId)}>Hub {short(HUB.contractId, 4, 4)}</External>}
+            ? <External href={stellarAccount(p.kind.address)}>Contract {short(p.kind.address, 4, 4)}</External>
+            : <External href={stellarAccount(HUB.contractId)}>Contract {short(HUB.contractId, 4, 4)}</External>}
         {info.deployTx && <External href={spoke ? txUrl(info.deployTx, name) : stellarTx(info.deployTx)}>Deployed</External>}
         {info.reserveTx && <External href={stellarTx(info.reserveTx)}>Reserve funded</External>}
-        {info.registerTx && <External href={stellarTx(info.registerTx)}>Registered</External>}
+        {info.registerTx && <External href={stellarTx(info.registerTx)}>Added</External>}
       </p>
-      <nav className="lm-window-nav" aria-label="Other pockets">
+      {p.kind.tag !== 'Vault' && (
+        <p className="pocket-actions">
+          <a className="glass-button lm-rim head-action" href={`#/challenge/move/vault/${name}/1`}><ArrowLeftRight size={17} aria-hidden="true" />Move money here</a>
+          {spoke && info.chainId && <a className="glass-button lm-rim head-action" href={`#/pay?to=${name}`}><Link2 size={17} aria-hidden="true" />Payment link</a>}
+        </p>
+      )}
+      <nav className="lm-window-nav" aria-label="Other networks">
         <IconButton label={`Previous: ${pocketInfo(prev.name).label}`} onClick={() => onPick(prev.name)}><ChevronLeft size={19} /></IconButton>
         <span>{index + 1} / {pockets.length}</span>
         <IconButton label={`Next: ${pocketInfo(next.name).label}`} onClick={() => onPick(next.name)}><ChevronRight size={19} /></IconButton>

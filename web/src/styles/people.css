@@ -1,0 +1,41 @@
+/* Who can do what (People.tsx). */
+.roles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.part {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 24px 24px 26px;
+  border-radius: 30px;
+  background: linear-gradient(155deg, #dcedff24, #c8e6ff0d 60%, #dcedff17), #0a2a7a33;
+  box-shadow: var(--lm-highlight), var(--lm-shadow);
+}
+.part::before { opacity: .5; }
+.part .icon3d { margin: 0 0 12px -6px; filter: drop-shadow(0 12px 12px #02114a80); }
+.part h2 { display: flex; align-items: center; gap: 10px; font-size: 25px; font-weight: 560; letter-spacing: -.05em; }
+.part h2 .lm-chip { font-size: 12.5px; font-weight: 600; letter-spacing: -.01em; color: #134cae; }
+.part-who { font-size: 13.5px; color: #b9d3f5; }
+.part ul { display: grid; gap: 11px; margin-top: 18px; font-size: 14.5px; line-height: 1.35; }
+.part li { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: start; gap: 11px; }
+.part li svg { box-sizing: content-box; padding: 4.5px; border-radius: 50%; background: color-mix(in srgb, var(--lm-positive) 26%, transparent); color: #a9f5c8; }
+.part .cannot { color: #b9d3f5; }
+.part .cannot svg { background: #ffffff17; color: #cfe2ff; }
+.part[data-you] { background: linear-gradient(156deg, #94d0ff, #478ee8); box-shadow: var(--lm-highlight), var(--lm-glow); }
+.part[data-you] .part-who, .part[data-you] .cannot { color: #eaf5ff; }
+.part[data-you] li svg { background: #ffffff40; color: #fff; }
+.part[data-off] { opacity: .62; }
+.notice-line { display: flex; align-items: center; gap: 12px; padding: 4px 8px; font-size: 14.5px; color: #dcebff; }
+.settings > .form { align-content: start; }
+.settings { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px 36px; }
+@media (max-width: 960px) {
+  .roles { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .part { grid-template-columns: 84px minmax(0, 1fr); column-gap: 16px; padding: 20px; }
+  .part .icon3d { grid-row: 1 / 4; width: 84px; height: 84px; margin: 0; }
+  .part ul { grid-column: 2; margin-top: 12px; }
+  .settings { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+  .part { grid-template-columns: 60px minmax(0, 1fr); column-gap: 14px; }
+  .part .icon3d { grid-row: 1 / 3; width: 60px; height: 60px; }
+  .part ul { grid-column: 1 / -1; }
+}

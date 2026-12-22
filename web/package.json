@@ -3,26 +3,39 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "The Orrery website: landing page, live treasury, challenge, docs and terms.",
+  "description": "The Orrery website: open a treasury, put money in, plan and follow its payouts.",
   "license": "MIT",
   "scripts": {
     "dev": "vite",
     "check": "tsc --noEmit",
     "build": "npm run check && vite build",
     "preview": "vite preview",
-    "test": "node --test test/*.test.ts"
+    "test": "node --test test/*.test.ts",
+    "lint": "eslint ."
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.3.2",
+    "@stellar/varial-sdk": "7.0.0",
     "lucide-react": "1.91.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "uqr": "0.1.3"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "5.2.0",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.15.1",
     "typescript": "5.9.3",
+    "typescript-eslint": "8.77.0",
     "vite": "7.3.8"
+  },
+  "overrides": {
+    "@stellar/varial-sdk": {
+      "semver": "7.8.6"
+    }
   }
 }

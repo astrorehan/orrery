@@ -1,0 +1,176 @@
+/* From Lumen (UI Collection #001), for a folder that is one link (Folder.tsx). */
+.lm-folder {
+  container-type: inline-size;
+  position: relative;
+  aspect-ratio: 360 / 285;
+  width: 100%;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.lm-folder-object {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  isolation: isolate;
+  text-align: left;
+  color: #fff;
+  border-radius: 7cqw;
+  animation: lm-folder-rise var(--lm-enter) var(--lm-out) calc(var(--lm-stagger) * var(--order)) backwards;
+}
+.lm-folder-back {
+  position: absolute;
+  bottom: 3%;
+  left: 2.8%;
+  width: 94.4%;
+  filter: drop-shadow(0 1.5cqw 1.6cqw #031e7038);
+  transform-origin: bottom;
+  transform: scaleY(1.128);
+  transition: transform var(--lm-move) var(--lm-out), filter var(--lm-move);
+}
+.lm-pocket {
+  display: block;
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 63%;
+  padding: 4.55cqw 5cqw;
+  border-radius: 7cqw;
+  isolation: isolate;
+  transform-origin: 50% 100%;
+  transition: transform var(--lm-move) var(--lm-out), color var(--lm-fast);
+}
+.lm-pocket-glass {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  z-index: -2;
+  background:
+    radial-gradient(ellipse 72% 120% at 0% 0%, #e5f8ff4a, transparent 81%),
+    var(--lm-pocket);
+  backdrop-filter: var(--lm-pocket-blur);
+  box-shadow:
+    inset 0 1px 0 #ffffffb0, inset 0 0 0 1px #cbe6ff5c,
+    inset 0 1.3cqw 3cqw -1.2cqw #ffffff45,
+    inset 0 -1.2cqw 2cqw -1cqw #b8dfff30,
+    0 1.5cqw 2.5cqw #03195842, 0 5cqw 8cqw -3cqw #05185470;
+  transition: box-shadow var(--lm-move);
+}
+.lm-pocket::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--lm-solid);
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 270ms;
+  z-index: -1;
+}
+.lm-folder-art {
+  position: absolute;
+  top: 2cqw;
+  left: 3.4cqw;
+  width: 26cqw;
+  height: 26cqw;
+  filter: drop-shadow(0 2.4cqw 2.4cqw #02124a66);
+  transition: transform var(--lm-move) var(--lm-pop);
+}
+.lm-folder-info {
+  display: grid;
+  position: absolute;
+  left: 6cqw;
+  right: 20cqw;
+  bottom: 5.5cqw;
+  gap: 1.4cqw;
+  font-size: 8.4cqw;
+  font-weight: 540;
+  line-height: 1.04;
+  letter-spacing: -.041em;
+  text-shadow: 0 1px 7px #15398326;
+}
+.lm-folder-info > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-bottom: .12em; margin-bottom: -.12em; }
+.lm-folder-info small {
+  font-size: 4.35cqw;
+  font-weight: 430;
+  color: #f1f7ff;
+  line-height: 1.16;
+  letter-spacing: -.018em;
+}
+.lm-folder-arrow {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  bottom: 5.5cqw;
+  right: 5.5cqw;
+  width: 10.8cqw;
+  height: 10.8cqw;
+  border-radius: 50%;
+  background: #e1f0ff23;
+  border: 1px solid #ffffff64;
+  box-shadow: inset 0 1px 3px #ffffff20;
+  transition: background var(--lm-fast), transform var(--lm-fast);
+}
+.lm-folder-arrow svg { width: 55%; height: 55%; }
+.lm-inserts {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+.lm-insert {
+  --offset: 0;
+  --spin: 0deg;
+  --height: -3cqw;
+  position: absolute;
+  width: 56cqw;
+  height: 55cqw;
+  left: 50%;
+  top: 17%;
+  z-index: 2;
+  border-radius: 4cqw;
+  transform-origin: center 86%;
+  transform: translate(calc(-50% + var(--offset) * 1cqw), var(--height)) rotate(var(--spin));
+  transition: transform var(--lm-move) var(--lm-out), filter var(--lm-fast), translate var(--lm-move) var(--lm-out);
+  animation: lm-insert-up .75s var(--lm-out) calc(100ms + var(--lm-stagger) * var(--order)) backwards;
+}
+.lm-insert:nth-child(1) { --offset: -9; --height: -1cqw; --spin: -14deg; z-index: 0; }
+.lm-insert:nth-child(2) { --height: -9.5cqw; --spin: -2deg; }
+.lm-insert:nth-child(3) { --offset: 10; --spin: 13deg; --height: -1.5cqw; z-index: 1; }
+.lm-sheet {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  padding: 4.6cqw 5cqw 0;
+  border-radius: inherit;
+  background: linear-gradient(165deg, #fff 20%, #d4e6ff);
+  color: var(--lm-ink);
+  box-shadow: 0 0 0 .2cqw #829cc41a, 0 .6cqw 1.5cqw #14358027, 0 1cqw 4cqw #03173222;
+}
+.lm-insert:not(:nth-child(2)) .lm-sheet { background: linear-gradient(#e6f3ff, #a7cbff); }
+
+@media (hover: hover) {
+  .lm-folder:hover .lm-insert { translate: 0 -3cqw; }
+  .lm-folder:hover .lm-pocket { transform: perspective(160cqw) rotateX(-6deg); }
+  .lm-folder:hover .lm-folder-arrow { background: #ffffff4a; transform: translate(2px, -2px); }
+  .lm-folder:hover .lm-folder-art { transform: translateY(-1cqw) rotate(-5deg) scale(1.05); }
+}
+/* Chosen: the pocket turns to paper, as Lumen's open folder does. */
+.lm-folder-object[aria-pressed="true"] .lm-pocket { color: var(--lm-ink); }
+.lm-folder-object[aria-pressed="true"] .lm-pocket-glass { box-shadow: 0 0 9cqw #6fb3ff75, inset 0 1px 0 #fff, 0 4cqw 5cqw -2cqw #05185459; }
+.lm-folder-object[aria-pressed="true"] .lm-pocket::after { opacity: .93; }
+.lm-folder-object[aria-pressed="true"] .lm-folder-info small { color: #344972; }
+.lm-folder-object[aria-pressed="true"] .lm-folder-arrow { background: #9bcaff46; border-color: #afcbff; color: #164ca3; }
+
+@keyframes lm-folder-rise {
+  from { opacity: 0; transform: translateY(25%) scale(.92); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes lm-insert-up {
+  0% { translate: 0 30%; }
+  72% { translate: 0 -2%; }
+  100% { translate: none; }
+}

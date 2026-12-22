@@ -1,66 +1,53 @@
-import type { MouseEvent } from 'react'
+import type { ReactNode } from 'react'
 import { External } from '../components/Bits.tsx'
-import { FRIENDBOT, HORIZON, REPO, RPC, SPOKES, stellar } from '../data/config.ts'
+import { Icon3D, type IconName } from '../components/Icon3D.tsx'
+import { FRIENDBOT, IRIS, REPO, RPC, SPOKES, stellar } from '../data/config.ts'
 import '../styles/docs.css'
 
 export function Terms() {
   return (
     <main id="main" className="page docs legal" tabIndex={-1}>
-      <header className="page-header">
-        <div>
-          <p className="eyebrow">Effective 16 December 2026</p>
-          <h1>Terms</h1>
-        </div>
+      <header className="docs-intro">
+        <h1>Terms</h1>
+        <p>Effective 22 December 2026. They change with the code; their history is in the repository.</p>
       </header>
-      <div className="docs-layout">
-        <nav className="docs-nav" aria-label="Sections">
-          <ul>
-            <li><a href="#/terms" onClick={jump('testnet')}>Testnet only</a></li>
-            <li><a href="#/terms" onClick={jump('custody')}>No custody</a></li>
-            <li><a href="#/terms" onClick={jump('warranty')}>No warranty</a></li>
-            <li><a href="#/terms" onClick={jump('services')}>Other services</a></li>
-            <li><a href="#/terms" onClick={jump('privacy')}>Privacy</a></li>
-            <li><a href="#/terms" onClick={jump('contact')}>Changes, contact</a></li>
-          </ul>
-        </nav>
-        <article className="docs-body">
-          <section id="doc-testnet" className="doc-section">
-            <h2>Testnet only</h2>
-            <p className="lead">Orrery is an open-source project that runs on Stellar testnet and on EVM testnets. The treasury holds testnet USDC, which has no value.</p>
-            <p>Nothing here is an offer of a financial product or service. Do not send real funds to any address shown on this site, and do not deploy the contracts on a main network: they are not audited.</p>
-          </section>
-          <section id="doc-custody" className="doc-section">
-            <h2>No custody</h2>
-            <p>This site never asks for keys, seed phrases, passkeys or signatures, and it holds nothing for you. It reads public testnet data, and the challenge simulates by default, which sends nothing.</p>
-            <p>If you choose <b>Sign and send</b>, your browser makes a throwaway testnet account in that tab and friendbot funds it with test XLM. Its key stays in the tab’s session storage and is sent nowhere. The transactions it signs are public on testnet.</p>
-            <p>If you run the project’s own tools (<code>npm run challenge</code>, the MCP server and others), they create throwaway testnet accounts on your machine. What you send with them is between you and the testnet.</p>
-          </section>
-          <section id="doc-warranty" className="doc-section">
-            <h2>No warranty</h2>
-            <p>The code and this site are provided “as is”, without warranty of any kind, under the <External href={`${REPO}/blob/main/LICENSE`}>MIT License</External>. Testnets reset, RPC endpoints go down and data can be wrong or late. The authors are not liable for any loss.</p>
-          </section>
-          <section id="doc-services" className="doc-section">
-            <h2>Other services</h2>
-            <p>Your browser reads public endpoints run by others: Stellar testnet RPC (<code>{new URL(RPC).host}</code>) and Horizon (<code>{new URL(HORIZON).host}</code>), the public RPC of each spoke chain ({SPOKES.map(s => s.label).join(', ')}){FRIENDBOT && <>, and for Sign and send, friendbot (<code>{new URL(FRIENDBOT).host}</code>)</>}. Explorer links lead to <code>{new URL(stellar.explorer).host}</code> and each chain’s explorer. Their own terms and privacy policies apply.</p>
-          </section>
-          <section id="doc-privacy" className="doc-section">
-            <h2>Privacy</h2>
-            <p>No accounts, cookies, analytics or tracking. The site stores nothing about you; Sign and send keeps its throwaway key in the tab’s session storage, which the browser clears with the tab. The endpoints above see your IP address, as any website does. When the page is served by the Orrery console, it also reads the console’s <code>/api</code>.</p>
-          </section>
-          <section id="doc-contact" className="doc-section">
-            <h2>Changes, contact</h2>
-            <p>These terms change with the code; their history is in the repository. Questions and reports: <External href={`${REPO}/issues`}>GitHub issues</External>.</p>
-            <p>Fonts, icons and libraries are listed with their licenses in <a className="inline" href="third-party-notices.txt">third-party notices</a>.</p>
-          </section>
-        </article>
+      <div className="terms">
+        <Term icon="planet" title="Testnet only">
+          <p>Orrery is an open-source project on Stellar testnet and EVM testnets. Its USDC is testnet USDC, which has no value.</p>
+          <p>Nothing here is an offer of a financial product or service. Do not send real funds to any address shown on this site, and do not deploy the contracts on a main network: they are not audited.</p>
+        </Term>
+        <Term icon="vault" title="No custody">
+          <p>Each treasury is its own contract, owned by whoever opened it. The three examples are this project’s. It holds nobody else’s money, and cannot move it, give it back or make an owner pay.</p>
+          <p>Putting money in is a contribution. It gives no share, no vote and no right to a refund.</p>
+          <p>Everything on a treasury is public for good: names, amounts, notes, accounts. Write nothing there that should stay private.</p>
+        </Term>
+        <Term icon="key" title="Your account">
+          <p>To act, the site makes a testnet account in your browser, funded by friendbot with test XLM. Its key stays in that browser’s storage and is sent nowhere. Clear the storage without a copy of the key, and the account and what it owns are out of reach.</p>
+          <p>You can paste the key of another testnet account instead. Never paste one that holds real money.</p>
+          <p>Or connect a wallet: Varial on Stellar, or an Ethereum wallet to pay from another network. It shows you each transaction, and the site never sees its keys.</p>
+        </Term>
+        <Term icon="passkey" title="Privacy">
+          <p>No sign-up, cookies, analytics or tracking. Your browser keeps the account above, the name you last gave under, the treasuries you opened or visited, and transfers still on their way; nobody else sees them.</p>
+          <p>The endpoints under Other services see your IP address, as any website does. When the Orrery console serves the page, it also reads the console’s <code>/api</code>.</p>
+        </Term>
+        <Term icon="antenna" title="Other services">
+          <p>Your browser reads public endpoints run by others: Stellar testnet RPC (<code>{new URL(RPC).host}</code>), the public RPC of {SPOKES.map(s => s.label).join(', ')}, Circle’s service that signs for transfers between networks (<code>{new URL(IRIS).host}</code>){FRIENDBOT && <>, and friendbot (<code>{new URL(FRIENDBOT).host}</code>)</>}. Explorer links lead to <code>{new URL(stellar.explorer).host}</code> and each network’s explorer. Their own terms and privacy policies apply.</p>
+          <p>The site’s Content-Security-Policy lets it reach only these endpoints, and run only its own scripts.</p>
+        </Term>
+        <Term icon="stop" title="No warranty">
+          <p>The code and this site are provided “as is”, without warranty of any kind, under the <External href={`${REPO}/blob/main/LICENSE`}>MIT License</External>. Testnets reset, RPC endpoints go down and data can be wrong or late. The authors are not liable for any loss.</p>
+        </Term>
+        <Term icon="plane" title="Contact">
+          <p>Questions and reports: <External href={`${REPO}/issues`}>GitHub issues</External>.</p>
+          <p>Fonts, icons and libraries are listed with their licenses in <a className="inline" href="third-party-notices.txt">third-party notices</a>.</p>
+        </Term>
       </div>
     </main>
   )
 }
 
-const jump = (id: string) => (event: MouseEvent) => {
-  event.preventDefault()
-  document.getElementById(`doc-${id}`)?.scrollIntoView({ block: 'start' })
+function Term({ icon, title, children }: { icon: IconName; title: string; children: ReactNode }) {
+  return <section className="doc-section"><Icon3D name={icon} size={72} /><h2>{title}</h2>{children}</section>
 }
 
 export function NotFound() {
@@ -68,7 +55,7 @@ export function NotFound() {
     <main id="main" className="page missing" tabIndex={-1}>
       <h1>404</h1>
       <p>Nothing orbits here.</p>
-      <a className="glass-button lm-rim" href="#/">Back to the overview</a>
+      <a className="glass-button lm-rim" href="#/">Back home</a>
     </main>
   )
 }

@@ -1,0 +1,174 @@
+// Putting money in. Anyone can, from Stellar or from another network: the USDC
+// goes straight from their account to the treasury, with the name they want
+// everyone to see next to it.
+
+import { useEffect, useState, type FormEvent } from 'react'
+import { Coins, Wallet } from 'lucide-react'
+import { GlassWindow } from '../lumen/components/Glass.tsx'
+import { CopyButton } from '../lumen/components/Copy.tsx'
+import { useUsdc } from './AccountWindow.tsx'
+import { Avatar } from './Avatar.tsx'
+import { External, Tx } from './Bits.tsx'
+import { Choice, Field, Problem, Submit } from './Form.tsx'
+import { Icon3D } from './Icon3D.tsx'
+import { NoWallet } from './NoWallet.tsx'
+import { Picker } from './Picker.tsx'
+import { Qr } from './Qr.tsx'
+import { Route } from './Route.tsx'
+import { World } from './World.tsx'
+import { useAction } from './useAction.ts'
+import { drop, fastFrom, follow, useTrips } from '../data/arriving.ts'
+import { LEAST6, burnFor } from '../data/cctp.ts'
+import { DESK, FAUCET, FROM, pocketInfo, stellar } from '../data/config.ts'
+import { NAME_MAX, bytesIn, putIn } from '../data/desk.ts'
+import { short, usdc, usdcExact } from '../data/format.ts'
+import { KINDS } from '../data/kinds.ts'
+import { treasuryHref } from '../data/route.ts'
+import { canSign } from '../data/signer.ts'
+import { refresh } from '../data/store.ts'
+import { useVisit } from '../data/visit.ts'
+import { Reverted, Short, burnData, injected, mined, parseUsdc6, ready, send, walletProblem } from '../data/wallet.ts'
+
+const AMOUNTS = ['5', '10', '25', '50']
+const NAME_KEY = 'orrery.name'
+/** More than this and testnet's exchange has too little test USDC to sell. */
+const MOST = 200_0000000n
+const NETWORKS = FROM.map(n => ({ id: n.name, label: n.short, title: n.label, picture: <World info={n} size={50} /> }))
+
+export type Way = 'here' | 'network' | 'address'
+
+export function PutIn({ from = 'here', onClose }: { from?: Way; onClose: () => void }) {
+  const { id, card, me } = useVisit()
+  const [way, setWay] = useState<Way>(DESK ? from : 'address')
+  const [amount, setAmount] = useState('10')
+  const [name, setName] = useState(() => { try { return localStorage.getItem(NAME_KEY) ?? '' } catch { return '' } })
+  const [sent, setSent] = useState<{ hash: string; amount: bigint }>()
+  /** A burn on another network, followed until the treasury has it. */
+  const [burn, setBurn] = useState<string>()
+  const [picked, setPicked] = useState<string>()
+  const [broke, setBroke] = useState(false)
+  const trip = useTrips(id).find(t => t.tx === burn)
+  const action = useAction()
+  const held = useUsdc(me)
+  const wallet = injected()
+  const network = FROM.find(n => n.name === picked) ?? FROM[0]
+  const units = parseUsdc6(amount)
+  const value = units === undefined ? undefined : units * 10n
+  const who = name.trim()
+  const tooLong = bytesIn(who) > NAME_MAX
+  const abroad = way === 'network'
+  const wrong = amount.trim() && value === undefined ? 'An amount above zero, with up to 6 decimals'
+    : abroad ? (units !== undefined && units < LEAST6 ? 'At least 0.01 between networks' : undefined)
+    : value !== undefined && value > MOST && (held ?? 0n) < value ? `This account holds ${usdc(held ?? 0n)}. The site can get you up to ${usdc(MOST, 0)} test USDC at a time.` : undefined
+
+  // The network the visitor's wallet is on already, until they pick another.
+  useEffect(() => {
+    void wallet?.request({ method: 'eth_chainId' }).then(chain => {
+      const on = FROM.find(n => n.chainId === Number(chain))
+      if (on) setPicked(now => now ?? on.name)
+    }, () => {})
+  }, [wallet])
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (!value || !units || tooLong || wrong) return
+    try { localStorage.setItem(NAME_KEY, who) } catch { /* Asked again next time. */ }
+    setBroke(false)
+    if (!abroad) {
+      await action.run(async say => {
+        const { hash } = await putIn(id, value, who, say)
+        setSent({ hash, amount: value })
+        refresh(id)
+      })
+      return
+    }
+    if (!wallet) return
+    await action.run(async say => {
+      try {
+        const fast = await fastFrom(network.domain)
+        const from = await ready(wallet, network, network.tokenMessenger, units, say)
+        const tx = await send(wallet, network, from, network.tokenMessenger, burnData(burnFor(id, stellar.domain, network.usdc, units, who, fast)))
+        follow({ treasury: id, from: network.name, tx, name: who, amount6: String(units), at: Date.now() })
+        setBurn(tx)
+        await mined(wallet, tx, 'The transfer failed on chain. The money is still in your wallet.').catch(error => {
+          // Circle says when a burn is there. Only one that failed for good is let go.
+          if (!(error instanceof Reverted)) return
+          drop(tx)
+          throw error
+        })
+      } catch (error) {
+        setBroke(error instanceof Short)
+        throw new Error(walletProblem(error), { cause: error })
+      }
+    })
+  }
+
+  if (sent || trip) {
+    const got = sent?.amount ?? (trip?.in && trip.in.amount6 * 10n)
+    const hash = sent?.hash ?? trip?.in?.hash
+    const fee = trip?.in ? BigInt(trip.amount6) - trip.in.amount6 : 0n
+    const network = trip && pocketInfo(trip.from)
+    return (
+      <GlassWindow title="Put money in" onClose={onClose}>
+        <div className="done" aria-live="polite">
+          <Route state={got ? 'done' : 'busy'} label={got ? 'Your money is in the pot' : `Your money is on its way from ${network?.label}`}
+            from={network ? <World info={network} /> : <Avatar name={name} seed={me ?? ''} />} to={<Icon3D name={KINDS[card?.kind ?? 'cash'].icon} size={92} />} />
+          {got ? (
+            <>
+              <h3>{usdcExact(got)} USDC is in{who && `, ${who}`}.</h3>
+              <p>{fee > 0n && `Circle kept ${usdcExact(fee * 10n)} for the trip. `}Everyone with the link sees it. {hash && <Tx hash={hash}>Transaction</Tx>}</p>
+            </>
+          ) : trip && (
+            <>
+              <h3>{usdcExact(BigInt(trip.amount6) * 10n)} USDC is on its way</h3>
+              <p>{trip.now} <Tx hash={trip.tx} pocket={trip.from}>Transaction on {network?.short}</Tx></p>
+            </>
+          )}
+          <div className="form-foot">
+            <button type="button" className="glass-button lm-rim" onClick={onClose}>{got ? 'Done' : 'Close, it carries on'}</button>
+          </div>
+        </div>
+      </GlassWindow>
+    )
+  }
+
+  return (
+    <GlassWindow title={`Put money in ${card?.name ?? 'the pot'}`} onClose={onClose}>
+      <div className="form">
+        <Choice label="From" quiet value={way} onPick={next => { setWay(next); action.clear() }} options={[
+          ...(DESK ? [{ id: 'here' as const, name: 'From here' }, { id: 'network' as const, name: 'Another network' }] : []),
+          { id: 'address', name: 'To its address' },
+        ]} />
+
+        {way === 'address' ? (
+          <div className="address-card">
+            <Qr text={id} label="QR code of the treasury’s address" />
+            <div>
+              <b>Send USDC on Stellar testnet</b>
+              <code>{id}</code>
+              <CopyButton value={id} name="address" withText="Copy" />
+              <p className="form-note">It counts at once, without a name.</p>
+            </div>
+          </div>
+        ) : abroad && !wallet ? (
+          <NoWallet link={`${location.origin}${location.pathname}${treasuryHref(id)}?put=network`} />
+        ) : (
+          <form className="form" style={{ padding: 0 }} onSubmit={submit}>
+            {abroad && <Picker label="Your USDC is on" value={network.name} onPick={setPicked} options={NETWORKS} disabled={!!action.busy} />}
+            <Field label="Amount" big unit="USDC" inputMode="decimal" value={amount} onChange={e => { setAmount(e.target.value); action.clear() }} disabled={!!action.busy} problem={wrong} autoFocus />
+            {!abroad && <Choice label="Quick amounts" quiet value={amount} onPick={setAmount} options={AMOUNTS.map(a => ({ id: a, name: a }))} />}
+            <Field label="Your name" note="Everyone will see it" value={name} onChange={e => setName(e.target.value)} placeholder="Leave empty to stay a number" disabled={!!action.busy}
+              problem={tooLong ? 'That name is too long' : undefined} />
+            <div className="form-foot">
+              <Submit icon={abroad ? Wallet : Coins} busy={action.busy} disabled={!value || !!wrong || tooLong || !canSign}>Put in {value ? usdc(value) : ''}</Submit>
+              <p className="form-note">{abroad ? `Your wallet signs on ${network.short}. Testnet USDC only.` : <>
+                {me ? <>From {short(me, 4, 4)}, which holds {held === undefined ? '…' : usdc(held)}.</> : 'From a test account made in this browser.'} {(held ?? 0n) < (value ?? 0n) && 'Test USDC is free here.'}
+              </>}</p>
+            </div>
+            <Problem>{action.error}{action.error && broke && <> <External href={FAUCET}>Get testnet USDC</External></>}</Problem>
+          </form>
+        )}
+      </div>
+    </GlassWindow>
+  )
+}

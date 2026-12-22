@@ -59,10 +59,36 @@ export function checkMove(params: Params, feeLeft: bigint, now: bigint, p: Side,
   return { gain, required };
 }
 
-export function vaultNextDue(st: HubState): bigint | undefined {
+/** A payout as the laws see it: due time, amount with its fee, period (0 for once), instalments left. */
+export type Due = [due: bigint, amount: bigint, every: bigint, left: number];
+
+/**
+ * laws.rs `owed_and_next_due`: what falls due by `now + lead` (each instalment
+ * of a standing order counted), and the first instalment still ahead of `now`.
+ */
+export function owedAndNextDue(dues: Iterable<Due>, lead: bigint, now: bigint): [owed: bigint, next: bigint | undefined] {
+  let sum = 0n;
   let next: bigint | undefined;
-  for (const o of st.obligations) if (o.due > st.now && (next === undefined || o.due < next)) next = o.due;
-  return next;
+  const horizon = now + lead;
+  for (const [due, amount, every, l] of dues) {
+    const left = BigInt(Math.max(l, 1));
+    const repeats = every > 0n && left > 1n;
+    if (due <= horizon) sum += amount * (repeats ? min((horizon - due) / every + 1n, left) : 1n);
+    let ahead: bigint | undefined;
+    if (due > now) ahead = due;
+    else if (repeats) {
+      const k = (now - due) / every + 1n;
+      if (k < left) ahead = due + k * every;
+    }
+    if (ahead !== undefined && (next === undefined || ahead < next)) next = ahead;
+  }
+  return [sum, next];
+}
+
+export const dues = (st: HubState): Due[] => st.obligations.map((o) => [o.due, o.amount + o.max_fee, o.every, o.left]);
+
+export function vaultNextDue(st: HubState): bigint | undefined {
+  return owedAndNextDue(dues(st), 0n, st.now)[1];
 }
 
 export function inFlightThrough(pocket: number, flights: Flight[]): bigint {

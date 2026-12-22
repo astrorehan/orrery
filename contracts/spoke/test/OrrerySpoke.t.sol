@@ -284,6 +284,64 @@ contract OrrerySpokeTest is Test {
     }
 
     // ------------------------------------------------------------------
+    // Payments from outside
+    // ------------------------------------------------------------------
+
+    function fund(address payer, uint256 amount) internal {
+        usdc.mint(payer, amount);
+        vm.prank(payer);
+        usdc.approve(address(spoke), amount);
+    }
+
+    function payAs(address payer, uint256 amount, bytes32 ref) internal {
+        fund(payer, amount);
+        vm.prank(payer);
+        spoke.pay(amount, ref);
+    }
+
+    function testAPaymentIsLoggedAndReported() public {
+        address customer = address(0xC0FFEE);
+        bytes32 ref = bytes32("INV-2026-0042");
+        fund(customer, 250e6);
+        vm.expectEmit(true, true, false, true, address(spoke));
+        emit OrrerySpoke.Payment(customer, ref, 250e6);
+        vm.prank(customer);
+        spoke.pay(250e6, ref);
+        eq(usdc.balanceOf(address(spoke)), 250e6, "the spoke holds the payment");
+        eq(usdc.balanceOf(customer), 0, "the customer paid");
+        (uint64 seq, uint64 id, uint256 bal, uint256 inMin, uint256 out) = lastReceipt();
+        eq(seq, 1, "a receipt went out");
+        eq(id, 0, "it answers no flight");
+        eq(bal, 250e6, "it carries the payment");
+        eq(inMin + out, 0, "a payment is not a hub push");
+    }
+
+    function testPaymentsShareTheReportRateLimit() public {
+        payAs(address(1), 10e6, "a");
+        payAs(address(2), 20e6, "b");
+        eq(spoke.seq(), 1, "the second payment, within the interval, sends no receipt");
+        vm.expectRevert(OrrerySpoke.TooSoon.selector);
+        spoke.report();
+        vm.warp(block.timestamp + INTERVAL);
+        payAs(address(3), 30e6, "c");
+        (uint64 seq,, uint256 bal,,) = lastReceipt();
+        eq(seq, 2, "a later payment reports again");
+        eq(bal, 60e6, "every payment is counted");
+    }
+
+    function testAPaymentNeedsMoneyAndApproval() public {
+        vm.expectRevert(OrrerySpoke.NothingToPay.selector);
+        spoke.pay(0, "zero");
+        usdc.mint(address(this), 5e6);
+        vm.expectRevert(bytes("allowance"));
+        spoke.pay(5e6, "no approval");
+        usdc.approve(address(spoke), 6e6);
+        vm.expectRevert(bytes("balance"));
+        spoke.pay(6e6, "more than it has");
+        eq(spoke.seq(), 0, "nothing was reported");
+    }
+
+    // ------------------------------------------------------------------
     // The hub's ledger model
     // ------------------------------------------------------------------
 

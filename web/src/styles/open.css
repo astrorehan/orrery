@@ -1,0 +1,37 @@
+/* Opening a treasury (Open.tsx). */
+.open-stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); align-items: center; gap: clamp(28px, 5vw, 76px); margin-top: 26px; }
+.open-form { padding: 0; gap: 18px; }
+.open-form .form-note { display: flex; align-items: center; gap: 8px; }
+.open-folder { padding-top: 26px; }
+.kinds { min-width: 0; margin: 0; padding: 0; border: 0; }
+.kinds legend { padding: 0 4px; margin-bottom: 10px; font-size: 13.5px; font-weight: 500; color: #dcebff; }
+.kinds > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.kinds label {
+  position: relative;
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 3px;
+  padding: 14px 16px 16px;
+  border-radius: 24px;
+  background: linear-gradient(155deg, #dcedff24, #c8e6ff0d 60%, #dcedff17), #0a2a7a33;
+  box-shadow: var(--lm-highlight);
+  cursor: pointer;
+  transition: background var(--lm-fast), color var(--lm-fast), transform var(--lm-fast);
+}
+.kinds .icon3d { margin: 0 0 8px -4px; filter: drop-shadow(0 9px 9px #02114a73); transition: transform var(--lm-move) var(--lm-pop); }
+.kinds b { font-size: 18px; font-weight: 570; letter-spacing: -.04em; }
+.kinds small { font-size: 13px; line-height: 1.35; color: #c5dcff; }
+.kinds input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.kinds label:hover .icon3d { transform: translateY(-3px) rotate(-5deg); }
+.kinds label:has(:checked) { background: var(--lm-solid); color: var(--lm-ink); box-shadow: 0 0 0 1px #fff, var(--lm-glow); }
+.kinds label:has(:checked) small { color: #3c517b; }
+.kinds label:has(:focus-visible) { outline: 3px solid #fff; outline-offset: 3px; }
+@media (max-width: 1100px) { .open-stage { grid-template-columns: minmax(0, 1fr); } .open-folder { display: none; } }
+@media (max-width: 560px) {
+  .kinds > div { gap: 8px; }
+  .kinds label { padding: 10px 10px 12px; border-radius: 20px; }
+  .kinds .icon3d { width: 56px; height: 56px; }
+  .kinds b { font-size: 15.5px; }
+  .kinds small { font-size: 12px; }
+}

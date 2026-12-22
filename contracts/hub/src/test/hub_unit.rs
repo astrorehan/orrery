@@ -566,6 +566,28 @@ fn replayed_and_forged_messages_are_refused() {
     assert_eq!(w.check(), before);
 }
 
+/// A message that mints nothing must not land a flight or stop a rail, whatever
+/// its body says.
+#[test]
+fn a_message_dressed_as_a_burn_is_refused() {
+    let mut w = World::demo();
+    let pilot = Address::generate(&w.env);
+    assert!(w.mv(&pilot, 0, 1, 50_000 * U).accepted);
+    w.deliver_all(1);
+    let payee = Payee::Stellar(Address::generate(&w.env));
+    w.hub.approve_obligation(&payee, &(300_000 * U), &0, &(w.now() + 3600));
+    let recall = w.mv(&pilot, 1, 0, 50_000 * U);
+    assert!(recall.accepted);
+    let before = w.check();
+    // For the recall that is on its way home, and for no flight at all.
+    for id in [recall.id, 999] {
+        let msg = w.dressed_as_burn(0, id, 50_000_000_000);
+        let att = w.mt.attest(&msg);
+        assert_eq!(code(w.hub.try_settle_inbound(&msg, &att)), Error::WrongRecipient as u32);
+    }
+    assert_eq!(w.check(), before);
+}
+
 #[test]
 fn a_receipt_claiming_more_than_was_sent_quarantines_the_spoke() {
     let mut w = World::demo();

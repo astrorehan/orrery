@@ -76,6 +76,8 @@ pub struct Stats {
     pub forwarded: u32,
     pub redirected: u32,
     pub paid: u32,
+    /// Instalments of a standing order that left another one behind.
+    pub repeated: u32,
     pub quarantines: u32,
     pub backlog_seen: u32,
     pub suspense_seen: u32,
@@ -420,7 +422,20 @@ impl World {
         let env = &self.env;
         let body = mock::burn_body(env, sender, recipient, amount6, sender, max_fee6, fee6, hook);
         let remote = BytesN::from_array(env, &mock::REMOTE_MESSENGER);
-        mock::message(env, domain, cctp::STELLAR_DOMAIN, &nonce, &remote, &remote, &self.hub_id, 2000, &body)
+        mock::message(env, domain, cctp::STELLAR_DOMAIN, &nonce, &remote, &self.tmm_id, &self.hub_id, 2000, &body)
+    }
+
+    /// Not a burn, only dressed as one: spoke `k` seems to burn `amount6` home
+    /// for flight `id`, but the message went to a contract of the attacker's.
+    /// Anyone can send one, and Circle signs it.
+    pub fn dressed_as_burn(&mut self, k: usize, id: u64, amount6: i128) -> Bytes {
+        let (domain, spoke) = (self.spokes[k].domain, self.spokes[k].addr.clone());
+        let nonce = self.next_nonce(domain);
+        let env = &self.env;
+        let body = mock::burn_body(env, &spoke, &self.hub_id, amount6, &spoke, 0, 0, &cctp::hook(env, id));
+        let attacker = BytesN::from_array(env, &[0x66; 32]);
+        let accomplice = mock::payload(&env.register(mock::Accomplice, ()));
+        mock::message(env, domain, cctp::STELLAR_DOMAIN, &nonce, &attacker, &accomplice, &self.hub_id, 2000, &body)
     }
 
     /// Anyone calls `report()` on spoke `k` (rate limited on the EVM side).
@@ -555,6 +570,19 @@ impl World {
         }
         self.pump();
         assert!(self.expected_payout.is_none(), "the payout burn was not made");
+        // A standing order moves on by one period; anything else is gone.
+        let after = self.state();
+        let next = after.obligations.iter().find(|x| x.id == id);
+        if o.every > 0 && o.left > 1 {
+            let n = next.expect("a standing order stays until its last instalment");
+            assert_eq!((n.due, n.left), (o.due + o.every, o.left - 1), "the next instalment");
+            assert_eq!((n.amount, n.max_fee, n.every, &n.payee), (o.amount, o.max_fee, o.every, &o.payee));
+            self.stats.repeated += 1;
+        } else {
+            assert!(next.is_none(), "a paid obligation stays listed");
+        }
+        let dues: StdVec<u64> = after.obligations.iter().map(|x| x.due).collect();
+        assert!(dues.windows(2).all(|p| p[0] <= p[1]), "obligations out of order: {dues:?}");
         Ok(())
     }
 
@@ -788,7 +816,7 @@ pub fn quarantine_reasons(w: &World) -> StdVec<String> {
 
 pub fn vault_next_due(st: &HubState) -> Option<u64> {
     let lead = st.pockets.get_unchecked(VAULT).pocket.band.lead_secs;
-    laws::owed_and_next_due(st.obligations.iter().map(|o| (o.due, o.amount + o.max_fee)), lead, st.now).1
+    laws::owed_and_next_due(st.obligations.iter().map(|o| (o.due, o.amount + o.max_fee, o.every, o.left)), lead, st.now).1
 }
 
 /// The model: what `move_funds` must answer, from the public state and the

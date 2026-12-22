@@ -6,7 +6,7 @@ import { BPS, PPM, UNBOUNDED, VAULT_INDEX, type Band, type Flight, type HubState
 
 export const MAX_FLIGHTS = 24
 
-interface Side {
+export interface Side {
   band: Band
   e: bigint
   w: bigint
@@ -37,7 +37,7 @@ const requiredGain = (p: Params, fee: bigint) => max(p.kappa * fee, p.epsilon) *
 const tipFor = (p: Params, gain: bigint) => min((gain * p.tip_rate_ppm) / (BPS * PPM), p.tip_cap)
 
 /** laws::check_move: the law code that refuses, or the verdict. Same order as the contract. */
-function checkMove(params: Params, feeLeft: bigint, now: bigint, p: Side, q: Side, credit: bigint, fee: bigint): { gain: bigint; required: bigint } | number {
+export function checkMove(params: Params, feeLeft: bigint, now: bigint, p: Side, q: Side, credit: bigint, fee: bigint): { gain: bigint; required: bigint } | number {
   if (credit <= 0n || fee < 0n) return 405
   if (credit < params.min_move) return 401
   if (fee > feeLeft) return 403
@@ -54,10 +54,28 @@ function checkMove(params: Params, feeLeft: bigint, now: bigint, p: Side, q: Sid
   return { gain, required }
 }
 
-function vaultNextDue(st: HubState): bigint | undefined {
+/** laws.rs `owed_and_next_due`: what falls due by `now + lead`, and the first instalment still ahead. */
+export function owedAndNextDue(dues: Iterable<[bigint, bigint, bigint, number]>, lead: bigint, now: bigint): [bigint, bigint | undefined] {
+  let sum = 0n
   let next: bigint | undefined
-  for (const o of st.obligations) if (o.due > st.now && (next === undefined || o.due < next)) next = o.due
-  return next
+  const horizon = now + lead
+  for (const [due, amount, every, l] of dues) {
+    const left = BigInt(Math.max(l, 1))
+    const repeats = every > 0n && left > 1n
+    if (due <= horizon) sum += amount * (repeats ? min((horizon - due) / every + 1n, left) : 1n)
+    let ahead: bigint | undefined
+    if (due > now) ahead = due
+    else if (repeats) {
+      const k = (now - due) / every + 1n
+      if (k < left) ahead = due + k * every
+    }
+    if (ahead !== undefined && (next === undefined || ahead < next)) next = ahead
+  }
+  return [sum, next]
+}
+
+function vaultNextDue(st: HubState): bigint | undefined {
+  return owedAndNextDue(st.obligations.map(o => [o.due, o.amount + o.max_fee, o.every, o.left]), 0n, st.now)[1]
 }
 
 function inFlightThrough(pocket: number, flights: Flight[]): bigint {
@@ -152,19 +170,4 @@ export function bestMove(st: HubState): Candidate | undefined {
     }
   }
   return best
-}
-
-/**
- * A move that the given law code refuses in this state, for the challenge's
- * ready-made attacks. Tries the pairs and amounts that usually hit the code.
- */
-export function findRefused(st: HubState, code: number): { from: number; to: number; amount: bigint } | undefined {
-  const sizes = [st.params.min_move * 5n, st.params.min_move * 10n, st.params.min_move * 2n]
-  for (const p of st.pockets) {
-    for (const q of st.pockets) {
-      if (p.index === q.index) continue
-      for (const amount of sizes) if (plan(st, p.index, q.index, amount) === code) return { from: p.index, to: q.index, amount }
-    }
-  }
-  return undefined
 }

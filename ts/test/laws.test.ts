@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { BPS, U, UNBOUNDED, type Band, type HubState, type PocketView, type Route } from "../hub.ts";
-import { bestMove, checkMove, plan, wholeUnits } from "../laws.ts";
+import { bestMove, checkMove, owedAndNextDue, plan, wholeUnits, type Due, type Side } from "../laws.ts";
 
 const band = (lo: number, hi: number, floor = 0, weight = 1, sla = 0): Band => ({
   lo: BigInt(lo) * U,
@@ -60,6 +60,9 @@ function demo(): HubState {
     tips_owed: 0n,
     vault_balance: 400_000n * U,
     owner: "",
+    notice: 0n,
+    recovery: 0n,
+    proposals: [],
   };
 }
 
@@ -96,8 +99,33 @@ test("time rules: 407 for a payout ahead, 406 for money still in flight", () => 
   // A good move out of base that needs more than its landed 20k.
   assert.equal(plan(st, 2, 0, 30_000n * U), 406);
   // A payout due in 10 minutes: base's 40-minute rail cannot cover it.
-  st.obligations = [{ id: 1n, payee: { tag: "Stellar", address: "" }, amount: U, max_fee: 0n, due: st.now + 600n }];
+  st.obligations = [{ id: 1n, payee: { tag: "Stellar", address: "" }, amount: U, max_fee: 0n, due: st.now + 600n, every: 0n, left: 1 }];
   assert.equal(plan(st, 2, 0, 10_000n * U), 407);
+  // A payroll whose current instalment is overdue: the next one, an hour on, is what the rail must beat.
+  st.obligations = [{ id: 2n, payee: { tag: "Stellar", address: "" }, amount: U, max_fee: 0n, due: st.now - 3_000n, every: 3_600n, left: 3 }];
+  assert.equal(plan(st, 2, 0, 10_000n * U), 407);
+  // Its last instalment, overdue: nothing is ahead, so the same move is quoted.
+  st.obligations = [{ id: 2n, payee: { tag: "Stellar", address: "" }, amount: U, max_fee: 0n, due: st.now - 3_000n, every: 3_600n, left: 1 }];
+  assert.equal(typeof plan(st, 2, 0, 10_000n * U), "object");
+});
+
+test("each move law at its exact edge, with the numbers of laws_props.rs", () => {
+  const params = { min_move: 10n * U, epsilon: U, kappa: 10n, fee_budget: U, tip_budget: 0n, tip_rate_ppm: 0n, tip_cap: 0n };
+  const b = (lo: bigint, hi: bigint): Band => ({ lo, hi, floor: 50n * U, weight_bps: BPS, lead_secs: 0n, sla_secs: 600n });
+  const NOW = 1_000_000n;
+  const ok = (p: Side, q: Side, credit: bigint, fee: bigint) => checkMove(params, params.fee_budget, NOW, p, q, credit, fee);
+  const calm: Side = { band: b(0n, 100n * U), e: 100n * U, w: 100n * U, owed: 0n, backlog: 0n };
+  const shortBy = (gap: bigint): Side => ({ band: b(500n * U, UNBOUNDED), e: 500n * U - gap, w: 500n * U - gap, owed: 0n, backlog: 0n });
+  assert.deepEqual(ok(calm, shortBy(U), 10n * U, 0n), { gain: U * BPS, required: U * BPS }, "a gain of exactly epsilon is enough");
+  assert.equal(ok(calm, shortBy(U - 1n), 10n * U, 0n), 301);
+  const p: Side = { band: b(0n, 100n * U), e: 1_000n * U, w: 1_000n * U, owed: 0n, backlog: 0n };
+  const dueIn = (secs: bigint): Side => ({ ...shortBy(500n * U), nextDue: NOW + secs });
+  assert.equal(typeof ok(p, dueIn(1_200n), 400n * U, 0n), "object", "arriving exactly when due is in time");
+  assert.equal(ok(p, dueIn(1_199n), 400n * U, 0n), 407);
+  assert.equal(typeof ok({ ...p, w: 451n * U }, shortBy(500n * U), 400n * U, U), "object", "landed money down to the floor");
+  assert.equal(ok({ ...p, w: 451n * U - 1n }, shortBy(500n * U), 400n * U, U), 406);
+  assert.equal(typeof ok(p, shortBy(500n * U), 400n * U, U), "object", "the fee budget to its last stroop");
+  assert.equal(ok(p, shortBy(500n * U), 400n * U, U + 1n), 403);
 });
 
 test("the backlog is absorbed before a credit counts", () => {
@@ -151,4 +179,16 @@ test("the greedy policy fills a venue up to its route cap", () => {
   // Parking 140k (the cap) beats closing base's gap (a gain of 120,000.05).
   const c = bestMove(withVenue(140_000n * U))!;
   assert.deepEqual([c.from, c.to, c.quote.amount, c.quote.gain], [0, 4, 140_000n * U, 140_000n * U * BPS]);
+});
+
+test("a standing order counts every instalment it owes and points at the next one", () => {
+  // laws_props.rs standing_order_numbers: 100 every hour from t = 1,000 (5 instalments), a one-off 7 at t = 20,000.
+  const dues: Due[] = [[1_000n, 100n, 3_600n, 5], [20_000n, 7n, 0n, 1]];
+  const at = (lead: bigint, now: bigint) => owedAndNextDue(dues, lead, now);
+  assert.deepEqual(at(0n, 500n), [0n, 1_000n]);
+  assert.deepEqual(at(3_600n, 500n), [100n, 1_000n]);
+  assert.deepEqual(at(20_000n, 500n), [507n, 1_000n]);
+  assert.deepEqual(at(0n, 5_000n), [200n, 8_200n]);
+  assert.deepEqual(at(0n, 16_000n), [500n, 20_000n]);
+  assert.deepEqual(at(0n, 25_000n), [507n, undefined]);
 });

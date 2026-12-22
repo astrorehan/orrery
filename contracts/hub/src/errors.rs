@@ -27,6 +27,14 @@ pub enum Error {
     BadPayee = 107,
     /// A venue moves money only to and from the vault.
     VenueRoute = 108,
+    /// A payout must be approved at least the guardian's notice ahead of its due time.
+    NoticeTooShort = 109,
+    /// There is no guardian to veto, or to remove.
+    NoGuardian = 110,
+    /// No key change of this kind is waiting.
+    NoProposal = 111,
+    /// A key change asked for by one key alone waits out the recovery delay.
+    TooEarly = 112,
 
     // --- 2xx Conservation: every unit is at rest or in flight with a deadline.
     /// A CCTP message from a domain/sender that is not a registered spoke.
@@ -37,8 +45,10 @@ pub enum Error {
     UnknownFlight = 203,
     /// The flight is still within its deadline: the breaker stays closed.
     NotOverdue = 204,
-    /// The burn does not mint to this hub.
+    /// Not a burn that mints to this hub.
     WrongRecipient = 205,
+    /// A venue paid out less than it was asked for, or credited less than it took.
+    VenueShort = 206,
 
     // --- 3xx Convergence: every move must strictly reduce the distance D.
     /// D would not drop by at least max(epsilon, kappa * fee).
@@ -86,6 +96,8 @@ pub enum Error {
     BadParams = 504,
     /// Route fees or caps are malformed (fees must be whole CCTP units).
     BadRoute = 505,
+    /// A standing order's schedule is malformed (2 to 10,000 instalments, 60 s to 30 days apart).
+    BadSchedule = 506,
 }
 
 impl Error {
