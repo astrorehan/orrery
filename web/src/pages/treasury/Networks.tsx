@@ -334,22 +334,27 @@ function FlightTimes({ events }: { events: ChainEvent[] }) {
   )
 }
 
-function Budget({ icon: Icon, name, left, of }: { icon: LucideIcon; name: string; left: bigint; of: bigint }) {
+function Budget({ icon: Icon, name, left, of }: { icon: LucideIcon; name: string; left?: bigint; of?: bigint }) {
   return (
     <div>
       <dt><Icon size={17} aria-hidden="true" />{name}</dt>
-      <dd className="num">{usdc(left)}<small>of {usdc(of)} left today</small><span className="meter" aria-hidden="true"><i style={{ width: `${Math.min(1, Number(left) / Math.max(1, Number(of))) * 100}%` }} /></span></dd>
+      <dd className="num">
+        {left === undefined || of === undefined ? '…' : (
+          <>{usdc(left)}<small>of {usdc(of)} left today</small>
+            <span className="meter" aria-hidden="true"><i style={{ width: `${Math.min(1, Number(left) / Math.max(1, Number(of))) * 100}%` }} /></span>
+          </>
+        )}
+      </dd>
     </div>
   )
 }
 
 /** What the owner lets helpers spend and earn in a day. */
 function Budgets({ state }: { state?: HubState }) {
-  if (!state) return null
   return (
-    <dl className="kpis">
-      <Budget icon={Gift} name="Rewards" left={state.budget.tip_left} of={state.params.tip_budget} />
-      <Budget icon={Fuel} name="Network fees" left={state.budget.fee_left} of={state.params.fee_budget} />
+    <dl className="kpis" aria-busy={!state}>
+      <Budget icon={Gift} name="Rewards" left={state?.budget.tip_left} of={state?.params.tip_budget} />
+      <Budget icon={Fuel} name="Network fees" left={state?.budget.fee_left} of={state?.params.fee_budget} />
     </dl>
   )
 }

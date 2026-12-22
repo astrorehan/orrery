@@ -3,10 +3,15 @@
 .treasury > .app-head { margin-bottom: 6px; }
 .head-action { height: 44px; padding-inline: 19px; font-size: 14.5px; }
 
-.kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+/* A partial read keeps the network controls in their grid. Leave room for
+   the first page of helpers so the footer need not jump past the viewport. */
+.treasury:has(> .kpis + .reading) { display: grid; }
+.treasury > .kpis + .reading { min-height: min(60svh, 30rem); }
+
+.kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-height: 8.25rem; }
 .kpis > div {
   display: grid;
-  align-content: space-between;
+  grid-template-rows: auto 1fr;
   gap: 14px;
   padding: 18px 20px;
   border-radius: 20px;
@@ -73,6 +78,8 @@
 @media (hover: hover) {
   .pocket-card:hover { transform: translateY(-4px); background: linear-gradient(155deg, #dcedff40, #c8e6ff1c 60%, #dcedff2b), #0a2a7a33; box-shadow: var(--lm-highlight), 0 20px 40px #02114a59; }
   .pocket-card:hover .world { transform: scale(1.1) rotate(-6deg); }
+  /* The window has taken focus. Finish the hover underneath it immediately. */
+  .treasury:has(dialog[open]) :is(.pocket-card, .pocket-top .world) { transition: none; animation: none; }
 }
 .pocket-name { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; margin-top: 12px; }
 .pocket-name b { font-size: 16px; font-weight: 560; letter-spacing: -.03em; }
@@ -84,6 +91,8 @@
 .payout { grid-template-columns: auto minmax(0, 1fr) auto; }
 
 .split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+/* The last transfer and next action arrive separately above the graph. */
+.split > .panel { min-height: 13rem; }
 .rows { display: grid; gap: 8px; }
 .row-title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 15px; font-weight: 520; letter-spacing: -.02em; }
 .row-detail { display: block; font-size: 12.5px; font-weight: 450; color: #b9d3f5; letter-spacing: -.005em; overflow-wrap: anywhere; }
@@ -164,6 +173,8 @@
 
 @media (max-width: 1020px) {
   .split { grid-template-columns: 1fr; }
+  .split > .panel { min-height: 11.5rem; }
+  .split > .panel:first-child { min-height: 14rem; }
 }
 @media (max-width: 1240px) { .pockets { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 830px) {
@@ -175,7 +186,8 @@
   .pocket-top .lm-chip-paper svg { display: none; }
 }
 @media (max-width: 690px) {
-  .kpis { gap: 8px; }
+  .treasury > .kpis + .reading { min-height: min(60svh, 36rem); }
+  .kpis { gap: 8px; min-height: 8.75rem; }
   .kpis > div { padding: 14px 16px; }
   .facts.compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .event { grid-template-columns: auto minmax(0, 1fr); }

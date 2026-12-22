@@ -125,7 +125,6 @@
   max-height: 90dvh;
   border: none;
   border-radius: var(--lm-round-lg);
-  /* The backdrop already blurs the content under the whole dialog. */
   background: linear-gradient(155deg, #6197e7cd, #173c99cf 58%, #13317eed);
   box-shadow: var(--lm-highlight), 0 28px 130px #01072880;
   padding: 0;
@@ -135,6 +134,15 @@
 .lm-window[open] { display: flex; flex-direction: column; animation: window-in 320ms var(--lm-out); }
 .lm-window:focus-visible { outline: none; }
 .lm-window::backdrop { background: #05143580; backdrop-filter: blur(10px); animation: lm-reveal var(--lm-fast) var(--lm-out); }
+/* Frost one surface. On a wide screen, light the background and limit
+   the blur to the window itself. */
+@media (min-width: 761px) {
+  .lm-window { backdrop-filter: var(--lm-frost); }
+  .lm-window::backdrop {
+    backdrop-filter: none;
+    background: radial-gradient(ellipse at 50% 12%, #1554adad, #061642da 85%), #04114980;
+  }
+}
 @keyframes window-in { from { opacity: 0; transform: translateY(14px) scale(.965); } }
 .lm-window-inner { min-height: 0; padding: 16px; overflow-y: auto; overscroll-behavior: contain; }
 .lm-window-inner > header, .lm-window-nav {

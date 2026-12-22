@@ -100,3 +100,9 @@ for (const [i, [name]] of steps.entries()) {
   const median = (url, field) => results[url].map(row => row[i][field]).sort((a, b) => a - b)[runs >> 1]
   console.log('| ' + [name, ...urls.flatMap(url => [Math.round(median(url, 'ms')), median(url, 'fps').toFixed(1)])].join(' | ') + ' |')
 }
+// Keep each walk together. The sum of the row medians mixes different walks.
+for (const url of urls) {
+  const totals = results[url].map(row => row.reduce((sum, step) => sum + step.ms, 0))
+  const total = totals.sort((a, b) => a - b)[runs >> 1]
+  console.log(`${url} median total wait across ${steps.length} actions: ${Math.round(total)} ms`)
+}
