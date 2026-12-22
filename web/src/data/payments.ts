@@ -170,6 +170,33 @@ export function archivedTo(archive: PaymentArchive | undefined, name: string, ad
   return span && span.address === address.toLowerCase() ? span.to : 0
 }
 
+/** Blocks one eth_getLogs asks for: inside every public RPC's cap (Arc's is 2,000). */
+export const LOG_CHUNK = 2000
+/**
+ * How far behind its chain's head a page reads, at most: the archive is
+ * rebuilt every hour, and an hour is about 18,000 blocks on Base Sepolia
+ * (0.2 s blocks), 13,000 on Arbitrum Sepolia and 7,000 on Arc.
+ */
+export const CATCH_UP_BLOCKS = 40_000
+
+/**
+ * The first block a page reads from a spoke's chain this round. It goes back
+ * to the last block read (or the archive's last), so no payment between them
+ * is missed, even after a tab was hidden for a while; it always re-reads the
+ * newest LOG_CHUNK blocks, where a lagging node may have left a log out; and
+ * it never reaches further back than CATCH_UP_BLOCKS.
+ */
+export function readFrom(archived: number, last: number, head: number): number {
+  return Math.max(archived + 1, head - CATCH_UP_BLOCKS + 1, Math.min(last + 1, head - LOG_CHUNK + 1))
+}
+
+/** [from, to] in spans of at most `size` blocks, oldest first. */
+export function spans(from: number, to: number, size = LOG_CHUNK): [number, number][] {
+  const out: [number, number][] = []
+  for (let lo = from; lo <= to; lo += size) out.push([lo, Math.min(lo + size - 1, to)])
+  return out
+}
+
 const utf8 = new TextDecoder('utf-8', { fatal: true })
 
 /**

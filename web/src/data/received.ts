@@ -1,14 +1,12 @@
 // The payments into the spokes, for the Treasury page: the archive the agents
-// keep (`npm run archive`), then the newest blocks of each spoke's chain,
+// keep (`npm run archive`), then every block of each spoke's chain after it,
 // read again every 30 s while the page is open and visible.
 
 import { useEffect, useState } from 'react'
 import { SPOKES, type PocketInfo } from './config.ts'
-import { archivedTo, mergePayments, paymentOf, receiptOf, withReceipts, type Payment, type ReceiptMark } from './payments.ts'
+import { archivedTo, mergePayments, paymentOf, readFrom, receiptOf, spans, withReceipts, type EvmLog, type Payment, type ReceiptMark } from './payments.ts'
 import { blockNumber, blockTime, paymentArchive, spokeLogs } from './rpc.ts'
 
-/** Blocks read live on each chain: one eth_getLogs, inside every public RPC's cap (Arc's is 2,000). */
-const LIVE_BLOCKS = 2000
 const POLL_MS = 30_000
 
 interface Read {
@@ -18,18 +16,23 @@ interface Read {
   to: number
 }
 
+/** One request gets this long, so an RPC that hangs fails the round for its chain alone. */
+const REQUEST_MS = 10_000
+
 /**
- * The newest blocks of a spoke's chain after the archive's. The whole window
- * is read again each round, so a log a lagging node left out comes back.
+ * A spoke's chain from the last block read (or the archive's last) to its
+ * head, in spans one request can ask for (see readFrom).
  */
-async function recent(spoke: PocketInfo, archived: number, times: Map<string, number>, signal: AbortSignal): Promise<Read | undefined> {
+async function recent(spoke: PocketInfo, archived: number, last: number, times: Map<string, number>, signal: AbortSignal): Promise<Read | undefined> {
   const rpc = spoke.rpc!
-  const head = await blockNumber(rpc, signal)
-  const from = Math.max(archived + 1, head - LIVE_BLOCKS + 1)
+  const head = await bounded(signal, REQUEST_MS, s => blockNumber(rpc, s))
+  const from = readFrom(archived, last, head)
   if (from > head) return undefined
   const payments: Payment[] = []
   const receipts: ReceiptMark[] = []
-  for (const log of await spokeLogs(rpc, spoke.address, from, head, signal)) {
+  const logs: EvmLog[] = []
+  for (const [lo, hi] of spans(from, head)) logs.push(...await bounded(signal, REQUEST_MS, s => spokeLogs(rpc, spoke.address, lo, hi, s)))
+  for (const log of logs) {
     const receipt = receiptOf(log)
     if (receipt) {
       receipts.push(receipt)
@@ -37,7 +40,7 @@ async function recent(spoke: PocketInfo, archived: number, times: Map<string, nu
     }
     const block = Number(BigInt(log.blockNumber))
     const key = `${spoke.name}:${block}`
-    const at = times.get(key) ?? await blockTime(rpc, block, signal)
+    const at = times.get(key) ?? await bounded(signal, REQUEST_MS, s => blockTime(rpc, block, s))
     times.set(key, at)
     const payment = paymentOf(log, spoke.name, at)
     if (payment) payments.push({ ...payment, seq: null })
@@ -45,13 +48,14 @@ async function recent(spoke: PocketInfo, archived: number, times: Map<string, nu
   return { payments, receipts, from, to: head }
 }
 
-/** A chain gets this long per round, so one RPC that hangs does not hold up the others. */
-const CHAIN_MS = 20_000
+/** A chain gets this long per round at most (an hour of Base Sepolia is about 9 requests). */
+const CHAIN_MS = 60_000
 
 /** Runs `job` with a signal that aborts with `parent`, or after `ms`. */
 async function bounded<T>(parent: AbortSignal, ms: number, job: (signal: AbortSignal) => Promise<T>): Promise<T> {
   const ctl = new AbortController()
   const abort = () => ctl.abort()
+  if (parent.aborted) abort()
   const timer = setTimeout(abort, ms)
   parent.addEventListener('abort', abort, { once: true })
   try {
@@ -92,7 +96,7 @@ export function useReceived(): { payments: Payment[]; complete: boolean } | unde
       const read = new Map(spokes.map(s => [s.name, archivedTo(saved, s.name, s.address)]))
       while (!signal.aborted) {
         if (!document.hidden) {
-          const reads = await Promise.allSettled(spokes.map(s => bounded(signal, CHAIN_MS, chain => recent(s, archivedTo(saved, s.name, s.address), times, chain))))
+          const reads = await Promise.allSettled(spokes.map(s => bounded(signal, CHAIN_MS, chain => recent(s, archivedTo(saved, s.name, s.address), read.get(s.name) ?? 0, times, chain))))
           if (signal.aborted) break
           reads.forEach((r, i) => {
             if (r.status !== 'fulfilled' || !r.value) return

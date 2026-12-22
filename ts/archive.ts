@@ -5,8 +5,8 @@
 // reads newer events from RPC, so it shows a hub's whole life. Anyone can
 // check an archived event against the ledger by its transaction hash.
 //
-// Run it at least once a week (the hosted agents run it every hour, and so
-// does the Pages workflow before it builds the site, starting from the
+// Run it at least once a week (the hosted agents run it every 15 minutes, and
+// the Pages workflow every hour before it builds the site, starting from the
 // archive its last run left: see seedArchive). A span that had already left
 // RPC's window when it ran is recorded in `gaps`.
 //

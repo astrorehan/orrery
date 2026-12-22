@@ -117,7 +117,7 @@ const TYPES: Record<string, string> = {
   ".txt": "text/plain; charset=utf-8",
 };
 
-/** The archive the agents rewrite every hour, served fresh rather than as of the last build. */
+/** The archive the agents rewrite every 15 minutes, served fresh rather than as of the last build. */
 const ARCHIVE = fileURLToPath(new URL("../web/public/archive/", import.meta.url));
 
 function webFile(url: string): string | undefined {
@@ -151,7 +151,8 @@ export async function serve(port: number, agents: boolean, graceSecs = 0): Promi
     const { archive } = await import("./archive.ts");
     const keep = () => archive(() => {}).catch((err) => log(`archive: ${(err as Error).message.split("\n")[0]}`));
     void keep();
-    setInterval(keep, 3_600_000);
+    // Often enough that a page has little to catch up on (an hour is 18,000 blocks on Base Sepolia).
+    setInterval(keep, 900_000);
   }
   http
     .createServer(async (req, res) => {

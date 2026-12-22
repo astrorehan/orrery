@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { encodeAbiParameters, encodeEventTopics, stringToHex, toEventSelector } from "viem";
-import { PAYMENT_TOPIC, archivedTo, countedBy, countedRefs, countsText, mergePayments, ordinal, paymentKey, paymentOf, paymentRows, receiptOf, refProblem, refText, repeats, withReceipts, type EvmLog, type PaymentArchive } from "../../web/src/data/payments.ts";
+import { CATCH_UP_BLOCKS, LOG_CHUNK, PAYMENT_TOPIC, archivedTo, countedBy, readFrom, spans, countedRefs, countsText, mergePayments, ordinal, paymentKey, paymentOf, paymentRows, receiptOf, refProblem, refText, repeats, withReceipts, type EvmLog, type PaymentArchive } from "../../web/src/data/payments.ts";
 import { csv } from "../../web/src/data/csv.ts";
 import { RECEIPT_TOPIC, ref32 } from "../../web/src/data/wallet.ts";
 import { spokeAbi } from "../evm.ts";
@@ -185,3 +185,25 @@ test("a payment that repeats an earlier reference is marked, on any chain", () =
   assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 22, 101, 111].map(ordinal), ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "101st", "111th"]);
 });
 
+
+test("a page reads every block after the last one it read, re-reads the newest, and never reaches back too far", () => {
+  // First look, the archive an hour old on Base (18,000 blocks): every block after it.
+  assert.equal(readFrom(100_000, 100_000, 118_000), 100_001);
+  // The next look, 150 blocks on: the newest chunk again, for a node that lagged.
+  assert.equal(readFrom(100_000, 118_000, 118_150), 118_150 - LOG_CHUNK + 1);
+  // A tab hidden for 10 minutes (3,000 blocks): back to where it stopped, not just the newest chunk.
+  assert.equal(readFrom(100_000, 118_150, 121_150), 118_151);
+  // An archive older than CATCH_UP_BLOCKS leaves a gap rather than an endless first read.
+  assert.equal(readFrom(1_000, 1_000, 1_000_000), 1_000_000 - CATCH_UP_BLOCKS + 1);
+  // Nothing read yet and no archive: the newest chunk.
+  assert.equal(readFrom(0, 0, 50), 1);
+  // Nothing new.
+  assert.ok(readFrom(500, 500, 500) > 500);
+});
+
+test("a range is cut into spans one request can ask for", () => {
+  assert.deepEqual(spans(1, 4500), [[1, 2000], [2001, 4000], [4001, 4500]]);
+  assert.deepEqual(spans(10, 10), [[10, 10]]);
+  assert.deepEqual(spans(11, 10), []);
+  assert.equal(spans(1, CATCH_UP_BLOCKS).length, CATCH_UP_BLOCKS / LOG_CHUNK);
+});
