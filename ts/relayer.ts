@@ -1,23 +1,24 @@
 // The relayer: carries Orrery's CCTP messages in both directions, for every
-// deployed spoke. Event driven: hub events on Stellar and spoke logs on each
-// EVM chain name the transactions that sent messages; Circle's attestation
-// service (Iris) returns the messages; the relayer delivers each one to the
-// only function that can take it.
+// deployed spoke, and money put in from another network, for every treasury of
+// the desk. Event driven: hub events on Stellar, and spoke logs and Circle's
+// burns on each EVM chain, name the transactions that sent messages; Circle's
+// attestation service (Iris) returns the messages; the relayer delivers each
+// one to the only function that can take it.
 //
 // It holds no power. Anyone can run it, several can run at once (a message
 // can only be delivered once), and a stopped relayer only delays money.
 
 import fs from "node:fs";
 import path from "node:path";
-import { toEventSelector, type Hex } from "viem";
+import { decodeEventLog, parseAbi, toEventSelector, type Hex } from "viem";
 import { type PrivateKeyAccount } from "viem/accounts";
-import { Keypair } from "@stellar/stellar-sdk";
+import { Keypair, StrKey } from "@stellar/stellar-sdk";
 import { STATE_DIR, chainByDomain, deployedSpokes, ensureStateDir, hubId, stellar, writeAtomic, type EvmChain } from "./config.ts";
-import { KIND_REPORT, STELLAR_DOMAIN, evmFrom32, evmTo32, isForwarded, parseBurn, parseCommand, parseHeader, parseReceipt, usdc6, bytes, type Burn, type Header } from "./cctp.ts";
+import { KIND_REPORT, STELLAR_DOMAIN, evmFrom32, evmTo32, isForwarded, parseBurn, parseCommand, parseHeader, parseReceipt, usdc6, usdc7, bytes, type Burn, type Header } from "./cctp.ts";
 import { evmAccount, nonceUsed, publicClient, spokeAbi, transmitterAbi, usdcBalance6, walletClient } from "./evm.ts";
 import { lookup, type Attested, type Lookup } from "./iris.ts";
 import { settleInbound, state as hubState } from "./hub.ts";
-import { contract32, cursorLedger, events, invoke, latestLedger, oldestLedger, simulate, sv, type ChainEvent } from "./stellar.ts";
+import { ContractError, contract32, cursorLedger, events, invoke, latestLedger, oldestLedger, simulate, sv, type ChainEvent } from "./stellar.ts";
 
 /** A transaction Circle still knows no message of after this long sent none: dropped. */
 const UNKNOWN_TTL_MS = 6 * 3600 * 1000;
@@ -95,6 +96,33 @@ const SPOKE_SENDS = new Set<string>([
 ]);
 
 export const sendsMessage = (log: { topics: readonly (string | null)[] }) => SPOKE_SENDS.has(log.topics[0] ?? "");
+
+/** What the relayer reads on a spoke's chain: the spoke's own logs above, and every burn of Circle's TokenMessenger. */
+const WATCHED = parseAbi([
+  "event Receipt(uint64 indexed seq, uint64 indexed id, uint256 balance, uint256 inMinTotal, uint256 outTotal)",
+  "event Recalled(uint64 indexed id, uint256 amount, uint256 maxFee)",
+  "event DepositForBurn(address indexed burnToken, uint256 amount, address indexed depositor, bytes32 mintRecipient, uint32 destinationDomain, bytes32 destinationTokenMessenger, bytes32 destinationCaller, uint256 maxFee, uint32 indexed minFinalityThreshold, bytes hookData)",
+]);
+
+/** The giver's own browser collects what they put in within seconds. After this long, the relayer does it for them. */
+const GIFT_GRACE_MS = 60 * 1000;
+/** Less than this is not worth a relayer's fee: 0.01 USDC, the least the site sends. */
+const LEAST_GIFT6 = 10_000n;
+
+/**
+ * Whether a log is a burn that puts money in a treasury on Stellar: only the
+ * contract it is for can collect it. A spoke's own burn is a recall, which its
+ * `Recalled` log names already.
+ */
+export function isGift(log: { topics: readonly Hex[]; data: Hex }, spoke: string): boolean {
+  try {
+    const { eventName, args } = decodeEventLog({ abi: WATCHED, topics: log.topics as [Hex, ...Hex[]], data: log.data });
+    return eventName === "DepositForBurn" && args.destinationDomain === STELLAR_DOMAIN && args.destinationCaller === args.mintRecipient
+      && args.amount >= LEAST_GIFT6 && args.depositor.toLowerCase() !== spoke.toLowerCase();
+  } catch {
+    return false;
+  }
+}
 
 const MAX_LOG_SPAN = 2000n;
 const MIN_LOG_SPAN = 50n;
@@ -212,11 +240,11 @@ export class Relayer {
     if (this.file) writeAtomic(this.file, JSON.stringify(this.saved, null, 2));
   }
 
-  /** Ask the relayer to carry the messages of one transaction now. */
-  watch(domain: number, tx: string, why: string): void {
+  /** Ask the relayer to carry the messages of one transaction, now or after `delayMs`. */
+  watch(domain: number, tx: string, why: string, delayMs = 0): void {
     const key = `${domain}:${tx}`;
     if (this.saved.done.includes(key) || this.saved.jobs.some((j) => j.domain === domain && j.tx === tx)) return;
-    this.saved.jobs.push({ domain, tx, seen: Date.now(), next: Date.now(), tries: 0, why });
+    this.saved.jobs.push({ domain, tx, seen: Date.now(), next: Date.now() + delayMs, tries: 0, why });
     this.save();
   }
 
@@ -322,7 +350,7 @@ export class Relayer {
           const to = from + span - 1n < latest ? from + span - 1n : latest;
           let logs;
           try {
-            logs = await client.getLogs({ address: spoke, fromBlock: from, toBlock: to });
+            logs = await client.getLogs({ address: [spoke, chain.tokenMessenger], events: WATCHED, fromBlock: from, toBlock: to });
           } catch (err) {
             if (!tooWide(err) || span <= MIN_LOG_SPAN) throw err;
             span = span / 2n > MIN_LOG_SPAN ? span / 2n : MIN_LOG_SPAN;
@@ -334,7 +362,11 @@ export class Relayer {
             span = span * 2n < MAX_LOG_SPAN ? span * 2n : MAX_LOG_SPAN;
             fine = 0;
           }
-          for (const l of logs) if (l.transactionHash && sendsMessage(l)) this.watch(chain.domain, l.transactionHash, `${name} spoke`);
+          for (const l of logs) {
+            if (!l.transactionHash) continue;
+            if (sendsMessage(l)) this.watch(chain.domain, l.transactionHash, `${name} spoke`);
+            else if (isGift(l, spoke)) this.watch(chain.domain, l.transactionHash, `put in from ${name}`, GIFT_GRACE_MS);
+          }
           this.saved.blocks[name] = to.toString();
           from = to + 1n;
         }
@@ -520,11 +552,29 @@ export class Relayer {
       return r.hash;
     }
     const burn = parseBurn(m.message);
-    if (!burn || burn.mintRecipient !== this.hub32) return undefined;
+    if (!burn) return undefined;
+    const recalled = this.spokes.some((s) => s.chain.domain === h.sourceDomain && evmTo32(s.address) === burn.messageSender);
+    const put = recalled ? undefined : await this.putIn(m, burn, from);
+    if (put || burn.mintRecipient !== this.hub32) return put;
     // The hub this relayer was started for, even if deployments.json has moved on to a new one.
     const r = await settleInbound(this.opts.stellarKey, bytes(m.message), bytes(m.attestation), this.hub);
     this.log(`relayer: hub ← ${from} burn of ${usdc6(burn.amount6)} USDC${burn.hookId ? ` for flight #${burn.hookId}` : ""} settled · stellar tx ${r.hash}`);
     return r.hash;
+  }
+
+  /** Money someone put in from another network, collected through the desk, which writes down their name. Undefined for a contract that is no treasury of the desk. */
+  private async putIn(m: Attested, burn: Burn, from: string): Promise<string | undefined> {
+    const { configured, settle } = await import("./desk.ts");
+    if (!configured()) return undefined;
+    const treasury = StrKey.encodeContract(bytes(burn.mintRecipient));
+    try {
+      const r = await settle(this.opts.stellarKey, treasury, bytes(m.message), bytes(m.attestation));
+      this.log(`relayer: ${treasury} ← ${usdc7(r.result)} USDC put in from ${from} · stellar tx ${r.hash}`);
+      return r.hash;
+    } catch (err) {
+      if (err instanceof ContractError && err.code === 601) return undefined;
+      throw err;
+    }
   }
 }
 

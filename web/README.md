@@ -1,8 +1,9 @@
 # Orrery web
 
-The site for Orrery: an overview, the live treasury, the challenge, docs and
-terms. React and Vite, styled with Lumen (UI Collection #001). It reads the
-hub straight from Stellar testnet, so it needs no backend.
+The site: a landing page, the app (treasuries, opening one, the challenge), a
+payer's checkout, docs and terms. React and Vite, styled with Lumen (UI
+Collection #001). It reads and writes testnet from the browser, so it needs
+no backend.
 
 ```
 cd web
@@ -10,45 +11,96 @@ npm install
 npm run dev        # http://127.0.0.1:5180, /api proxied to a local console on :8787
 npm run build      # type check, then web/dist
 npm run preview    # serve web/dist on :5181
-npm test           # XDR, law codes and laws parity
+npm run lint
+npm test
 ```
+
+## What a page must do
+
+Say what the money is for, who gets it and who decides, in that order. A
+visitor is told who they are in a treasury (its owner, its guardian or a
+guest), and what only someone else may do is shown as theirs, not hidden.
+Pages say network, target, transfer, reward and helper; the contracts' words
+(pocket, band, flight, tip, mover) stay in the docs.
+
+## Pages
+
+`src/main.tsx` picks the page and its frame (`src/components/Shell.tsx`):
+
+| Route | Page | Frame |
+|---|---|---|
+| `#/` | Landing | Site header |
+| `#/app` | Your treasuries, ones you were sent, and the examples | App |
+| `#/new?kind=prizes` | Opening one (`pool`, `prizes` or `cash`) | App |
+| `#/t/<address>` | One treasury: who put in, the pot, who gets paid | App |
+| `#/t/<address>?put&amount=<usdc>` | The same, asking for that amount; `?put=network` is where a wallet's own browser starts | App |
+| `#/t/<address>?get=<what for>&after=<number>` | Asks somebody where to pay them; they get a line to send back and, once a payout by that name comes after that one, its receipt | App |
+| `#/t/<address>?payout=<number>` | One payout from first to last, on any of the treasury's tabs | App |
+| `#/t/<address>/payouts`, `/activity`, `/people` | The plan, the history, everyone in it | App |
+| `#/t/<address>?be=guardian&notice=<seconds>`, `?be=owner` | An invitation to hold a key; with `&agreed=<signature>`, the answer to it | App |
+| `#/t/<address>/networks/<tab or network>` | Balances, transfers, helpers; a treasury on Stellar alone has no such page | App |
+| `#/challenge`, `/injection`, `/recorded` | Attacks, the injection run, the runs on chain | App |
+| `#/pay` | Asking for a payment into a network | App |
+| `#/pay?amount=<usdc>&ref=<text>` | The payer's checkout | The mark alone |
+| `#/docs/<chapter>` | One chapter to a page | Site header |
+
+`src/data/route.ts` reads them, and the older `#/treasury/…` links too.
 
 ## Where the data comes from
 
-- **Hub state**: the console's `/api` when the site is served by `npm run
-  console` (the console serves `web/dist` at `/` once it is built). Otherwise,
-  or when `VITE_DATA=chain`, the browser simulates the hub's `state()` on
-  Soroban RPC.
-- **Events**: Soroban RPC `getEvents`, from the hub's deploy ledger, or the
-  oldest ledger the RPC still keeps (about 7 days).
-- **Spoke balances**: `balanceOf` on each spoke chain's public RPC.
-- **Challenge**: `quote_move`, `execute_obligation`, `flag_overdue` and
-  `register_venue` simulated against the live hub, the last with enforced
-  auth so a missing owner signature fails as it would on chain. With **Sign
-  and send**, each move goes out as a real `move_funds` instead: the tab
-  makes a throwaway account with WebCrypto's Ed25519, friendbot funds it, and
-  `src/data/signer.ts` builds, signs and submits the transaction with the
-  same small XDR codec (no SDK). The key stays in the tab's sessionStorage.
-  Once the hub owes the account tips, **Claim** adds its USDC trustline and
-  calls `claim_tips`.
-  `#/challenge/move/<from>/<to>/<amount>` fills in a move, which is how the
-  treasury page's next lawful move links to it.
-- **Build time**: `deployments.json` (addresses, venues, the project's own
-  agent accounts, which the lists label, and recorded runs;
-  runs not yet recorded on the current hub come from `history`, labelled with
-  the hub they ran on), `chains/*.json` and the law codes in
-  `contracts/hub/src/errors.rs`.
+- **A treasury**: the desk's `page()`, simulated on Soroban RPC, in one read:
+  the hub's state, the card, the givers and the payouts' labels. Served by
+  `npm run console`, the live treasury's state comes from its `/api` instead,
+  unless `VITE_DATA=chain`.
+- **History**: `public/archive/<hub>.json`, then RPC's `getEvents` for what is
+  newer (RPC keeps about 7 days).
+- **Balances on other networks**: `balanceOf` on each chain's public RPC.
+- **Payouts to other networks**: Circle's service names the transaction that
+  brought one there (`src/data/delivered.ts`). Until it does, the page says
+  the payout is on its way.
+- **At build time**: `deployments.json` (addresses and recorded runs),
+  `chains/*.json`, the error codes in the hub's and the desk's `errors.rs`,
+  and the number of tests in each suite.
+
+## Signing
+
+`src/data/xdr.ts` is a small codec for the few transactions the site sends,
+checked against the Stellar SDK in `ts/test/xdr.test.ts`. `src/data/signer.ts`
+simulates, signs, sends and waits. The signer is one of two
+(`src/data/account.ts`):
+
+- **An account made in this browser**, an Ed25519 key in localStorage, funded
+  by friendbot. It can be copied out and pasted in on another device.
+- **The visitor's own wallet**, through Varial (Freighter's new name).
+
+A giver with no USDC gets it on testnet's exchange, in the same step.
+
+Naming a guardian or a new owner takes two people's signatures.
+`src/data/agreement.ts` packs the second one, for one call of one treasury,
+into a link that carries it back (`src/data/keys.ts`). No link holds a key.
+
+A payee without an address gets a link too (`src/components/GetPaid.tsx`) and
+sends back one line, which `answers` in `src/data/payouts.ts` puts in its row.
+Until the owner signs, the plan waits in localStorage (`src/data/draft.ts`).
+Afterwards the same link shows that payout (`src/components/Receipt.tsx`).
+
+A giver whose USDC is on another network signs there with their own Ethereum
+wallet (`src/data/wallet.ts`, no EVM library). `src/data/arriving.ts` then
+follows the burn: it waits for Circle's signature, has the treasury collect
+the money from the browser's own account, and keeps a note in localStorage
+until it is in, so a page closed halfway goes on at the next visit.
 
 ## GitHub Pages
 
 `.github/workflows/pages.yml` builds with `VITE_DATA=chain` and deploys
 `web/dist` on every push to `main` that touches the site or its inputs.
-Routes are hash based (`#/treasury`), so any static host works.
+Routes are hash based, so any static host works.
 
 ## Design
 
-Lumen's parts live in `src/lumen/` (copied from the UI Collection). The
-pictures on the overview (`src/components/LawArt.tsx`, `OwnerArt.tsx`) are
-built from them: the grid stage, the clock face, paper cards and orbs. Chain
-marks in `src/assets/chains/` come from web3icons (MIT); the licenses are in
-`public/third-party-notices.txt`.
+Lumen's parts live in `src/lumen/` (copied from the UI Collection). A use has
+one object (a tin, a cup, a safe) and a network one planet
+(`src/components/World.tsx`), the same everywhere: renders from
+[art/](../art/README.md). Under reduced motion the landing page's orrery and
+its scenes stand still. Chain marks in `src/assets/chains/` come from web3icons
+(MIT); the licenses are in `public/third-party-notices.txt`.

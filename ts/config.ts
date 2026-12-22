@@ -77,13 +77,23 @@ export interface Deployments {
     ledger: number;
     deployedAt: string;
   };
+  desk?: {
+    contractId: string;
+    wasmHash: string;
+    hubWasmHash: string;
+    deployTx?: string;
+    ledger: number;
+    deployedAt: string;
+    /** Treasuries the site shows as examples, besides the live one. */
+    examples?: string[];
+  };
   spokes: Record<string, SpokeDeployment>;
   venues?: Record<string, VenueDeployment>;
   /** Public addresses of the hosted relayer and Pilot: throwaway testnet accounts with no power over the treasury. */
   agents?: { relayer?: string; pilot?: string };
   /** Transactions that prove a flow ran end to end (README links them). */
   evidence: Record<string, unknown>;
-  /** Earlier hubs with their spokes and evidence, newest last. */
+  /** Earlier hubs with their desks, spokes and evidence, newest last. */
   history?: unknown[];
 }
 

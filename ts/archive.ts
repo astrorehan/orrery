@@ -1,6 +1,7 @@
 // Stellar RPC keeps contract events for about seven days. `npm run archive`
-// keeps them for good: every event of the current hub and of the retired ones
-// (deployments.json history), exactly as RPC returned them (XDR), in
+// keeps them for good: every event of the current hub, of the retired ones
+// (deployments.json history) and of the example treasuries, with what the desk
+// wrote about each, exactly as RPC returned them (XDR), in
 // web/public/archive/<hub>.json. The site loads the archive first and then
 // reads newer events from RPC, so it shows a hub's whole life. Anyone can
 // check an archived event against the ledger by its transaction hash.
@@ -20,7 +21,7 @@ import { toHex } from "viem";
 import { ROOT, deployedSpokes, loadDeployments, stellar, writeAtomic } from "./config.ts";
 import { publicClient } from "./evm.ts";
 import { tooWide } from "./relayer.ts";
-import { cursorLedger, lastPage, transfersInto } from "./stellar.ts";
+import { cursorLedger, deskAbout, lastPage, transfersInto } from "./stellar.ts";
 import { PAYMENT_TOPIC, mergePayments, paymentOf, receiptOf, withReceipts, type EvmLog, type Payment, type PaymentArchive, type ReceiptMark } from "../web/src/data/payments.ts";
 import { RECEIPT_TOPIC } from "../web/src/data/wallet.ts";
 
@@ -109,7 +110,8 @@ export async function archiveHub(hub: string, deployLedger: number, dir = ARCHIV
     archive.transfersFrom = Math.max(archive.from, health.oldestLedger);
     if (archive.transfersFrom < start) await read(archive.transfersFrom, [transfersInto(hub)]);
   }
-  const page = await read(start, [{ type: "contract", contractIds: [hub] }, transfersInto(hub)]);
+  const desk = loadDeployments().desk?.contractId;
+  const page = await read(start, [{ type: "contract", contractIds: [hub] }, transfersInto(hub), ...(desk ? [deskAbout(desk, hub)] : [])]);
   archive.events.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   // A quiet hub (a retired one) is rewritten about once a day, often enough
   // for `to` to stay inside RPC's window, so a quiet week is not a gap.
@@ -124,6 +126,12 @@ export function hubs(): { contractId: string; ledger: number }[] {
   const d = loadDeployments();
   const retired = ((d.history ?? []) as { hub: { contractId: string; ledger: number } }[]).map((h) => h.hub);
   return [...retired, ...(d.hub ? [d.hub] : [])];
+}
+
+/** The example treasuries the site shows besides the live hub, all opened after the desk. */
+function examples(): { contractId: string; ledger: number }[] {
+  const { desk } = loadDeployments();
+  return (desk?.examples ?? []).map((contractId) => ({ contractId, ledger: desk!.ledger }));
 }
 
 export const PAYMENTS_FILE = path.join(ARCHIVE_DIR, "payments.json");
@@ -245,7 +253,7 @@ export function seedArchive(dir: string, into = ARCHIVE_DIR, log: (line: string)
 
 export async function archive(log: (line: string) => void = console.log, seed?: string): Promise<void> {
   if (seed) seedArchive(seed, ARCHIVE_DIR, log);
-  for (const h of hubs()) {
+  for (const h of [...hubs(), ...examples()]) {
     const r = await archiveHub(h.contractId, h.ledger);
     const gap = r.gap ? ` (ledgers ${r.gap[0]}–${r.gap[1]} had already left RPC)` : "";
     log(`archive: ${h.contractId.slice(0, 6)}… ${r.added} new, ${r.total} in all${gap}`);

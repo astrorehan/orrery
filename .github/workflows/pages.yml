@@ -12,8 +12,10 @@ on:
       - deployments.json
       - chains/**
       - contracts/hub/src/errors.rs
+      - contracts/desk/src/errors.rs
       # The Docs page counts the tests in these sources and shows the mutation summary.
       - contracts/hub/src/test/**
+      - contracts/desk/src/test.rs
       - contracts/spoke/test/**
       - ts/test/**
       - docs/mutation.json

@@ -7,10 +7,13 @@
 use crate::types::{Book, Budget, Flight, Obligation, Params, Pocket, Proposal, SpokeAddr};
 use soroban_sdk::{contracttype, Address, BytesN, Env, Map, Symbol, Vec};
 
-/// About 7 days of ledgers: extend when TTL drops below this.
-const TTL_THRESHOLD: u32 = 120_960;
-/// About 30 days of ledgers.
-const TTL_EXTEND_TO: u32 = 518_400;
+/// Rent has no fixed price: past the network's state target it can rise a
+/// hundredfold in hours (testnet, 22 December 2026). So a call pays for time
+/// only when an entry has less than about a day of ledgers left, and then for
+/// two weeks. An entry nobody touches for longer is archived, not lost: the
+/// next call restores it.
+const TTL_THRESHOLD: u32 = 17_280;
+const TTL_EXTEND_TO: u32 = 241_920;
 
 #[contracttype]
 #[derive(Clone)]
@@ -67,8 +70,11 @@ fn put_pers<T: soroban_sdk::IntoVal<Env, soroban_sdk::Val>>(env: &Env, k: &Key, 
     env.storage().persistent().extend_ttl(k, TTL_THRESHOLD, TTL_EXTEND_TO);
 }
 
+/// The instance, not the code: the code is one entry for every treasury, and
+/// hundreds of times as large, so whoever called last would pay for them all.
+/// Anyone can extend it on its own (`npm run ttl`).
 pub fn bump_instance(env: &Env) {
-    env.storage().instance().extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
+    env.deployer().extend_ttl_for_contract_instance(env.current_contract_address(), TTL_THRESHOLD, TTL_EXTEND_TO);
 }
 
 pub fn owner(env: &Env) -> Address {

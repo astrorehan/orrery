@@ -83,7 +83,7 @@ export function loadMandate(): {
 }
 
 /** Build a Soroban contract's wasm with the stellar CLI (reproducible release profile). */
-export function buildWasm(crate: "hub" | "venue-mock", log: Log, quiet = false): Buffer {
+export function buildWasm(crate: "hub" | "desk" | "venue-mock", log: Log, quiet = false): Buffer {
   log(`building ${crate} (stellar contract build)…`);
   try {
     execFileSync("stellar", ["contract", "build", "--manifest-path", path.join(ROOT, `contracts/${crate}/Cargo.toml`)], {
@@ -101,7 +101,7 @@ export function buildWasm(crate: "hub" | "venue-mock", log: Log, quiet = false):
 export const buildHub = (log: Log) => buildWasm("hub", log);
 
 /** Upload a wasm and create one contract from it, with constructor arguments. */
-async function create(deployer: Keypair, wasm: Buffer, args: xdr.ScVal[], what: string, log: Log) {
+export async function create(deployer: Keypair, wasm: Buffer, args: xdr.ScVal[], what: string, log: Log) {
   const wasmHash = createHash("sha256").update(wasm).digest();
   const up = await hostOp(deployer, Operation.uploadContractWasm({ wasm }));
   log(`uploaded ${what} wasm ${wasmHash.toString("hex").slice(0, 16)}… · stellar tx ${up.hash}`);
@@ -129,12 +129,12 @@ export async function deployHub(owner: Keypair, wasm: Buffer, log: Log): Promise
     log,
   );
   const d = loadDeployments();
-  // The hub is immutable: a new one starts a new perimeter. The old hub, its
-  // spokes, venues and evidence move to history (their transactions stay on chain).
+  // The desk knows the old hub by address. A fresh hub needs its own desk.
   if (d.hub) {
-    (d.history ??= []).push({ hub: d.hub, spokes: d.spokes, venues: d.venues, evidence: d.evidence, retiredAt: new Date().toISOString() });
+    (d.history ??= []).push({ hub: d.hub, desk: d.desk, spokes: d.spokes, venues: d.venues, evidence: d.evidence, retiredAt: new Date().toISOString() });
     d.evidence = {};
   }
+  delete d.desk;
   d.hub = { contractId: c.id, wasmHash: c.wasmHash, owner: owner.publicKey(), deployTx: c.hash, ledger: c.ledger, deployedAt: new Date().toISOString() };
   d.spokes = {};
   d.venues = {};

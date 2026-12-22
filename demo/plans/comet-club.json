@@ -1,0 +1,6 @@
+[
+  { "label": "Design contest, 1st place", "to": "GA3ALQFFQFTMNGSMKBP4B2HBBIEIK4WCJB44Q7KWF5HOTLVWGBNQE7XE", "amount": "2" },
+  { "label": "Moderator stipend", "to": "GCGGCQRJW5RK2N35OUUXGJWRNUQNVRAS2535VWQGFT2AWGO7ZRXDL4OT", "amount": "0.25", "due": "+15m", "every": "1d", "count": 40 },
+  { "label": "Workshop speaker", "to": "0x3E0748F2280038357D25f800D2135651d4497D87@base", "amount": "0.5", "due": "+20m", "every": "3d", "count": 12 },
+  { "label": "Winter meetup room", "to": "GDUKABDEGTY74UCDEPLK7CBYWCENN2MJHJXTR6O3MCVMALIFZE7L5WUL", "amount": "6", "due": "2027-01-30T10:00Z" }
+]

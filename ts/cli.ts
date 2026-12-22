@@ -1,20 +1,27 @@
-// Orrery command line.
+// Orrery command line. Every command: npm run <name> [-- arguments].
 //
-//   npm run challenge            attack the testnet treasury, then make one real move
-//   npm run state                print the hub's view
-//   npm run relay -- [tx...]     carry CCTP messages both ways (EVM_KEY_FILE for EVM gas); given txs, only theirs
-//   npm run pilot                the greedy agent plus keeper duties (--grace <s>)
-//   npm run console              minimal web console on http://localhost:8787
-//   npm run e2e                  owner cycle: push, recall, payout (owner key needed)
-//   npm run deploy -- [chains]   deploy hub and spokes (owner key, EVM_KEY_FILE)
-//   npm run injection            an agent obeys a poisoned memo through MCP; the hub refuses
-//   npm run venue [-- payout]    the yield venue; `payout` shows a payout ahead pulling money out of it
-//   tsx ts/cli.ts mcp            the MCP server on stdio (for Claude, IDEs, agents)
-//   npm run ttl -- [days|check]  keep the hub's ledger entries alive (anyone may pay)
-//   npm run passkey -- create    a passkey smart account (Smart Account Kit); `adopt` makes it the owner
-//   npm run fork-test -- [spoke] the deployed spokes on forks, against Circle's real CCTP contracts
-//   npm run verify               rebuild every contract and compare it with what is deployed
-//   npm run books                the hub's books against every chain's balances, now
+// No key needed: each makes the testnet accounts it uses.
+//   challenge            a fresh account attacks the live treasury, then makes one honest move
+//   injection            an agent obeys a poisoned memo through MCP; the hub refuses
+//   desk <command>       open a treasury, put money in, plan payouts and pay them
+//   mcp                  the MCP server on stdio, for any agent (tsx ts/cli.ts mcp)
+//   state, books         what the hub counts; the same against every chain's balances
+//   stats, archive       what every hub did; keep its events beyond RPC's seven days
+//   verify, fork-test    every contract against this source; the spokes on forks, with Circle's real CCTP
+//   ttl [days|check]     keep the ledger entries alive (anyone may pay)
+//
+// The public duties. EVM_KEY_FILE pays the gas on the spokes' chains.
+//   console [--agents]   the site, with a read-only API; with --agents also a relayer, a mover and the keeper
+//   relay [tx...]        carry CCTP messages both ways; given transactions, only theirs
+//   pilot [--grace <s>]  the greedy mover, and the keeper that pays what is due
+//   invoice              pay into a spoke as a customer, with a reference
+//
+// The owner's, or the guardian's.
+//   deploy, mandate      a hub with spokes and a venue; its targets (mandate.json)
+//   passkey, guardian    a passkey as the owner; the second key: veto, drills, recovery
+//   payroll, fund        a repeating payout, and proof that one arrived; top up the vault
+//   venue, drill, e2e    the yield venue; what breaks, live; push, recall and pay out in one run
+//   migrate              move the money to a new hub
 
 import { usdc7 } from "./cctp.ts";
 import { deployedSpokes, loadDeployments, pinHub } from "./config.ts";
@@ -61,6 +68,11 @@ async function main(): Promise<void> {
       await deploy(args);
       break;
     }
+    case "desk": {
+      const { desk } = await import("./desk.ts");
+      await desk(args);
+      break;
+    }
     case "mandate": {
       const { applyMandate } = await import("./deploy.ts");
       await applyMandate();
@@ -102,8 +114,10 @@ async function main(): Promise<void> {
     case "pilot": {
       pinHub();
       const { Pilot } = await import("./pilot.ts");
+      const { keepDesk } = await import("./desk.ts");
       const { localKey } = await import("./stellar.ts");
       const interval = /^\d+$/.test(args[0] ?? "") ? Number(args[0]) : 10;
+      void keepDesk();
       await new Pilot(await localKey("pilot"), { graceSecs: flag(args, "--grace", 0) }).run(interval * 1000);
       break;
     }
@@ -209,7 +223,7 @@ async function main(): Promise<void> {
       break;
     }
     default:
-      console.log("usage: tsx ts/cli.ts <challenge|injection|venue|ttl|mcp|passkey|guardian|migrate|archive|stats|drill|fork-test|verify|books|invoice|payroll|state|relay|pilot|console|e2e|deploy|mandate|fund>");
+      console.log("usage: tsx ts/cli.ts <challenge|injection|venue|ttl|mcp|passkey|guardian|migrate|archive|stats|drill|fork-test|verify|books|invoice|payroll|state|relay|pilot|console|e2e|deploy|desk|mandate|fund>");
       process.exitCode = 1;
   }
 }

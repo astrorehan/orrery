@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 
 // HTTPS supports the Clipboard API. A private-network HTTP preview also
 // needs the browser's selection-based copy path, including inside a dialog.
-async function copyValue(value: string): Promise<boolean> {
+export async function copyValue(value: string): Promise<boolean> {
   if (navigator.clipboard) {
     try {
       await navigator.clipboard.writeText(value)
@@ -30,7 +30,7 @@ async function copyValue(value: string): Promise<boolean> {
   }
 }
 
-export function CopyButton({ value, name, withText = false }: { value: string; name: string; withText?: boolean | string }) {
+export function CopyButton({ value, name, withText = false, onCopied }: { value: string; name: string; withText?: boolean | string; onCopied?: () => void }) {
   const [notice, setNotice] = useState('')
   useEffect(() => {
     if (!notice) return
@@ -40,7 +40,11 @@ export function CopyButton({ value, name, withText = false }: { value: string; n
   return (
     <button type="button" className={`lm-copy${withText ? ' with-text' : ''}`}
       aria-label={'Copy ' + name} title={'Copy ' + name}
-      onClick={async () => setNotice(await copyValue(value) ? 'Copied' : 'Select the text to copy it')}>
+      onClick={async () => {
+        const copied = await copyValue(value)
+        setNotice(copied ? 'Copied' : 'Select the text to copy it')
+        if (copied) onCopied?.()
+      }}>
       {notice === 'Copied' ? <Check size={17} /> : <Copy size={16} />}
       {withText === true ? 'Copy' : withText}
       <span role="status">{notice}</span>

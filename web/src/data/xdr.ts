@@ -1,11 +1,12 @@
-// Just enough Stellar XDR to talk to the hub from a browser: build a
+// Just enough Stellar XDR to talk to the contracts from a browser: build a
 // transaction that calls one contract function (to simulate, or to sign and
-// send), and decode the SCVal values that come back in results and events.
+// send) or buys test USDC, and decode the SCVal values that come back in
+// results and events.
 // The full SDK would add hundreds of kilobytes and a Buffer polyfill for these
 // few shapes.
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
-const VERSION = { G: 6 << 3, C: 2 << 3, M: 12 << 3 } as const
+const VERSION = { G: 6 << 3, C: 2 << 3, M: 12 << 3, S: 18 << 3 } as const
 
 function crc16(bytes: Uint8Array): number {
   let crc = 0
@@ -49,7 +50,7 @@ function unbase32(text: string): Uint8Array {
   return Uint8Array.from(out)
 }
 
-/** A G… account or C… contract address from its 32-byte key. */
+/** A G… account or C… contract address from its 32-byte key (S… for a secret seed). */
 export function strkey(kind: keyof typeof VERSION, payload: Uint8Array): string {
   const body = new Uint8Array(1 + payload.length)
   body[0] = VERSION[kind]
@@ -60,6 +61,16 @@ export function strkey(kind: keyof typeof VERSION, payload: Uint8Array): string 
   full[body.length] = crc & 0xff
   full[body.length + 1] = crc >> 8
   return base32(full)
+}
+
+/** Whether `text` is a whole address (or secret) of one of these kinds, checksum included. */
+export function isStrkey(text: string, ...kinds: (keyof typeof VERSION)[]): boolean {
+  if (!/^[A-Z2-7]{56}$/.test(text) || !kinds.some(kind => text.startsWith(kind))) return false
+  try {
+    return unstrkey(text).length === 32
+  } catch {
+    return false
+  }
 }
 
 /** The 32-byte key inside a G… or C… address; throws on a bad checksum. */
@@ -117,11 +128,20 @@ class Writer {
   }
 }
 
-/** Arguments for a contract call, in the few SCVal shapes the hub's public functions take. */
-export type Arg = { symbol: string } | { i128: bigint } | { u64: bigint } | { u32: number } | { address: string } | { map: [string, Arg][] }
+/** Arguments for a contract call, in the SCVal shapes the hub and the desk take. An enum is a vec that starts with its variant. */
+export type Arg =
+  | { symbol: string } | { string: string } | { bytes: Uint8Array } | { i128: bigint } | { u64: bigint } | { u32: number }
+  | { address: string } | { map: [string, Arg][] } | { vec: Arg[] } | { none: true }
 
 function writeArg(w: Writer, arg: Arg) {
   if ('symbol' in arg) w.u32(15).string(arg.symbol)
+  else if ('string' in arg) w.u32(14).string(arg.string)
+  else if ('bytes' in arg) w.u32(13).opaque(arg.bytes)
+  else if ('none' in arg) w.u32(1)
+  else if ('vec' in arg) {
+    w.u32(16).u32(1).u32(arg.vec.length)
+    for (const item of arg.vec) writeArg(w, item)
+  }
   else if ('i128' in arg) w.u32(10).u64(arg.i128 >> 64n).u64(arg.i128)
   else if ('u64' in arg) w.u32(5).u64(arg.u64)
   else if ('u32' in arg) w.u32(3).u32(arg.u32)
@@ -156,22 +176,22 @@ export const transfersInto = (usdc: string, to: string) => ({
   topics: [[argBase64({ symbol: 'transfer' }), '*', argBase64({ address: to }), '*']],
 })
 
-export interface Invocation {
+/** What the desk wrote about a treasury: its opening, who put money in, the payouts' labels. */
+export const deskAbout = (desk: string, treasury: string) => {
+  const topic = argBase64({ address: treasury })
+  return { type: 'contract', contractIds: [desk], topics: [['*', topic], ['*', topic, '*']] }
+}
+
+/** What every Transaction here starts with. */
+interface Head {
   source: string
-  contract: string
-  fn: string
-  args?: Arg[]
   fee?: number
   seq?: bigint
   /** Unix seconds after which the network drops the transaction. */
   maxTime?: bigint
-  /** From a simulation: the authorizations to include, and the resources (SorobanTransactionData), as XDR. */
-  auth?: Uint8Array[]
-  resources?: Uint8Array
 }
 
-/** A Transaction (the struct a signature covers) with one invokeHostFunction operation. */
-export function transaction({ source, contract, fn, args = [], fee = 100, seq = 1n, maxTime, auth = [], resources }: Invocation): Uint8Array {
+function writeHead({ source, fee = 100, seq = 1n, maxTime }: Head, operations: number): Writer {
   const w = new Writer()
   w.u32(0).fixed(unstrkey(source)) // MuxedAccount: KEY_TYPE_ED25519
   w.u32(fee)
@@ -179,14 +199,33 @@ export function transaction({ source, contract, fn, args = [], fee = 100, seq = 
   if (maxTime) w.u32(1).u64(0n).u64(maxTime) // PRECOND_TIME
   else w.u32(0) // PRECOND_NONE
   w.u32(0) // MEMO_NONE
-  w.u32(1) // one operation
+  return w.u32(operations)
+}
+
+/** A contract, one of its functions, and what it is given. */
+export interface Call { contract: string; fn: string; args?: Arg[] }
+
+/** InvokeContractArgs. */
+function writeCall(w: Writer, { contract, fn, args = [] }: Call): Writer {
+  w.u32(1).fixed(unstrkey(contract)) // SC_ADDRESS_TYPE_CONTRACT
+  w.string(fn).u32(args.length)
+  for (const arg of args) writeArg(w, arg)
+  return w
+}
+
+export interface Invocation extends Head, Call {
+  /** From a simulation: the authorizations to include, and the resources (SorobanTransactionData), as XDR. */
+  auth?: Uint8Array[]
+  resources?: Uint8Array
+}
+
+/** A Transaction (the struct a signature covers) with one invokeHostFunction operation. */
+export function transaction({ contract, fn, args, auth = [], resources, ...head }: Invocation): Uint8Array {
+  const w = writeHead(head, 1)
   w.u32(0) // no operation source
   w.u32(24) // INVOKE_HOST_FUNCTION
   w.u32(0) // HOST_FUNCTION_TYPE_INVOKE_CONTRACT
-  w.u32(1).fixed(unstrkey(contract)) // SC_ADDRESS_TYPE_CONTRACT
-  w.string(fn)
-  w.u32(args.length)
-  for (const arg of args) writeArg(w, arg)
+  writeCall(w, { contract, fn, args })
   w.u32(auth.length)
   for (const entry of auth) w.fixed(entry)
   if (resources) w.u32(1).fixed(resources) // ext v1: SorobanTransactionData
@@ -194,21 +233,72 @@ export function transaction({ source, contract, fn, args = [], fee = 100, seq = 
   return w.done()
 }
 
-/** What a signature covers: the network id, ENVELOPE_TYPE_TX, then the transaction. */
-export function signaturePayload(networkId: Uint8Array, tx: Uint8Array): Uint8Array {
-  return new Writer().fixed(networkId).u32(2).fixed(tx).done()
+/** SorobanAuthorizedInvocation: this call, and none that it makes in turn. */
+const writeAllowed = (w: Writer, call: Call): Writer => writeCall(w.u32(0), call).u32(0)
+
+/** An account's consent to one call that another account sends: once, and until a ledger. */
+export interface Consent { who: string; nonce: bigint; until: number }
+export interface SignedConsent extends Consent { signature: Uint8Array }
+
+/** What the signature of a consent covers (HashIDPreimage, ENVELOPE_TYPE_SOROBAN_AUTHORIZATION). */
+export const consentPayload = (networkId: Uint8Array, call: Call, { nonce, until }: Consent): Uint8Array =>
+  writeAllowed(new Writer().u32(9).fixed(networkId).u64(nonce).u32(until), call).done()
+
+/**
+ * The consent a transaction carries for a call (SorobanAuthorizationEntry):
+ * that of an account which signed it, or, with none given, of the account that
+ * sends the transaction.
+ */
+export function authorization(call: Call, consent?: SignedConsent): Uint8Array {
+  const w = new Writer()
+  if (!consent) return writeAllowed(w.u32(0), call).done() // SOROBAN_CREDENTIALS_SOURCE_ACCOUNT
+  const { who, nonce, until, signature } = consent
+  w.u32(1).u32(0).u32(0).fixed(unstrkey(who)).u64(nonce).u32(until) // SOROBAN_CREDENTIALS_ADDRESS, an account
+  writeArg(w, { vec: [{ map: [['public_key', { bytes: unstrkey(who) }], ['signature', { bytes: signature }]] }] })
+  return writeAllowed(w, call).done()
 }
 
-/** A transaction envelope (ENVELOPE_TYPE_TX) and its signatures, as base64. */
-export function envelope(tx: Uint8Array, signatures: { hint: Uint8Array; signature: Uint8Array }[] = []): string {
-  const w = new Writer().u32(2).fixed(tx).u32(signatures.length)
+/** Kinds of envelope: a transaction, and a fee bump around one. */
+const TX = 2
+const FEE_BUMP = 5
+
+export interface Signature { hint: Uint8Array; signature: Uint8Array }
+
+/** What a signature covers: the network id, the kind of envelope, then the transaction. */
+export function signaturePayload(networkId: Uint8Array, tx: Uint8Array, bump = false): Uint8Array {
+  return new Writer().fixed(networkId).u32(bump ? FEE_BUMP : TX).fixed(tx).done()
+}
+
+function writeSignatures(w: Writer, signatures: Signature[]): Writer {
+  w.u32(signatures.length)
   for (const { hint, signature } of signatures) w.fixed(hint).opaque(signature)
-  return toBase64(w.done())
+  return w
+}
+
+/** A transaction envelope and its signatures, as base64. */
+export function envelope(tx: Uint8Array, signatures: Signature[] = [], bump = false): string {
+  return toBase64(writeSignatures(new Writer().u32(bump ? FEE_BUMP : TX).fixed(tx), signatures).done())
+}
+
+/** The most a transaction's own fee field holds, in stroops: about 429 XLM. */
+export const MOST_FEE = 0xffff_ffff
+
+/**
+ * A FeeBumpTransaction: `payer` pays up to `fee` stroops for the signed
+ * transaction inside. Its fee field takes any amount.
+ */
+export function feeBump(payer: string, fee: bigint, tx: Uint8Array, signatures: Signature[]): Uint8Array {
+  const w = new Writer()
+  w.u32(0).fixed(unstrkey(payer)) // MuxedAccount: KEY_TYPE_ED25519
+  w.u64(fee)
+  writeSignatures(w.u32(TX).fixed(tx), signatures)
+  w.u32(0) // ext v0
+  return w.done()
 }
 
 /** An unsigned envelope, for simulateTransaction: it can never be submitted. */
-export function invocation(source: string, contract: string, fn: string, args: Arg[] = []): string {
-  return envelope(transaction({ source, contract, fn, args }))
+export function invocation(source: string, contract: string, fn: string, args: Arg[] = [], auth: Uint8Array[] = []): string {
+  return envelope(transaction({ source, contract, fn, args, auth }))
 }
 
 /** A 4-letter classic asset (ASSET_TYPE_CREDIT_ALPHANUM4): its code, then its issuer. */
@@ -218,20 +308,39 @@ function writeAsset4(w: Writer, code: string, issuer: string) {
   w.u32(1).fixed(bytes).u32(0).fixed(unstrkey(issuer))
 }
 
-/** A Transaction with one changeTrust operation: a trustline to a 4-letter asset, with no limit. */
-export function trustline({ source, fee = 100, seq = 1n, maxTime, code, issuer }: { source: string; fee?: number; seq?: bigint; maxTime?: bigint; code: string; issuer: string }): Uint8Array {
-  const w = new Writer()
-  w.u32(0).fixed(unstrkey(source)) // MuxedAccount: KEY_TYPE_ED25519
-  w.u32(fee)
-  w.u64(seq)
-  if (maxTime) w.u32(1).u64(0n).u64(maxTime) // PRECOND_TIME
-  else w.u32(0) // PRECOND_NONE
-  w.u32(0) // MEMO_NONE
-  w.u32(1) // one operation
+export interface Trustline extends Head {
+  code: string
+  issuer: string
+  /** Also buy this much of the asset (stroops) on Stellar's exchange, for at most `maxXlm` stroops of XLM. */
+  buy?: { amount: bigint; maxXlm: bigint }
+}
+
+/** A Transaction that adds a trustline to a 4-letter asset, with no limit, and may buy some of it. */
+export function trustline({ code, issuer, buy, ...head }: Trustline): Uint8Array {
+  const w = writeHead(head, buy ? 2 : 1)
   w.u32(0) // no operation source
   w.u32(6) // CHANGE_TRUST
   writeAsset4(w, code, issuer)
   w.u64(0x7fffffffffffffffn) // limit
+  if (buy) {
+    w.u32(0) // no operation source
+    w.u32(2) // PATH_PAYMENT_STRICT_RECEIVE
+    w.u32(0).u64(buy.maxXlm) // pay with XLM (ASSET_TYPE_NATIVE), at most this much
+    w.u32(0).fixed(unstrkey(head.source)) // to the same account
+    writeAsset4(w, code, issuer)
+    w.u64(buy.amount)
+    w.u32(0) // no assets in between
+  }
+  w.u32(0) // transaction ext v0
+  return w.done()
+}
+
+/** A Transaction that closes its source account and hands all of its XLM to another. */
+export function merge({ to, ...head }: Head & { to: string }): Uint8Array {
+  const w = writeHead(head, 1)
+  w.u32(0) // no operation source
+  w.u32(8) // ACCOUNT_MERGE
+  w.u32(0).fixed(unstrkey(to)) // MuxedAccount: KEY_TYPE_ED25519
   w.u32(0) // transaction ext v0
   return w.done()
 }
@@ -369,6 +478,27 @@ export function accountSequence(base64: string): bigint {
   r.u32() // PUBLIC_KEY_TYPE_ED25519
   r.fixed(32)
   r.i64() // balance
+  return r.i64()
+}
+
+/** The XLM balance in an account's LedgerEntryData, in stroops. */
+export function accountBalance(base64: string): bigint {
+  const r = new Reader(fromBase64(base64))
+  r.u32() // LedgerEntryType ACCOUNT
+  r.u32() // PUBLIC_KEY_TYPE_ED25519
+  r.fixed(32)
+  return r.i64()
+}
+
+/** The balance in a trustline's LedgerEntryData, in stroops. */
+export function trustlineBalance(base64: string): bigint {
+  const r = new Reader(fromBase64(base64))
+  r.u32() // LedgerEntryType TRUSTLINE
+  r.u32() // PUBLIC_KEY_TYPE_ED25519
+  r.fixed(32)
+  r.fixed(r.u32() === 1 ? 4 : 12) // TrustLineAsset: its type, then its code
+  r.u32() // the issuer's key type
+  r.fixed(32)
   return r.i64()
 }
 

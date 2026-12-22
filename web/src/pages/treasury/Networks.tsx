@@ -1,0 +1,441 @@
+// For a treasury on more than one network: how much sits on each, what is on
+// its way between them, and who helps to keep them stocked.
+
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowRight, Bot, Check, Clock, Flag, Fuel, Gift, Link2, PlaneLanding, PlaneTakeoff, Radio, Send, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { SlideButton } from '../../lumen/components/Glass.tsx'
+import { Account, Countdown, Tx } from '../../components/Bits.tsx'
+import { ChainLogo } from '../../components/ChainLogo.tsx'
+import { Problem } from '../../components/Form.tsx'
+import { Icon3D } from '../../components/Icon3D.tsx'
+import { Moved, Rewards } from '../../components/Moved.tsx'
+import { BandBar, PocketWindow, bandText, standingText } from '../../components/Pocket.tsx'
+import { TreasuryGraph } from '../../components/TreasuryGraph.tsx'
+import { World } from '../../components/World.tsx'
+import { useAction } from '../../components/useAction.ts'
+import { infoFor, lawCode, pocketInfo } from '../../data/config.ts'
+import { books } from '../../data/books.ts'
+import { dateUtc, duration, short, usdc, usdc6, weighted } from '../../data/format.ts'
+import { lastMove, movers } from '../../data/history.ts'
+import { bestMove } from '../../data/laws.ts'
+import { standing, type HubState, type Pocket, type Quote } from '../../data/model.ts'
+import { useNames } from '../../data/names.ts'
+import { ContractError, type ChainEvent } from '../../data/rpc.ts'
+import { treasuryHref, type NetworkTab, type Place } from '../../data/route.ts'
+import { call, canSign, type Sent } from '../../data/signer.ts'
+import { measured, median, type Rail } from '../../data/stats.ts'
+import { askHub, refresh } from '../../data/store.ts'
+import { useVisit } from '../../data/visit.ts'
+
+const TABS: { id: NetworkTab; name: string }[] = [
+  { id: 'balances', name: 'Balances' },
+  { id: 'transfers', name: 'Transfers' },
+  { id: 'helpers', name: 'Helpers' },
+]
+
+export function Networks({ place, reduced }: { place: Place; reduced: boolean }) {
+  const { state, balances, events, history, offset, agents, error } = useVisit()
+  const names = useNames()
+  const m = useMemo(() => measured(events), [events])
+  const pending = error ? 'Waiting for testnet…' : 'Reading the networks…'
+  const at = (rest?: string) => treasuryHref(place.id, 'networks', rest)
+  // A network's window is a route, so it can be linked. Opening it here adds
+  // one history entry; closing it goes back instead of adding one.
+  const openedHere = useRef(false)
+  const open = (name: string) => {
+    openedHere.current = true
+    window.location.hash = at(name)
+  }
+  const close = () => {
+    if (openedHere.current) {
+      openedHere.current = false
+      window.history.back()
+    } else window.location.replace(at(place.tab === 'balances' ? undefined : place.tab))
+  }
+  return (
+    <>
+      <div className="tabs-line">
+        <nav className="lm-filter" aria-label="Networks">
+          {TABS.map(t => <a key={t.id} href={at(t.id === 'balances' ? undefined : t.id)} aria-current={t.id === place.tab ? 'page' : undefined}>{t.name}</a>)}
+        </nav>
+        {place.tab === 'balances' && <p className="band-key" aria-hidden="true"><i className="key-band" />Target<i className="key-floor" />Always kept</p>}
+        {place.tab === 'helpers' && <a className="more" href="#/docs/agents">Become a helper<ArrowRight size={15} aria-hidden="true" /></a>}
+      </div>
+
+      {place.tab === 'balances' && <Balances state={state} balances={balances} onOpen={open} pending={pending} />}
+
+      {place.tab === 'transfers' && (
+        <>
+          <div className="split">
+            <Flights state={state} offset={offset} events={events} pending={pending} names={names} />
+            <NextMove id={place.id} state={state} pending={pending} />
+          </div>
+          <TreasuryGraph state={state} events={events} history={history} reduced={reduced} onSelect={open} />
+          <FlightTimes m={m} history={history} />
+        </>
+      )}
+
+      {place.tab === 'helpers' && (
+        <>
+          <Budgets state={state} />
+          <Helpers events={events} history={history} names={names} pending={pending} />
+          {agents && agents.length > 0 && <AgentLog lines={agents} />}
+        </>
+      )}
+
+      {place.pocket && (
+        <PocketWindow pockets={state?.pockets ?? []} name={place.pocket} balance={balances[place.pocket]}
+          now={state ? Number(state.now) : Date.now() / 1000} onClose={close} onPick={name => window.location.replace(at(name))} />
+      )}
+    </>
+  )
+}
+
+/** What a network's money is held in, under its name. */
+function kindText(p: Pocket): string {
+  switch (p.kind.tag) {
+    case 'Vault': return 'Payouts leave from here'
+    case 'Spoke': return 'Its own vault there'
+    case 'Venue': {
+      const info = infoFor(p.name, p.kind)
+      return `${info.mock ? 'Mock, ' : ''}${info.aprBps !== undefined ? `${info.aprBps / 100}% a year` : 'earns interest'}`
+    }
+    default: return p.kind.name
+  }
+}
+
+/** USDC the pocket's own contract holds: the vault's balance, a spoke's on its chain, a venue's own count. */
+function onChain(p: Pocket, chain: bigint | null | undefined, vault: bigint): string {
+  switch (p.kind.tag) {
+    case 'Vault': return usdc(vault)
+    case 'Spoke': return chain === undefined ? '…' : chain === null ? '—' : usdc6(chain)
+    case 'Venue': return usdc(p.w)
+    default: return '—'
+  }
+}
+
+function Balances({ state, balances, onOpen, pending }: { state?: HubState; balances: Record<string, bigint | null>; onOpen: (name: string) => void; pending: string }) {
+  if (!state) return <p className="empty">{pending}</p>
+  return (
+    <>
+      <ul className="pockets">
+        {state.pockets.map(p => {
+          const info = infoFor(p.name, p.kind)
+          const s = standing(p)
+          const ok = s.kind === 'in' && !p.quarantined && !p.impaired
+          return (
+            <li key={p.name}>
+              <button type="button" className="pocket-card lm-rim" data-ok={ok || undefined} onClick={() => onOpen(p.name)}>
+                <span className="pocket-top">
+                  <World info={info} size={84} />
+                  <span className={`lm-chip ${ok ? 'lm-chip-positive' : 'lm-chip-paper'}`}>{ok ? <Check size={14} strokeWidth={2.6} aria-hidden="true" /> : <TriangleAlert size={14} aria-hidden="true" />}<span className={ok ? 'sr-only' : ''}>{standingText(p)}</span></span>
+                </span>
+                <span className="pocket-name"><b>{info.short}</b><small>{kindText(p)}</small></span>
+                <span className="pocket-amount num">{usdc(p.e)}</span>
+                <BandBar pocket={p} />
+                <span className="pocket-foot num">
+                  <small><span className="sr-only">target </span>{bandText(p)}</small>
+                  <small title="Held on its own chain right now"><Link2 size={13} aria-hidden="true" /><span className="sr-only">on chain </span>{onChain(p, balances[p.name], state.vault_balance)}</small>
+                </span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+      <Books state={state} balances={balances} />
+    </>
+  )
+}
+
+/** The books against the chains: each pocket's count beside what its own contract holds. */
+function Books({ state, balances }: { state: HubState; balances: Record<string, bigint | null> }) {
+  const lines = books(state.pockets, state.flights, state.tips_owed, p => {
+    if (p.kind.tag === 'Vault') return state.vault_balance
+    if (p.kind.tag === 'Venue') return (p as Pocket).w
+    const chain = balances[p.name]
+    return chain === undefined || chain === null ? undefined : chain * 10n
+  })
+  if (lines.some(l => l.state === 'unknown')) return null
+  const paidIn = lines.filter(l => l.state === 'paid-in')
+  const off = lines.filter(l => l.state === 'differs')
+  const name = (l: { name: string }) => pocketInfo(l.name).short
+  return (
+    <p className={`books${off.length ? ' off' : ''}`}>
+      {off.length
+        ? <>The count and the chains differ: {off.map(l => `${name(l)} by ${usdc(l.diff)}`).join(', ')}.</>
+        : <><Check size={15} aria-hidden="true" />Every balance matches its own chain, to the last decimal{lines.some(l => l.state === 'flight') ? ', except money on its way' : ''}.</>}
+      {paidIn.map(l => <span key={l.name}> {name(l)} holds {usdc(l.diff)} paid in since its last report.</span>)}
+      {state.tips_owed > 0n && <span> Stellar also holds {usdc(state.tips_owed)} of rewards owed to helpers.</span>}
+    </p>
+  )
+}
+
+const Pair = ({ from, to }: { from: string; to: string }) => <span className="route" aria-hidden="true"><ChainLogo info={pocketInfo(from)} size={30} /><ChainLogo info={pocketInfo(to)} size={30} /></span>
+
+function Flights({ state, offset, events, pending, names }: { state?: HubState; offset: number; events: ChainEvent[]; pending: string; names: Map<string, string> }) {
+  const flights = state?.flights ?? []
+  const last = lastMove(events)
+  return (
+    <section className="panel" aria-labelledby="flights-title">
+      <div className="panel-head"><h2 id="flights-title"><Icon3D name="comet" size={34} />On its way</h2></div>
+      {!state ? <p className="empty">{pending}</p> : !flights.length ? (
+        <>
+          <p className="empty">Nothing right now.</p>
+          {last && (
+            <div className="last-move">
+              <Pair from={last.from} to={last.to} />
+              <p className="row-title">Last: {usdc(last.amount)} USDC, {pocketInfo(last.from).short} → {pocketInfo(last.to).short}</p>
+              <p className="row-detail">
+                {last.atOnce
+                  ? <>Arrived at once · reward {usdc(last.tip)} · <Tx hash={last.moveTx}>transaction</Tx></>
+                  : <>
+                    {last.landedAt !== undefined
+                      ? <>Arrived {last.onTime ? 'on time' : 'late'}, after {duration(last.landedAt - last.movedAt)} · reward {usdc(last.tip)} · </>
+                      : <>Sent {dateUtc(last.movedAt)} · </>}
+                    <Tx hash={last.moveTx}>sent</Tx>{last.landTx && <> · <Tx hash={last.landTx}>arrived</Tx></>}
+                  </>}
+              </p>
+            </div>
+          )}
+        </>
+      ) : (
+        <ul className="rows">
+          {flights.map(f => {
+            const from = state.pockets[f.from]
+            const to = state.pockets[f.to]
+            const span = Number((from?.band.sla_secs ?? 0n) + (to?.band.sla_secs ?? 0n))
+            const left = Number(f.deadline) - (Date.now() / 1000 + offset)
+            const done = span > 0 ? Math.min(1, Math.max(0, 1 - left / span)) : 0
+            return (
+              <li key={String(f.id)} className="lm-activity flight">
+                <Pair from={from?.name ?? ''} to={to?.name ?? ''} />
+                <span className="lm-day">
+                  <span className="row-title">{usdc(f.amount)} USDC · {pocketInfo(from?.name ?? '').short} → {pocketInfo(to?.name ?? '').short}</span>
+                  <span className="lm-progress" aria-hidden="true"><i style={{ width: `${done * 100}%` }} /></span>
+                  <small className="row-detail">Reward {usdc(f.tip)} · by <span className="nowrap">{names.get(f.mover) ?? short(f.mover, 4, 4)}</span></small>
+                </span>
+                <span className="lm-total" title="Time left before it is late"><Countdown deadline={Number(f.deadline)} offset={offset} done="late" /></span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+type Suggestion = { from: string; to: string; quote: Quote } | { none: string; onTarget?: boolean } | { error: string }
+
+/** Moves into or out of a venue settle in the transaction that makes them. */
+const atOnce = (st: HubState | undefined, from: string, to: string) =>
+  !!st?.pockets.some(p => (p.name === from || p.name === to) && p.kind.tag === 'Venue')
+
+/** The transfer that would help most right now, for anyone to make. */
+function NextMove({ id, state, pending }: { id: string; state?: HubState; pending: string }) {
+  const { me } = useVisit()
+  const [answer, setAnswer] = useState<Suggestion | null>(null)
+  const [sent, setSent] = useState<Sent>()
+  const action = useAction()
+  const move = (from: string, to: string, amount: bigint) => action.run(async onStage => {
+    setSent(await call(id, 'move_funds', mover => [{ address: mover }, { symbol: from }, { symbol: to }, { i128: amount }], { onStage }))
+    refresh(id)
+  })
+  const key = state ? [state.d, state.flights.length, state.budget.fee_left, ...state.pockets.map(p => `${p.e}:${p.w}`)].join('|') : ''
+  useEffect(() => {
+    if (!state) return
+    const best = bestMove(state)
+    if (!best) {
+      setAnswer(state.d === 0n
+        ? { none: 'Every network holds what the owner wants it to.', onTarget: true }
+        : { none: 'Nothing would help more than it costs right now, or the money it needs is still on its way.' })
+      return
+    }
+    const from = state.pockets[best.from].name
+    const to = state.pockets[best.to].name
+    const controller = new AbortController()
+    askHub(from, to, best.quote.amount, controller.signal, id)
+      .then(result => setAnswer(result instanceof ContractError
+        ? { none: `The contract refused the best candidate: ${lawCode(result.code).say.toLowerCase()} (${result.code}).` }
+        : { from, to, quote: result }))
+      .catch(() => { if (!controller.signal.aborted) setAnswer({ error: 'Could not reach testnet to confirm it.' }) })
+    return () => controller.abort()
+    // The key holds everything bestMove reads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+
+  return (
+    <section className="panel next-move" aria-labelledby="next-title" aria-live="polite">
+      <div className="panel-head"><h2 id="next-title"><Icon3D name="orbit" size={34} />What would help</h2></div>
+      {!answer ? <p className="empty">{state ? 'Asking the contract…' : pending}</p>
+        : 'error' in answer ? <p className="empty">{answer.error}</p>
+        : 'none' in answer ? (
+          <>
+            {answer.onTarget && <p className="move-line calm"><Icon3D name="shield" size={52} /><b>All on target</b></p>}
+            <p className="empty">{answer.none}</p>
+          </>
+        )
+        : (
+          <>
+            <p className="move-line"><b><ChainLogo info={pocketInfo(answer.from)} size={28} />{pocketInfo(answer.from).short}</b><ArrowRight size={16} aria-hidden="true" /><span className="sr-only">to</span><b><ChainLogo info={pocketInfo(answer.to)} size={28} />{pocketInfo(answer.to).short}</b><span className="num">{usdc(answer.quote.amount)} USDC</span></p>
+            <dl className="facts compact">
+              <div><dt>Closer to target</dt><dd className="num">{weighted(answer.quote.gain)}</dd></div>
+              <div><dt>Costs</dt><dd className="num">{usdc(answer.quote.fee)}</dd></div>
+              <div><dt>Your reward</dt><dd className="num">{usdc(answer.quote.tip)}</dd></div>
+              {atOnce(state, answer.from, answer.to)
+                ? <div><dt>Arrives</dt><dd>At once</dd></div>
+                : <div><dt>Arrives within</dt><dd className="num">{duration(Number(answer.quote.deadline) - Number(state?.now ?? 0n))}</dd></div>}
+            </dl>
+            {canSign && (
+              <div className="move-act">
+                <SlideButton onActivate={() => void move(answer.from, answer.to, answer.quote.amount)} disabled={!!action.busy}>{action.busy ?? 'Move it'}</SlideButton>
+                <small>Anyone may: the money stays in this treasury.</small>
+              </div>
+            )}
+          </>
+        )}
+      <Problem>{action.error}</Problem>
+      {sent && <p className="move-sent"><Moved sent={sent} /></p>}
+      {me && <p className="move-sent"><Rewards address={me} treasury={id} /></p>}
+    </section>
+  )
+}
+
+/** How long transfers took to arrive, per pair, measured from this hub's events. */
+function FlightTimes({ m, history }: { m: ReturnType<typeof measured>; history: boolean }) {
+  if (!history || !m.rails.length) return null
+  const ends = (r: Rail) => (r.way === 'across' ? r.rail.split('>') : r.way === 'out' ? ['vault', r.rail] : [r.rail, 'vault'])
+  return (
+    <section className="panel" aria-labelledby="times-title">
+      <div className="panel-head"><h2 id="times-title"><Icon3D name="clock" size={34} />How long they take</h2></div>
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="Transfer times">
+        <table className="table times-table">
+          <thead>
+            <tr><th scope="col">Between</th><th scope="col">Arrived</th><th scope="col">On time</th><th scope="col">Median</th><th scope="col">Slowest</th></tr>
+          </thead>
+          <tbody>
+            {m.rails.map(r => {
+              const [from, to] = ends(r)
+              return (
+                <tr key={`${r.way}:${r.rail}`}>
+                  <th scope="row"><span className="rail-name"><span className="route" aria-hidden="true"><ChainLogo info={pocketInfo(from)} size={22} /><ChainLogo info={pocketInfo(to)} size={22} /></span>{pocketInfo(from).short} → {pocketInfo(to).short}</span></th>
+                  <td className="num">{r.landed}</td>
+                  <td className="num">{r.onTime}</td>
+                  <td className="num">{duration(median(r.seconds) ?? 0)}</td>
+                  <td className="num">{duration(r.seconds[r.seconds.length - 1] ?? 0)}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      {m.atOnce > 0 && <p className="fine">{m.atOnce} more arrived at once, with the yield account.</p>}
+    </section>
+  )
+}
+
+function Budget({ icon: Icon, name, left, of }: { icon: LucideIcon; name: string; left: bigint; of: bigint }) {
+  return (
+    <div>
+      <dt><Icon size={17} aria-hidden="true" />{name}</dt>
+      <dd className="num">{usdc(left)}<small>of {usdc(of)} left today</small><span className="meter" aria-hidden="true"><i style={{ width: `${Math.min(1, Number(left) / Math.max(1, Number(of))) * 100}%` }} /></span></dd>
+    </div>
+  )
+}
+
+/** What the owner lets helpers spend and earn in a day. */
+function Budgets({ state }: { state?: HubState }) {
+  if (!state) return null
+  return (
+    <dl className="kpis">
+      <Budget icon={Gift} name="Rewards" left={state.budget.tip_left} of={state.params.tip_budget} />
+      <Budget icon={Fuel} name="Network fees" left={state.budget.fee_left} of={state.params.fee_budget} />
+    </dl>
+  )
+}
+
+const MOVERS = 8
+
+function Helpers({ events, history, names, pending }: { events: ChainEvent[]; history: boolean; names: Map<string, string>; pending: string }) {
+  const rows = useMemo(() => movers(events), [events])
+  const [all, setAll] = useState(false)
+  if (!history) return <p className="empty">{pending}</p>
+  if (!rows.length) return <p className="empty">No one yet.</p>
+  // The busiest, and every account the page can name; the rest on request.
+  const shown = all ? rows : rows.filter((r, i) => i < MOVERS || names.has(r.address))
+  return (
+    <section className="panel" aria-labelledby="movers-title">
+      <div className="panel-head"><h2 id="movers-title"><Icon3D name="robot" size={34} />Everyone who tried</h2></div>
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="Helpers">
+        <table className="table movers-table">
+          <thead>
+            <tr><th scope="col">Account</th><th scope="col">Transfers</th><th scope="col">Arrived on time</th><th scope="col">Closer to target</th><th scope="col">Rewards earned</th><th scope="col">Refused</th></tr>
+          </thead>
+          <tbody>
+            {shown.map(r => (
+              <tr key={r.address}>
+                <th scope="row"><Account address={r.address} />{names.has(r.address) && <small className="muted"> {names.get(r.address)}</small>}</th>
+                <td className="num">{r.moves}</td>
+                <td className="num">{r.landed}</td>
+                <td className="num">{weighted(r.gain)}</td>
+                <td className="num">{usdc(r.tips)}</td>
+                <td className="num">{r.refused}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {shown.length < rows.length && (
+        <button type="button" className="glass-button lm-rim show-more" onClick={() => setAll(true)}>
+          Show all <small className="muted">{rows.length - shown.length} more</small>
+        </button>
+      )}
+    </section>
+  )
+}
+
+interface LogLine { at: string; who: string; what: string; tx?: string; pocket?: string; count: number }
+
+/** The agents' log lines, newest first, with a run of the same news folded into its latest. */
+function readLog(lines: string[]): LogLine[] {
+  const out: LogLine[] = []
+  for (const line of [...lines].reverse()) {
+    const m = /^(\d+ \w+ [\d:]+) (?:(relayer|pilot): )?(.*?)(?: · (\w+) tx (\w+))?$/i.exec(line)
+    if (!m) { out.push({ at: '', who: '', what: line, count: 1 }); continue }
+    const [, at, who = '', what, chain, tx] = m
+    const last = out.at(-1)
+    if (last && last.who === who && last.what === what) { last.count++; continue }
+    out.push({ at, who, what, tx, pocket: chain && chain !== 'stellar' ? chain : undefined, count: 1 })
+  }
+  return out
+}
+
+const NEWS: [RegExp, LucideIcon][] = [[/checkpoint/, Flag], [/receipt/, Radio], [/completed|settled|landed/, PlaneLanding], [/paid/, Send], [/retry|fail|error/i, Clock], [/moved/, PlaneTakeoff]]
+const PAGE = 12
+
+function AgentLog({ lines }: { lines: string[] }) {
+  const [shown, setShown] = useState(PAGE)
+  const log = useMemo(() => readLog(lines), [lines])
+  return (
+    <section className="panel" aria-labelledby="agents-title">
+      <div className="panel-head"><h2 id="agents-title"><Icon3D name="antenna" size={34} />This project’s helpers, live</h2></div>
+      <ul className="agent-log">
+        {log.slice(0, shown).map((l, i) => {
+          const Icon = NEWS.find(([test]) => test.test(l.what))?.[1] ?? Bot
+          return (
+            <li key={`${l.at}${i}`}>
+              <Icon size={17} aria-hidden="true" />
+              <span>{l.who && <b>{l.who === 'pilot' ? 'Pilot' : 'Relayer'}</b>} {l.what}{l.count > 1 && <em className="num" title={`${l.count} times in a row`}>×{l.count}</em>}</span>
+              {l.tx ? <Tx hash={l.tx} pocket={l.pocket} /> : <span />}
+              <time className="num">{l.at}</time>
+            </li>
+          )
+        })}
+      </ul>
+      {log.length > shown && (
+        <button type="button" className="glass-button lm-rim show-more" onClick={() => setShown(shown + PAGE)}>
+          Show more <small className="muted">{log.length - shown} left</small>
+        </button>
+      )}
+    </section>
+  )
+}

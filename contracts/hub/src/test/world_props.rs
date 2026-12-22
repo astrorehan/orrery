@@ -16,7 +16,7 @@
 use super::world::*;
 use crate::ledger::VAULT;
 use crate::errors::Error;
-use crate::{cctp, Payee, SpokeAddr};
+use crate::{cctp, Payee, SpokeAddr, Stage};
 use proptest::prelude::*;
 use proptest::strategy::ValueTree;
 use proptest::test_runner::TestRunner;
@@ -85,7 +85,7 @@ pub fn act() -> impl Strategy<Value = Act> {
         // Frozen about a quarter of the time (evacuations freeze too).
         4 => prop::bool::weighted(0.1).prop_map(|on| Act::Freeze { on }),
         1 => Just(Act::Evacuate),
-        4 => (0u8..5, any::<u16>()).prop_map(|(kind, pick)| Act::Attack { kind, pick }),
+        4 => (0u8..6, any::<u16>()).prop_map(|(kind, pick)| Act::Attack { kind, pick }),
         2 => any::<u16>().prop_map(|seed| Act::Rest { seed }),
     ]
 }
@@ -186,7 +186,8 @@ fn step(w: &mut World, a: &Act, pilot: &Address, griefer: &Address) {
             Err(e) => panic!("request_report failed outside the laws: {e:?}"),
         },
         Act::Approve { usdc, due_in, cctp, every, count } => {
-            let due = w.now() + due_in as u64;
+            // Now and then "as soon as the notice allows".
+            let due = if due_in % 8 == 0 { 0 } else { w.now() + due_in as u64 };
             let (payee, max_fee) = if cctp {
                 let to = SpokeAddr { domain: 6, address: BytesN::from_array(&w.env, &[0x77; 32]) };
                 (Payee::Cctp(to), 2_000_000)
@@ -296,6 +297,15 @@ fn attack(w: &mut World, kind: u8, pick: u16) {
             let burn = w.burn_from(26, &arc, &other, 1_000_000, 0, 0, &cctp::hook(&w.env, pick as u64));
             let att = w.mt.attest(&burn);
             assert!(matches!(w.hub.try_settle_inbound(&burn, &att), Err(Ok(Error::WrongRecipient))));
+        }
+        // A message dressed as a spoke's burn, for a flight on its way home if
+        // there is one.
+        4 => {
+            let home = before.flights.iter().find(|f| f.stage == Stage::Recall || f.stage == Stage::Hop1);
+            let (k, id, amount6) = home.map_or((0, pick as u64, 1_000_000), |f| (f.from as usize - 1, f.id, f.amount / 10));
+            let msg = w.dressed_as_burn(k, id, amount6);
+            let att = w.mt.attest(&msg);
+            assert!(matches!(w.hub.try_settle_inbound(&msg, &att), Err(Ok(Error::WrongRecipient))));
         }
         // A genuine payment from outside the perimeter: a donation.
         _ => {

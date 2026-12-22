@@ -1,0 +1,17 @@
+/* A choice between worlds (Picker.tsx). */
+.picker { min-width: 0; margin: 0; padding: 0; border: 0; }
+.picker legend { padding: 0; margin-bottom: 8px; font-size: 13px; color: #c5dcff; }
+.picker > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.picker label { position: relative; display: grid; justify-items: center; gap: 5px; width: 82px; padding: 9px 4px 8px; border-radius: 18px; font-size: 12.5px; color: #cfe2ff; cursor: pointer; transition: background var(--lm-fast), color var(--lm-fast); }
+.picker label > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picker label:hover { background: #ffffff14; }
+.picker input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.picker label:has(:checked) { background: linear-gradient(#fff, #eaf2ff); color: #0b3fa0; font-weight: 580; box-shadow: 0 8px 18px #02114a4d; }
+.picker label:has(:focus-visible) { outline: 3px solid #fff; outline-offset: 3px; }
+.picker .world { transition: transform var(--lm-fast) var(--lm-pop); }
+.picker label:has(:checked) .world { transform: scale(1.08); }
+.picker-out { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; border: 1.5px dashed currentColor; }
+@media (max-width: 760px) {
+  .picker > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); }
+  .picker label { width: auto; }
+}

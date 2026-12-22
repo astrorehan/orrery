@@ -23,12 +23,12 @@ export function Account({ address }: { address: string }) {
   return <External href={stellarAccount(address)} className="mono" label={address}>{short(address, 4, 4)}</External>
 }
 
-/** A law code with its name, e.g. `301 NoImprovement`. */
-export function Code({ code, plain }: { code: number; plain?: boolean }) {
+/** A refusal: its code and what it says, e.g. `301 That would not help`. The docs show the contract's `name` for it instead. */
+export function Code({ code, named }: { code: number; named?: boolean }) {
   const info = lawCode(code)
   return (
-    <span className={`code law-${Math.floor(code / 100)}${plain ? ' plain' : ''}`} title={info.meaning || undefined}>
-      <b>{code}</b>{info.name}
+    <span className={`code law-${Math.floor(code / 100)}`} title={info.meaning.replaceAll('`', '') || undefined}>
+      <b>{code}</b>{named ? info.name : info.say}
     </span>
   )
 }

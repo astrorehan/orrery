@@ -196,6 +196,19 @@ def orb(pos, r, mat, root=None, scale=(1, 1, 1)):
     return o
 
 
+def lathe(profile, mat, root=None, steps=96):
+    """A profile of (radius, height) points turned around the vertical axis."""
+    n = len(profile)
+    verts = [(r * cos(2 * pi * i / steps), r * sin(2 * pi * i / steps), z) for i in range(steps) for r, z in profile]
+    faces = [(i * n + j, (i + 1) % steps * n + j, (i + 1) % steps * n + j + 1, i * n + j + 1) for i in range(steps) for j in range(n - 1)]
+    mesh = bpy.data.meshes.new("Turned")
+    mesh.from_pydata(verts, [], faces)
+    mesh.update()
+    obj = bpy.data.objects.new("Turned", mesh)
+    S.collection.objects.link(obj)
+    return finish(obj, mat, (0, 0, 0), 0, root, smooth=True)
+
+
 def checkmark(root, s=1, y=0, mat=milk):
     p = [(-0.55 * s, y, 0.04 * s), (-0.19 * s, y, -0.32 * s), (0.55 * s, y, 0.39 * s)]
     path(p, mat, 0.12 * s, root)
@@ -392,6 +405,53 @@ def coins():
     return ((3, -10, 2), (0.08, 0, -0.16), 2.75)
 
 
+def trophy():
+    """Prizes: a gold cup with a star, on a navy foot."""
+    root = group("Trophy", (0, 0, 0), (0, 0, -8))
+    bowl = [(0.0, -0.36), (0.16, -0.355), (0.34, -0.3), (0.5, -0.17), (0.61, 0.02), (0.67, 0.26), (0.7, 0.56), (0.71, 0.84), (0.66, 0.84), (0.62, 0.5), (0.5, 0.1), (0.3, -0.1), (0.0, -0.16)]
+    lathe(bowl, gold, root)
+    torus((0, 0, 0.84), 0.685, 0.05, amber, root, rot=(0, 0, 0))
+    lathe([(0.2, -0.37), (0.1, -0.46), (0.085, -0.62), (0.14, -0.72), (0.34, -0.78), (0.36, -0.84), (0.0, -0.84)], gold, root)
+    for side in (-1, 1):
+        ear = arc(0.66, 0.42, 0.33, 104, -118, 34)
+        path([(side * x, 0, z) for x, z in ear], gold, 0.062, root)
+        for x, z in (ear[0], ear[-1]):
+            orb((side * x, 0, z), 0.062, gold, root)
+    disc((0, 0, -0.92), 0.5, 0.16, cobalt, 0.05, root, rot=(0, 0, 0))
+    disc((0, 0, -1.09), 0.62, 0.2, navy, 0.06, root, rot=(0, 0, 0))
+    star = [(0.27 * (1 if i % 2 == 0 else 0.46) * sin(rad(i * 36)), 0.27 * (1 if i % 2 == 0 else 0.46) * cos(rad(i * 36))) for i in range(10)]
+    extrusion(star, (0, -0.665, 0.33), 0.09, milk, 0.022, root, (8, 0, 0))
+    return ((3, -10, 3.4), (0, 0, -0.14), 2.62)
+
+
+def tin():
+    """Chipping in: a savings tin with a coin going in at the top."""
+    root = group("Tin", (0, 0, 0), (0, 0, -20))
+    lathe([(0.0, -0.86), (0.74, -0.86), (0.83, -0.82), (0.86, -0.72), (0.86, 0.3), (0.83, 0.4), (0.74, 0.44), (0.0, 0.44)], cobalt, root)
+    for z in (-0.66, 0.24):
+        torus((0, 0, z), 0.865, 0.045, sky, root, rot=(0, 0, 0))
+    disc((0, 0, 0.45), 0.7, 0.1, azure, 0.04, root, rot=(0, 0, 0))
+    box((0, 0, 0.5), (0.98, 0.2, 0.05), deep, 0.02, root)
+    badge(root, (0.02, -0.86, -0.21), 0.33, (0, 0, 2))
+    c = group("Coin", (0, 0, 0.78), (90, 0, 0), root, 0.46)
+    disc((0, 0, 0), 1, 0.22, gold, 0.07, c, rot=(0, 0, 0))
+    for z in (-0.11, 0.11):
+        torus((0, 0, z), 0.74, 0.05, amber, c, rot=(0, 0, 0))
+    return ((3, -10, 4.6), (0, 0, 0.08), 2.62)
+
+
+def people():
+    """Who can do what: three people, the one in front in white."""
+    root = group("People", (0, 0, 0), (0, 0, 0))
+    body = [(0.0, 0.5), (0.2, 0.49), (0.36, 0.42), (0.47, 0.28), (0.53, 0.08), (0.55, -0.18), (0.53, -0.27), (0.45, -0.31), (0.0, -0.31)]
+    for x, y, z, size, mat, head in ((-0.74, 0.62, 0.12, 0.82, cobalt, sky), (0.74, 0.62, 0.12, 0.82, indigo, periwinkle), (0, -0.2, -0.16, 1.0, milk, milk)):
+        g = group("Person", (x, y, z), (0, 0, 0), root, size)
+        lathe(body, mat, g)
+        orb((0, 0, 0.77), 0.31, head, g)
+    badge(root, (0.42, -0.74, -0.34), 0.25, (0, 0, 8))
+    return ((2.4, -10, 2.6), (0, 0, 0.18), 2.75)
+
+
 def stop():
     """A refusal: a red sign with a white bar."""
     root = group("Refused", (0, 0, 0), (-6, -10, 4))
@@ -565,6 +625,151 @@ def chart():
     return ((3, -10, 2), (0, 0, -0.1), 2.85)
 
 
+# ----------------------------------------------------------------------------
+# The orrery's worlds. Each one faces the camera with a paper plate, on which
+# the site sets the chain's own mark; the hub's world is the vault itself.
+# ----------------------------------------------------------------------------
+
+VIEW = (3, -10, 2)
+violet = material("Violet", "7B4DFF", 0.3, 0.2, 0.75)
+glacier = material("Glacier", "BFD3FF", 0.15, 0.18, 0.8)
+
+
+def facing(name):
+    """A group whose -Y axis points at the camera, so a plate on it stays round."""
+    return group(name, (0, 0, 0), (-10.84, 0, 16.7))
+
+
+def on_sphere(lat, lon, r):
+    """A point on a sphere (lat up, lon to the right of the camera) and the turn that lays a disc on it."""
+    a, b = rad(lat), rad(lon)
+    n = Vector((sin(b) * cos(a), -cos(b) * cos(a), sin(a)))
+    return n * r, tuple(v * 180 / pi for v in n.to_track_quat("Z", "Y").to_euler())
+
+
+def crater(root, lat, lon, size, mat, rim):
+    pos, rot = on_sphere(lat, lon, 0.985)
+    disc(pos, size, 0.05, mat, 0.02, root, rot=rot)
+    torus(on_sphere(lat, lon, 1.0)[0], size, 0.028, rim, root, rot=rot)
+
+
+def belt(root, lat, mat, width=0.05):
+    a = rad(lat)
+    torus((0, 0, sin(a) * 0.985), cos(a) * 0.985, width, mat, root, rot=(0, 0, 0))
+
+
+def plate(root, r=0.5):
+    y = -0.99
+    disc((0, y + 0.05, 0), r * 1.17, 0.2, silver, 0.06, root)
+    disc((0, y - 0.05, 0), r, 0.12, milk, 0.03, root)
+    torus((0, y - 0.09, 0), r * 1.03, 0.035, steel, root)
+
+
+def world(name, body, dress, facets=False):
+    def build():
+        root = facing(name)
+        if facets:
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1.03)
+            finish(bpy.context.object, body, (0, 0, 0), 0.03, root, (0, 0, 12))
+        else:
+            orb((0, 0, 0), 1, body, root)
+        dress(root)
+        plate(root)
+        return (VIEW, (0, 0, 0), 2.5)
+
+    return build
+
+
+def arc_dress(root):
+    belt(root, 38, silver, 0.035)
+    belt(root, 47, sky, 0.02)
+    belt(root, -40, silver, 0.035)
+    crater(root, -58, 20, 0.13, deep, steel)
+
+
+def base_dress(root):
+    belt(root, 0, ice, 0.06)
+    belt(root, 58, azure, 0.05)
+    belt(root, -58, azure, 0.05)
+
+
+def optimism_dress(root):
+    for lat, lon, size in ((46, -34, 0.17), (52, 30, 0.1), (-44, 38, 0.2), (-52, -22, 0.11), (6, 62, 0.12), (4, -64, 0.15)):
+        crater(root, lat, lon, size, ruby, red)
+
+
+def arbitrum_dress(root):
+    for lat in (50, 42, -42, -50):
+        belt(root, lat, navy, 0.03)
+    crater(root, 0, 64, 0.13, navy, ice)
+    crater(root, 0, -64, 0.13, navy, ice)
+
+
+def ethereum_dress(root):
+    pass
+
+
+def polygon_dress(root):
+    for i in range(6):
+        a = i * 60 + 30
+        lat, lon = 46 * sin(rad(a)), 52 * cos(rad(a))
+        pos, _ = on_sphere(lat, lon, 1.0)
+        orb(pos, 0.12, periwinkle, root)
+
+
+def hub():
+    """The hub: a world that is a safe, its round door at the front."""
+    root = facing("Hub")
+    orb((0, 0, 0), 1, milk, root)
+    belt(root, 0, cobalt, 0.075)
+    torus((0, 0, 0.12), 0.99, 0.018, silver, root, rot=(0, 0, 0))
+    torus((0, 0, -0.12), 0.99, 0.018, silver, root, rot=(0, 0, 0))
+    for lat, lon in ((52, -30), (52, 30), (-52, -30), (-52, 30), (66, 0), (-66, 0)):
+        pos, rot = on_sphere(lat, lon, 1.0)
+        disc(pos, 0.055, 0.05, steel, 0.015, root, rot=rot)
+    disc((0, -0.76, 0), 0.66, 0.3, navy, 0.07, root)
+    disc((0, -0.86, 0), 0.59, 0.24, cobalt, 0.07, root)
+    torus((0, -0.985, 0), 0.5, 0.022, sky, root)
+    for i in range(12):
+        a = rad(i * 30 + 15)
+        orb((0.5 * cos(a), -0.99, 0.5 * sin(a)), 0.035, silver, root)
+    disc((0, -0.99, 0), 0.38, 0.08, azure, 0.03, root)
+    torus((0, -1.12, 0), 0.27, 0.036, silver, root)
+    for i in range(5):
+        a = rad(i * 72 + 18)
+        path([(0, -1.12, 0), (0.34 * cos(a), -1.12, 0.34 * sin(a))], silver, 0.034, root)
+        orb((0.36 * cos(a), -1.12, 0.36 * sin(a)), 0.056, milk, root)
+    disc((0, -1.13, 0), 0.1, 0.1, silver, 0.03, root)
+    return (VIEW, (0, 0, 0), 2.5)
+
+
+def dollar():
+    """One gold coin, face on: the coin a visitor tries to take."""
+    root = group("Coin", (0, 0, 0), (-10.84, 0, 30))
+    disc((0, 0, 0), 1, 0.26, amber, 0.08, root)
+    disc((0, -0.04, 0), 0.97, 0.24, gold, 0.07, root)
+    torus((0, -0.165, 0), 0.76, 0.04, amber, root)
+    s = arc(0, 0.2, 0.2, 30, 270, 26) + arc(0, -0.2, 0.2, 90, -150, 26)
+    path([(x * 1.15, -0.2, z) for x, z in s], milk, 0.075, root)
+    for x, z in (s[0], s[-1]):
+        orb((x * 1.15, -0.2, z), 0.075, milk, root)
+    path([(0, -0.2, 0.36), (0, -0.2, 0.56)], milk, 0.07, root)
+    path([(0, -0.2, -0.36), (0, -0.2, -0.56)], milk, 0.07, root)
+    return (VIEW, (0, 0, 0), 2.45)
+
+
+def magnet():
+    """Someone who wants the money: a horseshoe magnet, pointing left."""
+    root = group("Magnet", (0, 0, 0), (-8, -14, 14))
+    for x0, x1, mat in ((-0.05, 0.3, red), (-0.62, -0.05, milk)):
+        for z in (0.56, -0.56):
+            box(((x0 + x1) / 2, 0, z), (x1 - x0, 0.46, 0.44), mat, 0.07, root)
+    bend = arc(0.3, 0, 0.78, -90, 90, 40) + arc(0.3, 0, 0.34, 90, -90, 40)
+    extrusion(bend, (0, 0, 0), 0.46, red, 0.07, root)
+    return (VIEW, (0.1, 0, 0), 2.7)
+
+
+
 def light(name, loc, size, power, tone, aspect=1, aim=(0, 0, 0)):
     lamp = bpy.data.lights.new(name, type="AREA")
     lamp.energy = power
@@ -594,7 +799,8 @@ def render(name, builder):
     light("Panel", (-5, 1.6, 2), 2, 745, "97C3FF", 1.28)
     light("Warm edge", (6, 2, -1.99), 2.3, 315, "FFD6BC", 0.22)
     light("Bounce", (1, -4, -3), 4, 131, "B2CBFF", 0.72)
-    px = 220 if PREVIEW else 512
+    side_px = SIZES.get(name, 256)
+    px = 220 if PREVIEW else max(512, round(side_px * 1.25))
     S.render.resolution_x = px
     S.render.resolution_y = px
     S.render.filepath = str((OUT / (name + ".png")).resolve())
@@ -614,7 +820,7 @@ def render(name, builder):
     if PREVIEW:
         canvas.save(png)
         return
-    canvas.thumbnail((256, 256), Image.Resampling.LANCZOS)
+    canvas.thumbnail((side_px, side_px), Image.Resampling.LANCZOS)
     canvas.save(OUT / (name + ".webp"), quality=94, method=6)
     png.unlink()
 
@@ -630,6 +836,9 @@ JOBS = {
     "mandate": mandate,
     "robot": robot,
     "coins": coins,
+    "trophy": trophy,
+    "tin": tin,
+    "people": people,
     "stop": stop,
     "logo": logo,
     "graph": graph,
@@ -641,7 +850,19 @@ JOBS = {
     "calendar": calendar,
     "invoice": invoice,
     "chart": chart,
+    "hub": hub,
+    "world-arc": world("Arc", navy, arc_dress),
+    "world-base": world("Base", cobalt, base_dress),
+    "world-optimism": world("Optimism", red, optimism_dress),
+    "world-arbitrum": world("Arbitrum", sky, arbitrum_dress),
+    "world-ethereum": world("Ethereum", glacier, ethereum_dress, facets=True),
+    "world-polygon": world("Polygon", violet, polygon_dress),
+    "dollar": dollar,
+    "magnet": magnet,
 }
+
+# Pixels on the longest side, where 256 is not enough: the hub fills the hero.
+SIZES = {"hub": 720}
 
 if __name__ == "__main__":
     for name, builder in JOBS.items():

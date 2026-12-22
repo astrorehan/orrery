@@ -422,7 +422,20 @@ impl World {
         let env = &self.env;
         let body = mock::burn_body(env, sender, recipient, amount6, sender, max_fee6, fee6, hook);
         let remote = BytesN::from_array(env, &mock::REMOTE_MESSENGER);
-        mock::message(env, domain, cctp::STELLAR_DOMAIN, &nonce, &remote, &remote, &self.hub_id, 2000, &body)
+        mock::message(env, domain, cctp::STELLAR_DOMAIN, &nonce, &remote, &self.tmm_id, &self.hub_id, 2000, &body)
+    }
+
+    /// Not a burn, only dressed as one: spoke `k` seems to burn `amount6` home
+    /// for flight `id`, but the message went to a contract of the attacker's.
+    /// Anyone can send one, and Circle signs it.
+    pub fn dressed_as_burn(&mut self, k: usize, id: u64, amount6: i128) -> Bytes {
+        let (domain, spoke) = (self.spokes[k].domain, self.spokes[k].addr.clone());
+        let nonce = self.next_nonce(domain);
+        let env = &self.env;
+        let body = mock::burn_body(env, &spoke, &self.hub_id, amount6, &spoke, 0, 0, &cctp::hook(env, id));
+        let attacker = BytesN::from_array(env, &[0x66; 32]);
+        let accomplice = mock::payload(&env.register(mock::Accomplice, ()));
+        mock::message(env, domain, cctp::STELLAR_DOMAIN, &nonce, &attacker, &accomplice, &self.hub_id, 2000, &body)
     }
 
     /// Anyone calls `report()` on spoke `k` (rate limited on the EVM side).

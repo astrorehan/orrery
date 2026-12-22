@@ -1,4 +1,4 @@
-# Runs every test suite on each push: the hub and the mock venue (Rust), the
+# Runs every test suite on each push: the hub, desk and mock venue (Rust), the
 # spoke (Foundry), the TypeScript agents and the site. None of them needs a
 # network or a key.
 name: Tests
@@ -18,13 +18,13 @@ concurrency:
 
 jobs:
   hub:
-    name: Hub and venue (cargo test)
+    name: Hub, desk and venue (cargo test)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test --locked -p orrery-hub -p orrery-venue-mock
+      - run: cargo test --locked -p orrery-hub -p orrery-desk -p orrery-venue-mock
 
   spoke:
     name: Spoke (forge test)

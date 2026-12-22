@@ -45,7 +45,7 @@ pub enum Error {
     UnknownFlight = 203,
     /// The flight is still within its deadline: the breaker stays closed.
     NotOverdue = 204,
-    /// The burn does not mint to this hub.
+    /// Not a burn that mints to this hub.
     WrongRecipient = 205,
     /// A venue paid out less than it was asked for, or credited less than it took.
     VenueShort = 206,

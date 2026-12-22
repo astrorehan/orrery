@@ -9,11 +9,12 @@
 
 use super::world::*;
 use crate::errors::Error;
+use crate::events::Evacuated;
 use crate::{Band, Payee, Proposal, Route, BPS, CHECKPOINT_INTERVAL};
 use orrery_venue_mock::{MockVenue, MockVenueClient};
 use soroban_sdk::testutils::{Address as _, Events as _, MockAuth, MockAuthInvoke};
 use soroban_sdk::xdr::ScVal;
-use soroban_sdk::{contract, contractimpl, symbol_short, token, Address, Env, IntoVal, InvokeError, Symbol, Vec};
+use soroban_sdk::{contract, contractimpl, symbol_short, token, Address, Env, Event as _, IntoVal, InvokeError, Symbol, Vec};
 use std::string::String;
 use std::vec::Vec as StdVec;
 
@@ -108,6 +109,28 @@ fn a_payout_waits_out_the_notice_and_the_guardian_can_veto_it() {
     assert_eq!(w.execute(id), Err(Error::UnknownObligation as u32));
     assert_eq!(code(w.hub.try_veto(&id)), Error::UnknownObligation as u32);
     w.check();
+}
+
+/// The owner signs `due` before anyone knows which second the ledger will close
+/// at, so 0 stands for the first one the notice allows.
+#[test]
+fn a_payout_with_no_date_is_due_as_soon_as_the_notice_allows() {
+    let mut w = World::demo();
+    let to = payee(&w);
+    let id = w.hub.approve_obligation(&Payee::Stellar(to.clone()), &(5 * U), &0, &0);
+    assert_eq!(w.state().obligations.get_unchecked(0).due, w.now());
+    assert_eq!(w.execute(id), Ok(()));
+
+    let guardian = Address::generate(&w.env);
+    w.hub.set_guardian(&Some(guardian), &600, &3600);
+    let id = w.hub.approve_standing_order(&Payee::Stellar(to.clone()), &(5 * U), &0, &0, &86_400, &3);
+    let due = w.now() + 600;
+    assert_eq!(w.state().obligations.get_unchecked(0).due, due);
+    assert_eq!(w.execute(id), Err(Error::NotDue as u32));
+    w.advance(600);
+    assert_eq!(w.execute(id), Ok(()));
+    assert_eq!(w.state().obligations.get_unchecked(0).due, due + 86_400);
+    assert_eq!(soroban_sdk::token::Client::new(&w.env, &w.usdc).balance(&to), 10 * U);
 }
 
 #[test]
@@ -478,6 +501,21 @@ fn a_venue_that_pays_short_or_keeps_a_deposit_fails_the_move() {
     assert_eq!(failed(w.hub.try_move_funds(&mover, &venue, &vault, &(50_000 * U))), soroban_sdk::Error::from_contract_error(Error::VenueShort as u32));
     bad.set_mode(&0);
     assert!(w.hub.move_funds(&mover, &venue, &vault, &(50_000 * U)).accepted);
+}
+
+#[test]
+fn evacuation_reports_what_the_venue_paid_not_what_it_was_asked() {
+    let w = World::demo();
+    let id = w.env.register(BadVenue, (w.usdc.clone(),));
+    let venue = sym(&w.env, "bad");
+    w.hub.register_venue(&venue, &id, &band(0, 150_000 * U, 0, BPS, LEAD, 5), &venue_route());
+    assert!(w.hub.move_funds(&Address::generate(&w.env), &sym(&w.env, "vault"), &venue, &(50_000 * U)).accepted);
+    BadVenueClient::new(&w.env, &id).set_mode(&1);
+    let before = w.vault_balance();
+    w.hub.evacuate();
+    let reported = Evacuated { pocket: venue, id: 0, amount: 50_000 * U - 1 }.to_xdr(&w.env, &w.hub.address);
+    assert!(w.env.events().all().filter_by_contract(&w.hub.address).events().contains(&reported));
+    assert_eq!(w.vault_balance(), before + 50_000 * U - 1);
 }
 
 #[test]

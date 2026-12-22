@@ -1,7 +1,7 @@
 // A minimal console: pockets, D, money in flight, obligations, and every hub
 // event, with rejections shown by law code. Plain black and white, no build
-// step. `npm run console -- --agents` also runs the relayer and the Pilot in
-// the same process and shows their logs.
+// step. `npm run console -- --agents` also runs the relayer, the Pilot and
+// the desk's keeper in the same process and shows their logs.
 
 import { appendFileSync, existsSync, readFileSync, statSync } from "node:fs";
 import http from "node:http";
@@ -139,6 +139,7 @@ export async function serve(port: number, agents: boolean, graceSecs = 0): Promi
   if (agents) {
     const { Relayer } = await import("./relayer.ts");
     const { Pilot } = await import("./pilot.ts");
+    const { keepDesk } = await import("./desk.ts");
     loadAgentLog();
     const log = agentLine;
     const relayer = await localKey("relayer");
@@ -146,10 +147,15 @@ export async function serve(port: number, agents: boolean, graceSecs = 0): Promi
     hostedAgents = { relayer: relayer.publicKey(), pilot: pilot.publicKey() };
     void new Relayer({ stellarKey: relayer, log }).start();
     void new Pilot(pilot, { log, graceSecs }).run(15_000);
+    void keepDesk(log);
     log(`relayer and Pilot started (Pilot every 15 s, grace ${graceSecs} s)`);
     // RPC forgets events after about 7 days: keep every hub's events in web/public/archive.
     const { archive } = await import("./archive.ts");
-    const keep = () => archive(() => {}).catch((err) => log(`archive: ${(err as Error).message.split("\n")[0]}`));
+    const keep = async () => {
+      await archive(() => {}).catch((err) => log(`archive: ${(err as Error).message.split("\n")[0]}`));
+      // Loading a key tops up the XLM it pays fees with.
+      for (const name of ["relayer", "pilot", "desk-keeper"]) await localKey(name).catch((err) => log(`${name}: ${(err as Error).message.split("\n")[0]}`));
+    };
     void keep();
     // Often enough that a page has little to catch up on (an hour is 18,000 blocks on Base Sepolia).
     setInterval(keep, 900_000);

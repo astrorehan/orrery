@@ -15,6 +15,8 @@
   text-rendering: optimizeLegibility;
   font-synthesis: none;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* The one card that stands out: as bright as white text on it allows (4.5 to 1 at its lightest). */
+  --bright: linear-gradient(156deg, #2c71e6, #1a50c8);
 }
 
 * { box-sizing: border-box; }
@@ -63,10 +65,4 @@ html { scroll-padding-top: 24px; }
 }
 .skip-link:focus-visible { transform: none; outline-offset: 3px; }
 
-.boot {
-  display: grid;
-  place-items: center;
-  min-height: 100svh;
-  background: radial-gradient(ellipse at top, #347bea, #123fb0 45%, #091334);
-}
 main[tabindex="-1"]:focus { outline: none; }

@@ -1,0 +1,4 @@
+[
+  { "label": "Entry fee", "to": "GBHJR2DY5NRVULDIGQ46BQKUL5FBQBLSA3QZZ4S3WKTU4DRMF6Z5BWGS", "amount": "12" },
+  { "label": "Train tickets", "to": "GB7PZA4YIIRLRIGVNJYHW32MNB2C3VE7RU2ACFSJRVCJK7XZYXZPIF6P", "amount": "25", "due": "2027-01-30T08:00Z" }
+]

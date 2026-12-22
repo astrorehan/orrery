@@ -15,6 +15,11 @@ import { refProblem } from "../web/src/data/payments.ts";
 /** What Circle's Forwarding Service may charge to deliver a payout to another chain (it quotes about 0.05). */
 const FORWARD_FEE = 1_000_000n;
 
+export function evmPayee(chain: string, address: string): { payee: Payee; maxFee: bigint; label: string } {
+  const c = evmChain(chain);
+  return { payee: { tag: "Cctp", to: { domain: c.domain, address: Buffer.from(evmTo32(address).slice(2), "hex") } }, maxFee: FORWARD_FEE, label: `${address} on ${c.name}` };
+}
+
 /**
  * A payee: a Stellar address, `<chain>:0x…` for an address on an EVM chain
  * (paid through CCTP and Circle's Forwarding Service), or a name for a local
@@ -22,10 +27,7 @@ const FORWARD_FEE = 1_000_000n;
  */
 async function payeeOf(text: string): Promise<{ payee: Payee; maxFee: bigint; label: string }> {
   const evm = /^([a-z]+):(0x[0-9a-fA-F]{40})$/.exec(text);
-  if (evm) {
-    const c = evmChain(evm[1]);
-    return { payee: { tag: "Cctp", to: { domain: c.domain, address: Buffer.from(evmTo32(evm[2]).slice(2), "hex") } }, maxFee: FORWARD_FEE, label: `${evm[2]} on ${c.name}` };
-  }
+  if (evm) return evmPayee(evm[1], evm[2]);
   if (/^[GC][A-Z2-7]{55}$/.test(text)) {
     // Every instalment would fail on chain, and keep its money waiting in the vault.
     const why = await cannotReceiveUsdc(text, hubId());

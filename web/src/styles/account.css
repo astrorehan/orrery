@@ -1,0 +1,21 @@
+/* The visitor's account (AccountWindow.tsx). */
+.lm-window.account { width: min(94vw, 520px); }
+.account-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 16px 18px; border-radius: 22px; background: #03164666; }
+.account-card > div { display: grid; gap: 5px; min-width: 0; }
+.account-card b { font-size: 17px; font-weight: 560; letter-spacing: -.03em; }
+.account-line { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: #cfe2ff; }
+.account-line .lm-copy { min-width: 30px; min-height: 30px; }
+.account-card p { font-size: 26px; font-weight: 560; letter-spacing: -.05em; }
+.account-card p small { margin-left: 5px; font-size: 12.5px; font-weight: 480; letter-spacing: -.01em; color: #b9d3f5; }
+.account-key { display: grid; gap: 12px; padding: 0 4px; font-size: 14px; line-height: 1.5; color: #dcebff; }
+.account-key b { font-weight: 580; color: #fff; }
+.account-restore { display: grid; gap: 14px; }
+.account-wallet { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 14px 6px 4px; border-top: 1px solid #ffffff24; font-size: 14px; }
+.account-wallet > svg { box-sizing: content-box; padding: 10px; border-radius: 50%; background: #ffffff1f; }
+.account-wallet > span { display: grid; gap: 2px; }
+.account-wallet b { font-size: 15px; font-weight: 550; }
+.account-wallet small { font-size: 12.5px; color: #b9d3f5; }
+@media (max-width: 520px) {
+  .account-card { grid-template-columns: auto minmax(0, 1fr); }
+  .account-card p { grid-column: 1 / -1; }
+}

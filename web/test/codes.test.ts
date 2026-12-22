@@ -5,6 +5,7 @@ import { parseCodes } from '../src/data/codes.ts'
 
 const source = readFileSync(new URL('../../contracts/hub/src/errors.rs', import.meta.url), 'utf8')
 const codes = parseCodes(source)
+const desk = parseCodes(readFileSync(new URL('../../contracts/desk/src/errors.rs', import.meta.url), 'utf8'))
 
 test('every code in errors.rs is read, with its meaning', () => {
   const entries = source.match(/^\s*[A-Z][A-Za-z0-9]*\s*=\s*\d+,?\s*$/gm) ?? []
@@ -25,4 +26,13 @@ test('413 names both things it limits', () => {
   const meaning = codes.find(c => c.code === 413)?.meaning ?? ''
   assert.match(meaning, /report/)
   assert.match(meaning, /checkpoint/)
+})
+
+test('every refusal a visitor can meet is said in plain words', () => {
+  // 5xx refuse what an owner sets from the command line: the docs name those.
+  for (const c of [...codes.filter(c => c.code < 500), ...desk]) {
+    assert.notEqual(c.say, c.name, `${c.code} ${c.name}`)
+    assert.doesNotMatch(c.say, /pocket|spoke|hub|obligation|flight|quarantin|mandate/i, `${c.code}: ${c.say}`)
+  }
+  assert.ok(desk.every(c => c.law === 'Desk'))
 })

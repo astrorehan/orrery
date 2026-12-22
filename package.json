@@ -2,7 +2,7 @@
   "name": "orrery",
   "version": "0.1.0",
   "private": true,
-  "description": "A multi-chain USDC treasury governed from Stellar: anyone can move it, no one can take it.",
+  "description": "A shared USDC treasury on Stellar for groups: anyone puts money in, everyone sees the plan, only the owner approves payouts.",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -38,6 +38,7 @@
     "console": "tsx ts/cli.ts console",
     "e2e": "tsx ts/cli.ts e2e",
     "deploy": "tsx ts/cli.ts deploy",
+    "desk": "tsx ts/cli.ts desk",
     "mandate": "tsx ts/cli.ts mandate",
     "fund": "tsx ts/cli.ts fund",
     "typecheck": "tsc --noEmit",

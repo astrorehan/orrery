@@ -1,6 +1,10 @@
-// A customer's own EVM wallet (EIP-1193, injected by the browser), for the
-// payment page: two transactions, approve and pay, encoded by hand so the
-// site needs no EVM library. ts/test/wallet.test.ts checks them against viem.
+// The visitor's own EVM wallet (EIP-1193, injected by the browser): approve,
+// then a payment into a spoke (the payment page) or a burn for a treasury
+// (PutIn.tsx). Encoded by hand, so the site needs no EVM library;
+// ts/test/wallet.test.ts checks the calls against viem.
+
+import { plainAmount, usdc6Exact } from './format.ts'
+import { toHex } from './xdr.ts'
 
 /** Function selectors: the first 4 bytes of each signature's keccak-256. */
 export const SELECTOR = {
@@ -8,6 +12,7 @@ export const SELECTOR = {
   allowance: '0xdd62ed3e', // allowance(address,address)
   balanceOf: '0x70a08231', // balanceOf(address)
   pay: '0x8e6bee97', // pay(uint256,bytes32), on the spoke
+  burn: '0x779b432d', // depositForBurnWithHook(uint256,uint32,bytes32,address,bytes32,uint256,uint32,bytes), on Circle's TokenMessenger
   seq: '0x6857ab40', // seq(), on the spoke
 } as const
 
@@ -45,7 +50,7 @@ const uint = (value: bigint) => {
 export function ref32(ref: string): `0x${string}` {
   const bytes = new TextEncoder().encode(ref)
   if (bytes.length > 32) throw new RangeError('a reference is at most 32 bytes')
-  return `0x${[...bytes].map(b => b.toString(16).padStart(2, '0')).join('').padEnd(64, '0')}`
+  return `0x${toHex(bytes).padEnd(64, '0')}`
 }
 
 export const approveData = (spender: string, amount6: bigint) => `${SELECTOR.approve}${address(spender)}${uint(amount6)}`
@@ -53,9 +58,35 @@ export const allowanceData = (owner: string, spender: string) => `${SELECTOR.all
 export const balanceOfData = (owner: string) => `${SELECTOR.balanceOf}${address(owner)}`
 export const payData = (amount6: bigint, ref: string) => `${SELECTOR.pay}${uint(amount6)}${ref32(ref).slice(2)}`
 
+/** USDC burned on one network to be minted on another (Circle's CCTP V2). */
+export interface Burn {
+  amount6: bigint
+  /** The USDC contract it is burned on. */
+  usdc: string
+  /** The network it goes to, by CCTP's number, and the contract there: the only one that can collect it. */
+  domain: number
+  to: Uint8Array
+  /** The most Circle may keep of it, and the finality it signs at. */
+  maxFee6: bigint
+  finality: number
+  /** What travels with it. */
+  hook: Uint8Array
+}
+
+export function burnData(b: Burn): string {
+  if (b.to.length !== 32) throw new RangeError('not a 32-byte address')
+  const to = toHex(b.to)
+  const hook = toHex(b.hook)
+  return [
+    SELECTOR.burn, uint(b.amount6), uint(BigInt(b.domain)), to, address(b.usdc), to, uint(b.maxFee6), uint(BigInt(b.finality)),
+    // The hook is the one argument without a fixed size: where it starts, how long it is, and its bytes in whole words.
+    uint(256n), uint(BigInt(b.hook.length)), hook.padEnd(Math.ceil(hook.length / 64) * 64, '0'),
+  ].join('')
+}
+
 /** `"2.5"` → `2_500_000n`: USDC has 6 decimals on EVM chains. Undefined for anything else, or zero. */
 export function parseUsdc6(text: string): bigint | undefined {
-  const match = /^\s*(\d{1,12})(?:\.(\d{0,6}))?\s*$/.exec(text)
+  const match = /^(\d{1,12})(?:\.(\d{0,6}))?$/.exec(plainAmount(text) ?? '')
   if (!match) return undefined
   const value = BigInt(match[1]) * 1_000_000n + BigInt((match[2] ?? '').padEnd(6, '0'))
   return value > 0n ? value : undefined
@@ -76,9 +107,11 @@ export async function connect(wallet: Provider): Promise<string> {
   return account
 }
 
+const chainHex = (chain: WalletChain) => `0x${chain.chainId.toString(16)}`
+
 /** Switch the wallet to `chain`, adding the chain first if the wallet does not know it. */
 export async function switchChain(wallet: Provider, chain: WalletChain): Promise<void> {
-  const want = `0x${chain.chainId.toString(16)}`
+  const want = chainHex(chain)
   if (String(await wallet.request({ method: 'eth_chainId' })).toLowerCase() === want) return
   try {
     await wallet.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: want }] })
@@ -116,9 +149,39 @@ export async function read(wallet: Provider, to: string, data: string, block = '
   return BigInt(String(result) === '0x' ? 0 : String(result))
 }
 
-export async function send(wallet: Provider, from: string, to: string, data: string): Promise<string> {
-  return String(await wallet.request({ method: 'eth_sendTransaction', params: [{ from, to, data }] }))
+/** Has the wallet send a transaction on `chain` and nowhere else: it may have been switched since it was asked last. */
+export async function send(wallet: Provider, chain: WalletChain, from: string, to: string, data: string): Promise<string> {
+  await switchChain(wallet, chain)
+  return String(await wallet.request({ method: 'eth_sendTransaction', params: [{ chainId: chainHex(chain), from, to, data }] }))
 }
+
+/** The wallet holds less than the payment. */
+export class Short extends Error {}
+
+/**
+ * The visitor's account, ready to pay `amount6` through `spender`: connected,
+ * on the right chain, with the USDC and the approval it needs. `say` hears
+ * what it waits for.
+ */
+export async function ready(wallet: Provider, chain: WalletChain & { usdc: string }, spender: string, amount6: bigint, say: (what: string) => void): Promise<string> {
+  say('Connecting')
+  const from = await connect(wallet)
+  say(`Switching to ${chain.label}`)
+  await switchChain(wallet, chain)
+  const held = await read(wallet, chain.usdc, balanceOfData(from))
+  if (held < amount6) throw new Short(`This account holds ${usdc6Exact(held)} USDC on ${chain.label}.`)
+  if (await read(wallet, chain.usdc, allowanceData(from, spender)) < amount6) {
+    say('Approve in your wallet')
+    const approval = await send(wallet, chain, from, chain.usdc, approveData(spender, amount6))
+    say('Approving')
+    await mined(wallet, approval, 'The approval failed on chain.')
+  }
+  say('Confirm in your wallet')
+  return from
+}
+
+/** The transaction was mined, and failed: it moved nothing. */
+export class Reverted extends Error {}
 
 /** Wait for a transaction's receipt; throws if it failed. */
 export async function mined(wallet: Provider, hash: string, failed: string, timeoutMs = 600_000): Promise<TxReceipt> {
@@ -126,7 +189,7 @@ export async function mined(wallet: Provider, hash: string, failed: string, time
   for (;;) {
     const receipt = (await wallet.request({ method: 'eth_getTransactionReceipt', params: [hash] })) as TxReceipt | null
     if (receipt) {
-      if (receipt.status !== '0x1') throw new Error(failed)
+      if (receipt.status !== '0x1') throw new Reverted(failed)
       return receipt
     }
     if (Date.now() - start > timeoutMs) throw new Error('The transaction was not mined in time.')
@@ -134,5 +197,5 @@ export async function mined(wallet: Provider, hash: string, failed: string, time
   }
 }
 
-/** A user who closed or refused the wallet's prompt (EIP-1193 code 4001). */
-export const rejected = (error: unknown) => (error as { code?: number })?.code === 4001
+/** What went wrong, in words. EIP-1193's code 4001 is a visitor who closed or refused the wallet's prompt. */
+export const walletProblem = (error: unknown) => (error as { code?: number })?.code === 4001 ? 'Cancelled in the wallet.' : (error as Error).message || 'The wallet did not answer.'

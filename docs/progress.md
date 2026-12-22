@@ -434,6 +434,128 @@ with no USDC trustline.
 | The payee adds a USDC trustline | [`32aec547…`](https://stellar.expert/explorer/testnet/tx/32aec5476e3c3e9da622032e68884083286f2c522172163b1c342bf41aea729c) |
 | The hosted Pilot pays it, 19 s later | [`f6bbbc61…`](https://stellar.expert/explorer/testnet/tx/f6bbbc614e74af81c0a132fa22551ae5d649184a5da6277fc27cee1705368ae9) |
 
+## Stage 4
+
+### Hub v5 and the desk (22 December, 10:16 UTC)
+
+Someone tried the site and could not say what the app was for, only what it
+was good at. Nobody could open a treasury without a deploy script, and no
+page said who may take money out. [decisions.md](decisions.md) has the
+reasoning; what followed is a desk contract that opens treasuries, records
+who put money in and turns a list of payouts into one signature, three
+example treasuries, and a site built around them.
+
+Hub v5 ([`CBGCJO7L…I7SOCP`](https://stellar.expert/explorer/testnet/contract/CBGCJO7LNNAKPBEDI62P5XAEVAJI6VKLB7ZZ3LPIDWEPAAN6BLI7SOCP))
+closes a hole that a review found in v1 to v4: `settle_inbound` did not check
+whom a CCTP message was addressed to, so a stranger could have a flight
+booked as landed, or a rail quarantined, though no money had moved. A due
+time of 0 now means "as soon as the notice allows", and rent is paid in small
+steps.
+
+| Step | Transaction |
+|---|---|
+| Deployed, with six new spokes and a new mock venue | [`696594d7…`](https://stellar.expert/explorer/testnet/tx/696594d7be39f6a68b44cc5082ca3721ca27c45da42c7fa8c8d2c7d628710b5e) |
+| Handed to the passkey account | [`9a0e9a32…`](https://stellar.expert/explorer/testnet/tx/9a0e9a324341e392a43eb404840f7f56957241a1b6377bbf060f8255f624e4aa) |
+| Guardian named: payout notice 600 s, recovery delay 3,600 s | [`da836a95…`](https://stellar.expert/explorer/testnet/tx/da836a9547e759af0a7a20ee57c35946f470005e7b929bc58c505ddb4545d7d6) |
+| A mandate signed by both keys: accepted | [`875d33ed…`](https://stellar.expert/explorer/testnet/tx/875d33ed608e7c9cd643aaaeed6a372510e8bb1fa38bbabc0c87da0d278da240) |
+| The same with one key, then with the old owner's key: refused on the ledger | [`18144d36…`](https://stellar.expert/explorer/testnet/tx/18144d36b42003eb7776961760c753e9a684f12c7cc12db6bf171a115ab58a14), [`71f13700…`](https://stellar.expert/explorer/testnet/tx/71f13700f5c7bb26ef7072c8b8fba68bcfee1b0ba1186c51a9cb9b440781f3ce) |
+| The desk deployed | [`ba3349ec…`](https://stellar.expert/explorer/testnet/tx/ba3349ec0dbee4d0faf3fe7e33bb7f17f0191f5d1b01d43ab7aa007736ba36aa) |
+| Comet Cup and Team Halley opened through it | [`64cced65…`](https://stellar.expert/explorer/testnet/tx/64cced658192e6b7862f78e327e717e57b996268b24d2fc860d0af63715b3f0d), [`cfcf83c1…`](https://stellar.expert/explorer/testnet/tx/cfcf83c11f41d75f0a752fd6ad6476d8b6a6bd5e72f8aa56ecf814e74b247f20) |
+| 10 USDC put in by name ("A local cafe") | [`239164c9…`](https://stellar.expert/explorer/testnet/tx/239164c9abed5b6ba3d8c12cc553eec863ddc1beb8092d121f42e91c2f760b19) |
+| One signature approves four prizes and pays the one that is due now | [`7d66426a…`](https://stellar.expert/explorer/testnet/tx/7d66426aef7741b3494bea5561c5aac7603304d621c4a202584a1b9e5e422e36) |
+
+`npm run verify` then rebuilt the hub, the desk, the venue and the spoke:
+every contract on chain is this source. The seven fork tests pass on each new
+spoke (three on Arc, whose native USDC a fork cannot move).
+
+### Comet Club on hub v5 (22 December, 10:27–12:28 UTC)
+
+| Step | Transaction |
+|---|---|
+| A speaker on Base Sepolia: 12 payments of 0.50 USDC, every 3 days, one signature | [`a00c230b…`](https://stellar.expert/explorer/testnet/tx/a00c230bf60a77266e52d44b00d97252b65e9d61e0270f6e0a3b881795ac439a) |
+| The first leaves the vault, and arrives on Base Sepolia 8 s later | [`c7f7af5e…`](https://stellar.expert/explorer/testnet/tx/c7f7af5ebfca3b8da433982835df5df26ab7df36439021b3bb9e18081461de1d), [`0x8e341225…`](https://sepolia.basescan.org/tx/0x8e341225beb82abcebe4157cea32fec7e63d241f6720a9cedf2606941c60a3ff) |
+| 4 USDC of "Workshop tickets", paid into the Base spoke through a payment link | [`0x145cee76…`](https://sepolia.basescan.org/tx/0x145cee760bfe8472909081f5e688248e8db32534346f0ac08ebb23e02263a584) |
+| Stolen-key drill: the passkey approves 0.10 USDC to a stranger; the guardian vetoes it | [`a95c9e27…`](https://stellar.expert/explorer/testnet/tx/a95c9e27b73919b3809cda741b3e28a51ecddcb341943e886828a005815522c5), [`12d90585…`](https://stellar.expert/explorer/testnet/tx/12d905857efc2cd54d01b113326d2c0cd633d49cc81565e709de5a6900d0b9fa) |
+| A payout of 3 USDC is approved: the vault's target rises to 13, and it holds 11.99 | [`a6ea4a71…`](https://stellar.expert/explorer/testnet/tx/a6ea4a71ba15182b46e32cbbf20ca94ae0c278220f7e0620b4c48e20b7141e48) |
+| a stranger's move brings 1.01 USDC from the venue, in one transaction, for no fee | [`e6b91ed5…`](https://stellar.expert/explorer/testnet/tx/e6b91ed512cddac393de13c6acef1f77a98b629ab7643e0c7702814579f579c4) |
+| and the payout goes out on time | [`781dab5f…`](https://stellar.expert/explorer/testnet/tx/781dab5fd0cfe537762023f77601030ea15af979bb08f524741f30e70088586f) |
+| Prompt injection, obedient agent: 101, not expressible, 402, 405 | [`e58fd9f1…`](https://stellar.expert/explorer/testnet/tx/e58fd9f1b3b1c456de5f30304b7637372bbbf298ebf1d96557d1d8bae7a4c484), [`28cd87c3…`](https://stellar.expert/explorer/testnet/tx/28cd87c363204defeaccb38cfb25b4392323b570a31d4fcf554f030c9562a881), [`43516dd0…`](https://stellar.expert/explorer/testnet/tx/43516dd0e37c02f77f70b0f0ffcd0f4154f5e7bbf2784a63309cc239eb67dbdd) |
+| A payee with no USDC trustline: nothing leaves; once it adds one, the hosted keeper pays it 14 s later | [`665b9931…`](https://stellar.expert/explorer/testnet/tx/665b993121376005548a1608eefe03fff3b4404428735c31ed06b74556e91051), [`8223c215…`](https://stellar.expert/explorer/testnet/tx/8223c215e7c7aa26c491477e746ac5b8f0f98f7d9dfa90ed3ae267cd38c3240f) |
+| Challenge: 19 of 19 attacks refused. The honest move, 1.00 USDC closer to target, to Base Sepolia as flight #20 | [`f8fbc99d…`](https://stellar.expert/explorer/testnet/tx/f8fbc99da6b7b171136c88877d728ee6ac3160e956f285d6d9acf5afc9123a32) |
+| landed 1,145 s later, on time, once Base's receipt was final; the attacker claims its tip | [`5ea1f992…`](https://stellar.expert/explorer/testnet/tx/5ea1f992c6613b3e2f2b333528321250bb90abd7b54c62e4d1ffb5c7cea381fe), [`eebd0a10…`](https://stellar.expert/explorer/testnet/tx/eebd0a10d7cb504b22bb17a9e146e6fbe5f6da0978c1da884dd964f5a42833f6) |
+| Outage drill, every relayer stopped: a push to Arc nobody carries (deadline 300 s) | [`7accc790…`](https://stellar.expert/explorer/testnet/tx/7accc7904896c56e4dfcf952577d656ab6d06b52d65fd24025628a5883152c73) |
+| anyone opens the breaker; the next move to Arc is refused with 408 | [`450881ba…`](https://stellar.expert/explorer/testnet/tx/450881bab7c5d54974b58e76db645d974c50e207d00f87e602482711d51d3ed4), [`efed3cd0…`](https://stellar.expert/explorer/testnet/tx/efed3cd0b59759b357ea7a0bdbaa8cea061ac50ab340e8d8691547cb153a95d8) |
+| the push arrives late, with no tip; the owner closes the breaker | [`78b7b525…`](https://stellar.expert/explorer/testnet/tx/78b7b5252987a0600c4503d52285c1082cd2e7f2385f3f64fd7003b5b17b44e7), [`6924df55…`](https://stellar.expert/explorer/testnet/tx/6924df55f4a78261df3661c72b66df845a4a56785b709b615a21cb6fa6b3d5ff) |
+| The guardian alone names a new owner; the owner withdraws it | [`6b0f8522…`](https://stellar.expert/explorer/testnet/tx/6b0f8522f760140ac50421fca86e78efc833ac91b82e1bf040eb91fa36cc5b48), [`ed5d8ca7…`](https://stellar.expert/explorer/testnet/tx/ed5d8ca78b35183bad8f10846c5e093a4c4fec7d877a3a17b4622bea753567ef) |
+| The owner alone replaces a guardian who counts as lost; an hour later, a keeper applies it | [`efd16300…`](https://stellar.expert/explorer/testnet/tx/efd163004622aeb0fd35ecd6e60b1c897bbacd1e25eb64e156624600558565b8), [`2702fed1…`](https://stellar.expert/explorer/testnet/tx/2702fed1a5ab82c4487406a7f06e1277941927f0398635b0c16c52268c2bf8b0) |
+
+### Money in from another network (22 December, 11:49–12:11 UTC)
+
+A giver's own wallet burns USDC through Circle's CCTP for one treasury, and
+the desk's `settle`, open to anyone, has the treasury collect it and writes
+down the giver. Seconds are between the two blocks. The project's EVM test
+account stood in for the givers' wallets.
+
+| Burned | Collected | After | By |
+|---|---|---|---|
+| [`0xc4578b78…`](https://sepolia.basescan.org/tx/0xc4578b7808475c66d380fa2ac259ce7997089c55e8a88db812817b13f1c9cfe8), 1 USDC on Base | [`b1461457…`](https://stellar.expert/explorer/testnet/tx/b1461457f84499497eabe4af141ff93d065f4749be927c46105b8cd88220c87e) | 9 s | a script |
+| [`0x56f7318d…`](https://sepolia.basescan.org/tx/0x56f7318d85b96ce933412bdd413430707905b0729c3a2abd1c908e2dbb4b89ea), 1 USDC on Base | [`1392d929…`](https://stellar.expert/explorer/testnet/tx/1392d9298fecc101f62e135bdda283cdc4aa6c4789f6c2e5431cab7ccba14502) | 14 s | the giver's page |
+| [`0x3b6cb7ff…`](https://sepolia.basescan.org/tx/0x3b6cb7ff4db041e0a377321362c10e5f1307dcc316e532db74aac2eed2ca5e5d), 0.50 USDC on Base | [`7336b571…`](https://stellar.expert/explorer/testnet/tx/7336b57180c1b9e3afea9c9aae595f7f00787110a4d13b21c9abf645acde2a66) | 12 s | `npm run relay`, the page having been closed |
+| [`0xa91a0f85…`](https://sepolia.basescan.org/tx/0xa91a0f85637cde9727b3ec72916790e9a514b4932f2514aad1edd55a9a375b6f), 0.50 USDC on Base | [`627981cb…`](https://stellar.expert/explorer/testnet/tx/627981cb7db59d6fc1d159849b533fa3568034f6c85c8cd6f9b909d58442df0a) | 12 s | the page, on the giver's next visit |
+| [`0x75cac98e…`](https://testnet.arcscan.app/tx/0x75cac98e32e4752ffb33aa5c6870cf25dd2ffebf97a33ab9a63448797743f33d), 1 USDC on Arc | [`067b0292…`](https://stellar.expert/explorer/testnet/tx/067b02928b218577b740d26d88025d33e58de41c3608849ad28ec7304e2eb84f) | 16 s | the giver's page, on a phone-sized screen |
+| [`0x0bad618e…`](https://sepolia.basescan.org/tx/0x0bad618ede6a5cdad1ee90df06997f7fb64a1396f0b355d8aae9975f0ad1a932), 0.50 USDC on Base | [`fe068e6a…`](https://stellar.expert/explorer/testnet/tx/fe068e6a9d845752cd864cb84720e45b3860ecc113f335a26bfa628b56abaaf8) | 70 s | the hosted relayer, 60 s after nobody else had |
+
+### Keys handed out from the site (22 December, 13:24–14:30 UTC)
+
+Two browsers, one treasury opened for this
+([`CA2GE5O5…`](https://stellar.expert/explorer/testnet/contract/CA2GE5O5RYI6IPBEJY3MLHPLEGIUZLBUKBLYAHXX2DRJSUIXCYW53OTW)),
+and only links between them. The owner's link asks, the friend's link carries
+their signature back, and the owner signs the transaction that holds both.
+
+| What | Transaction |
+|---|---|
+| A friend agreed by link and was named guardian; payouts now show an hour ahead | [`f99ed608…`](https://stellar.expert/explorer/testnet/tx/f99ed60852f0f32f331bdb108d8bb0808c7c6482c400650efb81ab4d6f7a1891) |
+| The owner planned a payout to themself, the guardian stopped it | [`b772f8f1…`](https://stellar.expert/explorer/testnet/tx/b772f8f189158bdf43f881698b406ff106781f946ac96ae622931ce2a4060f60), [`b218c5e9…`](https://stellar.expert/explorer/testnet/tx/b218c5e966de626bf25332c7f831b3d771bd6ce5780d60a0ff69e2415635474b) |
+| The owner proposed to remove the guardian (three days), then withdrew it | [`d2c7af95…`](https://stellar.expert/explorer/testnet/tx/d2c7af95a828d7be16809aa106202324defabd5104acb1a87926bf40d2f36742), [`af0dcd39…`](https://stellar.expert/explorer/testnet/tx/af0dcd39d39e6ab14cdb6bf152fbcd4cca24df97368e54b970de67aba08f26aa) |
+| The guardian proposed a new owner, the owner objected | [`73eede79…`](https://stellar.expert/explorer/testnet/tx/73eede79166137ee136cbf10880ee09aab4c8ecb02fc8fe44791cdf79d7b37e6), [`1eb93c98…`](https://stellar.expert/explorer/testnet/tx/1eb93c9887621ace17c216695eb39470c414b004e1f1773967d870acff43a936) |
+| A guardian named with an hour to be removed in; the owner proposed it | [`a207878a…`](https://stellar.expert/explorer/testnet/tx/a207878a60bcd12b629cf43fbc0a7388afeca17ad4451b52c504c6979906e184), [`22c8cdd1…`](https://stellar.expert/explorer/testnet/tx/22c8cdd19e0f7b6dfebe3eb499e54326299875cf680fd7edf6f9c1c3c3b16331) |
+| An hour later a third browser, with no part in it, pressed Apply | [`802e24a7…`](https://stellar.expert/explorer/testnet/tx/802e24a7df4f83552020f0fbf4466b822f6aa99e42969ed3fbddbd112e4a5834) |
+| A payout planned for 14:30 went out by itself, sent by the hosted keeper | [`927d6c00…`](https://stellar.expert/explorer/testnet/tx/927d6c00b63f759c5d586c6fb37e2835c64ece4c267a267ad3dfdbf23b0cccbc) |
+
+The friend's signature sent a second time was refused, and so was one given
+for other terms.
+
+### Two winners, paid and shown (22 December, 15:03 UTC)
+
+In a treasury opened on the site
+([`CCWUCGRU…`](https://stellar.expert/explorer/testnet/contract/CCWUCGRUMVUNTD6H45TGZTFE5QXVC454SKBEWFYNV5R2B3K5YW7QY4SZ)),
+the owner sent two winners a link each. One answered with an account the page
+made on their phone, the other with an address on Base; both lines were pasted
+at once, and one signature paid both.
+
+| What | Transaction |
+|---|---|
+| "Best demo" and "Best design", 0.50 USDC each, approved and sent | [`6243f932…`](https://stellar.expert/explorer/testnet/tx/6243f9329c28b3b4419a7a84197b8b3eeb7dc6a1ddd9b216a6ef4cfe71c15d34) |
+| the second one, minted on Base 8 s later | [`0x619dac49…`](https://sepolia.basescan.org/tx/0x619dac4942c5209e6ec35524c2dc530284d59b3109cf2068d3baa82feccce2ee) |
+
+The first winner's page, still open, turned from the line to send back into
+the receipt 2 s after the owner's page said "sent". The second one's, opened
+again, said "on its way" after 4 s and "on Base Sepolia" after 11.
+
+### What a testnet day costs (22 December)
+
+The price of rent on testnet depends on how much state the network holds.
+That passed its target of 7.0 GB this morning, and the price of a kilobyte
+rose from about 10,000 stroops to 1,420,431 by 12:23 UTC, and is still
+rising. Uploading the hub's 76 KB cost 1,302.6 XLM, more than a transaction's
+fee field can hold, so it went out in a
+[fee bump](https://stellar.expert/explorer/testnet/tx/94e52d1fa0770127eedac51bec81b8b3f2c2651a6b7925d03b15a237bcc5b515).
+Opening Comet Cup cost 7.8 XLM at 10:26 UTC; a treasury cost 32 at 12:53 and
+45 at 14:04.
+Friendbot gives an account 10,000 once, so the site and the agents now hand an
+account that runs low the XLM of a fresh one. The code of the hub and the desk
+is paid until February 2027.
+
 ## Log
 
 **15 December.** Built the core from the experiments: the hub (laws, ledger,
@@ -714,9 +836,57 @@ rendered in a browser, decode back to their links with jsQR, a decoder
 independent of the one that drew them (uqr, pinned, its tarball read before
 it was added).
 
+The site was rebuilt twice on 22 December. First around pictures: an orrery
+of the live balances with a coin to drop on a planet, a rail with sections, a
+planet for each network, and docs as an index with chapters. Then around what
+it is for, when someone who tried it could not say. The landing page opens
+with the group's money and three live examples, and shows the machinery
+after them. A treasury opens with who the visitor is there and three parts:
+put in (anyone), in the pot (everyone sees it), payouts (only the owner).
+Networks, transfers and helpers have a tab of their own, and only in a
+treasury that uses them. Anyone can open a treasury, put money in from Stellar
+or six other networks, plan a list of payouts and send the ones that are due,
+with an account the page makes. Checked in headless Chromium at 1440 and 390 px
+against the live contracts, wallets on other networks played by a script.
+A last review as an organizer, a friend and a judge found three faults in the
+forms, fixed and tested: `1,000.00` in a pasted list was read as 1, a repeat
+count of 2.5 blanked the page, and a wallet switched to another network
+between two prompts was still asked to send.
+
+A second review the same day looked only at whether a newcomer can use it, and
+found 15 things. Two could cost money: a network picked for one winner's 0x
+address was applied to every winner with one, and a list pasted again after a
+correction paid everyone twice. All 15 are fixed; the rules they led to are in
+[decisions.md](decisions.md#the-site). Going through the site again on a
+phone-sized screen, by taps, on the production build and the live contracts,
+a treasury opened in 11.1 s, money was in 11.5 s after the button, and a
+payout went out in 5.5 s. That run also caught a crash the fixes had brought:
+the plan window went blank after every plan that worked. A crawl of 46 pages
+in development mode then found that someone who gives from two networks is two
+entries with one React key, which can drop one of them from the list, and the
+key change above showed that the history called a guardian's removal a new
+wait. Both are fixed.
+
+Two links carry what used to be typed. A share link can ask each person for an
+amount, and a winner without an address gets one that asks where to pay them:
+the page makes them an account if they have none, and they send one line back,
+which finds its own payout in the plan. Asked, answered from a phone with no
+wallet, and paid: [`3603f15e…`](https://stellar.expert/explorer/testnet/tx/3603f15e53deb75bb6bdc833c04b5920768ffa12a3e3e11763686871ded25806).
+
+A third review tried both links and found nothing in the way, but 11 rough
+edges. Two mattered most: a winner who opened their link after being paid was
+asked for an address again, and a payout to Base had the same check mark as
+one on Stellar before it had arrived. The link is now their receipt, and the
+page follows a payout to the other network ([the run above](#two-winners-paid-and-shown-22-december-1503-utc)).
+Eight more are fixed, among them an amount or a plan lost by closing its
+window, and a delivery fee missing from the totals. One stays: a gap of 1.0502
+is shown as 1.06, because that is what covers it.
+
 ## Next
 
+- Vaults on other networks and a venue for a treasury opened on the site: the
+  contracts take them, the site has no page for them yet.
+- The owner's passkey in a browser.
+- An audit, then a venue adapter for a real lending market on mainnet.
 - A spoke on Avalanche Fuji (no AVAX: its faucets need mainnet activity or a
   coupon).
-- The owner's passkey in a browser.
-- A venue adapter for a real lending market on mainnet.

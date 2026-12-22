@@ -1,0 +1,17 @@
+[package]
+name = "orrery-desk"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT"
+description = "Orrery desk: opens treasuries, writes down who gave what, and approves a list of payouts with one signature. It holds no money."
+
+[lib]
+crate-type = ["lib", "cdylib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils", "hazmat-address"] }

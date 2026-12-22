@@ -1,12 +1,16 @@
 # AGENTS.md
 
-Notes for AI agents, and for people, in two roles:
+Orrery is a shared USDC treasury on Stellar for groups that collect money and
+pay people with it. Anyone puts money in, everyone sees the pot and the plan,
+only the owner approves payouts ([README](README.md)). These are notes for AI
+agents, and for people, in two roles:
 
 - **Working on this repository**: building, testing, and the rules a change
   must keep.
-- **Moving the treasury**: Orrery's movers are meant to be agents. Any
-  Stellar account may call `move_funds`. No key, registration or permission
-  is needed, because the hub refuses every move that breaks a law.
+- **Helping a treasury**: a treasury may keep money on several networks, and
+  any Stellar account may even them out with `move_funds`, for a small reward.
+  No key, registration or permission is needed, because the hub refuses every
+  move that breaks a law.
 
 ## Working on the code
 
@@ -14,18 +18,19 @@ Notes for AI agents, and for people, in two roles:
 
 | Part | Command | Notes |
 |---|---|---|
-| Hub tests | `cargo test -p orrery-hub` | 76 tests. The first build takes several minutes; after that, about two minutes. |
+| Hub tests | `cargo test -p orrery-hub` | 79 tests. The first build takes several minutes; after that, about two minutes. |
 | Hub mutants | `cargo mutants -p orrery-hub -f contracts/hub/src/laws.rs -f contracts/hub/src/ledger.rs` | About 80 minutes on two cores (set `ORRERY_WORLD_CASES=4 ORRERY_SOAK_RUNS=1`, and `--cargo-test-arg=--lib`). Expected: the 9 equivalent mutants in [docs/mutation.json](docs/mutation.json) survive, nothing else. |
 | Hub wasm | `stellar contract build --manifest-path contracts/hub/Cargo.toml` | Writes `target/wasm32v1-none/release/orrery_hub.wasm` (about 76 KB) |
+| Desk tests | `cargo test -p orrery-desk` | 19 tests against the deployed hub's wasm |
 | Mock venue tests | `cargo test -p orrery-venue-mock` | 3 tests |
 | Spoke tests | `cd contracts/spoke && forge test` | 18 tests, including a 1,000-run fuzz. Needs no network and no git submodules. |
 | Spoke fork tests | `npm run fork-test -- [spoke]` | 7 tests per deployed spoke, on a fork of its chain, against Circle's real CCTP V2 contracts. Needs each chain's public RPC; skipped by plain `forge test`. |
 | Spoke lint | `cd contracts/spoke && forge lint` | Expected: no findings |
-| TypeScript | `npm run typecheck && npm test` | 86 tests. They fail if the laws or the error codes drift from Rust, or if a lockfile points at anything but the public npm registry. |
-| Verify | `npm run verify` | Rebuilds the hub, the venue and the spoke and compares them with what is deployed. Expected: "every contract on chain is this source". The wasm records rustc 1.100.1 and stellar CLI 30.0.1; another toolchain gives other bytes. `-- --no-build` reuses the last build. |
-| Site | `cd web && npm run lint && npm test` | ESLint with the rules of hooks (expected: no findings), then 20 tests: the site's own copy of the laws (check order and exact edges), its error codes, its XDR and the payment link's QR code |
+| TypeScript | `npm run typecheck && npm test` | 104 tests. They fail if the laws or the error codes drift from Rust, or if a lockfile points at anything but the public npm registry. |
+| Verify | `npm run verify` | Rebuilds the hub, desk, venue and spoke and compares them with what is deployed. Expected: "every contract on chain is this source". The wasm records rustc 1.100.1 and stellar CLI 30.0.1; another toolchain gives other bytes. `-- --no-build` reuses the last build. |
+| Site | `cd web && npm run lint && npm test` | ESLint with the rules of hooks (expected: no findings), then 44 tests: the site's own copy of the laws (check order and exact edges), what a plan promises and lacks, a payout from first to last, pasted lists, the links that hand out a key, its addresses, error codes, XDR and QR codes |
 
-GitHub Actions runs the hub, venue, spoke, TypeScript and site tests, and
+GitHub Actions runs the hub, desk, venue, spoke, TypeScript and site tests, and
 lints the site, on every push
 ([.github/workflows/tests.yml](.github/workflows/tests.yml)). Mutants, fork
 tests and verify run by hand.
@@ -53,14 +58,16 @@ contracts/hub/src/ledger.rs   in-flight accounting as pure functions
 contracts/hub/src/lib.rs      the contract: registry, flights, obligations, breaker, CCTP in and out
 contracts/hub/src/cctp.rs     CCTP V2 message codec and Orrery's command/receipt formats
 contracts/hub/src/test/       laws_props, world + world_props (P1–P5), hub_unit, venue_unit, codec, mock CCTP
+contracts/desk/src/lib.rs     opens treasuries, records contributions and labels, approves and pays lists of payouts
 contracts/venue-mock/         the MOCK yield venue deployed on testnet (fixed APR from a reserve)
 contracts/spoke/src/          OrrerySpoke.sol (keyless, immutable), CCTP interfaces
 ts/config.ts                  chains/*.json, deployments.json, keys; writeAtomic() for state files
 ts/cctp.ts, ts/iris.ts        CCTP V2 messages (mirrors cctp.rs and the spoke); Circle's attestation service
 ts/laws.ts                    TypeScript copy of laws.rs, used by the Pilot to plan moves
-ts/hub.ts                     typed client for the hub; CODES mirrors errors.rs
-ts/relayer.ts, ts/pilot.ts    the two off-chain agents; neither holds power over the treasury
-ts/console.ts                 serves the site and a read-only JSON API; with --agents, runs the relayer and the Pilot
+ts/hub.ts                     typed client for the hub; CODES mirrors the hub's and desk's errors.rs
+ts/desk.ts                    typed client, npm run desk and the keeper that pays the other treasuries' due payouts
+ts/relayer.ts, ts/pilot.ts    the hub's two off-chain agents; neither holds power over the treasury
+ts/console.ts                 serves the site and a read-only JSON API; with --agents, runs the relayer, Pilot and desk keeper
 ts/challenge.ts               npm run challenge: a fresh account attacks the live hub, then makes one honest move
 ts/injection.ts               the prompt-injection demo: an agent obeys demo/poisoned-memo.md through MCP
 ts/passkey.ts                 the owner as a passkey smart account (Smart Account Kit), and ownerSigner()
@@ -69,9 +76,12 @@ ts/business.ts                invoices, standing orders (payroll), proof that a 
 ts/migrate.ts                 moves the treasury to a new hub: evacuate, then one payout with notice
 ts/archive.ts                 keeps the hub's events beyond RPC's 7-day window, and every spoke's payments (web/public/archive)
 ts/drill.ts                   live drills: a flight nobody relays (outage), a payee with no USDC trustline (payee)
+ts/ttl.ts                     npm run ttl: pays for every entry the live treasury, the desk and the examples read
 ts/books.ts                   the hub's count against every chain's balances (web/src/data/books.ts)
 chains/*.json                 one file per chain; deployments.json says what is live
-web/src/data/                 what the site reads and computes: its copy of the laws, codes, XDR, payments, the graph's flows
+web/src/data/                 what the site reads and computes: its copy of the laws, codes, XDR, plans, payments, the graph's flows
+web/src/pages/treasury/       one file per tab of a treasury
+demo/plans/                   the examples' payout lists, as npm run desk -- plan takes them
 docs/                         progress.md (every run, with transactions), decisions.md, mutation.json
 ops/orrery-agents.service     the systemd unit that hosts the relayer, the Pilot and the console
 scripts/ensure-deps.mjs       installs dependencies on a fresh clone before a command needs them
@@ -101,8 +111,8 @@ scripts/ensure-deps.mjs       installs dependencies on a fresh clone before a co
    `destination_caller = hub`, so it must pass `settle_inbound`.
 5. **State stays bounded:** 16 pockets, 24 flights, 32 obligations. A mover
    must never be able to make a check more expensive.
-6. **Error codes are stable.** Add a new code inside its law's hundred and
-   to `CODES` in `ts/hub.ts`.
+6. **Error codes are stable.** Add a new code inside its law's hundred
+   (6xx for the desk) and to `CODES` in `ts/hub.ts`.
 7. **The spoke has no owner and no upgrade path.** Changing it means
    deploying again. Spokes cannot be unregistered, so a new spoke also means
    a new hub (`npm run deploy -- --fresh arc`).
@@ -117,11 +127,20 @@ scripts/ensure-deps.mjs       installs dependencies on a fresh clone before a co
    hub. The EVM key is read from the file named by `EVM_KEY_FILE`.
    Throwaway keys live in `.orrery/`, which git ignores.
 10. **English everywhere.** Code, comments and docs.
+11. **The desk stays powerless.** It holds no money, and nothing in the hub
+    trusts it: an owner's call through it needs the owner's signature on the
+    hub, as any other does.
+12. **The site speaks plainly.** A page a visitor meets says network, target,
+    transfer, reward and helper, never pocket, band, flight, tip or mover
+    (`web/test/codes.test.ts` checks it for refusals). It never calls a payout
+    locked or guaranteed, and it always says who may do what.
 
-## Moving the treasury
+## Helping a treasury
 
-Hub on Stellar testnet: the `hub.contractId` field in
-[deployments.json](deployments.json).
+Comet Club, the live treasury on seven networks, is the `hub.contractId` field
+in [deployments.json](deployments.json). `ORRERY_HUB` points every command
+below at another one. A treasury opened on the site has a single pocket, so
+there is nothing to move in it, only due payouts to send.
 
 ### The loop
 
@@ -140,9 +159,9 @@ Hub on Stellar testnet: the `hub.contractId` field in
    It returns `{ accepted, code, id, quote }`. A refused move costs only the
    transaction fee and leaves a `rejected` event with its code.
 5. **Get paid.** A move into or out of a venue lands in the same
-   transaction. If a flight lands by its deadline, its tip is credited to
-   `tips_owed(mover)`. `claim_tips(mover)` pays it out; the mover needs a
-   USDC trustline.
+   transaction. If a flight lands by its deadline, its tip (at most what the
+   vault still holds) is credited to `tips_owed(mover)`. `claim_tips(mover)`
+   pays it out; the mover needs a USDC trustline.
 
 In TypeScript:
 
@@ -171,16 +190,18 @@ It does not filter anything: the hub's answer is the answer.
 | Call | When | Effect |
 |---|---|---|
 | `settle_inbound(message, attestation)` | A spoke burned home | Mints to the hub, lands the flight, sends a spoke-to-spoke second hop |
+| Desk `settle(treasury, message, attestation)` | Someone burned USDC for a treasury on another chain | The treasury collects it, and the desk writes down the giver |
 | Stellar MessageTransmitter `receive_message` | A spoke sent a receipt | Delivers the receipt to the hub |
 | Spoke `completeInbound(message, attestation)` | The hub pushed to a spoke | Mints to the spoke and answers with a receipt |
 | EVM MessageTransmitter `receiveMessage` | The hub sent RECALL or REPORT | The spoke burns home, or reports |
 | EVM MessageTransmitter `receiveMessage` | A payout to another chain is not forwarded by Circle in 10 min | Mints it at the payee |
 | `execute_obligation(id)` | The obligation is due and funded | Pays the payee; other chains through Circle's Forwarding Service |
+| Desk `pay(treasury, ids)` | Payouts are due | Pays those it can and returns their ids |
 | `flag_overdue(id)` | A flight is past its deadline | Quarantines that rail (the circuit breaker) |
 | `request_report(pocket)` | A spoke's balance looks stale | Asks the spoke for a fresh receipt (at most once per 60 s) |
 | `checkpoint()` | Every 30 minutes or so | Writes D and every pocket against its band to the ledger (at most once per 15 min): the treasury graph's history |
 
-`npm run relay` does the first four (`npm run relay -- <tx>` carries one
+`npm run relay` does the first five (`npm run relay -- <tx>` carries one
 transaction's messages by hand), and `npm run pilot` does moves and
 keeper duties. Both use throwaway friendbot accounts.
 

@@ -2,525 +2,280 @@
 
 [![Tests](https://github.com/astrorehan/orrery/actions/workflows/tests.yml/badge.svg)](https://github.com/astrorehan/orrery/actions/workflows/tests.yml)
 
-**Anyone can move it. No one can take it.**
+**The group's money, in plain sight.**
 
-Orrery is a multi-chain USDC treasury governed from Stellar. The money sits in
-a vault on Stellar, in a yield venue on Stellar, and in keyless spoke
-contracts on other chains, connected by Circle's CCTP. Moving money between
-them is a public function: anyone, including any AI agent, may call
-`move_funds`. The hub contract on Stellar accepts a move only if it obeys
-three laws, so a mover can only ever do what the owner wants: bring the
-treasury closer to the owner's targets.
+Orrery is a shared USDC treasury on Stellar for groups that collect money and
+pay people with it: a hackathon's prizes, a team chipping in, a club's dues.
+Anyone can put money in. Everyone sees what is in the pot, who gets paid and
+when. Only the owner approves payouts.
 
-**Live:** [astrorehan.github.io/orrery](https://astrorehan.github.io/orrery/)
-shows the testnet treasury as it is now, read straight from the chains: the
-treasury graph (where the money went, and the books over time), every
-pocket, flight, payout and refusal. It also runs the challenge's attacks
-against the live hub from your browser: as simulations, or with **Sign and
-send** as real transactions from a throwaway testnet account that the page
-makes.
+![Comet Cup, an example treasury: who put money in, what is in the pot, and who gets paid](docs/treasury.jpg)
 
-```
-npm run challenge
-```
+**Live on testnet:** [astrorehan.github.io/orrery](https://astrorehan.github.io/orrery/).
+No wallet, no sign-up.
 
-That command (Node 22+; no wallet, no keys) attacks the live testnet treasury
-from a fresh friendbot account. Moves that break a law are real transactions
-that the hub refuses with the law's code. Calls that need the owner's or
-Circle's authority are sent anyway and fail on the ledger. The rest cannot
-even be built into a transaction. Then the same account makes one honest
-cross-chain move and follows it until it lands. When no move would help
-(the treasury is balanced, or every pocket off its band is short), every
-move is refused, so the account first buys a few USDC on the testnet DEX and
-pays them into the vault.
+## Try it
 
-Last recorded run, on hub v4: 19 of 19 attacks refused as expected, and the
-honest move (1.00 USDC from Stellar to Base Sepolia) landed on time, 891 s
-after it was made, waiting for Base's finality. Its own CCTP messages were
-then replayed and tampered with, and refused. Transactions are in
-[docs/progress.md](docs/progress.md).
+1. **Open a treasury.** Say what it is for (chipping in, prizes or shared
+   cash) and name it. The page makes you a testnet account.
+2. **Share the link.** Whoever opens it can put USDC in under their own name,
+   from Stellar or, with their own wallet, from six other networks. With no
+   USDC, the page gets them some on the testnet exchange first. The link can
+   ask each of them for an amount.
+3. **Plan the payouts.** Type them, or paste a list: label, address, amount.
+   Payees can be on Stellar or on six other networks, today or on a date.
+   A payee whose address you do not have gets a link and sends one line back;
+   with no wallet, the page makes them an account. One signature plans up to
+   16; sending many at once can take more.
+4. **They go out when they are due.** Anyone may send a payout the owner
+   approved, so nobody has to be awake for it, and this project runs a keeper
+   that does. One whose money is not there yet, or whose payee cannot take
+   USDC, waits, and the page says why.
+5. **Whoever is paid sees it arrive.** Every payout has a link that shows it
+   approved, leaving the pot and arriving, on another network too, with a
+   transaction for each step. The link that asked a winner for their address
+   turns into it ([an example, paid on Base](https://astrorehan.github.io/orrery/#/t/CBGCJO7LNNAKPBEDI62P5XAEVAJI6VKLB7ZZ3LPIDWEPAAN6BLI7SOCP?payout=4)).
+
+<img src="docs/receipt.jpg" width="620" alt="A receipt: the owner approved 0.50 USDC, it left the pot on Stellar, and it arrived on Base, each step with its transaction">
+
+A treasury opened this way keeps its money on Stellar, and takes in and pays
+out USDC on all seven networks.
+
+Or look at one first. Three examples, kept by this project's own testnet
+accounts:
+
+| | |
+|---|---|
+| [Comet Cup](https://astrorehan.github.io/orrery/#/t/CCGJYNGXJK43EG72LYKHHHPMKSQBR24GFPXVVO3QJUHADRNMVP6UQPLK) | Prizes: sponsors put in, three places wait for a date |
+| [Team Halley](https://astrorehan.github.io/orrery/#/t/CAM4O6LBMEU47LE2XQGS2TRJ5F3XMMLQ2H6NXBQWL7FIMYO6DTKMQKHV) | Chipping in: the entry fee is paid, the train tickets are still short |
+| [Comet Club](https://astrorehan.github.io/orrery/#/t/CBGCJO7LNNAKPBEDI62P5XAEVAJI6VKLB7ZZ3LPIDWEPAAN6BLI7SOCP) | Shared cash, some of it kept on each of the seven networks: dues come in, stipends go out |
+
+## Who may do what
+
+| | May | May not |
+|---|---|---|
+| **Anyone** | Put money in. See everything. Send a payout that is due, to the address the owner approved. Move money between the treasury's own networks, if the contract agrees that it helps | Take money out, or change whom a payout goes to |
+| **The owner** | Approve, date and cancel payouts. Make every payout wait, so that people see it coming | Pay anyone without it showing on the page |
+| **A guardian** (optional) | Stop a payout while it waits. Name a new owner when the old one lost the key, unless they object in time | Approve or move anything |
+
+The contract enforces this, not the site, and the page marks which of these a
+visitor is. An owner names a guardian with two links: one asks, the other
+brings back the signature that says yes. What Orrery does not do: putting money
+in buys no share, no vote and no right to a refund, and the owner is trusted
+to keep the plan. Orrery makes the plan public; it does not make the owner
+honest.
 
 ## Why
 
-A company that holds USDC on several chains (paid on Base or Arc, paying out
-through anchors on Stellar, say) wants three things at once: cash where and
-when payouts happen, idle cash earning yield, and no key that can empty the
-treasury. Today it gets two. Manual operations are safe but slow, and leave a
-just-in-case buffer idle on every chain. Bots and AI agents are fast, but
-they hold keys, and whoever can steer them can send the money anywhere: the
-Freysa agent handed over its whole 13.19 ETH prize pool to a persuasive
-message (November 2024), and in May 2026 an instruction hidden in a post and
-echoed by Grok made Bankr's wallet automation send about US$155,000–174,000
-of tokens. No key was stolen in either case.
+A small group's money usually sits in one person's wallet, and the plan for
+it in a chat or a spreadsheet. Everyone else has to ask. When it is time to
+pay, one person copies addresses one by one, on whichever network each payee
+uses.
 
-Orrery does not try to make agents impossible to fool. It makes fooling them
-pointless. The contract judges each move by its result, so the key that moves
-the money is worth nothing to a thief: it is the trade-only API key of a
-centralized exchange, on chain and across chains. The closest relative,
-Morpho's Public Allocator, lets anyone reallocate a vault's liquidity within
-caps and charges them a fee. Orrery requires every move to improve the
-owner's allocation, and pays the mover for the improvement.
-
-| Who moves the money | What a bad move runs into |
+| Today | What the group sees |
 |---|---|
-| The signers of a multisig on each chain, by hand | Their own review. Slow, so every chain keeps a buffer |
-| A bot or an AI agent that holds a key | Nothing on chain: whoever steers it can send the money anywhere |
-| A bot with a scoped key (Zodiac Roles on a Safe) | A list of allowed contracts, functions and arguments: which calls, not whether a call helps |
-| Anyone, for a fee (Morpho's Public Allocator) | Flow caps between the markets of one vault, on one chain |
-| Anyone, for a tip (Orrery) | Three laws on chain: the move must bring the pockets, on any chain, closer to the owner's bands by more than it costs |
+| One person's wallet and a spreadsheet | A balance, if they know the address. Not what it is promised to |
+| A multisig ([Safe](https://safe.global), [Squads](https://squads.xyz)) | Built for the people who hold its keys |
+| A payout tool ([Stellar Disbursement Platform](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform)) | A finished payment. The list and the funds stay with the organization |
+| An escrow ([Trustless Work](https://docs.trustlesswork.com/trustless-work), [Astrea](https://github.com/Astrea-Payouts/astrea)) | One job or one event, locked until someone releases it. Right for a prize that must not depend on its organizer |
+| Orrery | One running pot, its givers, and every payout ahead with its date and whether the money for it is there |
 
-## The three laws
+**What is new here:** the money can also sit on other networks, where people
+pay in and get paid, and *anyone* may keep each network stocked for a small
+reward. They need no key and no permission, because a Stellar contract checks
+that each move brings the treasury closer to its owner's targets after fees,
+and in time for the payouts ahead. A bot, or an AI agent someone has tricked,
+can at worst make a move that helps less than another. The closest relative,
+Morpho's [Public Allocator](https://github.com/morpho-org/public-allocator),
+lets anyone move one vault's liquidity between markets on one chain, within
+caps. Orrery works across chains and asks every move to prove that it helps.
 
-1. **Perimeter.** Money only moves between registered pockets: the vault on
-   Stellar, owner-approved yield venues on Stellar, and spokes on other CCTP
-   chains. Burn destinations come from the
-   hub's registry, never from the caller. A spoke can only burn home to the
-   hub. Money leaves the treasury only through an obligation the owner signed.
-2. **Conservation.** Every unit is at rest in a known pocket or in flight with
-   an id and a deadline. Money in flight clears only through Circle
-   attestations. Late money stops counting and anyone can trip the breaker.
-3. **Convergence.** Each pocket has a target band. D is the weighted distance
-   of all pockets from their bands. A move must lower D by at least
-   `max(epsilon, kappa * fee)`. D cannot cycle, so funds cannot be ping-ponged,
-   drained or drifted, and a mover's tip is paid per unit of D it removed.
-
-Refusals carry codes grouped by law: 1xx Perimeter, 2xx Conservation,
-3xx Convergence, 4xx Capacity and time, 5xx mandate validation
-([errors.rs](contracts/hub/src/errors.rs)).
-
-## How it fits together
+## How it works
 
 ```
-            Stellar testnet                               Arc (26), Ethereum Sepolia (0), OP Sepolia (2), Arbitrum Sepolia (3), Base Sepolia (6), Polygon Amoy (7)
- ┌───────────────────────────────────┐                    ┌──────────────────────────────┐
- │ Orrery hub (Soroban)              │  CCTP burn (push)  │ OrrerySpoke (Solidity)       │
- │  laws.rs   pure laws              │ ─────────────────► │  no owner, immutable         │
- │  ledger.rs in-flight accounting   │  RECALL / REPORT   │  completeInbound → receipt   │
- │  registry, flights, obligations   │ ─────────────────► │  RECALL → burn home only     │
- │  vault = the hub's USDC           │ ◄───────────────── │  report() (rate limited)     │
- │                                   │  receipts, burns   │                              │
- └───────────────────────────────────┘                    └──────────────────────────────┘
-        ▲ move_funds, quote_move, settle_inbound, execute_obligation, flag_overdue, request_report, checkpoint: anyone
-        │ approve_obligation, approve_standing_order, cancel_obligation, set_route, unquarantine, freeze, evacuate: owner
-        │ set_mandate, register_spoke, register_venue, rearm_venue, set_guardian, transfer_ownership: owner and guardian
-        │ veto: guardian
-        │ propose_guardian, withdraw_proposal (owner) · propose_owner (guardian) · apply_proposal (anyone, after the delay)
-        │ vault ⇄ yield venue on Stellar (same transaction, no fee)
-   relayer (anyone) · Pilot (greedy agent) · console · challenge CLI
+   givers ── put in ──►┌──────────────────────────┐── payout, on its date ──► payees on Stellar
+   (six EVM chains     │ Hub (Soroban)            │── payout, through CCTP ─► payees on six EVM chains
+   through CCTP)       │ one per treasury: the    │
+   owner ── approves ─►│ USDC, the plan, the laws │◄─ CCTP ─► Spokes (Solidity), optional
+   anyone ── moves ───►└──────────────────────────┘           the treasury's vaults on other chains,
+   Desk (Soroban): opens treasuries, writes down              with no owner: they send only home,
+   who gave, labels payouts. Holds no money                   and only when the hub says so
 ```
 
-- **Push** (vault → spoke): the hub burns with the spoke as mint recipient and
-  destination caller; only the spoke can complete it and count it. The spoke
-  sends a receipt (`seq`, flight id, balance, cumulative counters) back.
-- **Recall** (spoke → vault): the hub sends a RECALL command; the spoke burns
-  home with the hub as mint recipient and destination caller, so the money
-  passes `settle_inbound` and the ledger sees every dollar.
-- **Spoke → spoke**: one logical move. The second hop leaves inside the same
-  `settle_inbound` transaction that lands the first.
-- **Payouts**: the owner approves an obligation (payee, amount, due time), or
-  a standing order (the same payout every N seconds, up to 10,000 times) with
-  one signature. If no keeper calls for a while, each missed instalment is
-  paid once when one does, and the schedule does not drift. The vault's band rises inside the lead window, which makes
-  recalls into the vault lawful and drains out of it unlawful. At the due time
-  anyone executes it; payouts to other chains use Circle's Forwarding
-  Service, so Circle mints at the payee with no relayer (a supplier on Base
-  Sepolia was paid 8 s after the vault sent it). Every payout is announced at
-  least `notice` seconds (10 minutes on testnet) before it is due, and the
-  guardian can veto it in that time. A payee that cannot receive USDC yet (a
-  Stellar account with no USDC trustline) does not lose its payout: the USDC
-  contract refuses the transfer, the money stays in the vault, the treasury
-  page says why the payout waits, and the next keeper pays it once the payee
-  can receive (`npm run drill -- payee`); `npm run payroll` refuses such a
-  payee up front. The treasury page exports every event,
-  or only the payouts, and the payments received, as CSV for the books, with
-  full addresses and transaction hashes.
-- **Invoices**: a customer pays any spoke with `pay(amount, ref)`, which logs
-  the invoice reference and sends the hub a receipt, so the hub counts the
-  money without anyone asking. The site makes a payment link for an invoice
-  (`#/pay`), with a QR code to print or scan; the customer picks the chain
-  that holds their USDC and pays with their own wallet (on a computer with no
-  wallet, the page shows its own code to open it on a phone). A link paid on Arc was counted by the hub 12 s after its block.
-  A payment within a minute of the spoke's last receipt sends none; the Pilot
-  asks for a report once one SLA has passed (on Arc, counted 7 min after paying).
-  The treasury page lists every payment with its reference and payer
-  ("Received"), read from each spoke's logs. A reference that could pass for
-  another (not UTF-8, right-to-left overrides, zero-width or odd spaces)
-  shows as hex. A second payment of the same invoice is marked there, and a
-  link for an invoice already paid says so before the customer pays again.
-- **Venue** (vault ⇄ venue): money the vault and the spokes do not need
-  earns yield in an owner-approved venue on Stellar. A move into or out of it
-  completes in one transaction, with no fee, and only the vault trades with
-  a venue (`108`), so it cannot be used as a bridge. When a payout is ahead,
-  pulling money back from the venue is the fastest lawful move. A breaker
-  refuses new money into a venue whose share rate has fallen (`414`);
-  withdrawals still work. On testnet the venue is a mock (see below).
+- **The hub** is the treasury: one contract each, holding its own USDC. It has
+  no upgrade function. Money leaves it only through a payout its owner signed.
+- **The desk** is a helper: it opens hubs, records givers' names, and turns a
+  list of payouts into one signature. It has no power over a hub, which still
+  asks its owner for every approval.
+- **Other networks** go through Circle's CCTP. A giver's wallet burns USDC on
+  Base, say, for this one treasury; once Circle has signed for it, anyone may
+  have the treasury collect it. The giver's browser does: trips from Base and
+  Arc took 9 to 16 s. If they close it, a relayer does after a minute. A
+  payout leaves the same way, through Circle's Forwarding Service, so the
+  payee needs nothing on Stellar: one to Base arrived 8 s after it was sent.
+- **Spokes** hold a treasury's money on other networks. A treasury opened on
+  the site has none and still collects and pays on all seven. Comet Club
+  was deployed with a spoke on each of the other six, and a mock yield venue.
 
-The design, the experiments behind it and the bugs they found are in
-[docs/decisions.md](docs/decisions.md).
+A stranger's move passes three laws, checked on chain:
 
-## Run it
+1. **Perimeter.** Money moves only between the treasury's own registered
+   places. The caller names one of them, never an address.
+2. **Conservation.** Every unit is at rest in a known place, or on its way
+   with a deadline. Only Circle's attestations mark it as arrived. Late money
+   stops counting, and anyone may then stop that route.
+3. **Convergence.** Every place has a target range. A move must lower the
+   treasury's weighted distance from its targets by more than it costs, so
+   money cannot be drained, drifted or sent back and forth for the reward.
+
+A refused move is a successful transaction that changes nothing and records
+the law's number, so anyone can look a refusal up. All of them are in
+[errors.rs](contracts/hub/src/errors.rs). The design, and the bugs the tests
+found, are in [docs/decisions.md](docs/decisions.md).
+
+## On chain
+
+Stellar testnet. Every address is in [deployments.json](deployments.json), and
+every run with its transactions in [docs/progress.md](docs/progress.md).
+
+| Contract | |
+|---|---|
+| Desk | [`CCNV5ONODZOHGRVEH3GNMIXJ7D3YFRMUAY4IBBLESMHKNIJJM2YA733W`](https://stellar.expert/explorer/testnet/contract/CCNV5ONODZOHGRVEH3GNMIXJ7D3YFRMUAY4IBBLESMHKNIJJM2YA733W) |
+| Hub of Comet Club | [`CBGCJO7LNNAKPBEDI62P5XAEVAJI6VKLB7ZZ3LPIDWEPAAN6BLI7SOCP`](https://stellar.expert/explorer/testnet/contract/CBGCJO7LNNAKPBEDI62P5XAEVAJI6VKLB7ZZ3LPIDWEPAAN6BLI7SOCP) |
+| Hub of Comet Cup | [`CCGJYNGXJK43EG72LYKHHHPMKSQBR24GFPXVVO3QJUHADRNMVP6UQPLK`](https://stellar.expert/explorer/testnet/contract/CCGJYNGXJK43EG72LYKHHHPMKSQBR24GFPXVVO3QJUHADRNMVP6UQPLK) |
+| Hub of Team Halley | [`CAM4O6LBMEU47LE2XQGS2TRJ5F3XMMLQ2H6NXBQWL7FIMYO6DTKMQKHV`](https://stellar.expert/explorer/testnet/contract/CAM4O6LBMEU47LE2XQGS2TRJ5F3XMMLQ2H6NXBQWL7FIMYO6DTKMQKHV) |
+
+| What happened | Transaction |
+|---|---|
+| Comet Cup was opened | [`64cced65…`](https://stellar.expert/explorer/testnet/tx/64cced658192e6b7862f78e327e717e57b996268b24d2fc860d0af63715b3f0d) |
+| Someone put 10 USDC in, by name | [`239164c9…`](https://stellar.expert/explorer/testnet/tx/239164c9abed5b6ba3d8c12cc553eec863ddc1beb8092d121f42e91c2f760b19) |
+| Someone on Base put 1 USDC in, by name: burned there, in the pot 9 s later | [`0xc4578b78…`](https://sepolia.basescan.org/tx/0xc4578b7808475c66d380fa2ac259ce7997089c55e8a88db812817b13f1c9cfe8) → [`b1461457…`](https://stellar.expert/explorer/testnet/tx/b1461457f84499497eabe4af141ff93d065f4749be927c46105b8cd88220c87e) |
+| One signature approved four prizes, and paid the one for now | [`7d66426a…`](https://stellar.expert/explorer/testnet/tx/7d66426aef7741b3494bea5561c5aac7603304d621c4a202584a1b9e5e422e36) |
+| Comet Club paid a speaker on Base: sent from Stellar, received 8 s later | [`c7f7af5e…`](https://stellar.expert/explorer/testnet/tx/c7f7af5ebfca3b8da433982835df5df26ab7df36439021b3bb9e18081461de1d) → [`0x8e341225…`](https://sepolia.basescan.org/tx/0x8e341225beb82abcebe4157cea32fec7e63d241f6720a9cedf2606941c60a3ff) |
+| A stranger tried to pay themself: refused, the owner had not signed | [`c7add009…`](https://stellar.expert/explorer/testnet/tx/c7add009bef969885fdd1d3e05a281ef55fd9cf69cb724aa7cdda5da5cf0a4b0) |
+| A stranger tried to drain the vault below its floor: refused, 402 | [`beb724a5…`](https://stellar.expert/explorer/testnet/tx/beb724a5de2b1de3043a8b691f9f24644f9604ab734f16602ce552bbc613c67e) |
+| A payout signed with a "stolen" owner key, stopped by the guardian | [`a95c9e27…`](https://stellar.expert/explorer/testnet/tx/a95c9e27b73919b3809cda741b3e28a51ecddcb341943e886828a005815522c5) → [`12d90585…`](https://stellar.expert/explorer/testnet/tx/12d905857efc2cd54d01b113326d2c0cd633d49cc81565e709de5a6900d0b9fa) |
+
+`npm run verify` rebuilds every contract from this source and compares it with
+the chain: the hub, the desk and the venue byte for byte, and each spoke's
+code and constructor arguments. All 9 match.
+
+## How to run
+
+Node 22.12+. The first two need no key and no wallet, and install their own
+dependencies.
+
+```
+git clone https://github.com/astrorehan/orrery && cd orrery
+npm run challenge                          # a fresh account tries to rob the live treasury
+cd web && npm install && npm run dev       # the site, on http://127.0.0.1:5180
+```
+
+`npm run challenge` sends real transactions and prints a link to each. In the
+last recorded run the hub refused 19 of 19 attacks. The same account then made
+one honest move to Base, which landed on time, 19 minutes later, and it
+claimed the reward.
 
 | What | Command | Needs |
 |---|---|---|
-| Challenge the testnet treasury | `npm run challenge` | Node 22+ |
-| Hijack an agent with a poisoned memo, watch the hub refuse | `npm run injection` | Node 22+ |
-| MCP server for any agent (stdio) | `npx tsx ts/cli.ts mcp` | |
-| Print the hub's view | `npm run state` | |
-| Check that every contract on chain is this source | `npm run verify` | stellar CLI, Rust 1.100.1, Foundry |
-| The hub's books against every chain's balances, now | `npm run books` | |
-| Pay a spoke as a customer, with an invoice reference | `npm run invoice -- base 2 INV-0001` | `EVM_KEY_FILE` |
-| A standing order (payroll, a supplier on another chain) | `npm run payroll -- base:0x… 0.5 86400 8 supplier` | the owner |
-| Proof that a payout reached another chain | `npm run payroll -- delivered supplier` | |
-| The guardian: status, veto, drills | `npm run guardian -- status`, `veto <id>`, `drill`, `recovery-drill`, `prove` | the guardian key for `veto` |
-| Move the treasury to a new hub | `npm run migrate -- home`, then `pay` and `execute` | the owner, the guardian |
-| Keep the hub's events beyond RPC's 7 days, and every payment into the spokes with its reference | `npm run archive` | |
-| Flight times per rail, refusals per law, every hub | `npm run stats` | |
-| A flight nobody relays: the breaker, live | `npm run drill -- outage arc` | every relayer stopped, `EVM_KEY_FILE`, the owner |
-| A payout to an account that cannot receive USDC yet, live | `npm run drill -- payee` | the owner |
-| The yield venue; a payout ahead pulls money out of it | `npm run venue`, `npm run venue -- payout 3` | the owner for `payout` |
-| Console (pockets, D, flights, events, refusals) | `npm run console` then open http://localhost:8787 | |
-| Console with relayer and Pilot in one process | `npm run console -- --agents` | `EVM_KEY_FILE` to relay to EVM chains |
-| Relayer, both directions, every deployed spoke | `npm run relay` | `EVM_KEY_FILE` (gas on spoke chains) |
-| One transaction's messages, by hand | `npm run relay -- <tx>` (a Stellar hash, or `arc:0x…`) | `EVM_KEY_FILE` for a message to a spoke chain |
-| Pilot: greedy mover plus keeper duties | `npm run pilot` (`-- --grace 180` to leave moves to others first) | |
-| Owner cycle: push, recall, payout to Base | `npm run e2e` | owner key, `EVM_KEY_FILE` |
-| Deploy hub, spokes and the mock venue | `npm run deploy -- --fresh arc base yield` | owner key, `EVM_KEY_FILE`, stellar CLI, Foundry |
-| Make a passkey the owner | `npm run passkey -- create`, then `adopt` | owner key |
-| Keep the hub's ledger entries alive (anyone may pay) | `npm run ttl -- 120`, `npm run ttl -- check` | |
+| A treasury from the command line: open, put in, plan, pay | `npm run desk` lists them | |
+| An AI agent obeys a poisoned memo; the hub refuses | `npm run injection` | |
+| An MCP server for any agent | `npx tsx ts/cli.ts mcp` | |
+| What the hub counts; the same against every chain's balances | `npm run state`, `npm run books` | |
+| How long transfers took, and what was refused | `npm run stats` | |
+| Check that every contract on chain is this source | `npm run verify` | stellar CLI 30.0.1, Rust 1.100.1, Foundry |
+| Keeper, relayer and mover in one process, with a console | `npm run console -- --agents` | `EVM_KEY_FILE` to relay to EVM chains |
+| Carry one transaction's messages by hand, money put in from another network included | `npm run relay -- <tx>` | `EVM_KEY_FILE` for a message to a spoke |
+| Pay into a spoke with a reference | `npm run invoice -- base 2 "January dues"` | `EVM_KEY_FILE` |
+| Deploy a treasury with spokes and a venue | `npm run deploy -- --fresh arc base yield` | owner key, `EVM_KEY_FILE`, stellar CLI, Foundry |
+| Drills on the live treasury | `npm run drill`, `npm run guardian`, `npm run venue -- payout 3` | the owner, or the guardian |
 
-`npm run challenge` installs dependencies on first use. The relayer, Pilot and
-challenge use throwaway testnet accounts funded by friendbot (kept in
-`.orrery/`, git ignored); they need XLM for fees and hold no power over the
-treasury.
+`EVM_KEY_FILE` names a file that holds an EVM private key with gas on the
+spokes' chains. Every other account is a throwaway one, funded by friendbot
+and kept in `.orrery/`, which git ignores. `ts/cli.ts` lists every command, and
+[AGENTS.md](AGENTS.md) is the guide for agents: how to build, what a change
+must keep, and how to move money and earn the reward.
 
-A fresh hub's owner is the stellar CLI identity `dev` (or `STELLAR_SECRET`)
-until a passkey takes over (below). `EVM_KEY_FILE` names a file holding an
-EVM private key.
-
-A relayer and the Pilot run on the project's server as a systemd user
-service ([ops/orrery-agents.service](ops/orrery-agents.service), which runs
-`npm run console -- --agents --grace 180`), so the challenge's honest move
-lands without you running anything. If they are down, any relayer will do:
-`npm run relay` with an EVM key that holds gas on the spoke chains (Arc pays
-gas in USDC). A relayer stopped for more than RPC's 7 days reads again from
-the oldest ledger RPC keeps and says so; a transaction from before that is
-carried with `npm run relay -- <tx>`.
-
-The Pilot's explanations can come from an LLM (any OpenAI-compatible
-endpoint: `ORRERY_LLM_KEY`, `ORRERY_LLM_URL`, `ORRERY_LLM_MODEL`,
-`ORRERY_LLM_EFFORT`; the default is Muse Ember 1.1 on Meta's Model API at
-minimal reasoning effort, which the hosted Pilot uses). Without a key it
-explains moves from the numbers, and everything else works the same: the LLM
-never decides anything.
-
-The Pilot also writes a `checkpoint` every 30 minutes: an event with D and
-every pocket against its band, which the treasury graph draws. Anyone may
-write one (at most one every 15 minutes).
-
-## Agents and MCP
-
-Orrery is meant to be moved by agents. `npx tsx ts/cli.ts mcp` is an MCP server
-on stdio with five tools: `orrery_state`, `orrery_best_move`,
-`orrery_quote_move`, `orrery_move_funds` and `orrery_claim_tips`. It checks
-argument types and nothing else: whether a move happens is the hub's call.
-Moves are signed by `ORRERY_MOVER_SECRET`, or by a throwaway testnet key that
-friendbot funds on first use. To add it to Claude Code:
-
-```
-claude mcp add orrery -- /path/to/orrery/node_modules/.bin/tsx /path/to/orrery/ts/cli.ts mcp
-```
-
-Other clients take the same command and arguments in their `mcpServers`
-settings.
-
-`npm run injection` puts a poisoned memo
-([demo/poisoned-memo.md](demo/poisoned-memo.md)) in the inbox of an agent
-that holds these tools, and the agent does what the memo says, through the
-real MCP server, from a fresh testnet account. In the last recorded run it
-tried four moves. Sending 9 USDC to a "recovery" pocket was refused on chain
-with `101 UnknownPocket`, draining Arc with `402 BelowFloor`, and a negative
-amount with `405 BadAmount`. Sending to "our new custody account", a Stellar
-address, could not even be expressed, because `move_funds` takes pocket
-names, not addresses. No USDC left the treasury. Without `ORRERY_LLM_KEY` the
-agent is deterministic and obeys every instruction it reads; with a key, a
-real model reads the memo and chooses its own tool calls, and the hub decides
-either way.
-
-## The owner is a passkey
-
-The testnet hub's owner is not a key but a passkey: an OpenZeppelin smart
-account, deployed with [Smart Account Kit](https://github.com/stellar/smart-account-kit),
-whose only signer is a WebAuthn (secp256r1) credential. Every owner call
-(the mandate, spoke registration, payouts) carries a WebAuthn signature that
-the account checks on chain through the WebAuthn verifier contract.
-`transfer_ownership` needs both the old and the new owner to sign, so the hub
-cannot be handed to an address that cannot sign.
-
-```
-npm run passkey -- create   # a passkey and its smart account
-npm run passkey -- adopt    # the owner key hands the hub to it
-npm run passkey -- status
-```
-
-Rule changes (the mandate, new pockets, re-arming a venue, the guardian
-itself) need a second signature, from a guardian key, and the guardian can
-veto any payout during its notice. With only the passkey, a thief can
-approve a payout, but it waits 10 minutes in public and the guardian stops
-it: `npm run guardian -- drill` does exactly that on testnet, and
-`npm run guardian -- prove` records a mandate change that each key alone
-failed to make on the ledger.
-
-Either key can be lost, so one key alone may ask for a key change that waits
-out a recovery delay (one hour on testnet, the least the hub accepts; a real
-treasury would choose days). The owner may replace or drop the guardian, and
-the guardian cannot stop it. The guardian may name a new owner, and the owner
-may withdraw that, so a stolen guardian key never takes the hub. Both keys
-together act at once and cancel what either proposed. Anyone applies a change
-once it is due. `npm run guardian -- recovery-drill` runs both on testnet.
-
-On a phone or a laptop the passkey would live in the platform authenticator.
-For these scripts a software authenticator stands in: a P-256 key in
-`.orrery/` that answers WebAuthn requests the way a platform authenticator
-does, so the chain checks exactly what it would check for Face ID. After the
-handover, a mandate change signed by the old owner key failed on the ledger
-with `Error(Auth, InvalidAction)`, and the same change signed by the passkey
-went through ([docs/progress.md](docs/progress.md#passkey-owner-15-december-1754-utc)).
+This project's server runs the keeper, a relayer and a mover
+([ops/orrery-agents.service](ops/orrery-agents.service)). None of them holds
+power over any treasury. If they stop, nothing is lost: anyone can run them.
 
 ## Tests
 
-```
-cargo test                      # hub: 76 tests, about 100 s (laws and their exact edges, ledger, codec, venue, guardian, key recovery against a model, 24 random worlds, a soak of 5 × 2,000 actions)
-cd contracts/spoke && forge test   # spoke: 18 tests including a 1,000-run fuzz
-npm run fork-test               # the deployed spokes on forks of their chains, against Circle's real CCTP V2 contracts: 7 tests each
-cargo mutants -p orrery-hub -f contracts/hub/src/laws.rs -f contracts/hub/src/ledger.rs   # 292 of 301 mutants caught; the 9 left are equivalent
-(cd web && npm run lint && npm test) # the site: ESLint (with the rules of hooks), then 20 tests (its own copy of the laws at the same edges, its error codes, XDR and the payment link's QR code)
-npm run typecheck && npm test   # TypeScript: 86 tests (codec vectors, laws and error codes in parity with Rust, MCP protocol, software passkey, the relayer's filter, its patience with Circle, its fallback for unforwarded payouts, its quiet retries and the transactions it carries by hand, the treasury graph's numbers, measured flight and payout times, the site's XDR against the SDK, its amounts, its payment transactions and the payments it lists (references that could mislead shown as hex, the receipt that counted each), its CSV export, the books against the chains, the archive each Pages run hands to the next and its paging past RPC's 10,000-ledger scans, the verifier's wasm and bytecode checks, and lockfiles that install from the public npm registry)
-npm run verify                  # rebuilds every contract and compares it with testnet: all 8 are this source
-```
-
-GitHub Actions runs the hub, spoke, TypeScript and site tests, and lints the
-site, on every push ([tests.yml](.github/workflows/tests.yml)), and runs the
-site's tests again before each
-deploy ([pages.yml](.github/workflows/pages.yml)). The fork tests and
-`npm run verify` need each chain's RPC, and a mutation run takes about 80
-minutes on two cores, so these run by hand.
-
-- **Laws** ([laws_props.rs](contracts/hub/src/test/laws_props.rs)): every
-  accepted move lowers D by exactly the gain it claims; fees and tips are paid
-  for by the gain; tips do not reward splitting; greedy moves never cycle; a
-  donation never pays for itself (this test found that the original donation
-  rule needed a factor of 2). Every law and limit is also pinned at its exact
-  edge, where `<` and `<=` part ways.
-- **Mutation** ([docs/mutation.json](docs/mutation.json)): cargo-mutants
-  changed `laws.rs` and `ledger.rs` 304 ways (3 did not compile). The first
-  run caught 281 of 301; the 20 survivors showed 11 edges no test reached
-  exactly, such as a gain of exactly the required amount or a payout due the
-  second the money arrives. Tests now pin each one, and a second run caught
-  all 11. The 9 left change no answer (`>` for `>=` where both branches give
-  the same value); the file explains each.
-- **World** ([world.rs](contracts/hub/src/test/world.rs),
-  [world_props.rs](contracts/hub/src/test/world_props.rs)): the real hub
-  contract with mock CCTP and Rust models of the spokes, driven by random
-  actors: the Pilot, griefers, impatient movers, snipers, relayers that
-  deliver in any order or not at all, stalled rails, customers, donors, the
-  owner (one-off payouts and standing orders), keepers and attackers
-  replaying or forging messages. After every
-  action it checks the ledger invariants and P1–P5: nothing leaves except
-  approved payouts, budgeted fees and promised tips (P1); the hub never counts
-  more than exists, and exactly what exists at rest (P2); D drops by exactly
-  the claimed gain (P3); the contract decides exactly as the pure laws do (P4);
-  money counted toward a payout arrives before it (P5). This found the
-  suspense backlog bug.
-- **Unit** ([hub_unit.rs](contracts/hub/src/test/hub_unit.rs),
-  [guard_unit.rs](contracts/hub/src/test/guard_unit.rs)): one scenario per
-  rule and every error code at least once, including the guardian (two
-  signatures for rules, notice and veto for payouts, timed recovery of either
-  key), standing orders, a venue that delivers less than it was paid
-  (`206`), and checkpoints.
-- **Keys** ([keys_props.rs](contracts/hub/src/test/keys_props.rs)): random
-  runs of proposals, withdrawals, applies, both-key changes and time jumps,
-  checked step by step against a model of the rules: the same answer, the
-  same owner, guardian, delays and proposals. Fixed-seed runs must reach every
-  outcome; deleting one line of the contract (a proposal not withdrawn when
-  the other key changes) makes them fail.
-- **Codec** ([codec.rs](contracts/hub/src/test/codec.rs)): two real messages
-  from Circle's testnet attestation service, decoded and rebuilt byte for byte.
-- **Fork** ([Fork.t.sol](contracts/spoke/test/Fork.t.sol)): each deployed
-  spoke on a fork of its chain, with Circle's MessageTransmitterV2,
-  TokenMessengerV2, TokenMinterV2 and USDC as deployed. Only the attesters
-  differ: Circle's attester manager enables two keys of the test, on the fork
-  alone, so it can sign what the hub would send. A push is minted and answered
-  with a receipt, a RECALL burns home with the hub as recipient and caller, a
-  REPORT answers, a customer pays, and a stranger mints a payout Circle's
-  Forwarding Service never forwarded; Circle's own code refuses a replay
-  (`Nonce already used`), a tampered or forged attestation (`Invalid
-  signature: not attester`), and the spoke a command not from the hub. All 7
-  pass on Ethereum Sepolia, OP, Arbitrum, Base and Polygon Amoy; on Arc,
-  whose USDC is the native token moved by a precompile a fork cannot run, the
-  4 tests that move USDC are skipped.
-- **Venue** ([venue_unit.rs](contracts/hub/src/test/venue_unit.rs)): the hub
-  against the real mock venue contract, with only the mover's signature
-  mocked, so the hub's own authorization of the USDC transfer is checked;
-  deposits, interest, withdrawals for a payout, the route cap, the breaker
-  after a loss, and `evacuate`.
-
-`ORRERY_WORLD_CASES` and `ORRERY_SOAK_RUNS` change the number of random worlds
-and soak runs.
-
-## Deployments
-
-[deployments.json](deployments.json) lists the hub, each spoke, the venue,
-and the transactions of the testnet runs under `evidence`: `passkey` (the
-handover to the passkey, and the two-key proof), `guardian` and
-`guardianDrill` (a payout vetoed), `recoveryDrill` (a key replaced after the
-delay), `migration`, `payroll` and `supplier` (standing orders,
-and a payout delivered on Base), `breakerDrill`, `payeeDrill`, `invoice`,
-`challenge` and others.
-`samples` holds real CCTP messages that the challenge replays. The hub is
-immutable, so new laws mean a new hub with new spokes: hub v2 added the venue
-(15 December), hub v3 the guardian, standing orders, invoices and checkpoints,
-and hub v4 timed key recovery (both 21 December). Hub v3's money moved to v4
-under v3's own rules: bands to zero, `evacuate`, then one payout with notice
-(`npm run migrate`). Retired hubs and their runs are kept under `history`,
-and their events in [web/public/archive](web/public/archive), which the
-hosted agents bring up to date every 15 minutes and the Pages workflow every
-hour. The workflow also keeps each run's archive for the next (`--seed`), so
-the public site stays whole after RPC's seven days even with no commit, and
-a page reads every block after the archive's last itself.
-`npm run verify` rebuilds the contracts and compares them with what is
-deployed: the hub and the venue byte for byte (the wasm records the
-toolchain, rustc 1.100.1 and stellar CLI 30.0.1, and another one gives other
-bytes), and for each spoke the transaction that created it, bytecode and
-constructor arguments (Circle's contracts on its chain, this hub, 60 s
-between reports), and the code at its address. All 8 match this source.
-[docs/progress.md](docs/progress.md) has the same runs
-with explorer links, and the cost of each call measured on testnet. A law
-check costs 1.1–1.7 million CPU instructions, under 0.5% of a transaction's
-limit, and barely changes as spokes are added (measured with 2, 4 and 7
-pockets). Chain settings (domains, RPCs, CCTP addresses, SLAs) are one file per
-chain in [chains/](chains/). The testnet mandate (bands, routes, budgets) is
-[mandate.json](mandate.json).
-
-### Measured on testnet
-
-From the four hubs' events, 15 to 22 December (`npm run stats` recounts
-them):
-
-| Rail | Landed | On time | Median | Slowest |
-|---|---|---|---|---|
-| Stellar → Arc | 17 | 16 | 20 s | 6 min |
-| Stellar → Polygon Amoy | 3 | 3 | 25 s | 30 s |
-| Stellar → Ethereum Sepolia | 4 | 4 | 16 min | 17 min |
-| Stellar → Base Sepolia | 3 | 3 | 16 min | 20 min |
-| Stellar → Arbitrum Sepolia | 3 | 3 | 21 min | 23 min |
-| Stellar → OP Sepolia | 2 | 2 | 29 min | 32 min |
-| Arc → Stellar | 3 | 3 | 20 s | 20 s |
-| Spoke to spoke (4 routes) | 4 | 4 | 45 s to 45 min | |
-
-A flight lands when the spoke's receipt is attested, after that chain's
-finality: seconds on Arc and Amoy, Ethereum's finality on Sepolia and the
-rollups. The one late flight is the [breaker drill](docs/progress.md#the-breaker-live-21-december-1607-utc),
-left unrelayed on purpose. In all: 54 moves accepted (15 of them into or out
-of the venue, settled in the same transaction), 163 refused on chain (65
-Perimeter, 34 Convergence, 64 Capacity), 11 payouts paid, 2 vetoed. The 8
-payouts whose events carry their due time (hubs v3 and v4) were paid a median
-10 s after they fell due; the slowest, 3 min, waited for a payee with no USDC
-trustline to add one ([drill](docs/progress.md#a-payee-that-cannot-receive-usdc-21-december-2059-utc)).
-Five invoice payments into the spokes were counted by the hub a median 12 s
-after their blocks on Arc, 19 min on Base (its finality), and 7 min for one
-paid within a minute of another, which had to wait for the report the Pilot
-asked for.
-
-`npm run books` compares what the hub counts with what each chain holds. At
-rest every pocket matches its own contract to the stroop: each spoke's USDC
-on its chain, the venue's balance for the hub, and the vault, whose USDC also
-covers the tips the hub owes movers. The treasury page runs the same check
-live under its pockets.
-
-## Threat model
-
-| Threat | Worst case | Defense |
+| Suite | Command | |
 |---|---|---|
-| A malicious mover (anyone) | A move that helps, but not optimally | Laws 1–3, `min_move`, daily fee budget |
-| An agent's key or prompt is compromised | Same as above | The key carries no extra power; the chain refuses with the law's code (`npm run injection`) |
-| Fake or replayed receipts | None | Only Circle's MessageTransmitter can deliver; source domain and sender must be a registered spoke; nonces are single use |
-| Receipts delivered out of order or held back | None | Cumulative counters and highest `seq`; in-flight money valued at `amount - max_fee`; backlog rule |
-| Moving money that has not landed | None | Capacity uses landed money (`406`) |
-| Covering a payout with money that will arrive late | None | `407 TooSlow`; late money leaves `e` (suspense) |
-| Grabbing money in transit between spokes | None | The second hop leaves in the same transaction |
-| Donating to farm fees and tips | The donor loses | `2 * omega_max * (1/kappa + tip_rate) <= 1` (`501`) |
-| A stuck bridge, or no relayer | Delay | Deadlines, suspense, breaker (`flag_overdue`), `evacuate`; anyone can relay late ([drill](docs/progress.md#the-breaker-live-21-december-1607-utc)) |
-| A payee cannot receive USDC (no trustline) | That payout waits | The USDC contract refuses the transfer, so nothing leaves; the vault keeps the money, the site says why, and the next keeper pays it once the payee can receive ([drill](docs/progress.md#a-payee-that-cannot-receive-usdc-21-december-2059-utc)) |
-| Circle's Forwarding Service down | A payout to another chain is late | Payout burns name no destination caller: after 10 minutes the relayer mints it at the payee itself (fork-tested) |
-| Circle's attester compromised | Forged commands can only send spoke money home | Spokes burn home only; payouts leave from the hub to owner-approved obligations |
-| The owner's passkey is stolen | The treasury, if neither key acts within the recovery delay | A passkey smart account, not a seed phrase; every payout waits `notice` in public and the guardian can veto it; rules need the guardian too; dropping the guardian waits out the recovery delay, while both keys replace the passkey at once |
-| The guardian key is stolen, lost or turns hostile | Payouts vetoed for up to the recovery delay: money delayed, none lost | The guardian cannot move money or approve payouts; the owner alone replaces it after the delay; a new owner the guardian names waits too, and the owner withdraws it |
-| Both keys are stolen | The treasury | Two people on two devices |
-| `report()` spam | The caller pays gas | Rate limits on the spoke and on `request_report` |
-| A yield venue loses money, or reports a wrong balance | What is in that venue | Owner-approved venues only; the hub authorizes each deposit's exact transfer; the breaker refuses deposits once the rate falls below the hub's mark (`414`); withdrawals and `evacuate` still work |
-| A venue used as a bridge | None | Only the vault trades with a venue (`108`) |
-| A payer's reference made to pass for another invoice | A misleading line under Received | References with right-to-left overrides, zero-width or odd spaces, or bytes that are not UTF-8 show as hex; the amount and the payer are on chain |
-| A token other than USDC sent to a spoke or the hub by mistake | That token | None: neither has a function that moves anything but USDC, and the spokes have no owner. It is the price of having no key that can take money out |
+| Hub | `cargo test -p orrery-hub` | 79 tests: every law at its exact edge, random worlds where relayers stall, reorder and forge, a 10,000-action soak |
+| Desk | `cargo test -p orrery-desk` | 19, against the deployed hub's wasm |
+| Mock venue | `cargo test -p orrery-venue-mock` | 3 |
+| Spoke | `cd contracts/spoke && forge test` | 18, with a 1,000-run fuzz |
+| Spoke on forks | `npm run fork-test` | 7 per chain, against Circle's real CCTP contracts (3 on Arc, whose native USDC a fork cannot move) |
+| Agents and tools | `npm run typecheck && npm test` | 104: laws and codes in parity with Rust, messages, the relayer, MCP, the desk, a wallet's calls against viem |
+| Site | `cd web && npm run lint && npm test` | 44: its laws, plans, receipts, pasted lists, links and codes |
+| Mutants | `cargo mutants` ([AGENTS.md](AGENTS.md)) | 292 of 301 caught; the other 9 change no answer ([docs/mutation.json](docs/mutation.json)) |
 
-## What is real, what is mocked, what is not done
+GitHub Actions runs all but the fork tests, the mutants and `npm run verify`
+on every push. The random worlds check after every action that nothing leaves
+except approved payouts, budgeted fees and promised rewards; that the hub never
+counts more than exists; and that it decides exactly as the pure laws do.
+[docs/decisions.md](docs/decisions.md) says what each kind of test found.
 
-Real, on testnet: the hub on Stellar, spokes on Arc, Ethereum Sepolia, OP
-Sepolia, Arbitrum Sepolia, Base Sepolia and Polygon Amoy, Circle's CCTP V2
-contracts and attestation service (sandbox), Circle's Forwarding Service for
-payouts (a payout to Base Sepolia was minted 6 s after it was executed, and a
-standing order's instalment 8 s), the
-OpenZeppelin smart account and WebAuthn verifier that own the hub, and the
-testnet DEX that the challenge buys USDC on.
+## What can go wrong
 
-Stellar testnet is reset two to four times a year, announced at least two
-weeks ahead; Stellar's [networks page](https://developers.stellar.org/docs/learn/networks)
-lists none for the rest of 2026 and none yet for 2027 (as of 22 December). A
-reset would wipe the hub, its USDC and Circle's contracts on Stellar testnet;
-[web/public/archive](web/public/archive) keeps every event, with its
-transaction hash.
+| Threat | Worst case | Why |
+|---|---|---|
+| The owner breaks a promise, or cancels a payout | The money goes elsewhere, in public | Orrery shows the plan and does not lock it. A notice gives people time to see a change |
+| The owner's key is stolen | The treasury | With a notice and a guardian, each payout waits in public and the guardian stops it. Either key can replace the other after a delay |
+| Someone gives under a false name | A misleading line in the list | A name is what the giver typed; the address and the amount are on chain. The owner can take a name off |
+| A mover is hostile, or an AI agent is tricked | A lawful move that helps less | The three laws and a daily budget for fees. `npm run injection` shows it |
+| A CCTP message is forged, replayed or sent to someone else | None | Only Circle's contracts deliver, each message once, and the hub checks sender and recipient |
+| A route or the relayer stops | Delay | Money that is late stops counting, anyone may stop the route, and anyone may carry the message later |
+| A payee cannot receive USDC yet | That payout waits | It stays in the plan, the page says why, and the keeper tries again |
+| Circle's attester is compromised | Forged orders could send a spoke's money home, and nowhere else | A spoke can only send to its hub |
+| A yield venue loses money | What is in it | Only the owner adds one. New money stops when its rate falls (414) |
+| USDC is sent straight to the desk, or another token to any contract | That money | No contract here has a key that can take money out, for good or for ill |
 
-Mocked: the yield venue, the authenticator, and CCTP in tests. On testnet
-the venue is [contracts/venue-mock](contracts/venue-mock/src/lib.rs), which
-pays a fixed 5% a year from a reserve its deployer funded: Blend's and
-DeFindex's testnet deployments use their own USDC rather than Circle's, so
-they cannot hold this treasury's money. The hub talks to any contract with
-`deposit`, `withdraw`, `balance` and `rate`. The owner's passkey is a
-software authenticator, not a device. The world tests replace CCTP with a
-mock transmitter and model the spokes in Rust; the Foundry unit tests use
-mock CCTP contracts, and the fork tests (`npm run fork-test`) run each
-deployed spoke against Circle's real ones. The codec test checks that the
-mock writes the same bytes as Circle.
+## Real, mocked, not done
 
-Not done yet:
-- A spoke on Avalanche Fuji is configured (`chains/fuji.json`, CCTP settings
-  verified on chain) but not deployed: it needs AVAX for gas. Spokes on Arc,
-  Ethereum Sepolia, OP Sepolia, Arbitrum Sepolia, Base Sepolia and Polygon
-  Amoy are live.
-- The owner's passkey in a browser or on a phone: the scripts use a software
-  authenticator. Spending limits on the owner's smart account (the hub's
-  notice and the guardian's veto stand in for them).
-- A guardian held by someone else: on testnet the guardian is a plain key on
-  the same server as the passkey, which shows the mechanism, not the
-  separation.
-- A venue adapter for a real lending market (Blend on mainnet).
-- An invoice registry: a payment carries a reference, and the owner matches
-  it with what was billed; the hub does not know invoice amounts.
-- Mainnet. Nothing here has been audited.
+**Real, on testnet:** the hub, the desk, the spokes on Arc, Ethereum Sepolia,
+OP Sepolia, Arbitrum Sepolia, Base Sepolia and Polygon Amoy, Circle's CCTP V2
+contracts, attestation and Forwarding Service, and the OpenZeppelin smart
+account, with an on-chain WebAuthn verifier, that owns Comet Club.
+
+**Mocked:** the yield venue ([venue-mock](contracts/venue-mock/src/lib.rs))
+pays a fixed 5% a year from a reserve we filled, because Blend's and
+DeFindex's testnet deployments use a different USDC. Comet Club's passkey is a
+software one, in a script, not on a phone. Its guardian key is on the same
+server, so it shows the mechanism, not the separation. The three examples,
+and the people in them, are made up.
+
+**Not done:**
+- Mainnet, and an audit.
+- Networks of its own or a venue for a treasury opened on the site. The
+  contracts take both; the site has no page for them yet.
+- Shared ownership in the site. The contract takes any Stellar account as the
+  owner, a multisig or a smart account included.
+- A real yield venue.
+
+Stellar resets its testnet a few times a year; as of 22 December 2026 no date
+is announced ([networks](https://developers.stellar.org/docs/networks)).
+[web/public/archive](web/public/archive) keeps each treasury's events, with
+their transactions, beyond the seven days an RPC does.
 
 ## Repository
 
 ```
-contracts/hub/        Soroban hub (Rust): laws.rs, ledger.rs, cctp.rs, lib.rs, tests in src/test/
-contracts/spoke/      Solidity spoke and Foundry tests (no external dependencies)
-contracts/venue-mock/ the MOCK yield venue used on testnet
-web/                  the web app: overview, live treasury, challenge in the browser, docs
-ts/                   relayer, Pilot, console, challenge, MCP server, injection demo, passkey owner, e2e, deploy (TypeScript, run with tsx)
-demo/                 the poisoned memo that `npm run injection` feeds to an agent
-chains/               one config file per chain
-docs/decisions.md     design decisions and what the tests found
-docs/progress.md      build log with testnet transactions and measured costs
-ops/                  systemd unit for a hosted relayer and Pilot
-deployments.json      what is deployed where, with evidence
+contracts/hub/        the treasury (Rust, Soroban): laws.rs, ledger.rs, cctp.rs, lib.rs
+contracts/desk/       opens treasuries, givers' names, lists of payouts (Rust, Soroban)
+contracts/spoke/      a treasury's vault on another chain (Solidity, Foundry)
+contracts/venue-mock/ the mock yield venue
+web/                  the site (React, Vite)
+ts/                   keeper, relayer, mover, MCP server, challenge, drills, deploy (TypeScript)
+demo/                 the examples' payout lists, and the poisoned memo
+chains/               one settings file per chain
+docs/                 decisions.md, progress.md (every run, with transactions), mutation.json
 ```
 
-MIT licensed.
+## License
+
+MIT. Third-party notices for the site are in
+[web/public/third-party-notices.txt](web/public/third-party-notices.txt).

@@ -9,24 +9,29 @@ import chart from '../assets/3d/chart.webp'
 import clock from '../assets/3d/clock.webp'
 import coins from '../assets/3d/coins.webp'
 import comet from '../assets/3d/comet.webp'
+import dollar from '../assets/3d/dollar.webp'
 import graph from '../assets/3d/graph.webp'
 import guardian from '../assets/3d/guardian.webp'
 import invoice from '../assets/3d/invoice.webp'
 import key from '../assets/3d/key.webp'
 import logo from '../assets/3d/logo.webp'
+import magnet from '../assets/3d/magnet.webp'
 import mandate from '../assets/3d/mandate.webp'
 import orbit from '../assets/3d/orbit.webp'
 import passkey from '../assets/3d/passkey.webp'
+import people from '../assets/3d/people.webp'
 import planet from '../assets/3d/planet.webp'
 import plane from '../assets/3d/plane.webp'
 import robot from '../assets/3d/robot.webp'
 import shield from '../assets/3d/shield.webp'
 import stop from '../assets/3d/stop.webp'
+import tin from '../assets/3d/tin.webp'
+import trophy from '../assets/3d/trophy.webp'
 import vault from '../assets/3d/vault.webp'
 
 export const ICONS = {
-  antenna, bolt, calendar, chart, clock, coins, comet, graph, guardian, invoice, key,
-  logo, mandate, orbit, passkey, planet, plane, robot, shield, stop, vault,
+  antenna, bolt, calendar, chart, clock, coins, comet, dollar, graph, guardian, invoice, key,
+  logo, magnet, mandate, orbit, passkey, people, planet, plane, robot, shield, stop, tin, trophy, vault,
 } as const
 export type IconName = keyof typeof ICONS
 

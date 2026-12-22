@@ -1,0 +1,16 @@
+/* From one world to another (Route.tsx). --end is the size of the worlds. */
+.way { --end: 88px; display: grid; grid-template-columns: var(--end) 1fr var(--end); align-items: center; gap: 14px; width: 100%; }
+.way-end { position: relative; display: block; width: var(--end); }
+.way-end > .world, .way-end > .way-any { animation: way-in .5s var(--lm-pop); }
+.way-end > .icon3d { display: block; width: 100%; height: auto; }
+.way .world { filter: drop-shadow(0 12px 14px #02124a80); }
+.way-any { display: grid; place-items: center; width: 100%; aspect-ratio: 1; border-radius: 50%; border: 2px dashed currentColor; }
+.way-any svg { width: 40%; height: 40%; }
+.way-track { position: relative; height: 38px; background: radial-gradient(circle, currentColor 1.6px, transparent 2px) 0 50% / 14px 6px repeat-x; }
+.way-track i { position: absolute; top: 0; left: calc(50% - 19px); display: block; filter: drop-shadow(0 6px 8px #02124a80); }
+.way[data-state="busy"] .way-track i { animation: way-fly 1.5s cubic-bezier(.45, 0, .3, 1) infinite; }
+.way[data-state="done"] .way-track i { left: calc(100% - 26px); opacity: 0; transform: scale(.4); transition: left .7s var(--lm-out), opacity .3s .5s, transform .3s .5s; }
+.way-check { position: absolute; right: -2px; top: 2px; padding: 5px; width: 30px; height: 30px; border-radius: 50%; background: var(--lm-positive); color: #062b16; animation: way-in .5s var(--lm-pop); }
+@keyframes way-fly { from { left: 0; opacity: 0; } 18%, 78% { opacity: 1; } to { left: calc(100% - 38px); opacity: 0; } }
+@keyframes way-in { from { transform: scale(.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .way * { animation: none !important; transition: none !important; } }

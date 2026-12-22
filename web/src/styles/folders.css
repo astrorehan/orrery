@@ -1,0 +1,23 @@
+/* What is written on a folder's papers (TreasuryFolder.tsx), sized with the folder. */
+.paper { display: grid; gap: 1.6cqw; }
+.paper-who { display: flex; align-items: center; gap: 2cqw; min-width: 0; font-size: 4.7cqw; font-weight: 560; letter-spacing: -.03em; color: #1d3a72; }
+.paper-who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: inherit; }
+.paper-who > :first-child { flex: none; width: 7.4cqw; --avatar: 7.4cqw; }
+.paper-sum { font-size: 8.6cqw; font-weight: 600; letter-spacing: -.055em; line-height: 1; color: #0b2f78; }
+.lm-insert:not(:nth-child(2)) .paper-who, .lm-insert:not(:nth-child(2)) .paper-sum { color: #0d3a94; }
+.paper-blank { display: block; }
+.paper-blank i { display: block; height: 2.2cqw; border-radius: 99px; margin-bottom: 3cqw; background: #ccdaee; }
+.paper-blank i:nth-child(1) { width: 48%; background: #3d8dff; height: 2.9cqw; margin-bottom: 4cqw; }
+.paper-blank i:nth-child(2) { background: linear-gradient(90deg, #96baf3 64%, transparent 64% 70%, #bfdbff 70%); }
+.paper-blank i:nth-child(3) { width: 86%; }
+.paper-blank i:nth-child(4) { width: 68%; }
+.medal { display: grid; place-items: center; aspect-ratio: 1; border-radius: 50%; color: #3a2400; font-size: .92em; font-weight: 700; box-shadow: inset 0 1px 2px #ffffffb3, 0 1px 3px #0a2c6e40; }
+
+.folders { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 30px 24px; }
+.shelf { margin: 30px 0 34px; font-size: 16px; font-weight: 500; letter-spacing: -.02em; color: #cfe2ff; }
+.treasuries section + section { margin-top: 54px; }
+.folder-new { display: grid; place-content: center; justify-items: center; gap: 6px; aspect-ratio: 360 / 285; border: 2px dashed #cfe6ff66; border-radius: 26px; text-align: center; transition: background var(--lm-fast), border-color var(--lm-fast); }
+.folder-new:hover { background: #ffffff14; border-color: #fff; }
+.folder-new svg { box-sizing: content-box; width: 26px; height: 26px; padding: 15px; margin-bottom: 8px; border-radius: 50%; background: var(--lm-button); box-shadow: var(--lm-highlight), var(--lm-glow); }
+.folder-new b { font-size: 19px; font-weight: 560; letter-spacing: -.04em; }
+.folder-new small { font-size: 13.5px; color: #c5dcff; }

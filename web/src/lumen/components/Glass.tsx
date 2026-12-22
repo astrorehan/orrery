@@ -76,11 +76,16 @@ export function GlassWindow({ title, children, onClose, className = '' }: {
   useLayoutEffect(() => {
     const node = dialog.current!
     node.showModal()
+    // React's autoFocus came too early, while the dialog was still closed. With a keyboard at hand
+    // the field the window is for gets it now; on a phone, whose keyboard would cover the window,
+    // the window itself. Never its close button, which the browser would pick.
+    const field = window.matchMedia('(pointer: fine)').matches && node.querySelector<HTMLElement>('[data-first]')
+    ;(field || node).focus()
     return () => node.close()
   }, [])
 
   return (
-    <dialog ref={dialog} aria-label={title}
+    <dialog ref={dialog} aria-label={title} tabIndex={-1}
       className={`lm-window lm-rim ${className}`}
       onCancel={event => { event.preventDefault(); onClose() }}
       onClick={event => { if (event.target === dialog.current) onClose() }}>

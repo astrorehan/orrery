@@ -164,6 +164,9 @@ export function mergePayments(a: Payment[], b: Payment[]): Payment[] {
   return [...seen.values()].sort((x, y) => x.at - y.at || x.block - y.block || x.log - y.log)
 }
 
+/** The archive's payments into the spokes of today: one from before a spoke's own first block went to a retired hub's. */
+export const currentPayments = (archive: PaymentArchive) => archive.payments.filter(p => p.block >= (archive.spokes[p.spoke]?.from ?? Infinity))
+
 /** The last block of this spoke the archive has read; 0 if it has not read this spoke (or a spoke of that name at another address). */
 export function archivedTo(archive: PaymentArchive | undefined, name: string, address: string): number {
   const span = archive?.spokes[name]

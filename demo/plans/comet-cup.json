@@ -1,0 +1,6 @@
+[
+  { "label": "Best demo", "to": "GDUKABDEGTY74UCDEPLK7CBYWCENN2MJHJXTR6O3MCVMALIFZE7L5WUL", "amount": "2" },
+  { "label": "1st place", "to": "GA3ALQFFQFTMNGSMKBP4B2HBBIEIK4WCJB44Q7KWF5HOTLVWGBNQE7XE", "amount": "10", "due": "2027-01-30T18:00Z" },
+  { "label": "2nd place", "to": "0x3E0748F2280038357D25f800D2135651d4497D87@base", "amount": "5", "due": "2027-01-30T18:00Z" },
+  { "label": "3rd place", "to": "GBOK5EFCUVX7SLX7OEFVBDEBBVTWKWW4QZRDEF2F3HOYFHOQHEXVRRUO", "amount": "3", "due": "2027-01-30T18:00Z" }
+]

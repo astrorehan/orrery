@@ -267,7 +267,7 @@ pub struct HubState {
     /// The second key, if the owner named one: it co-signs every change to
     /// the rules and the perimeter, and may veto a payout during its notice.
     pub guardian: Option<Address>,
-    /// Seconds a payout must be approved ahead of its due time (0 without a guardian).
+    /// Seconds a payout must be approved ahead of its due time.
     pub notice: u64,
     /// Seconds a key change asked for by one key alone waits before it applies.
     pub recovery: u64,

@@ -1,0 +1,120 @@
+/* The laws' scenes (Laws.tsx): on the landing page, a pinned stage the scroll plays through. */
+.laws { height: 270vh; }
+.laws-pin {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  display: grid;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: clamp(24px, 4vw, 72px);
+  width: min(calc(100% - var(--lm-gutter) * 2), 1280px);
+  margin-inline: auto;
+}
+/* A lamp over the stage, and stars behind it. */
+.laws-pin::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 calc(50% - 50vw);
+  background:
+    radial-gradient(1.5px 1.5px at 12% 18%, #fffc, transparent), radial-gradient(1px 1px at 27% 71%, #fff9, transparent),
+    radial-gradient(1.5px 1.5px at 41% 12%, #fff9, transparent), radial-gradient(1px 1px at 48% 88%, #fffc, transparent),
+    radial-gradient(1px 1px at 58% 24%, #fff9, transparent), radial-gradient(2px 2px at 73% 9%, #bfe1ffcc, transparent),
+    radial-gradient(1px 1px at 86% 81%, #fffc, transparent), radial-gradient(1.5px 1.5px at 94% 33%, #fff9, transparent),
+    radial-gradient(1px 1px at 6% 52%, #fff9, transparent), radial-gradient(2px 2px at 33% 41%, #bfe1ff80, transparent),
+    radial-gradient(ellipse 46vw 62vh at 70% 50%, #2368e0a6, #1b4fc04d 55%, transparent);
+}
+.laws-title { margin-bottom: clamp(20px, 4.4vh, 46px); max-width: 21em; font-size: clamp(18px, 1.6vw, 23px); font-weight: 480; line-height: 1.35; letter-spacing: -.025em; color: #d6e8ff; }
+.law-names { display: grid; gap: clamp(14px, 2.6vh, 28px); }
+.law-names li { position: relative; padding-left: 28px; }
+/* Each law's own line fills as its scene plays. */
+.law-names li::before, .law-names li::after { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 3px; background: #ffffff24; }
+.law-names li::after { background: linear-gradient(#fff, #8ccaff); transform: scaleY(var(--done, 0)); transform-origin: top; box-shadow: 0 0 14px #8ccaff8c; }
+.law-name { text-align: left; font-size: clamp(32px, 3.9vw, 58px); font-weight: 550; line-height: 1.04; letter-spacing: -.058em; text-shadow: 0 0 28px #8dd3ff40; text-wrap: balance; opacity: .42; transition: opacity var(--lm-move); }
+.law-names li[data-on] .law-name, .law-name:hover { opacity: 1; }
+.law-more { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows var(--lm-move) var(--lm-out), opacity var(--lm-move); }
+.law-names li[data-on] .law-more { grid-template-rows: 1fr; opacity: 1; }
+.law-more > div { overflow: hidden; visibility: hidden; transition: visibility var(--lm-move); }
+.law-names li[data-on] .law-more > div { visibility: visible; }
+.law-more p { max-width: 24em; padding: 12px 0; font-size: clamp(16px, 1.35vw, 19px); line-height: 1.45; color: #d9e9ff; }
+.law-more .more, .law-still .more { margin: 2px 0 8px; font-size: 14px; color: #a9d2ff; }
+
+.scene-stage { position: relative; width: 100%; aspect-ratio: 1.16; max-height: 78svh; container-type: size; }
+.scene-slot { position: absolute; inset: 0; opacity: 0; transform: scale(.94); filter: blur(8px); transition: opacity .5s var(--lm-out), transform .6s var(--lm-out), filter .5s; }
+.scene-slot[data-on] { opacity: 1; transform: none; filter: none; }
+.scene { position: absolute; inset: 0; }
+.scene > * { position: absolute; }
+.scene .world, .scene .icon3d { filter: drop-shadow(0 2cqw 2cqw #010a3399); }
+
+/* 1. The wall. */
+.dome {
+  left: 38%;
+  top: 50%;
+  width: 84cqh;
+  max-width: 74cqw;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  border: 2px dashed #cfe9ff80;
+  background: radial-gradient(circle at 36% 24%, #ffffff30, transparent 34%), radial-gradient(closest-side, #3f8bff24 60%, #7fc0ff4d 97%, #c9e8ff73);
+  box-shadow: 0 0 9cqw #4a98ff40;
+  transition: border-color .2s, box-shadow .3s;
+}
+.scene-perimeter[data-hit] .dome { border-color: #ff9d94; animation: dome-hit .9s var(--lm-out); }
+@keyframes dome-hit { from { box-shadow: 0 0 14cqw #ff7d72, inset 0 0 12cqw #ff7d7299; } }
+.scene-hub { left: 38%; top: 50%; width: 25cqw; translate: -50% -50%; }
+.scene-moon { width: 9.4cqw; translate: -50% -50%; }
+.scene-perimeter .scene-coin { left: calc(50% + var(--pull) * 21.5%); top: 54%; width: 9cqw; translate: -50% -50%; rotate: calc(var(--pull) * 40deg); z-index: 2; }
+.scene-coin .icon3d { width: 100%; height: auto; filter: drop-shadow(0 0 2.4cqw #ffc64a99); }
+.scene-magnet { right: calc(-26% + var(--near) * 26%); top: 54%; width: 24cqw; translate: 0 -50%; rotate: calc(var(--pull) * -5deg); }
+.scene-magnet .icon3d { width: 100%; height: auto; }
+.scene-stamp { left: 70%; top: 24%; translate: -50% -50%; opacity: 0; scale: .5; transition: opacity .2s, scale .45s var(--lm-pop); }
+.scene-perimeter[data-hit] .scene-stamp { opacity: 1; scale: 1; rotate: -6deg; }
+.scene-stamp .code { font-size: clamp(15px, 3cqw, 24px); box-shadow: 0 1.6cqw 4cqw #010a3380; }
+.scene-stamp .code b { background: linear-gradient(145deg, #ff8d84, #ee3a30 84%); }
+
+/* 2. The flight. */
+.flight-path { inset: 0; width: 100%; height: 100%; overflow: visible; }
+.flight-path path { fill: none; stroke: #cfe9ff66; stroke-width: 2; stroke-dasharray: 2 9; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.flight-path .done { stroke: #ffd36b; stroke-dasharray: none; opacity: calc(var(--t) * 3); clip-path: inset(-20% calc(83% - var(--t) * 66%) -20% 0); }
+.scene-from, .scene-to { top: 62%; width: 24cqw; translate: -50% -50%; }
+.scene-from { left: 17%; }
+.scene-to { left: 83%; width: 21cqw; }
+.scene-clock { left: 50%; top: 58%; width: 29cqw; translate: -50% -50%; }
+.scene-flight .scene-coin { width: 11cqw; translate: -50% -50%; z-index: 2; }
+.tally { left: 50%; bottom: 1%; translate: -50% 0; display: flex; align-items: baseline; gap: 2.2cqw; font-size: clamp(22px, 6cqw, 46px); font-weight: 540; letter-spacing: -.05em; white-space: nowrap; }
+.tally i { font-style: normal; font-size: .62em; color: #a9c6ee; }
+.tally b { min-width: 1.1ch; text-align: center; font-weight: 540; transition: color .2s; }
+.tally b[data-on] { color: #ffd36b; }
+.tally strong { font-weight: 600; text-shadow: 0 0 18px #a8dbff99; }
+
+/* 3. The bands. */
+.bands { inset: 6% 3% 26%; display: grid; align-content: space-evenly; }
+.rail { position: relative; display: block; height: 3.2cqw; border-radius: 99px; background: #ffffff17; box-shadow: inset 0 1px 3px #01093366; }
+.rail > i { position: absolute; }
+.rail-band { inset: 0 30%; border-radius: inherit; background: linear-gradient(90deg, #bfe1ff8c, #e8f5ffbf, #bfe1ff8c); transition: background .3s, box-shadow .3s; }
+.rail[data-in] .rail-band { background: linear-gradient(90deg, #5fe598, #a6f7c7, #5fe598); box-shadow: 0 0 4cqw #37da7980; }
+.rail-ghost { left: calc(var(--start) * 100%); top: 50%; width: 9cqw; aspect-ratio: 1; border-radius: 50%; border: 1.5px dashed #ffffff73; translate: -50% -50%; }
+.rail-world { position: absolute; left: calc(var(--at) * 100%); top: 50%; width: 15cqw; translate: -50% -50%; }
+.distance { left: 50%; bottom: 0; translate: -50% 0; display: flex; align-items: baseline; gap: 2cqw; font-size: clamp(38px, 12cqw, 88px); line-height: 1; font-weight: 520; letter-spacing: -.06em; transition: color .3s, text-shadow .3s; }
+.distance small { font-size: .3em; color: #a9d2ff; letter-spacing: -.02em; }
+.distance[data-zero] { color: #a6f7c7; text-shadow: 0 0 30px #37da7980; }
+
+.laws-still { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px clamp(32px, 6vw, 80px); width: min(calc(100% - var(--lm-gutter) * 2), 1080px); margin: 100px auto 0; }
+.laws-still .laws-title { grid-column: 1 / -1; max-width: none; margin: 0; text-align: center; }
+.law-still h3 { margin-top: 18px; font-size: 26px; font-weight: 550; letter-spacing: -.05em; }
+.law-still p { margin-block: 6px 10px; color: #d9e9ff; }
+
+@media (max-width: 860px) {
+  .laws { height: 250vh; }
+  .laws-pin::before { background: radial-gradient(1.5px 1.5px at 12% 8%, #fffc, transparent), radial-gradient(1px 1px at 81% 13%, #fffc, transparent), radial-gradient(1px 1px at 58% 58%, #fff9, transparent), radial-gradient(1.5px 1.5px at 91% 47%, #fff9, transparent), radial-gradient(ellipse 80vw 40vh at 50% 34%, #2368e0a6, #1b4fc04d 55%, transparent); }
+  .laws-pin { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; gap: 18px; padding-block: 28px 40px; }
+  .laws-pin .scene-stage { order: -1; align-self: center; aspect-ratio: auto; height: min(100%, 92vw); max-height: none; }
+  .laws-title { margin-bottom: 16px; font-size: 17px; }
+  .law-names { gap: 10px; }
+  .law-name { font-size: clamp(26px, 7.8vw, 40px); }
+  .law-more p { padding: 6px 0 8px; font-size: 16px; }
+  .laws-still { grid-template-columns: 1fr; }
+}

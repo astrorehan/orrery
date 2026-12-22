@@ -1,10 +1,10 @@
-// The payments into the spokes, for the Treasury page: the archive the agents
-// keep (`npm run archive`), then every block of each spoke's chain after it,
-// read again every 30 s while the page is open and visible.
+// The payments into the live treasury's vaults on other networks: the archive
+// the agents keep (`npm run archive`), then every block of each vault's chain
+// after it, read again every 30 s while the page is open and visible.
 
 import { useEffect, useState } from 'react'
 import { SPOKES, type PocketInfo } from './config.ts'
-import { archivedTo, mergePayments, paymentOf, readFrom, readTo, receiptOf, spans, withReceipts, type EvmLog, type Payment, type ReceiptMark } from './payments.ts'
+import { archivedTo, currentPayments, mergePayments, paymentOf, readFrom, readTo, receiptOf, spans, withReceipts, type EvmLog, type Payment, type ReceiptMark } from './payments.ts'
 import { blockNumber, blockTime, paymentArchive, spokeLogs } from './rpc.ts'
 
 const POLL_MS = 30_000
@@ -113,7 +113,7 @@ export function useReceived(): { payments: Payment[]; complete: boolean } | unde
     void (async () => {
       const saved = await paymentArchive(signal)
       const complete = saved !== undefined
-      let list = saved?.payments ?? []
+      let list = saved ? currentPayments(saved) : []
       let shown = complete ? shape(list) : undefined
       if (complete) setReceived({ payments: list, complete })
       const spokes = SPOKES.filter(s => s.rpc)

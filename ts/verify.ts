@@ -1,4 +1,4 @@
-// Every contract on chain is this source. Rebuilds the hub and the mock venue
+// Every contract on chain is this source. Rebuilds the hub, desk and mock venue
 // (stellar contract build) and the spoke (forge build), then compares them
 // with what is deployed: each Soroban wasm byte for byte, and for each spoke
 // the transaction that created it (bytecode and constructor arguments) and
@@ -119,9 +119,9 @@ export async function verify(args: string[], log: (line: string) => void = conso
   log(sourceLine());
   let bad = 0;
 
-  // Soroban: the hub and each venue, byte for byte.
+  // Soroban: the hub, desk and each venue, byte for byte.
   const builds = new Map<string, Buffer>();
-  const wasmOf = (crate: "hub" | "venue-mock") => {
+  const wasmOf = (crate: "hub" | "desk" | "venue-mock") => {
     if (!builds.has(crate)) {
       const file = path.join(ROOT, `target/wasm32v1-none/release/orrery_${crate.replace("-", "_")}.wasm`);
       builds.set(crate, build || !fs.existsSync(file) ? buildWasm(crate, log, true) : fs.readFileSync(file));
@@ -130,6 +130,7 @@ export async function verify(args: string[], log: (line: string) => void = conso
   };
   const wasms = [
     { what: "hub", crate: "hub" as const, id: d.hub.contractId, recorded: d.hub.wasmHash },
+    ...(d.desk ? [{ what: "desk", crate: "desk" as const, id: d.desk.contractId, recorded: d.desk.wasmHash }] : []),
     ...Object.entries(d.venues ?? {}).map(([name, v]) => ({ what: `venue ${name}`, crate: "venue-mock" as const, id: v.contractId, recorded: v.wasmHash })),
   ];
   for (const w of wasms) {

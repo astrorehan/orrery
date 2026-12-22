@@ -395,6 +395,12 @@ export const CODES: Record<number, [law: string, name: string]> = {
   504: ["Mandate", "BadParams"],
   505: ["Mandate", "BadRoute"],
   506: ["Mandate", "BadSchedule"],
+  601: ["Desk", "UnknownTreasury"],
+  602: ["Desk", "BadText"],
+  603: ["Desk", "BadCard"],
+  604: ["Desk", "BadAmount"],
+  605: ["Desk", "BadPlan"],
+  606: ["Desk", "BadMessage"],
 };
 
 export function describe(code: number): string {

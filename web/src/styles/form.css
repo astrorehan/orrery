@@ -1,0 +1,97 @@
+/* Forms (Form.tsx) and the windows that hold them. */
+.form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 4px 6px 6px; }
+.field { display: grid; gap: 7px; min-width: 0; }
+.field-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.field label { padding-inline: 4px; font-size: 13.5px; font-weight: 500; color: #dcebff; }
+.field-head small { padding-right: 4px; font-size: 12.5px; font-weight: 450; color: #a9c6ee; }
+.field-box { position: relative; display: block; }
+.field-box > i { position: absolute; right: 18px; top: 50%; translate: 0 -50%; font-style: normal; font-size: 14px; font-weight: 520; color: #b9d3f5; pointer-events: none; }
+.field-tool { position: absolute; right: 9px; top: 50%; translate: 0 -50%; display: flex; gap: 5px; }
+.field-tool button { min-height: 30px; padding: 0 11px; border-radius: 99px; background: #ffffff24; color: #fff; font-size: 12.5px; font-weight: 520; transition: background var(--lm-fast); }
+.field-tool button:hover { background: #ffffff40; }
+.field input, .field select {
+  width: 100%;
+  height: 50px;
+  padding: 0 16px;
+  border-radius: 16px;
+  border: 1px solid #ffffff38;
+  background: #031646a6;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -.02em;
+  color: #fff;
+  color-scheme: dark;
+  transition: border-color var(--lm-fast), box-shadow var(--lm-fast);
+}
+.field select { appearance: none; padding-right: 38px; background: #031646a6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23b9d3f5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") right 14px center no-repeat; }
+.field select option { background: #0d2c86; }
+.field :is(input, select):hover { border-color: #ffffff66; }
+.field :is(input, select):focus-visible { outline: none; border-color: #fff; box-shadow: 0 0 0 3px #a8d5ff55; }
+.field input::placeholder { color: #ffffff5e; }
+.field input[aria-invalid="true"] { border-color: #ffb3b3; }
+.field-problem { padding-inline: 4px; font-size: 12.5px; color: #ffd9d9; overflow-wrap: anywhere; }
+.field-big input { height: 78px; padding: 0 84px 0 22px; border-radius: 22px; font-size: 38px; font-weight: 560; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+.field-big .field-box > i { right: 24px; font-size: 16px; }
+
+.choice { min-width: 0; margin: 0; padding: 0; border: 0; }
+.choice legend { padding: 0 4px; margin-bottom: 7px; font-size: 13.5px; font-weight: 500; color: #dcebff; }
+.choice > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.choice label { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 17px; border-radius: var(--lm-pill); border: var(--lm-border); background: #c8e5ff14; font-size: 14px; font-weight: 500; cursor: pointer; transition: background var(--lm-fast), color var(--lm-fast); }
+.choice label:hover { background: #c8e5ff36; }
+.choice input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.choice label:has(:checked) { background: #fff; color: #134aa4; box-shadow: var(--lm-shadow); }
+.choice label:has(:focus-visible) { outline: 3px solid #fff; outline-offset: 3px; }
+
+.submit { justify-self: start; min-width: 190px; }
+.submit .lm-slide-label { font-variant-numeric: tabular-nums; }
+.submit[aria-busy="true"] { opacity: 1; }
+.turning { animation: turning 1s linear infinite; }
+@keyframes turning { to { rotate: 360deg; } }
+.form-problem { font-size: 14px; line-height: 1.45; color: #ffd9d9; overflow-wrap: anywhere; }
+.form-problem:empty { display: none; }
+.form-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; }
+.form-note { font-size: 13px; line-height: 1.45; color: #b9d3f5; }
+.form-note b { font-weight: 560; color: #fff; }
+.form-foot.center { justify-content: center; }
+
+.lm-window.wide { width: min(94vw, 760px); }
+
+/* A window's answer once it is done: one picture and one line. */
+.done { display: grid; justify-items: center; gap: 14px; padding: 6px 10px 18px; text-align: center; }
+.done .way { max-width: 380px; --end: 92px; }
+.done h3 { font-size: 26px; font-weight: 560; letter-spacing: -.05em; line-height: 1.12; text-wrap: balance; }
+.done p { font-size: 14.5px; color: #cfe2ff; text-wrap: balance; }
+.done .whole { display: inline-block; }
+.done .form-foot { justify-content: center; margin-top: 6px; }
+
+/* The address to send to, with its code. */
+.address-card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 20px; padding: 16px; border-radius: 22px; background: #03164666; }
+.address-card .qr { width: 148px; height: 148px; border-radius: 14px; overflow: hidden; box-shadow: 0 0 0 1px #ffffff4d, 0 12px 32px #00082a80; }
+.address-card > div { display: grid; justify-items: start; gap: 10px; min-width: 0; }
+.address-card.one-line { grid-template-columns: minmax(0, 1fr); }
+.address-card { transition: opacity var(--lm-fast); }
+.address-card[inert] { opacity: .35; }
+.pass-on { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.address-card b { font-size: 17px; font-weight: 550; letter-spacing: -.03em; line-height: 1.2; }
+/* The networks a wallet can send from. */
+.from-worlds { display: flex; flex-wrap: wrap; gap: 6px; }
+.address-card code { font-size: 12.5px; line-height: 1.5; color: #dcebff; overflow-wrap: anywhere; }
+@media (max-width: 520px) {
+  .address-card { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
+  .address-card > div { justify-items: center; }
+  .submit { width: 100%; }
+}
+
+/* What a link lets others do (ShareWindow.tsx). */
+.can { display: grid; gap: 10px; padding: 2px 6px; font-size: 14.5px; }
+.can li { display: flex; align-items: center; gap: 12px; text-wrap: pretty; }
+.can li > svg { box-sizing: content-box; flex: none; padding: 8px; border-radius: 50%; background: color-mix(in srgb, var(--lm-positive) 26%, transparent); color: #a9f5c8; }
+.can .cannot { color: #cfe2ff; }
+.can small { display: block; font-size: 12.5px; color: #b9d3f5; }
+.can .cannot > svg { background: #ffffff1c; color: #cfe2ff; }
+
+/* What somebody is to be paid for (GetPaid.tsx). */
+.get-for { display: flex; align-items: center; gap: 12px; }
+.get-for > span:last-child { display: grid; }
+.get-for small { font-size: 12.5px; color: #b9d3f5; }
+.get-for b { font-size: 21px; font-weight: 560; letter-spacing: -.04em; line-height: 1.15; overflow-wrap: anywhere; }

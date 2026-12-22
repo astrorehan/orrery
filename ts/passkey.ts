@@ -262,6 +262,9 @@ export function passkeyAccount(): string | undefined {
   return load()?.contractId;
 }
 
+/** Calls in an authorization tree: the root and everything under it. */
+const callsIn = (call: xdr.SorobanAuthorizedInvocation): number => call.subInvocations.reduce((n, sub) => n + callsIn(sub), 1);
+
 /**
  * Signers for a call the passkey account must authorize. `source` pays the
  * fees; it needs XLM and nothing else.
@@ -274,13 +277,13 @@ export async function passkeySigners(source: Keypair): Promise<Signers> {
       {
         address: saved.contractId,
         // Rule 0 is the account's default rule, whose only signer is the passkey.
-        sign: (entry: xdr.SorobanAuthorizationEntry) => kit.signAuthEntry(entry, { contextRuleIds: [0] }) as Promise<xdr.SorobanAuthorizationEntry>,
+        // The account wants a rule for every call the entry covers, nested ones too.
+        sign: (entry: xdr.SorobanAuthorizationEntry) => kit.signAuthEntry(entry, { contextRuleIds: Array<number>(callsIn(entry.rootInvocation)).fill(0) }) as Promise<xdr.SorobanAuthorizationEntry>,
       },
     ],
   };
 }
 
-/** Whoever can sign for the hub's current owner: the owner key, or the passkey account. */
 /**
  * The owner's signature: the owner key while it owns the hub, then the
  * passkey. With `guardian`, the guardian co-signs too (when the hub has one),

@@ -10,9 +10,11 @@ import {
   Asset,
   BASE_FEE,
   Contract,
+  type FeeBumpTransaction,
   Keypair,
   Operation,
   SorobanDataBuilder,
+  Transaction,
   TransactionBuilder,
   authorizeEntry,
   nativeToScVal,
@@ -24,8 +26,23 @@ import { STATE_DIR, ensureStateDir, stellar, writeAtomic } from "./config.ts";
 
 export { Keypair, xdr };
 
-export const server = new rpc.Server(stellar.rpc);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Testnet's RPC turns simulations away when too many arrive at once (-32004, "queue full"): this asks again. */
+class PatientServer extends rpc.Server {
+  override async simulateTransaction(...args: Parameters<rpc.Server["simulateTransaction"]>) {
+    for (let wait = 1000; ; wait *= 2) {
+      try {
+        return await super.simulateTransaction(...args);
+      } catch (err) {
+        if ((err as { code?: number }).code !== -32004 || wait > 4000) throw err;
+        await sleep(wait);
+      }
+    }
+  }
+}
+
+export const server = new PatientServer(stellar.rpc);
 
 // ----------------------------------------------------------------------
 // ScVal builders (contracttype structs are maps with sorted symbol keys,
@@ -34,6 +51,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export const sv = {
   sym: (s: string) => xdr.ScVal.scvSymbol(s),
+  str: (s: string) => xdr.ScVal.scvString(s),
   i128: (v: bigint | number) => nativeToScVal(BigInt(v), { type: "i128" }),
   u64: (v: bigint | number) => nativeToScVal(BigInt(v), { type: "u64" }),
   u32: (v: number) => xdr.ScVal.scvU32(v),
@@ -77,19 +95,20 @@ export async function friendbot(publicKey: string): Promise<void> {
   if (!res.ok && !(await res.text()).includes("already funded")) throw new Error(`friendbot failed for ${publicKey}`);
 }
 
-export async function accountExists(publicKey: string): Promise<boolean> {
-  try {
-    await server.getAccount(publicKey);
-    return true;
-  } catch {
-    return false;
-  }
+/** 2,000 XLM, in stroops. */
+const LOW = 20_000_000_000n;
+
+/** XLM for an account, from friendbot, which funds each once. One that runs low gets what a fresh one was given. */
+async function fund(publicKey: string): Promise<void> {
+  const account = await server.getAccountEntry(publicKey).catch(() => undefined);
+  if (!account) return friendbot(publicKey);
+  if (account.balance < LOW) await classic(await freshKey(), [Operation.accountMerge({ destination: publicKey })]);
 }
 
 /**
  * A local throwaway testnet key (relayer, pilot), kept in .orrery/ (git
- * ignored) and funded by friendbot on first use. It needs XLM only: moving
- * treasury money or relaying messages gives it no power over the treasury.
+ * ignored) and funded by friendbot. It needs XLM only: moving treasury money
+ * or relaying messages gives it no power over the treasury.
  */
 export async function localKey(name: string): Promise<Keypair> {
   ensureStateDir();
@@ -101,7 +120,7 @@ export async function localKey(name: string): Promise<Keypair> {
     kp = Keypair.random();
     writeAtomic(file, kp.secret() + "\n", 0o600);
   }
-  if (!(await accountExists(kp.publicKey()))) await friendbot(kp.publicKey());
+  await fund(kp.publicKey());
   return kp;
 }
 
@@ -172,6 +191,35 @@ function call(source: Account, contractId: string, method: string, args: xdr.ScV
     .addOperation(new Contract(contractId).call(method, ...args))
     .setTimeout(120)
     .build();
+}
+
+/** The most a transaction's own fee field holds, in stroops: about 429 XLM. */
+const MOST_FEE = 0xffff_ffffn;
+
+/**
+ * The transaction with the resources its simulation asked for, signed. Rent
+ * follows the size of the network's state and can cost more than the fee
+ * field holds; then the fee goes in a fee bump around it, which takes any.
+ */
+function priced(kp: Keypair, tx: Transaction, sim: rpc.Api.SimulateTransactionSuccessResponse) {
+  const resourceFee = BigInt(sim.minResourceFee);
+  if (resourceFee + BigInt(tx.fee) <= MOST_FEE) {
+    const ready = rpc.assembleTransaction(tx, sim).build();
+    ready.sign(kp);
+    return ready;
+  }
+  const free = { ...sim, transactionData: new SorobanDataBuilder(sim.transactionData.build()).setResourceFee(0) };
+  const envelope = rpc.assembleTransaction(tx, free).build().toEnvelope();
+  if (envelope.type !== "envelopeTypeTx" || envelope.value.tx.ext.type !== "sorobanData") throw new Error("not a Soroban transaction");
+  const ext = xdr.TransactionExt.sorobanData(new xdr.SorobanTransactionData({ ...envelope.value.tx.ext.value, resourceFee }));
+  const inner = new Transaction(
+    xdr.TransactionEnvelope.envelopeTypeTx(new xdr.TransactionV1Envelope({ tx: new xdr.Transaction({ ...envelope.value.tx, fee: 0, ext }), signatures: [] })),
+    stellar.networkPassphrase,
+  );
+  inner.sign(kp);
+  const bump = TransactionBuilder.buildFeeBumpTransaction(kp, BASE_FEE, inner, stellar.networkPassphrase);
+  bump.sign(kp);
+  return bump;
 }
 
 function simulationFailure(sim: rpc.Api.SimulateTransactionErrorResponse): Error {
@@ -256,9 +304,7 @@ async function invokeWithAuth<T>(s: Signers, contractId: string, method: string,
   const tx = build(signed);
   const second = await server.simulateTransaction(tx);
   if (rpc.Api.isSimulationError(second)) throw simulationFailure(second);
-  const prepared = rpc.assembleTransaction(tx, second).build();
-  prepared.sign(s.source);
-  const res = await submit(prepared);
+  const res = await submit(priced(s.source, tx, second));
   const ret = res.returnValue;
   return { ...res, result: (ret ? scValToNative(ret) : undefined) as T };
 }
@@ -293,10 +339,8 @@ export async function refusedOnLedger(s: Signers, contractId: string, method: st
     return !who || keep(who);
   });
   if (!partial.length) throw new Error("refusedOnLedger needs at least one signature to keep");
-  const tx = rpc.assembleTransaction(build(partial), full).build();
-  tx.sign(s.source);
   try {
-    await submit(tx);
+    await submit(priced(s.source, build(partial), full));
   } catch (err) {
     if (err instanceof TxFailed) return err;
     throw err;
@@ -310,9 +354,7 @@ export async function hostOp<T = unknown>(kp: Keypair, op: xdr.Operation): Promi
   const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: stellar.networkPassphrase }).addOperation(op).setTimeout(120).build();
   const sim = await server.simulateTransaction(tx);
   if (rpc.Api.isSimulationError(sim)) throw simulationFailure(sim);
-  const prepared = rpc.assembleTransaction(tx, sim).build();
-  prepared.sign(kp);
-  const res = await submit(prepared);
+  const res = await submit(priced(kp, tx, sim));
   const ret = res.returnValue;
   return { ...res, result: (ret ? scValToNative(ret) : undefined) as T };
 }
@@ -328,9 +370,9 @@ export async function extendTtl(kp: Keypair, keys: xdr.LedgerKey[], extendTo: nu
     .addOperation(Operation.extendFootprintTtl({ extendTo }))
     .setTimeout(120)
     .build();
-  const prepared = await server.prepareTransaction(tx);
-  prepared.sign(kp);
-  return { ...(await submit(prepared)), result: undefined };
+  const sim = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim)) throw simulationFailure(sim);
+  return { ...(await submit(priced(kp, tx, sim))), result: undefined };
 }
 
 /** Classic operations (trustline, path payment), signed by `kp`. */
@@ -344,7 +386,7 @@ export async function classic(kp: Keypair, ops: xdr.Operation[]): Promise<TxResu
   return { ...res, result: undefined };
 }
 
-async function submit(tx: ReturnType<TransactionBuilder["build"]>) {
+async function submit(tx: Transaction | FeeBumpTransaction) {
   let sent = await server.sendTransaction(tx);
   for (let i = 0; sent.status === "TRY_AGAIN_LATER" && i < 10; i++) {
     await sleep(2000);
@@ -401,6 +443,12 @@ export interface EventFilter {
 export function transfersInto(to: string): EventFilter {
   const topic = [xdr.ScVal.scvSymbol("transfer").toXDR("base64"), "*", Address.fromString(to).toScVal().toXDR("base64"), "*"];
   return { type: "contract", contractIds: [stellar.usdc], topics: [topic] };
+}
+
+/** What the desk wrote about a treasury: its opening, who put money in, the payouts' labels (topics: event, treasury, ...). */
+export function deskAbout(desk: string, treasury: string): EventFilter {
+  const topic = Address.fromString(treasury).toScVal().toXDR("base64");
+  return { type: "contract", contractIds: [desk], topics: [["*", topic], ["*", topic, "*"]] };
 }
 
 /** Contract events from `startLedger` on (or after `cursor`), plus any `extra` filters. */

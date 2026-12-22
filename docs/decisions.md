@@ -5,6 +5,42 @@ changed the design after a property test or model check failed on the
 earlier version. The experiments these build on are in the hackathon
 workspace (`experiments/`); the numbers quoted come from there.
 
+## Who it is for
+
+**The purpose comes before the mechanism (22 December).** Up to hub v4,
+Orrery was described by what strangers cannot do to it: "Anyone can move it.
+No one can take it." Someone who tried the site saw a list of good properties
+and could not say what it was for. The contracts were not the problem; nobody
+could open a treasury without a deploy script, and no page said who may take
+money out. Orrery is now a treasury for groups that collect USDC and pay
+people with it, and everything on the site is measured against three
+questions: what is this money for, who gets it, and who decides.
+
+**Everyone sees, the owner decides, and the page says so.** "On chain" reads
+as "public" to one person and as "anyone can spend it" to the next. So every
+treasury page opens with who you are there (its owner, its guardian, or a
+guest) and marks its three parts: anyone puts in, everyone sees the pot, only
+the owner approves payouts.
+
+**One sentence for it: only the owner approves payouts.** The site first said
+that only the owner can send money out. It is shorter, and wrong: a payout
+that is due does not wait for the owner, anyone may send it. A usability
+review read the two sentences next to each other as a contradiction, and it
+was one. Approving is the owner's; sending what was approved is anyone's.
+
+**The many networks went to the back.** Most treasuries need one pot. A
+treasury opened on the site has a single pocket, the vault on Stellar, and no
+Networks page; it still takes money in from the other networks and pays
+people there. The machinery for rebalancing is what makes Orrery new, but it
+is the engine, not the reason to come.
+
+**Not an escrow, and it does not say it is one.** Prize escrows lock money
+until a judge or a milestone releases it. Here the owner can cancel a payout
+until it is paid, and money put in buys no refund. The site and the README
+say so, and never call a prize locked or guaranteed. What a group gets
+instead is one running pot whose plan is public, with notice if the owner
+chooses it.
+
 ## Architecture
 
 **The control plane is a Soroban contract; every other chain holds a keyless
@@ -166,11 +202,162 @@ creating state; only the owner creates obligations and pockets.
 
 **`evacuate` freezes moves and recalls every spoke's landed money** with
 the owner as mover and no tip. Receipts, settlements and payouts keep working
-while frozen.
+while frozen. With 24 flights already open it recalls what it has room for;
+nothing new can take off while frozen, so a second call after some land gets
+the rest.
 
 **`PocketView.book` is a plain `Book`**, all zero for the vault. An
 `Option<Book>` field inside a `contracttype` struct did not convert under the
 SDK's test utilities.
+
+**A burn has to be addressed to Circle's minter (found by a review, fixed in
+hub v5).** `settle_inbound` checked that a burn message minted to the hub, but
+not that the message was sent to Circle's TokenMessengerMinter. CCTP carries
+any message to any recipient, and Circle signs it all the same. So a stranger
+could send a message to a contract of their own that looked like a burn from
+one of the hub's spokes. Nothing would be minted and no money could leave, but
+the hub would have booked it: a flight marked as landed that had not, its tip
+paid, or the rail quarantined. The hub now compares the header's recipient
+with the minter it was built with (`205`), and a test sends exactly that
+message. Hubs v1 to v4 have the hole; none of them holds the live treasury.
+
+**A due time of 0 means "as soon as the notice allows".** An owner signs
+before knowing the second the ledger will close at, so "now" was refused as
+too early or had to be guessed. With no notice, a payout due at 0 can be paid
+in the transaction that approves it.
+
+## The desk
+
+**A treasury is a contract of its own, not a row in a shared one.** Each hub
+holds its own USDC, so a treasury has an address any wallet can pay, its
+balance is checked in one place, and nothing one owner does reaches another's
+money. The price is the rent of one more instance; the code is one entry that
+all of them share.
+
+**The desk has no power.** The hub knows amounts, addresses and dates. People
+need names, a sentence about the money, and one signature for a list. Those
+live in a second contract that holds no USDC and that no hub trusts: it calls
+the hub, and the hub asks its owner for a signature as always. If the desk
+disappeared, every treasury would work the same, without the words. That kept
+the hub's laws, tests and mutants as they were.
+
+**It serves only the hubs it opened** (and those named when it was deployed).
+All of them run one wasm, and a hub cannot change its code, so a page can
+never talk someone into signing for a contract that merely looks like a
+treasury. The address of a new one is derived from its owner and a salt, so
+nobody can take it first.
+
+**A plan is one transaction, and all or nothing.** Up to 16 payouts are
+approved together. If the hub refuses one, none is approved. Paying is the
+opposite: `pay` sends what it can and skips the rest, so one payee without a
+USDC trustline does not hold up the others.
+
+**The list of givers is bounded and cannot be flooded.** A page shows the 64
+largest. A newcomer takes the smallest one's place only by giving more, and
+what the smallest gave joins "others", so crowding someone out costs more
+than they gave, paid to the pot. A name is only what the giver typed; the
+owner can take it off, under People, and cannot touch the amount.
+
+**A plan does not set money aside.** Approving more than the pot holds is
+allowed, because pledges come before money. The page says what is missing and
+from when, counting payouts in the order they fall due.
+
+**A pasted list is read, not guessed.** People keep winners in a spreadsheet,
+so the payout form takes the rows as they are: tabs, commas or a chat message.
+The first version split on commas, and read `1,000.00` as 1. Now an amount
+that can be read in two ways (`1.000`, or `1,500` between commas) is left
+empty for the owner to type, a line whose address is missing or wrong stays
+in the form and says so, and no network is chosen for a 0x address.
+
+**Money comes in from another network in one step (22 December).** Someone
+whose USDC is on Base should not have to move it to Stellar first. Their own
+wallet burns it there through Circle's CCTP, with the treasury as both mint
+recipient and destination caller, so nothing else can collect it, and with
+their name in the hook. Circle signs for a fast burn within seconds. After
+that `settle` is open to anyone, so no server of ours is needed: the giver's
+browser calls it, from the account the site makes, and keeps a note in its
+storage until the money is in. If the giver leaves, the relayer collects what
+is still waiting after a minute; it reads Circle's `DepositForBurn` events in
+the same log query as the spokes' own. The burn lets Circle keep up to twice
+the fee it asks at that moment, and the page shows what it kept. None of this
+needs a spoke, so it works for every treasury. Paying into a spoke stays for
+invoices: that money remains on its network, and counts at the next receipt.
+
+## The site
+
+**A key is handed out with two links.** Naming a guardian takes the
+signatures of both keys in one transaction, and the two people sit at two
+browsers with no server of ours between them. So the owner's link asks; the
+other person signs an authorization for exactly that call, on that treasury,
+with that notice, for a week; and a second link carries the signature back,
+150 characters long. The owner's browser puts both into one transaction. The
+links hold no key. Whoever intercepts the second one can do nothing with it
+without the owner's own signature, and it works once. The guardian names a
+new owner the same way, and the old one still has the wait to object.
+
+**The browser's key is the treasury, and the page says so.** An account made
+in a browser is lost with that browser. The owner is reminded to copy the key
+until they have done it, the share window says that only this browser can
+approve payouts, and a guardian can bring in a new owner if it is lost after
+all.
+
+**A payee without an address is asked with a link.** Collecting addresses is
+the slow part of handing out prizes, and the winner may have no wallet. The
+link names what the payout is for. Whoever opens it picks an account, or gets
+one, and sends one line back: the label and the address. Pasted anywhere in
+the plan, the line goes to the payout with that label, and the page says so; a
+second answer takes the place of the first. An answer can take days, so a plan
+that was begun waits in the owner's browser until it is signed or thrown away.
+The page cannot tell who answered; the owner can, because the line comes back
+in the chat the link was sent to. Nothing about a payee is on chain until the
+owner approves the payout.
+
+**That link becomes the receipt.** The last review's advice: do not ask a
+winner again after they were paid, show them the money. Opened later, the
+link shows the payout approved, leaving the pot and arriving, each with its
+transaction. It finds the payout by its name, and a name comes back ("1st
+place", every month), so the link also carries the number of the newest payout
+there was when it was made and looks only at later ones. If the payout by that
+name went to another address than the one they sent back, it says so. Every
+payout has such a page by its number too, opened from its row in the list.
+
+**A payout to another network is paid twice over, and the page waits for the
+second.** It leaves the pot in one transaction, and Circle mints it on the
+other network in another, which no Stellar contract sees. Both used to show
+the same green check. Now the page asks Circle's service for the second
+transaction, says "on its way" until there is one, and links to it. The
+delivery costs the pot up to 0.10 USDC on top of the payout, so the totals
+show it apart.
+
+**A pasted list replaces or adds, and is checked against its own total (22
+December).** The review pasted a sheet, corrected it, and pasted it again:
+the winners were there twice. The same review lost a prize whose winner had
+sent no address yet, because reading began at the first line with an address.
+Now a second list asks whether to replace what is there or to add to it, a
+line without an address stays and is marked, a line that fits nowhere is
+shown as left out, and a `Total` line is compared with the sum of what was
+read. A network is chosen for one winner at a time: choosing it for all of
+them could send money where someone has no wallet. The button that copies it
+to the others says how many it will change.
+
+**One name for one account.** The desk keeps one name for each giver, but the
+activity showed what they had typed each time, so one account went by two
+names on one page, and a name the owner had taken off lived on in the
+history. Every page now uses the desk's present name. The chain keeps the
+rest.
+
+**What is missing is rounded up, everything else to the nearest cent.** A pot
+short by 1.0502 USDC is not covered by 1.05. The page, the payout's row and
+the button that fills the gap all say 1.06.
+
+**The pot moves while you look.** A page that has to be reloaded looks dead,
+and the moment money lands is the one people wait for. The treasury is read
+again every few seconds; the pot counts up to its new sum and shows the
+change beside it for five seconds, on the giver's screen and everyone else's.
+
+**The landing page shows the rules as two acts, not three laws.** A visitor
+needs to know that what helps goes through and that anything else is refused.
+Perimeter, conservation and convergence are for whoever reads the docs.
 
 ## Spoke details
 
@@ -272,17 +459,23 @@ relayer scans spoke logs in 2,000-block chunks, 5 blocks behind the head.
 Base Sepolia's own endpoint allows 200, so `chains/base.json` uses another
 public endpoint. Any endpoint can be swapped in the chain file.
 
-- **Ledger entries are kept alive on purpose.** Soroban archives an entry
-  whose TTL runs out. The hub extends what it writes to 30 days, but a
-  pocket's record is written only when the mandate changes, so a quiet
-  treasury would lose its pockets to the archive a month after the last
-  mandate. `npm run ttl -- 120` extends every entry the hub, the venue and
-  the owner's account read (28 entries, no contract code runs), and
-  `npm run ttl -- check` lists the days each has left. One transaction may
-  pay at most about 429 XLM, and extending the hub's 76 KB of code by
-  months costs more than that on testnet, so the script splits the batch
-  and extends a costly entry halfway first. It ran on hub v4 on
-  22 December: the testnet treasury stays readable until April 2027.
+- **Rent is paid in small steps, and never for the code.** Soroban archives
+  an entry whose TTL runs out; the next call pays to restore it, so nothing
+  is lost. Up to hub v4 every call extended what it wrote, and the hub's 76 KB
+  of code with it, to 30 days once less than 7 were left. On 22 December the
+  price of rent on testnet rose about a hundredfold in hours, because the
+  network's state had passed its target size, and one unlucky caller could
+  have been asked for hundreds of XLM. Hub v5 and the desk extend an entry
+  only in its last day, by two weeks, and leave the code alone. `npm run ttl`
+  extends everything the live treasury, the desk and the examples read, code
+  included, for whoever wants to pay; `npm run ttl -- check` lists the days
+  left.
+
+- **A fee larger than the field.** A transaction's fee field holds at most
+  about 429 XLM. Uploading the hub that day cost more. The scripts and the
+  site then set the inner fee to 0 and wrap the transaction in a fee bump,
+  whose field is wide enough. A test rebuilds the site's bytes with the
+  Stellar SDK.
 
 - **Two agents doing the same public duty is normal.** When the e2e ran
   next to the hosted relayer, both delivered the same CCTP messages; the

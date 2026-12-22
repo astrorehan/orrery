@@ -106,10 +106,7 @@ impl Hub {
         params: Params,
     ) -> Result<(), Error> {
         laws::validate_mandate(&params, &vault_band, core::iter::empty())?;
-        let me = match env.current_contract_address().to_payload() {
-            Some(AddressPayload::ContractIdHash(id)) => id,
-            _ => panic!("hub must be a contract"),
-        };
+        let me = id32(&env.current_contract_address());
         storage::init_config(&env, &owner, &usdc, &message_transmitter, &token_messenger_minter, &me);
         storage::set_params(&env, &params);
         let vault = Pocket {
@@ -236,8 +233,9 @@ impl Hub {
     /// Approve a payout. This is the only way money leaves the perimeter.
     /// From `due - lead` on, the vault's band rises by `amount + max_fee`, which
     /// lets anyone pull money into the vault and stops anyone from draining it.
-    /// With a guardian, `due` must be at least `notice` seconds away, so the
-    /// guardian can veto a payout the owner's key should not have signed.
+    /// `due` must be at least `notice` seconds away, so everyone sees a payout
+    /// coming, and a guardian can veto one the owner's key should not have
+    /// signed. A `due` of 0 is the first moment that allows.
     pub fn approve_obligation(env: Env, payee: Payee, amount: i128, max_fee: i128, due: u64) -> Result<u64, Error> {
         storage::owner(&env).require_auth();
         approve(&env, payee, amount, max_fee, due, 0, 1)
@@ -401,7 +399,9 @@ impl Hub {
 
     /// Freeze moves, withdraw everything from the venues, and command every
     /// spoke to send its landed money home, whatever the bands say. Returns
-    /// the flight ids. A venue that fails to pay is skipped, not fatal.
+    /// the flight ids. A venue that fails to pay is skipped, not fatal. So is
+    /// a spoke while `MAX_FLIGHTS` flights are open: call it again once some
+    /// have landed.
     pub fn evacuate(env: Env) -> Result<Vec<u64>, Error> {
         let owner = storage::owner(&env);
         owner.require_auth();
@@ -409,6 +409,7 @@ impl Hub {
         events::FreezeSet { frozen: true }.publish(&env);
         let now = env.ledger().timestamp();
         let me = env.current_contract_address();
+        let usdc = token::Client::new(&env, &storage::usdc(&env));
         let mut flights = storage::flights(&env);
         let mut ids = Vec::new(&env);
         for i in 1..storage::count(&env) {
@@ -416,8 +417,11 @@ impl Hub {
             if let PocketKind::Venue(v) = &p.kind {
                 let venue = VenueClient::new(&env, v);
                 let all = venue.try_balance(&me).ok().and_then(|r| r.ok()).unwrap_or(0);
+                let before = usdc.balance(&me);
                 if all > 0 && venue.try_withdraw(&me, &all).is_ok() {
-                    events::Evacuated { pocket: p.name, id: 0, amount: all }.publish(&env);
+                    // What came in, not what the venue was asked for.
+                    let amount = usdc.balance(&me) - before;
+                    events::Evacuated { pocket: p.name, id: 0, amount }.publish(&env);
                 }
                 continue;
             }
@@ -528,7 +532,9 @@ impl Hub {
     pub fn settle_inbound(env: Env, message: Bytes, attestation: Bytes) -> Result<i128, Error> {
         let header = cctp::parse_header(&message)?;
         let burn = cctp::parse_burn(&message)?;
-        if burn.mint_recipient != storage::self_id(&env) {
+        // Anyone may send any message through CCTP, and Circle signs it. Only
+        // one addressed to Circle's token minter is a burn, and mints what it says.
+        if header.recipient != id32(&storage::messenger(&env)) || burn.mint_recipient != storage::self_id(&env) {
             return Err(Error::WrongRecipient);
         }
         let me = env.current_contract_address();
@@ -785,7 +791,9 @@ impl Hub {
     // Views
     // ------------------------------------------------------------------
 
-    /// Everything the hub knows, with D and each pocket's numbers.
+    /// Everything the hub knows, with D and each pocket's numbers. For
+    /// simulations: a full hub's answer is larger than the 16 KB a
+    /// transaction may return.
     pub fn state(env: Env) -> HubState {
         let ctx = load_ctx(&env);
         let mut pockets = Vec::new(&env);
@@ -1227,7 +1235,10 @@ fn approve(env: &Env, payee: Payee, amount: i128, max_fee: i128, due: u64, every
             }
         }
     }
-    if due < env.ledger().timestamp().saturating_add(storage::notice(env)) {
+    // The owner signs `due`, and cannot know the second the ledger will close at.
+    let earliest = env.ledger().timestamp().saturating_add(storage::notice(env));
+    let due = if due == 0 { earliest } else { due };
+    if due < earliest {
         return Err(Error::NoticeTooShort);
     }
     let mut obs = storage::obligations(env);
@@ -1254,6 +1265,14 @@ fn remove_obligation(env: &Env, id: u64) -> Result<(), Error> {
     obs.remove(at);
     storage::set_obligations(env, &obs);
     Ok(())
+}
+
+/// A contract's address as CCTP writes it: 32 bytes.
+fn id32(contract: &Address) -> BytesN<32> {
+    match contract.to_payload() {
+        Some(AddressPayload::ContractIdHash(id)) => id,
+        _ => panic!("not a contract"),
+    }
 }
 
 fn index_of(env: &Env, name: &Symbol) -> Result<u32, Error> {

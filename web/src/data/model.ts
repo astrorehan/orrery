@@ -28,6 +28,8 @@ export type PocketKind =
   | { tag: 'Venue'; address: string }
   | { tag: 'Other'; name: string }
 export type Payee = { tag: 'Stellar'; address: string } | { tag: 'Cctp'; domain: number; address: string }
+/** One party: the same 0x address on two networks is two of them, as on the desk. */
+export const partyKey = (p: Payee) => p.tag === 'Stellar' ? p.address : `${p.domain}:${p.address}`
 
 export interface Pocket {
   index: number
@@ -193,6 +195,11 @@ const obligation = (o: Raw, payee: Payee): Obligation => ({
   every: big(o.every ?? 0), left: Number(o.left ?? 1),
 })
 
+/** A payee, or anyone else on Stellar or a CCTP chain, from its SCVal. */
+export const payeeFrom = (p: Native[]): Payee => p[0] === 'Stellar'
+  ? { tag: 'Stellar', address: String(p[1]) }
+  : { tag: 'Cctp', domain: Number((p[1] as Raw).domain), address: hex((p[1] as Raw).address) }
+
 /** From SCVal values (`state()` simulated in the browser). */
 export function fromNative(value: Native): HubState {
   const r = value as Raw
@@ -202,14 +209,11 @@ export function fromNative(value: Native): HubState {
     if (k[0] === 'Venue') return { tag: 'Venue', address: String(k[1]) }
     return { tag: 'Other', name: String(k[0]) }
   }
-  const payee = (p: Native[]): Payee => p[0] === 'Stellar'
-    ? { tag: 'Stellar', address: String(p[1]) }
-    : { tag: 'Cctp', domain: Number((p[1] as Raw).domain), address: hex((p[1] as Raw).address) }
   return common(
     r,
     (r.pockets as Raw[]).map(p => pocket(p, kind(p.pocket.kind), p.pocket)),
     (r.flights as Raw[]).map(f => flight(f, String((f.stage as Native[])[0]))),
-    (r.obligations as Raw[]).map(o => obligation(o, payee(o.payee))),
+    (r.obligations as Raw[]).map(o => obligation(o, payeeFrom(o.payee))),
   )
 }
 
@@ -240,9 +244,14 @@ export function quoteFrom(value: Native): Quote {
 /** The total the hub counts, landed or on its way: Σ e over every pocket. */
 export const counted = (st: HubState) => st.pockets.reduce((sum, p) => sum + p.e, 0n)
 
-/** Where a pocket sits against its effective band. */
+/** The least a transfer can carry: one unit of the other networks' USDC, which has 6 decimals to Stellar's 7. */
+const UNIT = 10n
+
+/** Where a pocket sits against its effective band. A sliver no transfer could carry counts as on target. */
 export function standing(p: Pocket): { kind: 'short' | 'over' | 'in'; by: bigint } {
-  if (p.e < p.lo_eff) return { kind: 'short', by: p.lo_eff - p.e }
-  if (p.hi_eff !== UNBOUNDED && p.e > p.hi_eff) return { kind: 'over', by: p.e - p.hi_eff }
+  const short = p.lo_eff - p.e
+  if (short >= UNIT) return { kind: 'short', by: short }
+  const over = p.e - p.hi_eff
+  if (p.hi_eff !== UNBOUNDED && over >= UNIT) return { kind: 'over', by: over }
   return { kind: 'in', by: 0n }
 }

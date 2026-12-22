@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "The Orrery website: landing page, live treasury, challenge, docs and terms.",
+  "description": "The Orrery website: open a treasury, put money in, plan and follow its payouts.",
   "license": "MIT",
   "scripts": {
     "dev": "vite",
@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.3.2",
+    "@stellar/varial-sdk": "7.0.0",
     "lucide-react": "1.91.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -31,5 +32,10 @@
     "typescript": "5.9.3",
     "typescript-eslint": "8.77.0",
     "vite": "7.3.8"
+  },
+  "overrides": {
+    "@stellar/varial-sdk": {
+      "semver": "7.8.6"
+    }
   }
 }

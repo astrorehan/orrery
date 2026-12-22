@@ -1,11 +1,11 @@
-// The Treasury Graph: where the money went (Flows) and the books over time
-// (Balances), both read from the hub's own events. Flows adds up moves,
-// payouts, tips and what was paid in from outside over a window; Balances draws the
-// checkpoints anyone can write to the ledger, then the live state.
+// Where the money went (Flows) and what was held over time (Balances), both
+// read from the treasury's own events. Flows adds up transfers, payouts,
+// helpers' rewards and what was paid in from outside over a window; Balances
+// draws the snapshots anyone can write to the ledger, then the live state.
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
-import { ChainLogo } from './ChainLogo.tsx'
 import { Icon3D, type IconName } from './Icon3D.tsx'
+import { World } from './World.tsx'
 import { chainLabel, infoFor, pocketInfo } from '../data/config.ts'
 import { ago, dateUtc, short, usdc, weighted } from '../data/format.ts'
 import { CUSTOMERS, MOVERS, PAYEES, balanceSeries, flows, groups, sum, type BalancePoint, type Edge, type Flows, type Group } from '../data/flows.ts'
@@ -21,23 +21,23 @@ const SPANS: { id: Span; name: string; secs?: number }[] = [
 ]
 
 /**
- * One color per kind of pocket, the same in both views. Checked with the
+ * One color per kind of place, the same in both views. Checked with the
  * dataviz palette validator against the panel's surfaces (#1a41a3, #102c73,
  * #0a1c58): lightness band, chroma, colour-blind separation and contrast pass.
  */
 export const SERIES: Record<Group, { name: string; color: string }> = {
-  vault: { name: 'Vault', color: '#4a9cf1' },
-  venue: { name: 'Venue', color: '#cd8d18' },
-  spoke: { name: 'Spokes', color: '#02b194' },
+  vault: { name: 'Stellar', color: '#4a9cf1' },
+  venue: { name: 'Yield', color: '#cd8d18' },
+  spoke: { name: 'Others', color: '#02b194' },
 }
 const ORDER: Group[] = ['vault', 'venue', 'spoke']
 const OUTSIDE: Record<string, { name: string; icon: IconName }> = {
   [CUSTOMERS]: { name: 'Paid in', icon: 'coins' },
-  [PAYEES]: { name: 'Payees', icon: 'plane' },
-  [MOVERS]: { name: 'Movers', icon: 'robot' },
+  [PAYEES]: { name: 'Paid out', icon: 'plane' },
+  [MOVERS]: { name: 'Helpers', icon: 'robot' },
 }
 
-const nameOf = (id: string) => OUTSIDE[id]?.name ?? (id === 'vault' ? 'Vault' : pocketInfo(id).short)
+const nameOf = (id: string) => OUTSIDE[id]?.name ?? pocketInfo(id).short
 const toUsdc = (stroops: bigint) => Number(stroops) / Number(U)
 
 interface Props {
@@ -64,7 +64,7 @@ export function TreasuryGraph({ state, events, history, reduced, onSelect }: Pro
   return (
     <section className="panel graph-panel" aria-labelledby="graph-title">
       <div className="panel-head">
-        <h2 id="graph-title" className="graph-title"><Icon3D name="graph" size={36} />Treasury graph</h2>
+        <h2 id="graph-title" className="graph-title"><Icon3D name="graph" size={36} />Where it went</h2>
         <div className="lm-filter" role="group" aria-label="View">
           <button type="button" aria-pressed={view === 'flows'} onClick={() => setView('flows')}>Flows</button>
           <button type="button" aria-pressed={view === 'balances'} onClick={() => setView('balances')}>Balances</button>
@@ -99,9 +99,9 @@ function FlowTotals({ flows: f }: { flows: Flows }) {
   return (
     <div className="graph-totals">
       <Total label="In" value={usdc(sum(f.paidIn.values()))} title="Paid in from outside the treasury, in USDC" />
-      <Total label="Out" value={usdc(sum(f.paidOut.values()) + f.payoutFees)} title="Paid out to payees, with the fee budget of payouts to other chains, in USDC" />
-      <Total label="Moved" value={usdc(f.moved)} title={`${f.moves} moves between pockets, in USDC`} />
-      {earned !== undefined && <Total label="Interest" value={(earned >= 0n ? '+' : '') + usdc(earned)} title="Earned by the yield venue in this window, in USDC" />}
+      <Total label="Out" value={usdc(sum(f.paidOut.values()) + f.payoutFees)} title="Payouts, with the most their network fees can be, in USDC" />
+      <Total label="Moved" value={usdc(f.moved)} title={`${f.moves} transfers between its networks, in USDC`} />
+      {earned !== undefined && <Total label="Interest" value={(earned >= 0n ? '+' : '') + usdc(earned)} title="Earned by the yield account in this window, in USDC" />}
     </div>
   )
 }
@@ -116,13 +116,13 @@ function BalanceTotals({ points }: { points: BalancePoint[] }) {
     <div className="graph-totals">
       <Total label="Total" value={usdc(total(last))} title="Counted now, in USDC" />
       {points.length > 1 && <Total label="Change" value={(change >= 0n ? '+' : '') + usdc(change)} title="Since the first point in this window, in USDC" />}
-      <Total label="D" value={weighted(last.d)} title="Distance from target now" />
+      <Total label="Off target" value={weighted(last.d)} title="How far the balances are from the owner's targets now" />
     </div>
   )
 }
 
 // ---------------------------------------------------------------------------
-// Flows: pockets as nodes, money as edges
+// Flows: networks as nodes, money as edges
 // ---------------------------------------------------------------------------
 
 interface Node { id: string; x: number; y: number; r: number; group?: Group }
@@ -142,7 +142,11 @@ function useSize<T extends HTMLElement>() {
   return [ref, size] as const
 }
 
-/** What was paid in above the spokes, the vault below them, and where money leaves at the bottom. */
+/**
+ * The treasury as it is: the vault in the middle, the spokes on an arc above it,
+ * money in from the left and out to the right. Labels sit on the side no edge
+ * comes from: above the spokes, below everything else.
+ */
 function layout(state: HubState | undefined, w: number, h: number): Map<string, Node> {
   const nodes = new Map<string, Node>()
   if (!state || !w) return nodes
@@ -151,17 +155,21 @@ function layout(state: HubState | undefined, w: number, h: number): Map<string, 
   const spokes = state.pockets.filter(p => kinds.get(p.name) === 'spoke')
   const venues = state.pockets.filter(p => kinds.get(p.name) === 'venue')
   const vault = state.pockets.find(p => kinds.get(p.name) === 'vault')
-  const row = (narrow ? [0.09, 0.33, 0.6, 0.8] : [0.1, 0.36, 0.6, 0.8]).map(f => f * h)
-  const inset = narrow ? 30 : Math.max(60, w * 0.08)
-  const across = (i: number, count: number) => count <= 1 ? w / 2 : inset + (i * (w - 2 * inset)) / (count - 1)
-  nodes.set(CUSTOMERS, { id: CUSTOMERS, x: w / 2, y: row[0], r: narrow ? 20 : 26 })
-  spokes.forEach((p, i) => nodes.set(p.name, { id: p.name, x: across(i, spokes.length), y: row[1], r: narrow ? 15 : 19, group: 'spoke' }))
-  if (vault) nodes.set(vault.name, { id: vault.name, x: w / 2, y: row[2], r: narrow ? 30 : 40, group: 'vault' })
-  const bottom = [...venues.map(p => p.name), PAYEES, MOVERS]
-  const spread = Math.min(w - 2 * inset, narrow ? w - 60 : 620)
+  const inset = narrow ? 32 : Math.max(76, w * 0.1)
+  const middle = h * (narrow ? 0.56 : 0.6)
+  spokes.forEach((p, i) => {
+    // -1 at the left end of the arc, 1 at the right end.
+    const t = spokes.length <= 1 ? 0 : (2 * i) / (spokes.length - 1) - 1
+    nodes.set(p.name, { id: p.name, x: w / 2 + t * (w / 2 - inset), y: h * 0.17 + t * t * h * (narrow ? 0.1 : 0.12), r: narrow ? 21 : 32, group: 'spoke' })
+  })
+  nodes.set(CUSTOMERS, { id: CUSTOMERS, x: inset, y: middle + h * 0.06, r: narrow ? 22 : 30 })
+  if (vault) nodes.set(vault.name, { id: vault.name, x: w / 2, y: middle, r: narrow ? 36 : 52, group: 'vault' })
+  nodes.set(PAYEES, { id: PAYEES, x: w - inset, y: middle + h * 0.06, r: narrow ? 22 : 28 })
+  const bottom = [...venues.map(p => p.name), MOVERS]
+  const spread = Math.min(w - 2 * inset, narrow ? w * 0.62 : w * 0.46)
   bottom.forEach((id, i) => {
     const x = bottom.length === 1 ? w / 2 : w / 2 - spread / 2 + (i * spread) / (bottom.length - 1)
-    nodes.set(id, { id, x, y: row[3], r: id === PAYEES || id === MOVERS ? (narrow ? 20 : 24) : (narrow ? 22 : 27), group: kinds.get(id) })
+    nodes.set(id, { id, x, y: h * 0.86, r: id === MOVERS ? (narrow ? 20 : 25) : (narrow ? 24 : 32), group: kinds.get(id) })
   })
   return nodes
 }
@@ -169,7 +177,7 @@ function layout(state: HubState | undefined, w: number, h: number): Map<string, 
 interface Curve { d: string; mid: { x: number; y: number }; label: { x: number; y: number } }
 
 /** A quadratic curve from one node's rim to the other's, bowed aside when money went both ways. */
-function curve(a: Node, b: Node, bow: number): Curve {
+function curve(a: Node, b: Node, bow: number, labelAt = 0.5): Curve {
   const dx = b.x - a.x
   const dy = b.y - a.y
   const len = Math.hypot(dx, dy) || 1
@@ -182,7 +190,7 @@ function curve(a: Node, b: Node, bow: number): Curve {
     x: (1 - t) ** 2 * from.x + 2 * (1 - t) * t * c.x + t ** 2 * to.x,
     y: (1 - t) ** 2 * from.y + 2 * (1 - t) * t * c.y + t ** 2 * to.y,
   })
-  return { d: `M${from.x.toFixed(1)},${from.y.toFixed(1)} Q${c.x.toFixed(1)},${c.y.toFixed(1)} ${to.x.toFixed(1)},${to.y.toFixed(1)}`, mid: at(0.5), label: at(0.5) }
+  return { d: `M${from.x.toFixed(1)},${from.y.toFixed(1)} Q${c.x.toFixed(1)},${c.y.toFixed(1)} ${to.x.toFixed(1)},${to.y.toFixed(1)}`, mid: at(0.5), label: at(labelAt) }
 }
 
 function toward(n: { x: number; y: number }, c: { x: number; y: number }, r: number) {
@@ -219,27 +227,28 @@ function FlowMap({ state, flows: f, reduced, history, onSelect }: { state?: HubS
     const b = nodes.get(e.to)
     if (!a || !b) return []
     // Two ways between the same pockets: each bows to its own side.
-    const bow = pairs.has(`${e.to}>${e.from}`) ? 22 : 0
-    return [{ edge: e, key: `${e.from}>${e.to}`, c: curve(a, b, bow), w: width(e.amount) }]
+    const bow = pairs.has(`${e.to}>${e.from}`) ? (narrow ? 15 : 22) : 0
+    // The two amounts of a pair sit apart; on a phone, a spoke's sits near it, where the fan is widest.
+    const labelAt = bow ? (narrow ? 0.7 : 0.6) : narrow && b.group === 'spoke' ? (a.id !== CUSTOMERS ? 0.66 : Math.abs(b.x - a.x) < 20 ? 0.25 : 0.5) : 0.5
+    return [{ edge: e, key: `${e.from}>${e.to}`, c: curve(a, b, bow, labelAt), w: width(e.amount) }]
   })
   const live = (state?.flights ?? []).flatMap(fl => {
     const ends = state && flightEnds(fl, state)
     const a = ends && nodes.get(ends[0])
     const b = ends && nodes.get(ends[1])
     if (!ends || !a || !b) return []
-    const bow = pairs.has(`${ends[0]}>${ends[1]}`) && pairs.has(`${ends[1]}>${ends[0]}`) ? 22 : 0
+    const bow = pairs.has(`${ends[0]}>${ends[1]}`) && pairs.has(`${ends[1]}>${ends[0]}`) ? (narrow ? 15 : 22) : 0
     return [{ flight: fl, c: curve(a, b, bow) }]
   })
   const into = (id: string) => sum(f.edges.filter(e => e.to === id).map(e => e.amount))
   const outOf = (id: string) => sum(f.edges.filter(e => e.from === id).map(e => e.amount))
-  const vault = state?.pockets.find(p => p.kind.tag === 'Vault')?.name
 
   const show = (key: string, x: number, y: number, body: ReactNode) => setHover({ key, x, y, body })
   const edgeTip = (e: Edge) => (
     <>
       <b>{nameOf(e.from)} → {nameOf(e.to)}</b>
       <span className="num">{usdc(e.amount)} USDC</span>
-      <small>{e.count} {e.to === PAYEES ? (e.count === 1 ? 'payout' : 'payouts') : e.from === CUSTOMERS ? (e.count === 1 ? 'payment' : 'payments') : e.to === MOVERS ? (e.count === 1 ? 'tip claim' : 'tip claims') : (e.count === 1 ? 'move' : 'moves')} · last {ago(Math.max(0, Number(state?.now ?? 0) - e.last))}</small>
+      <small>{e.count} {e.to === PAYEES ? (e.count === 1 ? 'payout' : 'payouts') : e.from === CUSTOMERS ? (e.count === 1 ? 'payment' : 'payments') : e.to === MOVERS ? (e.count === 1 ? 'reward' : 'rewards') : (e.count === 1 ? 'transfer' : 'transfers')} · last {ago(Math.max(0, Number(state?.now ?? 0) - e.last))}</small>
     </>
   )
   const nodeTip = (id: string) => {
@@ -247,28 +256,28 @@ function FlowMap({ state, flows: f, reduced, history, onSelect }: { state?: HubS
       <>
         <b>Paid in</b>
         {f.paidIn.size ? [...f.paidIn].map(([pocket, amount]) => <span key={pocket} className="num">{usdc(amount)} USDC into {nameOf(pocket)}</span>) : <span>Nothing paid in</span>}
-        <small>{f.direct > 0n ? `${usdc(f.direct)} of it sent straight to the vault; the rest from the spokes’ receipts` : 'From the spokes’ receipts'}</small>
+        <small>{f.direct > 0n ? `${usdc(f.direct)} of it on Stellar; the rest from each network’s reports` : 'From each network’s reports'}</small>
       </>
     )
     if (id === PAYEES) return (
       <>
-        <b>Payees</b>
+        <b>Paid out</b>
         {f.paidOut.size ? [...f.paidOut].map(([payee, amount]) => <span key={payee} className="num">{usdc(amount)} to {payeeName(payee)}</span>) : <span>No payouts</span>}
-        {f.payoutFees > 0n && <small className="num">and up to {usdc(f.payoutFees)} of CCTP fees</small>}
+        {f.payoutFees > 0n && <small className="num">and up to {usdc(f.payoutFees)} of network fees</small>}
       </>
     )
-    if (id === MOVERS) return (<><b>Movers</b><span className="num">{usdc(f.tips)} USDC of tips claimed</span></>)
+    if (id === MOVERS) return (<><b>Helpers</b><span className="num">{usdc(f.tips)} USDC of rewards paid</span></>)
     const p = state?.pockets.find(x => x.name === id)
     return (
       <>
-        <b>{infoFor(id, p?.kind).label}</b>
-        {p && <span className="num">{usdc(p.e)} USDC counted</span>}
+        <b>{infoFor(id, p?.kind).short}</b>
+        {p && <span className="num">{usdc(p.e)} USDC</span>}
         <small className="num">In {usdc(into(id))} · out {usdc(outOf(id))}{f.earned.has(id) ? ` · interest ${usdc(f.earned.get(id)!)}` : ''}</small>
       </>
     )
   }
 
-  const label = !state ? 'Reading the hub…'
+  const label = !state ? 'Reading testnet…'
     : `Flows: ${f.edges.length ? f.edges.slice(0, 6).map(e => `${nameOf(e.from)} to ${nameOf(e.to)} ${usdc(e.amount)} USDC`).join('; ') : 'none in this window'}. The table view lists every flow.`
   return (
     <div className="graph-map" ref={ref} role="group" aria-label={label} onPointerLeave={() => setHover(null)}>
@@ -306,16 +315,13 @@ function FlowMap({ state, flows: f, reduced, history, onSelect }: { state?: HubS
         const p = state?.pockets.find(x => x.name === n.id)
         const info = infoFor(n.id, p?.kind)
         const style = { left: n.x, top: n.y, '--r': n.r + 'px' } as CSSProperties
-        const mark = outside ? <Icon3D name={outside.icon} size={n.r * 2} />
-          : n.group === 'vault' ? <Icon3D name="vault" size={n.r * 2} />
-          : n.group === 'venue' ? <Icon3D name="planet" size={n.r * 2} />
-          : <ChainLogo info={info} size={n.r * 2} />
+        const mark = outside ? <Icon3D name={outside.icon} size={n.r * 2} /> : <World info={info} size={n.r * 2} />
         const amount = outside
           ? (n.id === CUSTOMERS ? sum(f.paidIn.values()) : n.id === PAYEES ? sum(f.paidOut.values()) + f.payoutFees : f.tips)
           : p?.e ?? 0n
-        const name = outside ? outside.name : n.group === 'vault' ? 'Vault' : narrow && n.group === 'spoke' ? tag(n.id) : info.short
+        const name = outside ? outside.name : narrow && n.group === 'spoke' ? TAGS[info.short] ?? info.short : info.short
         const text = (
-          <span className={`graph-label${n.id === vault ? ' graph-label-side' : ''}`}>
+          <span className={`graph-label${n.group === 'spoke' ? ' graph-label-above' : n.group === 'vault' ? ' graph-label-vault' : ''}`}>
             <b>{n.group && (n.group !== 'spoke' || !narrow) && <i className="graph-dot" style={{ background: SERIES[n.group].color }} />}{name}</b>{' '}
             <small className="num">{usdc(amount)}</small>
           </span>
@@ -327,20 +333,20 @@ function FlowMap({ state, flows: f, reduced, history, onSelect }: { state?: HubS
           </div>
         ) : (
           <button key={n.id} type="button" className="graph-node" style={style} onPointerEnter={enter} onFocus={enter} onBlur={() => setHover(null)}
-            onClick={() => onSelect(n.id)} aria-label={`${name} ${usdc(amount)} USDC counted, ${info.label}. Open the pocket.`}>
+            onClick={() => onSelect(n.id)} aria-label={`${name}, ${usdc(amount)} USDC. Open it.`}>
             {mark}{text}
           </button>
         )
       })}
       {state && history && !f.edges.length && <p className="graph-empty">No money moved in this window.</p>}
-      {!state && <p className="graph-empty">Reading the hub…</p>}
+      {!state && <p className="graph-empty">Reading testnet…</p>}
       {hover && <Tip x={hover.x} y={hover.y} w={w}>{hover.body}</Tip>}
     </div>
   )
 }
 
-/** A spoke's name, short enough for six in a row on a phone: arb → Arb, op → OP. */
-const tag = (name: string) => (name.length <= 2 ? name.toUpperCase() : name.charAt(0).toUpperCase() + name.slice(1))
+/** A network's name, short enough for six in a row on a phone. */
+const TAGS: Record<string, string> = { Arbitrum: 'Arb', Ethereum: 'Eth', Polygon: 'Poly' }
 
 function payeeName(key: string): string {
   const cctp = /^(\d+):(.*)$/.exec(key)
@@ -382,7 +388,7 @@ function FlowTable({ flows: f }: { flows: Flows }) {
 }
 
 // ---------------------------------------------------------------------------
-// Balances: the checkpoints as stacked areas, and D below them
+// Balances: the snapshots as stacked areas, and the distance from target below them
 // ---------------------------------------------------------------------------
 
 /** The points inside the window, starting with the last one before it so the lines reach its edge. */
@@ -426,7 +432,7 @@ function BalanceChart({ points, history }: { points: BalancePoint[]; history: bo
   const height = pad.t + H1 + GAP + H2 + pad.b
   const plotW = Math.max(1, w - pad.l - pad.r)
 
-  if (!points.length) return <div className="graph-chart" ref={ref}><p className="graph-empty">{history ? 'No checkpoint yet.' : 'Reading the hub’s events…'}</p></div>
+  if (!points.length) return <div className="graph-chart" ref={ref}><p className="graph-empty">{history ? 'No snapshot yet.' : 'Reading testnet…'}</p></div>
 
   const t0 = points[0].t
   const t1 = points[points.length - 1].t
@@ -484,18 +490,18 @@ function BalanceChart({ points, history }: { points: BalancePoint[]; history: bo
     <div className="graph-chart" ref={ref}>
       <div className="graph-legend" aria-hidden="true">
         {ORDER.map(g => <span key={g}><i style={{ background: SERIES[g].color }} />{SERIES[g].name}</span>)}
-        <span className="graph-legend-d"><i />D</span>
+        <span className="graph-legend-d"><i />Off target</span>
       </div>
       {w > 0 && (
         <svg width={w} height={height} viewBox={`0 0 ${w} ${height}`} role="img"
-          aria-label={`Counted USDC at ${points.length} checkpoints, from ${dateUtc(t0)} to ${dateUtc(t1)}: now ${numberText(totals[totals.length - 1])} USDC, and D ${numberText(ds[ds.length - 1])}. The table view lists every point.`}>
+          aria-label={`USDC held at ${points.length} snapshots, from ${dateUtc(t0)} to ${dateUtc(t1)}: now ${numberText(totals[totals.length - 1])} USDC, ${numberText(ds[ds.length - 1])} off target. The table view lists every point.`}>
           {yTicks.map(v => (
             <g key={v}>
               <line x1={pad.l} x2={pad.l + plotW} y1={y(v)} y2={y(v)} className="graph-grid" />
               <text x={pad.l - 8} y={y(v) + 4} className="graph-axis" textAnchor="end">{numberText(v)}</text>
             </g>
           ))}
-          <text x={pad.l} y={pad.t + H1 + GAP - 12} className="graph-axis graph-axis-title">Distance from target, D</text>
+          <text x={pad.l} y={pad.t + H1 + GAP - 12} className="graph-axis graph-axis-title">Off target</text>
           {[0, dTop.max].map(v => (
             <g key={'d' + v}>
               <line x1={pad.l} x2={pad.l + plotW} y1={y2(v)} y2={y2(v)} className="graph-grid" />
@@ -524,7 +530,7 @@ function BalanceChart({ points, history }: { points: BalancePoint[]; history: bo
           {p && ORDER.map((g, k) => <circle key={'h' + g} cx={x(p.t)} cy={y(levels[at!][k])} r="5" fill={SERIES[g].color} className="graph-mark" />)}
           {p && <circle cx={x(p.t)} cy={y2(ds[at!])} r="5" className="graph-mark graph-d-mark" />}
           <rect x={pad.l - 12} y={0} width={plotW + 24} height={height} className="graph-overlay" tabIndex={0}
-            aria-label="Move through the checkpoints with the arrow keys"
+            aria-label="Move through the snapshots with the arrow keys"
             onPointerMove={(e: PointerEvent<SVGRectElement>) => pick(e.clientX, e.currentTarget.ownerSVGElement ?? e.currentTarget)}
             onPointerLeave={() => setAt(null)} onKeyDown={onKey} onFocus={() => setAt(i => i ?? points.length - 1)} onBlur={() => setAt(null)} />
         </svg>
@@ -532,23 +538,23 @@ function BalanceChart({ points, history }: { points: BalancePoint[]; history: bo
       {p && (
         <Tip x={x(p.t)} y={pad.t + 30} w={w} side>
           <b>{p.live ? 'Now' : dateUtc(p.t)}</b>
-          <span className="num graph-tip-total">{usdc(p.vault + p.venue + p.spoke)} USDC counted</span>
+          <span className="num graph-tip-total">{usdc(p.vault + p.venue + p.spoke)} USDC</span>
           {ORDER.map(g => <span key={g} className="graph-tip-row"><i style={{ background: SERIES[g].color }} />{SERIES[g].name}<b className="num">{usdc(p[g])}</b></span>)}
-          <span className="graph-tip-row"><i className="graph-tip-d" />Distance, D<b className="num">{weighted(p.d)}</b></span>
+          <span className="graph-tip-row"><i className="graph-tip-d" />Off target<b className="num">{weighted(p.d)}</b></span>
         </Tip>
       )}
-      {points.length < 3 && <p className="graph-note">A checkpoint is written to the ledger every 30 minutes; the line grows with them.</p>}
+      {points.length < 3 && <p className="graph-note">A snapshot is written to the ledger every 30 minutes; the line grows with them.</p>}
     </div>
   )
 }
 
 function BalanceTable({ points }: { points: BalancePoint[] }) {
-  if (!points.length) return <p className="empty">No checkpoint yet.</p>
+  if (!points.length) return <p className="empty">No snapshot yet.</p>
   const rows = [...points].reverse().slice(0, 80)
   return (
     <div className="table-wrap" tabIndex={0} role="region" aria-label="Balances table">
       <table className="table">
-        <thead><tr><th scope="col">Time (UTC)</th>{ORDER.map(g => <th key={g} scope="col">{SERIES[g].name}</th>)}<th scope="col">Total</th><th scope="col">D</th></tr></thead>
+        <thead><tr><th scope="col">Time (UTC)</th>{ORDER.map(g => <th key={g} scope="col">{SERIES[g].name}</th>)}<th scope="col">Total</th><th scope="col">Off target</th></tr></thead>
         <tbody>
           {rows.map(p => (
             <tr key={p.t}>

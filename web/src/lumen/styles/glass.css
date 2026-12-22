@@ -125,11 +125,13 @@
   backdrop-filter: var(--lm-frost);
   box-shadow: var(--lm-highlight), 0 28px 130px #01072880;
   padding: 0;
-  overscroll-behavior: contain;
+  overflow: hidden;
 }
-.lm-window[open] { animation: lm-rise var(--lm-move) var(--lm-out); }
+/* The inside scrolls, not the window: its rim stays where it is. */
+.lm-window[open] { display: flex; flex-direction: column; animation: lm-rise var(--lm-move) var(--lm-out); }
+.lm-window:focus-visible { outline: none; }
 .lm-window::backdrop { background: #05143580; backdrop-filter: blur(10px); }
-.lm-window-inner { padding: 16px; }
+.lm-window-inner { min-height: 0; padding: 16px; overflow-y: auto; overscroll-behavior: contain; }
 .lm-window-inner > header, .lm-window-nav {
   display: flex;
   justify-content: space-between;

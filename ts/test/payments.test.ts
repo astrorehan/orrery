@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { encodeAbiParameters, encodeEventTopics, stringToHex, toEventSelector } from "viem";
-import { CATCH_UP_BLOCKS, LOG_CHUNK, PAYMENT_TOPIC, ROUND_BLOCKS, archivedTo, countedBy, readFrom, readTo, spans, countedRefs, countsText, mergePayments, ordinal, paymentKey, paymentOf, paymentRows, receiptOf, refProblem, refText, repeats, withReceipts, type EvmLog, type PaymentArchive } from "../../web/src/data/payments.ts";
+import { CATCH_UP_BLOCKS, LOG_CHUNK, PAYMENT_TOPIC, ROUND_BLOCKS, archivedTo, countedBy, currentPayments, readFrom, readTo, spans, countedRefs, countsText, mergePayments, ordinal, paymentKey, paymentOf, paymentRows, receiptOf, refProblem, refText, repeats, withReceipts, type EvmLog, type Payment, type PaymentArchive } from "../../web/src/data/payments.ts";
 import { csv } from "../../web/src/data/csv.ts";
 import { RECEIPT_TOPIC, ref32 } from "../../web/src/data/wallet.ts";
 import { spokeAbi } from "../evm.ts";
@@ -123,6 +123,10 @@ test("the archive's progress is per spoke, not per address", () => {
   // A spoke deployed again under the same name starts over.
   assert.equal(archivedTo(archive, "op", "0x0000000000000000000000000000000000000001"), 0);
   assert.equal(archivedTo(undefined, "op", shared), 0);
+  // The payments of the spoke before it belong to a retired hub.
+  const at = (spoke: string, block: number): Payment => ({ spoke, block, tx: "0x1", log: 0, at: 1, payer: shared, ref: "0x", amount6: "1", seq: 1 });
+  const kept = currentPayments({ ...archive, payments: [at("op", 53_026_027), at("op", 53_026_028), at("arb", 9)] });
+  assert.deepEqual(kept.map((p) => p.block), [53_026_028]);
 });
 
 test("the books get every payment, newest first, with references that cannot run as formulas", () => {

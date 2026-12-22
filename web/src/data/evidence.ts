@@ -230,31 +230,6 @@ export const breakerProof = () => proof('breakerDrill', 'refused', run => run.re
 export const breakerMover = (): string | undefined => newest('breakerDrill', 'mover')?.run.mover
 /** The payee drill: a payout to an account with no USDC trustline waited, then a keeper paid it. */
 export const payeeProof = () => proof('payeeDrill', 'paid', run => run.paid?.tx)
-/** A standing order (payroll), signed once by the owner. */
-export const payrollProof = () => proof('payroll', 'approveTx')
-
-/**
- * An instalment that reached a payee on another chain: the Base (or other EVM)
- * transaction that paid them, and the seconds since it left the vault.
- */
-export function deliveryRun(): { tx: string; chain: string; seconds: number; received: string; paidTx: string; source: Source } | undefined {
-  const found = newest('supplier', 'delivered')
-  const d = found?.run.delivered
-  const chain = /on ([a-z]+)$/.exec(String(found?.run.payee ?? ''))?.[1]
-  if (!found || !d?.tx || !chain) return undefined
-  return { tx: d.tx, chain, seconds: Number(d.seconds), received: String(d.received), paidTx: d.paidTx, source: found.source }
-}
-
-/** A customer's payment into a spoke, with its invoice reference (an EVM transaction), and when the hub counted it. */
-export function invoiceRun(): { tx: string; spoke: string; ref: string; amount: string; viaLink: boolean; countedTx?: string; countedSeconds?: number; source: Source } | undefined {
-  const found = newest('invoice', 'tx')
-  if (!found) return undefined
-  const r = found.run
-  return {
-    tx: r.tx, spoke: r.spoke, ref: r.ref, amount: r.amount, viaLink: r.via === 'payment link',
-    countedTx: r.countedTx, countedSeconds: r.countedSeconds === undefined ? undefined : Number(r.countedSeconds), source: found.source,
-  }
-}
 
 /** The guardian as named on the current hub: its key, the payout notice and the recovery delay, in seconds. */
 export function guardianRun(): { guardian: string; notice: number; recovery?: number; setTx?: string; source: Source } | undefined {

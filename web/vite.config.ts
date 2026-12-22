@@ -13,6 +13,7 @@ function testCounts() {
       .reduce((n, file) => n + (fs.readFileSync(path.join(root, dir, file), 'utf8').match(test)?.length ?? 0), 0)
   return {
     hub: count('contracts/hub/src/test', /\.rs$/, /#\[test\]/g),
+    desk: count('contracts/desk/src', /^test\.rs$/, /#\[test\]/g),
     spoke: count('contracts/spoke/test', /^OrrerySpoke\.t\.sol$/, /function test/g),
     fork: count('contracts/spoke/test', /^Fork\.t\.sol$/, /function test/g),
     ts: count('ts/test', /\.test\.ts$/, /^test\(/gm),
@@ -23,9 +24,10 @@ function testCounts() {
 /**
  * A Content-Security-Policy for the built site: scripts and styles from the
  * site itself, and requests only to its own origin (the console's /api, the
- * event archive) and to the RPC (and friendbot) of Stellar and of each chain
- * with a deployed spoke, read from chains/*.json and deployments.json. Build
- * only: Vite's dev client needs more.
+ * event archive), to the RPC (and friendbot) of Stellar and of each chain with
+ * a deployed spoke, and to Circle's service that signs for USDC on its way in,
+ * read from chains/*.json and deployments.json. Build only: Vite's dev client
+ * needs more.
  */
 function csp(): Plugin {
   const origins = new Set<string>()
@@ -33,7 +35,7 @@ function csp(): Plugin {
   const deployed = JSON.parse(fs.readFileSync(path.join(root, 'deployments.json'), 'utf8')) as { spokes?: Record<string, unknown> }
   for (const name of ['stellar', ...Object.keys(deployed.spokes ?? {})]) {
     const chain = JSON.parse(fs.readFileSync(path.join(root, 'chains', `${name}.json`), 'utf8'))
-    for (const key of ['rpc', 'friendbot']) if (typeof chain[key] === 'string') origins.add(new URL(chain[key]).origin)
+    for (const key of ['rpc', 'friendbot', 'iris']) if (typeof chain[key] === 'string') origins.add(new URL(chain[key]).origin)
   }
   const policy = [
     "default-src 'self'",
@@ -53,11 +55,11 @@ function csp(): Plugin {
 }
 
 // The site reads a few files from the rest of the repository at build time:
-// deployments.json, chains/*.json, the hub's error codes and the mutation
+// deployments.json, chains/*.json, the contracts' error codes and the mutation
 // testing summary, and it counts the tests in the test sources. Only those
 // files are reachable from the dev server; local keys (.orrery/) never are.
 const host = process.env.HOST ?? '127.0.0.1'
-const shared = ['.', '../deployments.json', '../chains', '../contracts/hub/src/errors.rs', '../docs/mutation.json']
+const shared = ['.', '../deployments.json', '../chains', '../contracts/hub/src/errors.rs', '../contracts/desk/src/errors.rs', '../docs/mutation.json']
 
 export default defineConfig({
   base: './',
