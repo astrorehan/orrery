@@ -61,6 +61,14 @@ Morpho's Public Allocator, lets anyone reallocate a vault's liquidity within
 caps and charges them a fee. Orrery requires every move to improve the
 owner's allocation, and pays the mover for the improvement.
 
+| Who moves the money | What a bad move runs into |
+|---|---|
+| The signers of a multisig on each chain, by hand | Their own review. Slow, so every chain keeps a buffer |
+| A bot or an AI agent that holds a key | Nothing on chain: whoever steers it can send the money anywhere |
+| A bot with a scoped key (Zodiac Roles on a Safe) | A list of allowed contracts, functions and arguments: which calls, not whether a call helps |
+| Anyone, for a fee (Morpho's Public Allocator) | Flow caps between the markets of one vault, on one chain |
+| Anyone, for a tip (Orrery) | Three laws on chain: the move must bring the pockets, on any chain, closer to the owner's bands by more than it costs |
+
 ## The three laws
 
 1. **Perimeter.** Money only moves between registered pockets: the vault on
