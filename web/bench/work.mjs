@@ -50,7 +50,7 @@ async function work(url) {
     await page.waitForTimeout(150)
   }
   await page.waitForTimeout(1500)
-  const paths = await page.evaluate(() => new Promise(resolve => {
+  const leashWrites = () => page.evaluate(() => new Promise(resolve => {
     let count = 0
     const observer = new MutationObserver(list => { count += list.length })
     observer.observe(document.querySelector('.leash'), { attributes: true, attributeFilter: ['d'] })
@@ -60,6 +60,19 @@ async function work(url) {
       else { observer.disconnect(); resolve(count) }
     })
   }))
+  const paths = await leashWrites()
+  // With reduced motion, holding the coin still between two pointer events
+  // should need no redraw. Stop before release so no quote is requested.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.waitForSelector('[data-motion="off"]')
+  const coin = await page.locator('.coin').boundingBox()
+  const x = coin.x + coin.width / 2, y = coin.y + coin.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x - 24, y - 8, { steps: 4 })
+  await page.waitForSelector('.orrery[data-grabbed]')
+  await page.waitForTimeout(100)
+  const held = await leashWrites()
   await page.close()
 
   const archive = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
@@ -110,7 +123,7 @@ async function work(url) {
   const helpers = await visit('/networks/helpers', '.movers-table')
   assert.deepEqual([...errors, ...history.errors], [])
   await archive.close()
-  return [end.LayoutCount - start.LayoutCount, paths, overview, activity, csvTime, transfers, balances, helpers]
+  return [end.LayoutCount - start.LayoutCount, paths, held, overview, activity, csvTime, transfers, balances, helpers]
 }
 
 try {
@@ -125,8 +138,8 @@ try {
   await browser.close()
 }
 console.log(`${events.length} events. Median of ${runs} runs.`)
-console.log('| Build | slide layouts | leash writes / 60 frames | Overview JS ms | Activity JS ms | CSV JS ms | Transfers JS ms | Balances JS ms | Helpers JS ms |\n|---|---|---|---|---|---|---|---|---|')
+console.log('| Build | slide layouts | leash writes / 60 frames | held, reduced | Overview JS ms | Activity JS ms | CSV JS ms | Transfers JS ms | Balances JS ms | Helpers JS ms |\n|---|---|---|---|---|---|---|---|---|---|')
 for (const [url, samples] of Object.entries(results)) {
-  const values = samples[0].map((_, i) => samples.map(row => row[i]).sort((a, b) => a - b)[runs >> 1].toFixed(i < 2 ? 0 : 1))
+  const values = samples[0].map((_, i) => samples.map(row => row[i]).sort((a, b) => a - b)[runs >> 1].toFixed(i < 3 ? 0 : 1))
   console.log('| ' + [url, ...values].join(' | ') + ' |')
 }

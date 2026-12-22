@@ -322,7 +322,10 @@ export function Orrery({ state, balances = {}, reduced, onSelect, label = 'The t
       const near = bodies.map(b => ({ name: b.name, ...place(b.name) })).map(b => ({ ...b, far: Math.hypot(b.x - c.x, b.y - c.y) })).sort((a, b) => a.far - b.far)[0]
       if (outward(c.x, c.y) >= 0.99) release.current(OUTSIDE)
       else if (near && near.far < (g.wide ? 78 : 48)) release.current(near.name)
-      else { c.mode = 'rest'; setGrabbed(false); wake.current() }
+      else { c.mode = 'rest'; setGrabbed(false) }
+      // A still scene needs one frame to put the coin on the chosen world
+      // or back at the hub, even if the last pointer move has already drawn.
+      wake.current()
     }
     window.addEventListener('pointermove', drag)
     window.addEventListener('pointerup', drop)
