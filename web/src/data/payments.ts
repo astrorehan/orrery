@@ -173,22 +173,34 @@ export function archivedTo(archive: PaymentArchive | undefined, name: string, ad
 /** Blocks one eth_getLogs asks for: inside every public RPC's cap (Arc's is 2,000). */
 export const LOG_CHUNK = 2000
 /**
- * How far behind its chain's head a page reads, at most: the archive is
- * rebuilt every hour, and an hour is about 18,000 blocks on Base Sepolia
- * (0.2 s blocks), 13,000 on Arbitrum Sepolia and 7,000 on Arc.
+ * With no archive for a spoke, how far behind its chain's head a page looks:
+ * about 2 hours of Base Sepolia (0.2 s blocks), 3 of Arbitrum Sepolia, 6 of Arc.
  */
 export const CATCH_UP_BLOCKS = 40_000
 
 /**
+ * Blocks a page reads from one chain in one round, at most; it goes on from
+ * there at once. The hosted agents rebuild the archive every 15 minutes and
+ * Pages every hour (about 18,000 blocks on Base Sepolia), but a late or failed
+ * run can leave it hours behind.
+ */
+export const ROUND_BLOCKS = 20_000
+
+/**
  * The first block a page reads from a spoke's chain this round. It goes back
- * to the last block read (or the archive's last), so no payment between them
- * is missed, even after a tab was hidden for a while; it always re-reads the
- * newest LOG_CHUNK blocks, where a lagging node may have left a log out; and
- * it never reaches further back than CATCH_UP_BLOCKS.
+ * to the last block read (or the archive's last), however far, so no payment
+ * between them is missed, even after a tab was hidden for a while; and it
+ * always re-reads the newest LOG_CHUNK blocks, where a lagging node may have
+ * left a log out. With nothing read and no archive, it starts CATCH_UP_BLOCKS
+ * back.
  */
 export function readFrom(archived: number, last: number, head: number): number {
-  return Math.max(archived + 1, head - CATCH_UP_BLOCKS + 1, Math.min(last + 1, head - LOG_CHUNK + 1))
+  if (archived <= 0 && last <= 0) return Math.max(1, head - CATCH_UP_BLOCKS + 1)
+  return Math.max(archived + 1, Math.min(last + 1, head - LOG_CHUNK + 1))
 }
+
+/** The last block of this round's read: ROUND_BLOCKS after `from` at most. */
+export const readTo = (from: number, head: number) => Math.min(head, from + ROUND_BLOCKS - 1)
 
 /** [from, to] in spans of at most `size` blocks, oldest first. */
 export function spans(from: number, to: number, size = LOG_CHUNK): [number, number][] {

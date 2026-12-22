@@ -4,7 +4,7 @@
 
 import { useEffect, useState } from 'react'
 import { SPOKES, type PocketInfo } from './config.ts'
-import { archivedTo, mergePayments, paymentOf, readFrom, receiptOf, spans, withReceipts, type EvmLog, type Payment, type ReceiptMark } from './payments.ts'
+import { archivedTo, mergePayments, paymentOf, readFrom, readTo, receiptOf, spans, withReceipts, type EvmLog, type Payment, type ReceiptMark } from './payments.ts'
 import { blockNumber, blockTime, paymentArchive, spokeLogs } from './rpc.ts'
 
 const POLL_MS = 30_000
@@ -14,24 +14,39 @@ interface Read {
   receipts: ReceiptMark[]
   from: number
   to: number
+  /** The read stopped short of the head (ROUND_BLOCKS): the next round goes on at once. */
+  behind: boolean
 }
 
 /** One request gets this long, so an RPC that hangs fails the round for its chain alone. */
 const REQUEST_MS = 10_000
 
 /**
- * A spoke's chain from the last block read (or the archive's last) to its
- * head, in spans one request can ask for (see readFrom).
+ * A spoke's chain from the last block read (or the archive's last) towards
+ * its head, in spans one request can ask for (see readFrom and readTo). A
+ * request that fails ends the round with what was read before it, and the
+ * next round goes on from there: public RPCs answer 429 after a few quick
+ * requests (Arc's after three to seven), so a round that kept nothing would
+ * start again at the same block every time.
  */
 async function recent(spoke: PocketInfo, archived: number, last: number, times: Map<string, number>, signal: AbortSignal): Promise<Read | undefined> {
   const rpc = spoke.rpc!
   const head = await bounded(signal, REQUEST_MS, s => blockNumber(rpc, s))
   const from = readFrom(archived, last, head)
   if (from > head) return undefined
+  const logs: EvmLog[] = []
+  let to = from - 1
+  for (const [lo, hi] of spans(from, readTo(from, head))) {
+    try {
+      logs.push(...await bounded(signal, REQUEST_MS, s => spokeLogs(rpc, spoke.address, lo, hi, s)))
+    } catch (error) {
+      if (to < from) throw error
+      break
+    }
+    to = hi
+  }
   const payments: Payment[] = []
   const receipts: ReceiptMark[] = []
-  const logs: EvmLog[] = []
-  for (const [lo, hi] of spans(from, head)) logs.push(...await bounded(signal, REQUEST_MS, s => spokeLogs(rpc, spoke.address, lo, hi, s)))
   for (const log of logs) {
     const receipt = receiptOf(log)
     if (receipt) {
@@ -40,15 +55,25 @@ async function recent(spoke: PocketInfo, archived: number, last: number, times: 
     }
     const block = Number(BigInt(log.blockNumber))
     const key = `${spoke.name}:${block}`
-    const at = times.get(key) ?? await bounded(signal, REQUEST_MS, s => blockTime(rpc, block, s))
-    times.set(key, at)
+    let at = times.get(key)
+    if (at === undefined) {
+      try {
+        at = await bounded(signal, REQUEST_MS, s => blockTime(rpc, block, s))
+      } catch (error) {
+        // A payment without its time waits for the next round, with every log after it.
+        if (block - 1 < from) throw error
+        to = block - 1
+        break
+      }
+      times.set(key, at)
+    }
     const payment = paymentOf(log, spoke.name, at)
     if (payment) payments.push({ ...payment, seq: null })
   }
-  return { payments, receipts, from, to: head }
+  return { payments, receipts: receipts.filter(r => r.block <= to), from, to, behind: to < head }
 }
 
-/** A chain gets this long per round at most (an hour of Base Sepolia is about 9 requests). */
+/** A chain gets this long per round at most (a round is ROUND_BLOCKS: 10 requests). */
 const CHAIN_MS = 60_000
 
 /** Runs `job` with a signal that aborts with `parent`, or after `ms`. */
@@ -113,6 +138,11 @@ export function useReceived(): { payments: Payment[]; complete: boolean } | unde
           if (now !== shown && (complete || reads.some(r => r.status === 'fulfilled'))) {
             shown = now
             setReceived({ payments: list, complete })
+          }
+          // A chain still behind its head (an archive hours old) is read on at once.
+          if (reads.some(r => r.status === 'fulfilled' && r.value?.behind)) {
+            await sleep(1000, signal)
+            continue
           }
         }
         await sleep(POLL_MS, signal)
