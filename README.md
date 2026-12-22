@@ -16,6 +16,24 @@ No wallet, no sign-up.
 
 ## Try it
 
+### Split a bill
+
+Paid 24 USDC for dinner for four? **Split a bill** shows your 6 and the
+18 to get back, before you need an account. Name the dinner, approve the
+payout to yourself and send one link to your friends. Each sees 6 to put
+in. The same link shows how much is left, then the receipt.
+
+Or pay someone else. In a [testnet run](docs/progress.md#splitting-a-bill)
+the owner approved a team entry fee. Two accounts put in 0.56 and 0.55.
+The guest sent the payout. [1.01 arrived on Base Sepolia](https://sepolia.basescan.org/tx/0xccfe570c3af4eef9dc9e9c6088d5c857ccde65a7ff95210d9646f36581d71295)
+and delivery cost 0.10. Choose **See a paid bill** or run
+`npm run stats -- --bill` to check it without a wallet.
+
+The owner can cancel before payment. Contributions go into the shared pot.
+If two people cover the last share at once, any extra stays there.
+
+### Collect for a group
+
 1. **Open a treasury.** Say what it is for (chipping in, prizes or shared
    cash) and name it. The page makes you a testnet account.
 2. **Share the link.** Whoever opens it can put USDC in under their own name,
@@ -183,6 +201,7 @@ claimed the reward.
 | An MCP server for any agent | `npx tsx ts/cli.ts mcp` | |
 | What the hub counts; the same against every chain's balances | `npm run state`, `npm run books` | |
 | How long transfers took, and what was refused | `npm run stats` | |
+| Check the signed approval, contributions, payment and Base mint of the example bill | `npm run stats -- --bill` | Public testnet services |
 | Check that every contract on chain is this source | `npm run verify` | stellar CLI 30.0.1, Rust 1.100.1, Foundry |
 | Keeper, relayer and mover in one process, with a console | `npm run console -- --agents` | `EVM_KEY_FILE` to relay to EVM chains |
 | Carry one transaction's messages by hand, money put in from another network included | `npm run relay -- <tx>` | `EVM_KEY_FILE` for a message to a spoke |
@@ -209,8 +228,8 @@ power over any treasury. If they stop, nothing is lost: anyone can run them.
 | Mock venue | `cargo test -p orrery-venue-mock` | 3 |
 | Spoke | `cd contracts/spoke && forge test` | 18, with a 1,000-run fuzz |
 | Spoke on forks | `npm run fork-test` | 7 per chain, against Circle's real CCTP contracts (3 on Arc, whose native USDC a fork cannot move) |
-| Agents and tools | `npm run typecheck && npm test` | 104: laws and codes in parity with Rust, messages, the relayer, MCP, the desk, a wallet's calls against viem |
-| Site | `cd web && npm run lint && npm test` | 44: its laws, plans, receipts, pasted lists, links and codes |
+| Agents and tools | `npm run typecheck && npm test` | 107 tests cover the laws and codes against Rust, messages, the relayer, MCP, the desk, the signed bill and wallet calls against viem |
+| Site | `cd web && npm run lint && npm test` | 56 tests cover the laws, plans, bill splits, receipts, pasted lists, links and codes |
 | Mutants | `cargo mutants` ([AGENTS.md](AGENTS.md)) | 292 of 301 caught; the other 9 change no answer ([docs/mutation.json](docs/mutation.json)) |
 
 GitHub Actions runs all but the fork tests, the mutants and `npm run verify`
@@ -245,8 +264,8 @@ account, with an on-chain WebAuthn verifier, that owns Comet Club.
 pays a fixed 5% a year from a reserve we filled, because Blend's and
 DeFindex's testnet deployments use a different USDC. Comet Club's passkey is a
 software one, in a script, not on a phone. Its guardian key is on the same
-server, so it shows the mechanism, not the separation. The three examples,
-and the people in them, are made up.
+server, so it shows the mechanism, not the separation. The groups, the bill
+and the people in the examples are made up. Their transactions ran on testnet.
 
 **Not done:**
 - Mainnet, and an audit.

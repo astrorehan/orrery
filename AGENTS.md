@@ -26,9 +26,9 @@ agents, and for people, in two roles:
 | Spoke tests | `cd contracts/spoke && forge test` | 18 tests, including a 1,000-run fuzz. Needs no network and no git submodules. |
 | Spoke fork tests | `npm run fork-test -- [spoke]` | 7 tests per deployed spoke, on a fork of its chain, against Circle's real CCTP V2 contracts. Needs each chain's public RPC; skipped by plain `forge test`. |
 | Spoke lint | `cd contracts/spoke && forge lint` | Expected: no findings |
-| TypeScript | `npm run typecheck && npm test` | 104 tests. They fail if the laws or the error codes drift from Rust, or if a lockfile points at anything but the public npm registry. |
+| TypeScript | `npm run typecheck && npm test` | 107 tests. They fail if the laws or the error codes drift from Rust, or if a lockfile points at anything but the public npm registry. |
 | Verify | `npm run verify` | Rebuilds the hub, desk, venue and spoke and compares them with what is deployed. Expected: "every contract on chain is this source". The wasm records rustc 1.100.1 and stellar CLI 30.0.1; another toolchain gives other bytes. `-- --no-build` reuses the last build. |
-| Site | `cd web && npm run lint && npm test` | ESLint with the rules of hooks (expected: no findings), then 47 tests: event filters and recorded runs, the site's own copy of the laws (check order and exact edges), what a plan promises and lacks, a payout from first to last, pasted lists, the links that hand out a key, its addresses, error codes, XDR and QR codes |
+| Site | `cd web && npm run lint && npm test` | ESLint with the rules of hooks (expected: no findings), then 56 tests covering event filters and recorded runs, the site's own copy of the laws (check order and exact edges), what a plan promises and lacks, splitting a bill, a payout from first to last, pasted lists, the links that hand out a key, its addresses, error codes, XDR and QR codes |
 | Landing page cost | `node web/bench/landing.mjs <url>` | CPU and frames by section on a built site. Needs Playwright (`PLAYWRIGHT` names its folder). Results: [docs/performance.md](docs/performance.md) |
 
 GitHub Actions runs the hub, desk, venue, spoke, TypeScript and site tests, and
@@ -74,6 +74,7 @@ ts/injection.ts               the prompt-injection demo: an agent obeys demo/poi
 ts/passkey.ts                 the owner as a passkey smart account (Smart Account Kit), and ownerSigner()
 ts/guardian.ts                the second key: veto, drills, timed recovery (propose, withdraw, apply)
 ts/business.ts                invoices, standing orders (payroll), proof that a payout reached another chain
+ts/bill.ts                    npm run stats -- --bill checks the example bill on Stellar and Base
 ts/migrate.ts                 moves the treasury to a new hub: evacuate, then one payout with notice
 ts/archive.ts                 keeps the hub's events beyond RPC's 7-day window, and every spoke's payments (web/public/archive)
 ts/drill.ts                   live drills: a flight nobody relays (outage), a payee with no USDC trustline (payee)

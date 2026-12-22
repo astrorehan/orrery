@@ -1,6 +1,6 @@
 # Orrery web
 
-The site: a landing page, the app (treasuries, opening one, the challenge), a
+The site has a landing page, the app (treasuries, bill splits, the challenge), a
 payer's checkout, docs and terms. React and Vite, styled with Lumen (UI
 Collection #001). It reads and writes testnet from the browser, so it needs
 no backend.
@@ -32,10 +32,11 @@ Pages say network, target, transfer, reward and helper; the contracts' words
 | `#/` | Landing | Site header |
 | `#/app` | Your treasuries, ones you were sent, and the examples | App |
 | `#/new?kind=prizes` | Opening one (`pool`, `prizes` or `cash`) | App |
+| `#/split` | Divide a bill, open a treasury and approve one payout | App |
 | `#/t/<address>` | One treasury: who put in, the pot, who gets paid | App |
 | `#/t/<address>?put&amount=<usdc>` | The same, asking for that amount; `?put=network` is where a wallet's own browser starts | App |
 | `#/t/<address>?get=<what for>&after=<number>` | Asks somebody where to pay them; they get a line to send back and, once a payout by that name comes after that one, its receipt | App |
-| `#/t/<address>?payout=<number>` | One payout from first to last, on any of the treasury's tabs | App |
+| `#/t/<address>?payout=<number>` | One payout from first to last. On a bill this is also where to contribute, with `&via=network` to continue in a wallet | App |
 | `#/t/<address>/payouts`, `/activity`, `/people` | The plan, the history, everyone in it | App |
 | `#/t/<address>?be=guardian&notice=<seconds>`, `?be=owner` | An invitation to hold a key; with `&agreed=<signature>`, the answer to it | App |
 | `#/t/<address>/networks/<tab or network>` | Balances, transfers, helpers; a treasury on Stellar alone has no such page | App |
@@ -111,6 +112,23 @@ one object (a tin, a cup, a safe) and a network one planet
 [art/](../art/README.md). Under reduced motion the landing page's orrery and
 its scenes stand still. Chain marks in `src/assets/chains/` come from web3icons
 (MIT); the licenses are in `public/third-party-notices.txt`.
+
+## Bill checks
+
+From `web/`, with Node 22.18+ or 24 and Playwright installed, run
+
+```sh
+VITE_DATA=chain npm run build
+PLAYWRIGHT=/path/to/node_modules/playwright node bench/split.mjs
+```
+
+The check opens the built site in Chromium and replays the [public testnet
+bill](../docs/progress.md#splitting-a-bill). It needs no server or keys and
+sends no transactions. It checks the calculator, a changing share, the QR
+code, the Send button, the receipt and an outage at three widths with motion
+on and off. Set `BROWSER=firefox` or `BROWSER=webkit` to change engines.
+For a live read of the same payments, run `npm run stats -- --bill` at
+the repository root.
 
 ## Motion checks
 

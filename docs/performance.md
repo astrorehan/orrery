@@ -3,6 +3,33 @@
 Every change made for speed, with what it cost before and after. Same machine,
 same script, built site.
 
+## Split a bill, 23 December 2026
+
+Compared `79e92c5` with `82e88ba` on Node 22.23.5. The entry
+files grew by 324 bytes. Any page can read the number of shares on a
+bill. The calculator and contribution checks load with the split or
+treasury page. This comparison measures file sizes only.
+
+| Bytes | Before | With bills |
+|---|---:|---:|
+| Entry JavaScript | 128,759 | 129,085 |
+| Entry CSS | 21,041 | 21,041 |
+| HTML | 990 | 988 |
+| Inter | 48,368 | 48,368 |
+| All four on entry | 199,158 | 199,482 |
+| All JavaScript files | 217,772 | 224,566 |
+| All CSS files | 35,385 | 37,593 |
+| All WebP and SVG assets | 824,845 | 825,109 |
+
+In `web/` at each revision, run `npm ci` and
+`VITE_DATA=chain npm run build`. Save the two `dist` directories and
+run `node bench/size.mjs /path/to/before /path/to/after`. The
+[script](../web/bench/size.mjs) gzips each HTML, JavaScript and CSS file
+separately and counts WOFF2 and images as stored. The last three rows
+cover all of `dist/assets`. The event archive and API responses are outside
+these totals. The saved transaction envelopes and four test readings in
+`demo/bill.json` stay out of the site.
+
 ## Motion and site performance, 23 December 2026
 
 We started from `landing-fixes` (`aa5129d`). The `motion` branch

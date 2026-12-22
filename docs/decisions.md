@@ -285,6 +285,34 @@ invoices: that money remains on its network, and counts at the next receipt.
 
 ## The site
 
+**A bill starts with two numbers.** Someone who paid for dinner can see
+their share and what to collect before they have an account. For 10 USDC
+among three people, they cover 3.34 and collect 3.33 twice. If the group
+pays a third party, everyone contributes. For another network the group
+also covers up to 0.10 USDC for delivery. Divide whole cents, giving one
+extra cent to each of the first few shares until the remainder is gone.
+An owner being reimbursed takes the first share.
+
+**Approve before inviting the group.** The browser opens a treasury, then
+approves one payout due a minute after the opening ledger. A date of zero
+would ask the desk to pay from an empty treasury in the same transaction.
+These are two separate calls. A draft in the owner's browser bridges them.
+If the second reply is lost, resuming checks for the first approval before
+submitting again. [Testnet runs](progress.md#splitting-a-bill) cover both
+the payment and an interrupted opening.
+
+**The link identifies a payout.** A desk card's free-form kind
+`split_N` gives the number of shares to collect. A split is a pool on the
+site. Its link carries just the treasury address and payout number. The
+collection view needs a single network, one open, one-time payout numbered
+1, and a goal equal to its amount plus the delivery allowance. A new payout
+cannot inherit that link. A contributor can change their share. The page
+reads the plan and shortfall again after account setup, before sending.
+Contributions go to the shared treasury. The owner can cancel, simultaneous
+contributions can leave a surplus, and a transfer in from another network
+may arrive short by its fee. None of these checks reserves money or confers
+a right to a refund.
+
 **A key is handed out with two links.** Naming a guardian takes the
 signatures of both keys in one transaction, and the two people sit at two
 browsers with no server of ours between them. So the owner's link asks; the

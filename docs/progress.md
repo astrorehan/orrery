@@ -572,6 +572,60 @@ Friendbot gives an account 10,000 once, so the site and the agents now hand an
 account that runs low the XLM of a fresh one. The code of the hub and the desk
 is paid until February 2027.
 
+### Splitting a bill
+
+On 22 December 2026 (UTC), we opened separate browser accounts and used
+test USDC. The bills and names were invented for these runs.
+
+**Team entry fee, paid on Base Sepolia.** The owner and one guest each
+contributed on Stellar. The owner approved the payout. After it came due,
+the guest pressed Send. The account that signed the payment could choose
+neither the recipient nor the amount. The pot ended at zero.
+
+![One link on a phone at three points in the testnet run. The last share is 0.55 USDC, the pot reaches 1.11 and a guest can send, then the receipt shows both contributions and 1.01 on Base.](bill.jpg)
+
+| What happened | Ledger or block | Transaction |
+|---|---:|---|
+| The owner opened the treasury | 6390954 | [Open](https://stellar.expert/explorer/testnet/tx/03f6a53a4a5f615148fa6bdde934e1ba682551b9851ffd8c2c5c2c105906fb86) |
+| The owner approved 1.01 to the recipient and up to 0.10 for delivery | 6390955 | [Approve](https://stellar.expert/explorer/testnet/tx/27e4d46275324c6488ba63291d11b106ab1ccabee6995f8691d204ca050c1a06) |
+| Ada, the owner, put in 0.56 | 6390958 | [First contribution](https://stellar.expert/explorer/testnet/tx/3db63d546d1baec8593e1c6d037e761b28b24f16279f822ccf052eb7f8a2b29f) |
+| Bima, the guest, put in 0.55 | 6390962 | [Second contribution](https://stellar.expert/explorer/testnet/tx/d4d328e045444a928b21b17b95e4fbab7320f3bc71b9eeb69adcf6a527c11c66) |
+| Bima sent the approved payout. 1.11 left the treasury | 6390968 | [Pay](https://stellar.expert/explorer/testnet/tx/f87879d8fd546df5d97756082ffdd6c133f6ea9fb6cba55b8273ef86c010baec) |
+| Circle delivered 1.01 and kept 0.10 | 75283180 | [USDC mint on Base Sepolia](https://sepolia.basescan.org/tx/0xccfe570c3af4eef9dc9e9c6088d5c857ccde65a7ff95210d9646f36581d71295) |
+
+Run `npm run stats -- --bill` to check this without an account. It checks
+the signatures and arguments of the [saved transactions](../demo/bill.json),
+matches the [archived events](../web/public/archive/CCGOO4TDV4KLLW3IHPDQAULEWRFQ3GG33LHKMAXFQ2XW2U3SAJGDUECR.json)
+against Stellar RPC while it retains them, and compares [Circle's saved
+answer](../demo/bill-delivery.json) with the live service and the USDC mint
+on Base. It says when the Stellar events have aged out. With dependencies
+installed, `npm run stats -- --bill --offline` checks the five signed
+Stellar calls, archived events and saved delivery without a live lookup.
+The screenshots replay public readings from this run with the
+[site check](../web/bench/split.mjs).
+[Rent for the seven records](https://stellar.expert/explorer/testnet/tx/d446e87c58eabb7e5d1954a43459ba88eb2db0d5bf3777bfe26aa99d038c649b)
+was extended at ledger 6391038. The site marks a saved receipt if the
+example's live readings are unavailable.
+
+**Dinner, reimbursed on Stellar.** For a 1.00 bill split three ways, the
+owner covered the odd cent and [approved 0.66 back](https://stellar.expert/explorer/testnet/tx/0972ee45ddd8bab6ef55615520296bef269962a934491c2fec1fc7f83f8006c4).
+[One guest](https://stellar.expert/explorer/testnet/tx/0750c38eb85ee16217298610b79924d0a6ab00e5f88c7d40261984359bf7b288) and
+[another](https://stellar.expert/explorer/testnet/tx/0b92032dbcac5e7952c4abf18ef7b02de80ba2d4d966cfda129613c0b5286e73) each put in 0.33.
+The browser test stopped while the second payment was pending. Opening the
+same link in a fresh browser showed both contributions, a [payment of 0.66](https://stellar.expert/explorer/testnet/tx/aab2556a30e32c4b4f270b84b13fad9037b43c919dfb20c673845e97cd33779a)
+and an empty pot.
+
+**Cancelled while a guest had the form open.** The owner
+[approved](https://stellar.expert/explorer/testnet/tx/e7e6246ba6c9e816c5a13cfbb2dfb0a5331b6df1d842d3ffd45ffbf12294bf19)
+then [cancelled](https://stellar.expert/explorer/testnet/tx/2f69b801dbef3744fac0bc3a29c0eccd8704846a44b2026695efdc9ffefb3233).
+The guest's form changed to the cancellation. No contribution was sent.
+
+**Interrupted after opening.** We deliberately blocked the approval
+simulation in the browser after the [opening transaction](https://stellar.expert/explorer/testnet/tx/5a37502e319e9d7858297bcb2826910470a68d7a7df408c7626774a8785192f4).
+After a reload, **Finish your plan** recovered the same payee and 1.75
+amount. The same treasury had one [approval](https://stellar.expert/explorer/testnet/tx/c943e50d975285eac96b1ac5822497c5982cf5fe0a583ba35c30b277a7257262).
+We then [cancelled it](https://stellar.expert/explorer/testnet/tx/0d543dc17457fb17217f0baa895d6dfc762f4fd87bb8a7968b6cc727fcb77c94).
+
 ## Log
 
 **15 December.** Built the core from the experiments: the hub (laws, ledger,
