@@ -47,10 +47,10 @@ export function Home({ reduced }: { reduced: boolean }) {
       <section className="hero" aria-labelledby="hero-title">
         <div className="hero-copy">
           <h1 id="hero-title"><span>The group’s money,</span> <span>in plain sight.</span></h1>
-          <p className="hero-lead">Collect USDC for prizes, a team or a club. Everyone sees what is in the pot and who gets paid. Only the owner approves payouts.</p>
+          <p className="hero-lead">A shared USDC treasury on Stellar for your group. Anyone can chip in. Everyone sees the pot and who gets paid. Only the owner approves payouts.</p>
           <div className="hero-actions">
-            <SlideButton onActivate={() => go('#/new')}>Open a treasury</SlideButton>
-            <a className="glass-button lm-rim" href={treasuryHref(PRIZES)}>See a live one</a>
+            <SlideButton onActivate={() => go('#/split')}>Split a bill</SlideButton>
+            <a className="glass-button lm-rim" href="#/new">Open a treasury</a>
           </div>
         </div>
         <div className="hero-uses">

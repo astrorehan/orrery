@@ -58,6 +58,14 @@ async function treasuryEntries(): Promise<(Named & { liveUntil: number })[]> {
       for (const entry of ["Card", "Givers"]) named.push({ key: data(desk, variant(entry, at)), name: `${label} ${entry.toLowerCase()}` });
       for (const o of st.obligations) named.push({ key: data(desk, variant("Label", at, sv.u64(o.id))), name: `${label} label ${o.id}` });
     }
+    // The paid bill was opened later, outside the first three positions
+    // in the desk's list. Its receipt still reads the first payout's label.
+    if (d.desk.bill) {
+      const at = Address.fromString(d.desk.bill).toScVal();
+      named.push(...(await hubEntries(d.desk.bill, "bill")).named);
+      for (const entry of ["Card", "Givers"]) named.push({ key: data(desk, variant(entry, at)), name: `bill ${entry.toLowerCase()}` });
+      named.push({ key: data(desk, variant("Label", at, sv.u64(1n))), name: "bill label 1" });
+    }
   }
 
   // Keep the entries that exist, and add the code of every contract found.

@@ -1,0 +1,17 @@
+{
+  "payment": "f87879d8fd546df5d97756082ffdd6c133f6ea9fb6cba55b8273ef86c010baec",
+  "messages": [
+    {
+      "status": "complete",
+      "destinationMintTxHash": "0xccfe570c3af4eef9dc9e9c6088d5c857ccde65a7ff95210d9646f36581d71295",
+      "decodedMessage": {
+        "destinationDomain": "6",
+        "decodedMessageBody": {
+          "mintRecipient": "0x9f312c04b51c7bbeabb1f4e05279de932c823569",
+          "amount": "1110000",
+          "feeExecuted": "100000"
+        }
+      }
+    }
+  ]
+}

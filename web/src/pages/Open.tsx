@@ -48,7 +48,7 @@ export function Open() {
     setTried(true)
     if (!name.trim() || nameProblem || aboutProblem || units === undefined) return
     await action.run(async onStage => {
-      const id = await openTreasury({ name: name.trim(), about: about.trim(), kind, goal: units * 10n }, onStage)
+      const { id } = await openTreasury({ name: name.trim(), about: about.trim(), kind, goal: units * 10n }, onStage)
       remember(id)
       window.location.hash = `${treasuryHref(id)}?opened`
     })

@@ -33,6 +33,7 @@ function page<P extends object>(load: () => Promise<ComponentType<P>>) {
 }
 
 const Treasury = page(() => import('./pages/Treasury.tsx').then(m => m.Treasury))
+const Split = page(() => import('./pages/Split.tsx').then(m => m.Split))
 const Challenge = page(() => import('./pages/Challenge.tsx').then(m => m.Challenge))
 const Docs = page(() => import('./pages/Docs.tsx').then(m => m.Docs))
 const Terms = page(() => import('./pages/Terms.tsx').then(m => m.Terms))
@@ -40,7 +41,7 @@ const Pay = page(() => import('./pages/Pay.tsx').then(m => m.Pay))
 const NotFound = page(() => import('./pages/Terms.tsx').then(m => m.NotFound))
 
 const pages = new Map<string, { preload(): Promise<unknown> }>([
-  ['challenge', Challenge],
+  ['challenge', Challenge], ['split', Split],
   ['t', Treasury], ['treasury', Treasury], ['docs', Docs], ['terms', Terms], ['pay', Pay],
 ])
 
@@ -58,9 +59,9 @@ function onMotion(change: () => void) {
 }
 const useReducedMotion = () => useSyncExternalStore(onMotion, () => motion.matches)
 
-const TITLES: Record<string, string> = { app: 'Treasuries', new: 'Open a treasury', challenge: 'Challenge', docs: 'Docs', terms: 'Terms', pay: 'Pay' }
+const TITLES: Record<string, string> = { app: 'Treasuries', new: 'Open a treasury', split: 'Split a bill', challenge: 'Challenge', docs: 'Docs', terms: 'Terms', pay: 'Pay' }
 /** Pages with the app's rail around them. */
-const IN_APP = ['app', 'new', 'challenge']
+const IN_APP = ['app', 'new', 'split', 'challenge']
 
 /** The tab says which treasury it shows. */
 function TreasuryTitle({ section }: { section: string }) {
@@ -107,6 +108,7 @@ function App() {
     : page === '' ? <Home reduced={reduced} />
     : page === 'app' ? <Treasuries />
     : page === 'new' ? <Open />
+    : page === 'split' ? <Split />
     : page === 'challenge' ? <Challenge />
     : page === 'docs' ? <Docs section={route[1]} />
     : page === 'terms' ? <Terms />

@@ -131,7 +131,9 @@ export function hubs(): { contractId: string; ledger: number }[] {
 /** The example treasuries the site shows besides the live hub, all opened after the desk. */
 function examples(): { contractId: string; ledger: number }[] {
   const { desk } = loadDeployments();
-  return (desk?.examples ?? []).map((contractId) => ({ contractId, ledger: desk!.ledger }));
+  if (!desk) return [];
+  const ids = [...(desk.examples ?? []), ...(desk.bill ? [desk.bill] : [])];
+  return ids.map((contractId) => ({ contractId, ledger: desk.ledger }));
 }
 
 export const PAYMENTS_FILE = path.join(ARCHIVE_DIR, "payments.json");

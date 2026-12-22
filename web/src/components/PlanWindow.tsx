@@ -13,14 +13,17 @@ import { give } from './PassOn.tsx'
 import { Route } from './Route.tsx'
 import { linkTo } from './ShareWindow.tsx'
 import { useAction } from './useAction.ts'
+import { useUnready } from './useUnready.ts'
+import { FORWARD_FEE } from '../data/bill.ts'
 import { DESK, SPOKES } from '../data/config.ts'
-import { AT_ONCE, NAME_MAX, PLAN_MAX, bytesIn, planPayouts, type Planned } from '../data/desk.ts'
+import { AT_ONCE, NAME_MAX, PLAN_MAX, bytesIn, planPayouts, readLabels, type Planned } from '../data/desk.ts'
 import { begun, keepPlan, type Begun } from '../data/draft.ts'
 import { centUp, duration, short, usdc, when, zone } from '../data/format.ts'
 import { KINDS } from '../data/kinds.ts'
 import type { Payee } from '../data/model.ts'
 import { EVM, answers, batches, newest, parseList, planOf, type PastedList } from '../data/payouts.ts'
-import { canSign, usdcOf } from '../data/signer.ts'
+import { treasuryHref } from '../data/route.ts'
+import { canSign } from '../data/signer.ts'
 import { refresh } from '../data/store.ts'
 import { useVisit } from '../data/visit.ts'
 import { parseUsdc6 } from '../data/wallet.ts'
@@ -41,8 +44,6 @@ const NAMES = NETWORKS.flatMap(n => n.names)
 const domainOf = (name?: string) => NETWORKS.find(n => n.names.some(x => x.toLowerCase() === name?.toLowerCase()))?.domain
 /** Open payouts a treasury holds at most. */
 const MOST_OPEN = 32
-/** The most Circle may take to deliver a payout on another network, in stroops. */
-const FORWARD_FEE = 1_000_000n
 
 const EVERY = { once: 0, week: 7 * 86_400, fortnight: 14 * 86_400, month: 30 * 86_400 }
 type Every = keyof typeof EVERY
@@ -71,7 +72,7 @@ export function PlanWindow({ onClose }: { onClose: () => void }) {
     return { rows: kept.length ? kept : blank(), kept: kept.length > 0 }
   })
   const [rows, setRows] = useState(start.rows)
-  const [timing, setTiming] = useState<'now' | 'date'>('now')
+  const [timing, setTiming] = useState<'now' | 'date'>(start.rows[0].firstBill ? 'date' : 'now')
   const [date, setDate] = useState(() => soon(notice))
   const [every, setEvery] = useState<Every>('once')
   const [count, setCount] = useState('3')
@@ -88,7 +89,7 @@ export function PlanWindow({ onClose }: { onClose: () => void }) {
   const [told, setTold] = useState<string>()
   const [done, setDone] = useState<{ paid: number; planned: number; first: Planned; hash: string; asked: boolean }>()
   const action = useAction()
-  const mute = useReady(rows)
+  const mute = useUnready(rows.map(r => r.to))
   useEffect(() => { if (rows !== start.rows) keepPlan(id, rows) }, [id, rows, start])
   const form = useId()
   const fields = useRef<HTMLFormElement>(null)
@@ -149,6 +150,13 @@ export function PlanWindow({ onClose }: { onClose: () => void }) {
     let planned = 0
     let hash = ''
     await action.run(async onStage => {
+      // A lost reply can leave a draft after an approval. The desk keeps
+      // its label even when the payout has already left the plan.
+      if (rows[0].firstBill && (newest(state.obligations, events) || (await readLabels(id, ['1']))[0])) {
+        keepPlan(id, rows.slice(1))
+        window.location.hash = `${treasuryHref(id)}?payout=1`
+        return
+      }
       for (const batch of batches(plan, p => share(p.payee))) {
         const sent = await planPayouts(id, state.owner, batch, onStage)
         paid += sent.events.filter(e => e.name === 'paid').length
@@ -363,19 +371,4 @@ function ListBox({ take }: { take: (text: string) => boolean }) {
       {text.trim() && <button type="button" className="glass-button lm-rim head-action" onClick={() => setWrong(!take(text))}>Use this list</button>}
     </span>
   )
-}
-
-/** The Stellar addresses among the rows that cannot be paid in USDC yet. */
-function useReady(rows: Row[]): Set<string> {
-  const [mute, setMute] = useState(new Set<string>())
-  const asked = useRef(new Set<string>())
-  const list = rows.map(r => r.to.trim()).filter(to => isStrkey(to, 'G')).join()
-  useEffect(() => {
-    for (const to of list.split(',').filter(Boolean)) {
-      if (asked.current.has(to)) continue
-      asked.current.add(to)
-      usdcOf(to).then(held => { if (held === undefined) setMute(old => new Set(old).add(to)) }, () => asked.current.delete(to))
-    }
-  }, [list])
-  return mute
 }

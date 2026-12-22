@@ -38,7 +38,7 @@ export interface SpokeDeployment { domain: number; address: string; deployTx: st
 /** A yield venue on Stellar; on testnet, the mock in contracts/venue-mock. */
 export interface VenueDeployment { contractId: string; aprBps: number; deployTx?: string; reserveTx?: string; registerTx?: string; admin?: string; wasmHash?: string }
 /** The desk (contracts/desk): opens treasuries, and keeps their names and labels. */
-export interface DeskDeployment { contractId: string; wasmHash?: string; deployTx?: string; ledger: number; examples?: string[] }
+export interface DeskDeployment { contractId: string; wasmHash?: string; deployTx?: string; ledger: number; examples?: string[]; bill?: string }
 /** An earlier hub, retired with its spokes and the runs recorded on it. */
 export interface RetiredHub { hub: HubDeployment; spokes: Record<string, SpokeDeployment>; evidence?: Record<string, unknown>; retiredAt?: string }
 
@@ -60,6 +60,8 @@ export const HUB = DEPLOYMENTS.hub!
 export const DESK = import.meta.env.VITE_DESK || DEPLOYMENTS.desk?.contractId
 /** Treasuries that show each use, the live one on seven chains last. */
 export const EXAMPLES = [...(DEPLOYMENTS.desk?.examples ?? []), HUB.contractId]
+export const PAID_BILL = DESK === DEPLOYMENTS.desk?.contractId ? DEPLOYMENTS.desk?.bill : undefined
+export const isExample = (id: string) => EXAMPLES.includes(id) || id === PAID_BILL
 export const HISTORY = DEPLOYMENTS.history
 export const AGENT_ACCOUNTS = DEPLOYMENTS.agents ?? {}
 /** The hub's version: 1 for the first hub, one more for every retired one. */

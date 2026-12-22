@@ -10,12 +10,14 @@ import { PutIn } from '../components/PutIn.tsx'
 import { PayoutWindow } from '../components/Receipt.tsx'
 import { ShareWindow } from '../components/ShareWindow.tsx'
 import { PageHead, sectionName } from '../components/Shell.tsx'
-import { EXAMPLES } from '../data/config.ts'
+import { collection } from '../data/bill.ts'
+import { isExample, PAID_BILL } from '../data/config.ts'
 import { NAME_MAX } from '../data/desk.ts'
 import { toPlan } from '../data/draft.ts'
 import { isKey, type Key } from '../data/keys.ts'
 import { KINDS } from '../data/kinds.ts'
 import { remember } from '../data/mine.ts'
+import { newest } from '../data/payouts.ts'
 import { queryOf, treasuryHref, type Place } from '../data/route.ts'
 import { useVisit } from '../data/visit.ts'
 import { Activity } from './treasury/Activity.tsx'
@@ -39,20 +41,20 @@ export type Act = 'put' | 'cover' | 'plan' | 'share' | 'opened' | 'get' | 'payou
  */
 function actOf(asked: URLSearchParams): Act | undefined {
   const be = asked.get('be')
-  return asked.has('opened') ? 'opened' : asked.has('put') ? 'put' : asked.has('get') ? 'get' : asked.has('payout') ? 'payout' : isKey(be) ? be : undefined
+  return asked.has('payout') ? 'payout' : asked.has('opened') ? 'opened' : asked.has('put') ? 'put' : asked.has('get') ? 'get' : isKey(be) ? be : undefined
 }
 
 /** What a link asked each person of a treasury for. Closing the window to look around first does not change that. */
 const asking = new Map<string, string>()
 function noted(id: string, asked: URLSearchParams) {
   const each = asked.get('amount')
-  if (each) asking.set(id, each)
+  if (each && actOf(asked) === 'put') asking.set(id, each)
   return asked
 }
 
 export function Treasury({ place, reduced }: { place: Place; reduced: boolean }) {
   const { id, section } = place
-  const { state, card, missing, role } = useVisit()
+  const { state, card, events, missing, role } = useVisit()
   const { hash } = window.location
   const [seen, setSeen] = useState(hash)
   const [asked, setAsked] = useState(() => noted(id, queryOf(hash)))
@@ -65,7 +67,7 @@ export function Treasury({ place, reduced }: { place: Place; reduced: boolean })
   }
   const found = !!state
   useEffect(() => {
-    if (found && !EXAMPLES.includes(id)) remember(id)
+    if (found && !isExample(id)) remember(id)
   }, [found, id])
   const close = () => {
     if (asked.size) {
@@ -82,16 +84,24 @@ export function Treasury({ place, reduced }: { place: Place; reduced: boolean })
         <h1>No treasury here</h1>
         <p>The address may be cut short, or belong to something else.</p>
         <a className="glass-button lm-rim" href="#/app">All treasuries</a>
+        {id === PAID_BILL && act === 'payout' && asked.get('payout') === '1' && <PayoutWindow number="1" wallet={false} onClose={close} />}
       </main>
     )
   }
 
+  const bill = collection(card, state)
+  const show = (act: Act) => {
+    const receipt = act === 'share' && card?.shares && state && !state.obligations.length && newest([], events) === 1n
+    if (receipt || (bill && (act === 'share' || act === 'put' || act === 'cover'))) {
+      window.location.hash = `${treasuryHref(id, section)}?payout=1`
+    } else setAct(act)
+  }
   const actions = (
     <>
-      <button type="button" className="glass-button lm-rim head-action" onClick={() => setAct('share')}><Share2 size={17} aria-hidden="true" />Share</button>
+      <button type="button" className="glass-button lm-rim head-action" onClick={() => show('share')}><Share2 size={17} aria-hidden="true" />Share</button>
       {/* While nothing is planned, the empty plan has the button. */}
       {role === 'owner' && section === 'payouts' && !!state?.obligations.length && <button type="button" className="glass-button lm-rim head-action" onClick={() => setAct('plan')}><CalendarPlus size={17} aria-hidden="true" />{toPlan(id)}</button>}
-      {section === 'people' && <button type="button" className="glass-button lm-rim head-action" onClick={() => setAct('put')}><Coins size={17} aria-hidden="true" />Put money in</button>}
+      {section === 'people' && <button type="button" className="glass-button lm-rim head-action" onClick={() => show('put')}><Coins size={17} aria-hidden="true" />Put money in</button>}
     </>
   )
 
@@ -105,15 +115,15 @@ export function Treasury({ place, reduced }: { place: Place; reduced: boolean })
         </header>
       ) : <PageHead title={sectionName(section)}>{actions}</PageHead>}
 
-      {section === 'overview' && <Overview onAct={setAct} />}
-      {section === 'payouts' && <Payouts onAct={setAct} />}
+      {section === 'overview' && <Overview onAct={show} />}
+      {section === 'payouts' && <Payouts onAct={show} />}
       {section === 'activity' && <Activity />}
       {section === 'people' && <People onAct={setAct} />}
       {section === 'networks' && <Networks place={place} reduced={reduced} />}
 
       {(act === 'put' || act === 'cover') && <PutIn from={asked.get('put') === 'network' ? 'network' : undefined} cover={act === 'cover'} ask={asking.get(id)} onClose={close} />}
       {act === 'get' && <GetPaid label={(asked.get('get') ?? '').slice(0, NAME_MAX)} after={BigInt(/^\d{1,18}$/.exec(asked.get('after') ?? '')?.[0] ?? 0)} onClose={close} />}
-      {act === 'payout' && <PayoutWindow number={asked.get('payout') ?? ''} onClose={close} />}
+      {act === 'payout' && <PayoutWindow key={asked.toString()} number={asked.get('payout') ?? ''} wallet={asked.get('via') === 'network'} onClose={close} />}
       {act === 'plan' && <PlanWindow onClose={close} />}
       {(act === 'guardian' || act === 'owner') && state && <KeyWindow key={asked.toString()} be={act} link={asked} state={state} onClose={close} />}
       {(act === 'share' || act === 'opened') && <ShareWindow onClose={close} opened={act === 'opened'} />}

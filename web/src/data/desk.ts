@@ -4,6 +4,7 @@
 
 import { accounts, create } from './account.ts'
 import { DESK, RPC } from './config.ts'
+import { kindOfCard, sharesFrom } from './kinds.ts'
 import { big, fromNative, payeeFrom, type HubState, type Payee } from './model.ts'
 import { READER, simulate } from './rpc.ts'
 import { call, problem, spend, type OnStage, type Sent } from './signer.ts'
@@ -15,7 +16,7 @@ export const ABOUT_MAX = 160
 export const PLAN_MAX = 16
 
 export type Kind = 'pool' | 'prizes' | 'cash'
-export interface Card { name: string; about: string; kind: Kind; goal: bigint }
+export interface Card { name: string; about: string; kind: Kind; goal: bigint; shares?: number }
 /** Someone who put money in, and how much in all. */
 export interface Giver { who: Payee; name: string; total: bigint; at: bigint }
 export interface Page {
@@ -38,9 +39,10 @@ const kindOf = (value: unknown): Kind => value === 'pool' || value === 'prizes' 
 
 export function pageFrom(value: Native): Page {
   const r = value as Raw
+  const shares = sharesFrom(text(r.card.kind))
   return {
     state: fromNative(r.state),
-    card: { name: text(r.card.name), about: text(r.card.about), kind: kindOf(r.card.kind), goal: big(r.card.goal) },
+    card: { name: text(r.card.name), about: text(r.card.about), kind: shares ? 'pool' : kindOf(r.card.kind), goal: big(r.card.goal), shares },
     givers: (r.givers.list as Raw[]).map(g => ({ who: payeeFrom(g.who), name: text(g.name), total: big(g.total), at: big(g.at) })),
     others: big(r.givers.others),
     labels: Object.fromEntries(Object.entries(r.labels as Raw).map(([id, label]) => [id, text(label)])),
@@ -66,7 +68,7 @@ export const partyArg = (p: Payee): Arg => p.tag === 'Stellar'
   ? { vec: [{ symbol: 'Stellar' }, { address: p.address }] }
   : { vec: [{ symbol: 'Cctp' }, { map: [['domain', { u32: p.domain }], ['address', { bytes: bytes32(p.address) }]] }] }
 
-export const cardArg = (c: Card): Arg => ({ map: [['name', { string: c.name }], ['about', { string: c.about }], ['kind', { symbol: c.kind }], ['goal', { i128: c.goal }]] })
+export const cardArg = (c: Card): Arg => ({ map: [['name', { string: c.name }], ['about', { string: c.about }], ['kind', { symbol: kindOfCard(c) }], ['goal', { i128: c.goal }]] })
 
 export const payoutArg = (p: Planned): Arg => ({
   map: [
@@ -84,18 +86,18 @@ export const landed = (sent: Sent, what: string): Sent => {
   return sent
 }
 
-/** Open a treasury owned by the visitor's account. Returns its address. */
-export async function openTreasury(card: Card, onStage?: OnStage): Promise<string> {
+/** The opening event gives us the owner and the ledger clock for a first payout. */
+export async function openTreasury(card: Card, onStage?: OnStage, as?: string) {
   const salt = crypto.getRandomValues(new Uint8Array(32))
-  const sent = landed(await call(DESK!, 'open', me => [{ address: me }, { bytes: salt }, cardArg(card)], { onStage }), 'Opening the treasury')
+  const sent = landed(await call(DESK!, 'open', me => [{ address: me }, { bytes: salt }, cardArg(card)], { onStage, as }), 'Opening the treasury')
   const opened = sent.events.find(e => e.name === 'opened')
   if (!opened) throw new Error('The treasury was opened, but testnet did not say where. It is in this account’s history.')
-  return String(opened.topics[0])
+  return { id: String(opened.topics[0]), owner: String(opened.topics[1]), now: BigInt(Date.parse(opened.closedAt) / 1000) }
 }
 
 /** Put USDC in under a name, buying the test USDC first if the account has none. */
-export async function putIn(treasury: string, amount: bigint, name: string, onStage?: OnStage): Promise<Sent> {
-  return landed(await spend(amount, DESK!, 'put_in', me => [{ address: me }, { address: treasury }, { i128: amount }, { string: name }], { onStage }), 'Putting the money in')
+export async function putIn(treasury: string, amount: bigint, name: string, onStage?: OnStage, check?: () => Promise<void>): Promise<Sent> {
+  return landed(await spend(amount, DESK!, 'put_in', me => [{ address: me }, { address: treasury }, { i128: amount }, { string: name }], { onStage, check }), 'Putting the money in')
 }
 
 /**

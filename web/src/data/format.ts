@@ -24,7 +24,7 @@ export function usdc(stroops: bigint, digits?: number): string {
   return number(places, places).format(value)
 }
 
-const CENT = 100_000n
+export const CENT = 100_000n
 /** What somebody still has to put in, to the cent above: the cent below would not cover it. */
 export const centUp = (stroops: bigint) => (stroops + CENT - 1n) / CENT * CENT
 

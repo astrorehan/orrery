@@ -86,6 +86,8 @@ export interface Deployments {
     deployedAt: string;
     /** Treasuries the site shows as examples, besides the live one. */
     examples?: string[];
+    /** A completed bill linked from the split form. */
+    bill?: string;
   };
   spokes: Record<string, SpokeDeployment>;
   venues?: Record<string, VenueDeployment>;

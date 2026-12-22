@@ -132,6 +132,7 @@ function Index() {
 function Start() {
   return (
     <>
+      <p>Paid 24 USDC for four people? <a className="inline" href="#/split">Split a bill</a> to collect 6 from each of the other three. You approve 18 back to you. One link shows everyone what is left, then the receipt.</p>
       <ol className="doc-steps">
         <li><FolderPlus size={22} aria-hidden="true" /><div><h2>Open it</h2><p>Say what it is for, give it a name, and you are its owner. The site makes a testnet account in your browser and fills it with test money; a wallet of your own works too. <a className="inline" href="#/new">Open a treasury.</a></p></div></li>
         <li><Share2 size={22} aria-hidden="true" /><div><h2>Share the link</h2><p>Whoever has it sees the pot, the plan and every transaction. Looking needs no account. The link can also ask each of them for an amount.</p></div></li>
@@ -515,7 +516,7 @@ function Status() {
       <section>
         <h2><FlaskConical size={18} aria-hidden="true" />Mocked</h2>
         <ul>
-          <li>Comet Club, Comet Cup and Team Halley are examples by this project: made-up names, real testnet transactions</li>
+          <li>Comet Club, Comet Cup, Team Halley and the paid bill use made-up names and real testnet transactions</li>
           {venue?.mock && <li>The yield venue: it pays a fixed {venue.aprBps !== undefined ? `${venue.aprBps / 100}% APR` : 'rate'} from a reserve, and its admin can only cut the rate, to show the breaker</li>}
           <li>CCTP, in the hub’s contract tests only; the spoke’s fork tests run against Circle’s real contracts</li>
           <li>The owner’s passkey: a software authenticator, not a device</li>

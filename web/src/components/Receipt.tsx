@@ -4,8 +4,10 @@
 
 import { useMemo, type ReactNode } from 'react'
 import { Check, Plane, X } from 'lucide-react'
+import recorded from '../../../demo/bill-delivery.json'
 import { GlassWindow } from '../lumen/components/Glass.tsx'
 import { Avatar } from './Avatar.tsx'
+import { BillContributions, BillWindow } from './BillWindow.tsx'
 import { Tx } from './Bits.tsx'
 import { Icon3D } from './Icon3D.tsx'
 import { PassOn } from './PassOn.tsx'
@@ -13,9 +15,10 @@ import { PayoutRow, payeeText } from './PayoutRow.tsx'
 import { Route } from './Route.tsx'
 import { linkTo } from './ShareWindow.tsx'
 import { World } from './World.tsx'
-import { networkOf } from '../data/config.ts'
+import { collection } from '../data/bill.ts'
+import { networkOf, PAID_BILL } from '../data/config.ts'
 import { useDelivery } from '../data/delivered.ts'
-import { usdc, usdc6, when } from '../data/format.ts'
+import { usdc6Exact, usdcExact, when } from '../data/format.ts'
 import { KINDS } from '../data/kinds.ts'
 import { big, type ChainEvent } from '../data/model.ts'
 import { feeOf, planOf, storiesOf, type Story } from '../data/payouts.ts'
@@ -24,15 +27,28 @@ import { useVisit } from '../data/visit.ts'
 const at = (e: ChainEvent) => when(Date.parse(e.closedAt) / 1000)
 
 /** Any payout by its number, with the link that shows it to somebody else. */
-export function PayoutWindow({ number, onClose }: { number: string; onClose: () => void }) {
-  const { id, card, state, events, history, labels, isMe } = useVisit('history')
-  const [payout] = state ? storiesOf(planOf(state).lines, events, n => n === number) : []
+export function PayoutWindow({ number, wallet, onClose }: { number: string; wallet: boolean; onClose: () => void }) {
+  const { id, card, state, events, history, labels, isMe, error, missing } = useVisit('history')
+  // The example has its own ledger archive. It can show a past payment
+  // without a live balance, but it must never take money on that basis.
+  const saved = !state && (error || missing) && id === PAID_BILL && number === '1'
+  const [payout] = state || saved ? storiesOf(state ? planOf(state).lines : [], events, n => n === number) : []
+  const bill = collection(card, state)
+  if (bill && payout?.line && !payout.paid.length && !payout.dropped) {
+    return <BillWindow bill={bill} line={payout.line} approval={payout.approved?.txHash} wallet={wallet} onClose={onClose} />
+  }
+  const split = (card?.shares || saved) && number === '1'
+  const title = card?.name ?? String(events.find(e => e.name === 'opened')?.data.name ?? 'Paid bill')
   return (
-    <GlassWindow title={`A payout from ${card?.name ?? 'this treasury'}`} onClose={onClose}>
+    <GlassWindow title={split ? title : `A payout from ${card?.name ?? 'this treasury'}`} onClose={onClose} className={split ? 'bill-window' : undefined}>
       {payout ? (
         <div className="form">
           <Receipt payout={payout} name={labels[number] ?? ''} mine={isMe(payout.payee)} />
-          <div className="form-foot center"><PassOn link={`${linkTo(id)}?payout=${number}`} name="link" copy="Copy link" /></div>
+          {split && <BillContributions until={payout.paid[0] ?? payout.dropped} />}
+          <div className="form-foot center">
+            <PassOn link={`${linkTo(id)}?payout=${number}`} name="link" copy="Copy link" />
+            {split && <a href="#/split" className="more">Split a bill</a>}
+          </div>
         </div>
       ) : <p className="empty">{history ? 'No payout by that number, as far back as this page can read.' : 'Looking for the payout…'}</p>}
     </GlassWindow>
@@ -40,15 +56,17 @@ export function PayoutWindow({ number, onClose }: { number: string; onClose: () 
 }
 
 export function Receipt({ payout: { id, payee, amount, line, approved, paid, dropped }, name, mine }: { payout: Story; name: string; mine: boolean }) {
-  const { card, events } = useVisit('history')
+  const { id: treasury, card, state, events } = useVisit('history')
   const last = paid.at(-1)
-  const delivery = useDelivery(last, useMemo(() => events.filter(e => e.name === 'paid'), [events]))
+  const example = treasury === PAID_BILL && id === '1'
+  const delivery = useDelivery(last, useMemo(() => events.filter(e => e.name === 'paid'), [events]), example ? recorded : undefined)
   const network = payee.tag === 'Cctp' ? networkOf(payee.domain) : undefined
   const there = !!last && (payee.tag === 'Stellar' || !!delivery?.tx)
   const atOnce = !!last && approved?.txHash === last.txHash
-  const sum = usdc(last ? big(last.data.amount) : amount)
-  const fee = last ? feeOf(last) : 0n
+  const sum = usdcExact(last ? big(last.data.amount) : amount)
+  const fee = last ? feeOf(last) + (delivery?.tx ? big(last.data.amount) - delivery.amount6 * 10n : 0n) : 0n
   const stopped = dropped?.name === 'vetoed' ? 'The guardian stopped it' : 'The owner cancelled it'
+  const to = mine && !network ? 'you' : payeeText(payee)
   return (
     <>
       <div className="done" aria-live="polite">
@@ -56,8 +74,9 @@ export function Receipt({ payout: { id, payee, amount, line, approved, paid, dro
           from={<Icon3D name={KINDS[card?.kind ?? 'cash'].icon} size={92} />} to={network ? <World info={network} /> : <Avatar name={name} seed={payee.address} />} />
         <h3>{!last ? dropped ? `${sum} USDC will not be paid.` : `${sum} USDC is approved.`
           : !network ? `${sum} USDC ${mine ? 'is in your account' : 'was paid'}.`
-          : there ? `${usdc6(delivery!.amount6)} USDC is on ${network.label}.` : `${sum} USDC ${delivery ? 'is on its way to' : 'left the pot for'} ${network.label}.`}</h3>
-        <p>For {name || `payout ${id}`}, <span className="whole">to {mine && !network ? 'you' : payeeText(payee)}.</span></p>
+          : there ? `${usdc6Exact(delivery!.amount6)} USDC is on ${network.label}.` : `${sum} USDC ${delivery ? 'is on its way to' : 'left the pot for'} ${network.label}.`}</h3>
+        {example || (card?.shares && id === '1') ? <p>To {to}.</p> : <p>For {name || `payout ${id}`}, <span className="whole">to {to}.</span></p>}
+        {example && (!state || delivery?.saved) && <p>Saved testnet receipt</p>}
       </div>
       {(last || dropped) && (
         <ol className="can steps">
@@ -65,13 +84,13 @@ export function Receipt({ payout: { id, payee, amount, line, approved, paid, dro
           {last && <Step title={atOnce ? 'The owner approved it, and it left the pot' : 'It left the pot'}>{at(last)} · <Tx hash={last.txHash}>Transaction{network && ' on Stellar'}</Tx></Step>}
           {last && network && (
             <Step icon={there ? undefined : Plane} title={there ? `It arrived on ${network.label}` : 'Circle brings it there'}>
-              {there ? <Tx hash={delivery!.tx!} pocket={network.name}>Transaction on {network.short}</Tx> : delivery ? 'Usually within half a minute' : 'Asking whether it has…'}{fee > 0n && ` · the pot paid ${usdc(fee)} for it`}
+              {there ? <Tx hash={delivery!.tx!} pocket={network.name}>Transaction on {network.short}</Tx> : 'Waiting for confirmation'}{fee > 0n && ` · ${there ? '' : 'up to '}${usdcExact(fee)} for delivery`}
             </Step>
           )}
           {dropped && <Step icon={X} title={last ? `${stopped} after that` : stopped}>{at(dropped)} · <Tx hash={dropped.txHash}>Transaction</Tx></Step>}
         </ol>
       )}
-      {line && (
+      {line && !dropped && (!last || line.o.every > 0n) && (
         <>
           {last && <p className="form-note">And the next one:</p>}
           <ul className="payout-list"><PayoutRow line={line} open /></ul>

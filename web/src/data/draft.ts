@@ -11,6 +11,8 @@ export interface Begun {
   domain?: number
   /** Somebody was sent a link that asks for this address. */
   asked?: boolean
+  /** The first approval after opening a split. Its reply may have been lost. */
+  firstBill?: boolean
 }
 
 /** Where somebody asked to be paid; `on` is the network's name, when it is not Stellar. */
@@ -28,10 +30,10 @@ function write(key: string, value: unknown) {
 
 const planKey = (treasury: string) => `orrery.plan.${treasury}`
 export const begun = (treasury: string): Begun[] =>
-  (read<Partial<Begun>[]>(planKey(treasury)) ?? []).map(({ label = '', to = '', amount = '', domain, asked }) => ({ label, to, amount, domain, asked }))
+  (read<Partial<Begun>[]>(planKey(treasury)) ?? []).map(({ label = '', to = '', amount = '', domain, asked, firstBill }) => ({ label, to, amount, domain, asked, firstBill }))
 export function keepPlan(treasury: string, rows: Begun[]) {
   const worth = rows.filter(r => r.label.trim() || r.to.trim() || r.amount.trim())
-  write(planKey(treasury), worth.length ? worth.map(({ label, to, amount, domain, asked }) => ({ label, to, amount, domain, asked })) : undefined)
+  write(planKey(treasury), worth.length ? worth.map(({ label, to, amount, domain, asked, firstBill }) => ({ label, to, amount, domain, asked, firstBill })) : undefined)
 }
 
 /** The button that starts a plan, or goes on with the one that waits. */

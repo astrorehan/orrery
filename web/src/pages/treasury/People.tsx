@@ -131,7 +131,7 @@ function Settings({ id, state, card }: { id: string; state: HubState; card: Card
   const save = useAction()
   const wait = useAction()
   const units = goal.trim() ? parseUsdc6(goal) : 0n
-  const next: Card = { name: name.trim(), about: about.trim(), kind, goal: (units ?? 0n) * 10n }
+  const next: Card = { ...card, name: name.trim(), about: about.trim(), kind, goal: (units ?? 0n) * 10n }
   const same = next.name === card.name && next.about === card.about && next.kind === card.kind && next.goal === card.goal
   const problem = !next.name ? 'It needs a name' : bytesIn(next.name) > NAME_MAX ? 'That name is too long' : undefined
   const current = String(state.notice) as Notice

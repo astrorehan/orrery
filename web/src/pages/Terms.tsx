@@ -17,7 +17,7 @@ export function Terms() {
           <p>Nothing here is an offer of a financial product or service. Do not send real funds to any address shown on this site, and do not deploy the contracts on a main network: they are not audited.</p>
         </Term>
         <Term icon="vault" title="No custody">
-          <p>Each treasury is its own contract, owned by whoever opened it. The three examples are this project’s. It holds nobody else’s money, and cannot move it, give it back or make an owner pay.</p>
+          <p>Each treasury is its own contract, owned by whoever opened it. The examples are this project’s. It holds nobody else’s money, and cannot move it, give it back or make an owner pay.</p>
           <p>Putting money in is a contribution. It gives no share, no vote and no right to a refund.</p>
           <p>Everything on a treasury is public for good: names, amounts, notes, accounts. Write nothing there that should stay private.</p>
         </Term>

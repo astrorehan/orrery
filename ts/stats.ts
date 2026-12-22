@@ -4,6 +4,8 @@
 //
 //   npm run stats            the table
 //   npm run stats -- --json  the same numbers as JSON
+//   npm run stats -- --bill  trace the example bill from contributions to the USDC mint
+//   npm run stats -- --bill --offline  check the saved records alone
 
 import fs from "node:fs";
 import path from "node:path";
@@ -88,6 +90,10 @@ function paymentsIn(current: ChainEvent[]): { spoke: string; paid: number; count
 }
 
 export async function stats(args: string[]): Promise<void> {
+  if (args.includes("--bill")) {
+    const { checkBill } = await import("./bill.ts");
+    return checkBill(args.includes("--offline"));
+  }
   const all: { hub: string; m: Measured }[] = [];
   let current: ChainEvent[] = [];
   for (const h of hubs()) {

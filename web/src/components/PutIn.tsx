@@ -19,10 +19,11 @@ import { World } from './World.tsx'
 import { useAction } from './useAction.ts'
 import { useAccounts } from '../data/account.ts'
 import { drop, fastFrom, follow, useTrips } from '../data/arriving.ts'
+import { checkContribution, collection, type Collection } from '../data/bill.ts'
 import { LEAST6, burnFor } from '../data/cctp.ts'
-import { DESK, FAUCET, FROM, pocketInfo, stellar } from '../data/config.ts'
-import { NAME_MAX, bytesIn, putIn } from '../data/desk.ts'
-import { centUp, short, usdc, usdcExact, usdcPlain } from '../data/format.ts'
+import { DESK, FAUCET, FROM, chainLabel, pocketInfo, stellar } from '../data/config.ts'
+import { NAME_MAX, bytesIn, putIn, readPage } from '../data/desk.ts'
+import { centUp, short, shortOf, usdc, usdcExact, usdcPlain } from '../data/format.ts'
 import { KINDS } from '../data/kinds.ts'
 import { planOf } from '../data/payouts.ts'
 import { treasuryHref } from '../data/route.ts'
@@ -43,12 +44,13 @@ export type Way = 'here' | 'network' | 'address'
 const gapOf = (short = 0n) => (short > 0n ? usdcPlain(centUp(short)) : undefined)
 
 /** `cover` starts with what the plan still lacks, `ask` with what the link asks for. */
-export function PutIn({ from = 'here', cover, ask = '', onClose }: { from?: Way; cover?: boolean; ask?: string; onClose: () => void }) {
+export function PutIn({ from = 'here', cover, ask = '', bill, onClose }: { from?: Way; cover?: boolean; ask?: string; bill?: Collection; onClose: () => void }) {
   const { id, card, me, state, givers, isMe } = useVisit()
   const { wallet: connected } = useAccounts()
   const gap = gapOf(state && planOf(state).short)
   const [way, setWay] = useState<Way>(DESK ? from : 'address')
-  const asked = parseUsdc6(ask) ? ask : undefined
+  const current = bill && collection(card, state)
+  const asked = bill ? usdcPlain(bill.ask) : parseUsdc6(ask) ? ask : undefined
   const [amount, setAmount] = useState(asked ?? ((cover && gap) || '10'))
   const [name, setName] = useState(() => { try { return localStorage.getItem(NAME_KEY) ?? '' } catch { return '' } })
   /** Someone who comes back to the link has perhaps done what it asks. */
@@ -69,9 +71,12 @@ export function PutIn({ from = 'here', cover, ask = '', onClose }: { from?: Way;
   const who = name.trim()
   const tooLong = bytesIn(who) > NAME_MAX
   const abroad = way === 'network'
-  const wrong = amount.trim() && value === undefined ? 'An amount above zero, with up to 6 decimals'
-    : abroad ? (units !== undefined && units < LEAST6 ? 'At least 0.01 between networks' : undefined)
-    : value !== undefined && value > MOST && (held ?? 0n) < value ? `This account holds ${usdc(held ?? 0n)}. The site can get you up to ${usdc(MOST, 0)} test USDC at a time.` : undefined
+  const byWallet = bill ? `payout=${bill.o.id}&via=network` : `put=network${asked ? `&amount=${asked}` : ''}`
+  const minimum = current && current.limit < LEAST6 * 10n ? 'Use Stellar for the last fraction of a cent.' : 'At least 0.01 between networks'
+  const wrong = (bill && value && checkContribution(bill, current, value)) || (
+    amount.trim() && value === undefined ? 'An amount above zero, with up to 6 decimals'
+      : abroad ? (units !== undefined && units < LEAST6 ? minimum : undefined)
+      : value !== undefined && value > MOST && (held ?? 0n) < value ? `This account holds ${usdc(held ?? 0n)}. The site can get you up to ${usdc(MOST, 0)} test USDC at a time.` : undefined)
 
   /** Whose money it is, or where it comes from when they have none. */
   const source = !me ? 'No wallet and no sign-up: you get the test USDC here.'
@@ -91,10 +96,15 @@ export function PutIn({ from = 'here', cover, ask = '', onClose }: { from?: Way;
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (!value || !units || tooLong || wrong) return
+    const check = bill && (async () => {
+      const page = await readPage(id)
+      const problem = checkContribution(bill, collection(page.card, page.state), value)
+      if (problem) { refresh(id); throw new Error(problem) }
+    })
     setBroke(false)
     if (!abroad) {
       await action.run(async say => {
-        const { hash } = await putIn(id, value, who, say)
+        const { hash } = await putIn(id, value, who, say, check)
         setSent({ hash, amount: value })
         refresh(id)
       })
@@ -105,6 +115,7 @@ export function PutIn({ from = 'here', cover, ask = '', onClose }: { from?: Way;
       try {
         const fast = await fastFrom(network.domain)
         const from = await ready(wallet, network, network.tokenMessenger, units, say)
+        await check?.()
         const tx = await send(wallet, network, from, network.tokenMessenger, burnData(burnFor(id, stellar.domain, network.usdc, units, who, fast)))
         follow({ treasury: id, from: network.name, tx, name: who, amount6: String(units), at: Date.now() })
         setBurn(tx)
@@ -143,7 +154,7 @@ export function PutIn({ from = 'here', cover, ask = '', onClose }: { from?: Way;
             </>
           )}
           <div className="form-foot">
-            <button type="button" className="glass-button lm-rim" onClick={onClose} autoFocus>{got ? 'Done' : 'Close, it carries on'}</button>
+            <button type="button" className="glass-button lm-rim" onClick={onClose} autoFocus>{got ? bill ? 'Back to bill' : 'Done' : 'Close, it carries on'}</button>
           </div>
         </div>
       </GlassWindow>
@@ -151,11 +162,11 @@ export function PutIn({ from = 'here', cover, ask = '', onClose }: { from?: Way;
   }
 
   return (
-    <GlassWindow title={`Put money in ${card?.name ?? 'the pot'}`} onClose={onClose}>
+    <GlassWindow title={`Put money in ${card?.name ?? 'the pot'}`} onClose={onClose} className={bill ? 'bill-window' : undefined}>
       <div className="form">
         <Choice label="Pay with" quiet value={way} onPick={next => { setWay(next); action.clear() }} options={[
           ...(DESK ? [{ id: 'here' as const, name: connected ? 'Your wallet' : 'Free test USDC' }, { id: 'network' as const, name: 'Another network' }] : []),
-          { id: 'address', name: 'Stellar address' },
+          ...(!bill ? [{ id: 'address' as const, name: 'Stellar address' }] : []),
         ]} />
 
         {way === 'address' ? (
@@ -169,12 +180,14 @@ export function PutIn({ from = 'here', cover, ask = '', onClose }: { from?: Way;
             </div>
           </div>
         ) : abroad && !wallet ? (
-          <NoWallet link={`${location.origin}${location.pathname}${treasuryHref(id)}?put=network${asked ? `&amount=${asked}` : ''}`} networks />
+          <NoWallet link={`${location.origin}${location.pathname}${treasuryHref(id)}?${byWallet}`} networks />
         ) : (
           <form className="form" style={{ padding: 0 }} onSubmit={submit}>
             {abroad ? <Picker label="Your USDC is on" value={network.name} onPick={setPicked} options={NETWORKS} disabled={!!action.busy} />
               : <p className="form-note">{again && <b>You have put in {usdc(given)} USDC already. </b>}{source}</p>}
-            <Field label="Amount" note={amount === asked ? 'What you are asked for' : undefined} big unit="USDC" inputMode="decimal" value={amount} onChange={e => { setAmount(e.target.value); action.clear() }} disabled={!!action.busy} problem={wrong} autoFocus />
+            <Field label="Amount" note={bill ? 'Your contribution' : amount === asked ? 'What you are asked for' : undefined} big unit="USDC" inputMode="decimal" value={amount} onChange={e => { setAmount(e.target.value); action.clear() }} disabled={!!action.busy} problem={wrong} autoFocus />
+            {current && current.ask > 0n && value !== current.ask && <button type="button" className="more" disabled={!!action.busy} onClick={() => { setAmount(usdcPlain(current.ask)); action.clear() }}>Use {usdcExact(current.ask)} USDC</button>}
+            {bill && <p className="form-note">The owner approved {usdcExact(bill.o.amount)} USDC to {shortOf(bill.o.payee)}{bill.o.payee.tag === 'Cctp' && ` on ${chainLabel(bill.o.payee.domain)}`}. They can still cancel.{abroad && ' Circle takes its fee from your contribution.'}</p>}
             {!asked && <Choice label="Quick amounts" quiet value={amount} onPick={setAmount} options={[...(gap ? [{ id: gap, name: `${gap} covers the plan` }] : []), ...AMOUNTS.map(a => ({ id: a, name: a }))]} />}
             <Field label="Your name" note="Optional. Everyone sees it." value={name} onChange={e => { setName(e.target.value); try { localStorage.setItem(NAME_KEY, e.target.value.trim()) } catch { /* Asked again next time. */ } }} placeholder="Rani" disabled={!!action.busy}
               problem={tooLong ? 'That name is too long' : undefined} />

@@ -44,6 +44,7 @@ export const sectionName = (id: SectionId) => SECTIONS.find(s => s.id === id)?.n
 const PAGES: { id: string; href: string; name: string; icon: LucideIcon }[] = [
   { id: 'app', href: '#/app', name: 'Treasuries', icon: FolderOpen },
   { id: 'new', href: '#/new', name: 'Open one', icon: Plus },
+  { id: 'split', href: '#/split', name: 'Split a bill', icon: UsersRound },
   { id: 'challenge', href: '#/challenge', name: 'Challenge', icon: Swords },
 ]
 

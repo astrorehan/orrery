@@ -239,11 +239,14 @@ export function agree(contract: string, fn: string, args: (me: string) => Arg[],
 }
 
 /** The same, for a call that spends the account's USDC: it gets the test USDC it lacks first. */
-export function spend(amount: bigint, contract: string, fn: string, args: (me: string) => Arg[], options: Call = {}): Promise<Sent> {
+export function spend(amount: bigint, contract: string, fn: string, args: (me: string) => Arg[], options: Call & { check?: () => Promise<void> } = {}): Promise<Sent> {
   const onStage = options.onStage ?? silent
   return enqueue(async () => {
     const me = await signer(options.as, onStage)
     await ensureUsdc(me, amount, onStage)
+    // Setting up an account can take several ledgers. A bill might be
+    // covered by the time this contribution is ready to sign.
+    await options.check?.()
     return callNow(contract, fn, args, { ...options, as: me.address }, onStage)
   }, onStage)
 }

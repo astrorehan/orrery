@@ -62,11 +62,12 @@ function csp(): Plugin {
 }
 
 // The site reads a few files from the rest of the repository at build time:
-// deployments.json, chains/*.json, the contracts' error codes and the mutation
+// deployments.json, chains/*.json, the paid bill's public delivery record,
+// the contracts' error codes and the mutation
 // testing summary, and it counts the tests in the test sources. Only those
 // files are reachable from the dev server; local keys (.orrery/) never are.
 const host = process.env.HOST ?? '127.0.0.1'
-const shared = ['.', '../deployments.json', '../chains', '../contracts/hub/src/errors.rs', '../contracts/desk/src/errors.rs', '../docs/mutation.json']
+const shared = ['.', '../deployments.json', '../chains', '../demo/bill-delivery.json', '../contracts/hub/src/errors.rs', '../contracts/desk/src/errors.rs', '../docs/mutation.json']
 
 export default defineConfig({
   base: './',

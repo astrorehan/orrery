@@ -6,7 +6,7 @@
 // live hub and the example treasuries holds the rest.
 
 import { createContext, useCallback, useContext, useSyncExternalStore } from 'react'
-import { DATA_MODE, DESK, EXAMPLES, HUB, RPC, SPOKES, VENUES, stellar } from './config.ts'
+import { DATA_MODE, DESK, HUB, RPC, SPOKES, VENUES, isExample, stellar } from './config.ts'
 import { readLabels, readPage, type Card, type Giver, type Page } from './desk.ts'
 import { fromConsole, fromNative, quoteFrom, type HubState, type Quote } from './model.ts'
 import { AuthError, ContractError, READER, archive, erc20Balance, event, events as eventPage, health, simulate, type ChainEvent, type EventFilter } from './rpc.ts'
@@ -326,7 +326,7 @@ class Feed {
       try {
         if (!this.cursor) {
           // The archive holds what RPC no longer keeps (about 7 days); RPC adds what is newer.
-          const saved = EXAMPLES.includes(this.id) ? await archive(this.id, signal) : undefined
+          const saved = isExample(this.id) ? await archive(this.id, signal) : undefined
           if (signal.aborted) return
           if (saved) this.addEvents(saved.events.map(event))
           const { oldestLedger, latestLedger } = await health(RPC, signal)
