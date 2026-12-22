@@ -5,19 +5,19 @@ same script, built site.
 
 ## Split a bill, 23 December 2026
 
-Compared `79e92c5` with `82e88ba` on Node 22.23.5. The entry
-files grew by 324 bytes. Any page can read the number of shares on a
-bill. The calculator and contribution checks load with the split or
-treasury page. This comparison measures file sizes only.
+Compared `79e92c5` with `f157dc5` on Node 22.23.5, including receipt
+downloads. The entry files grew by 323 bytes. Any page can read the
+number of shares on a bill. The calculator and contribution checks load
+with the split or treasury page. This comparison measures file sizes only.
 
 | Bytes | Before | With bills |
 |---|---:|---:|
-| Entry JavaScript | 128,759 | 129,085 |
+| Entry JavaScript | 128,759 | 129,084 |
 | Entry CSS | 21,041 | 21,041 |
 | HTML | 990 | 988 |
 | Inter | 48,368 | 48,368 |
-| All four on entry | 199,158 | 199,482 |
-| All JavaScript files | 217,772 | 224,566 |
+| All four on entry | 199,158 | 199,481 |
+| All JavaScript files | 217,772 | 225,262 |
 | All CSS files | 35,385 | 37,593 |
 | All WebP and SVG assets | 824,845 | 825,109 |
 
