@@ -347,7 +347,14 @@ export async function payTheVault(attacker: Keypair, st: HubState): Promise<bool
       ? "The treasury is balanced (D = 0), so every move is refused. Anyone can change that by paying the treasury:"
       : `No move helps right now (D = ${usdc7(st.d / 10_000n)}): every pocket off its band is short, and only new money fixes a shortfall. Anyone can add some:`,
   );
-  const buy = await buyUsdc(attacker, (Number(need + cent) / 1e7).toFixed(2), "5000");
+  let buy;
+  try {
+    buy = await buyUsdc(attacker, (Number(need + cent) / 1e7).toFixed(2), "5000");
+  } catch (err) {
+    // The testnet DEX is other people's offers: with none, there is no USDC to pay in.
+    say(`    could not buy USDC on the testnet DEX: ${(err as Error).message.split("\n")[0]}`);
+    return false;
+  }
   say(`    bought ${usdc7(need + cent)} USDC with friendbot XLM on the testnet DEX · ${explorerTx("stellar", buy.hash)}`);
   const me = attacker.publicKey();
   const pay = await invoke(attacker, stellar.usdc, "transfer", [sv.address(me), sv.address(hubId()), sv.i128(need)]);
