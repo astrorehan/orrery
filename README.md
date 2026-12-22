@@ -402,12 +402,12 @@ chain in [chains/](chains/). The testnet mandate (bands, routes, budgets) is
 
 ### Measured on testnet
 
-From the four hubs' events, 15 to 21 December (`npm run stats` recounts
+From the four hubs' events, 15 to 22 December (`npm run stats` recounts
 them):
 
 | Rail | Landed | On time | Median | Slowest |
 |---|---|---|---|---|
-| Stellar → Arc | 16 | 15 | 20 s | 6 min |
+| Stellar → Arc | 17 | 16 | 20 s | 6 min |
 | Stellar → Polygon Amoy | 3 | 3 | 25 s | 30 s |
 | Stellar → Ethereum Sepolia | 4 | 4 | 16 min | 17 min |
 | Stellar → Base Sepolia | 3 | 3 | 16 min | 20 min |
@@ -419,9 +419,9 @@ them):
 A flight lands when the spoke's receipt is attested, after that chain's
 finality: seconds on Arc and Amoy, Ethereum's finality on Sepolia and the
 rollups. The one late flight is the [breaker drill](docs/progress.md#the-breaker-live-21-december-1607-utc),
-left unrelayed on purpose. In all: 53 moves accepted (15 of them into or out
-of the venue, settled in the same transaction), 148 refused on chain (59
-Perimeter, 31 Convergence, 58 Capacity), 11 payouts paid, 2 vetoed. The 8
+left unrelayed on purpose. In all: 54 moves accepted (15 of them into or out
+of the venue, settled in the same transaction), 163 refused on chain (65
+Perimeter, 34 Convergence, 64 Capacity), 11 payouts paid, 2 vetoed. The 8
 payouts whose events carry their due time (hubs v3 and v4) were paid a median
 10 s after they fell due; the slowest, 3 min, waited for a payee with no USDC
 trustline to add one ([drill](docs/progress.md#a-payee-that-cannot-receive-usdc-21-december-2059-utc)).
