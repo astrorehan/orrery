@@ -656,7 +656,7 @@ survives restarts too.
 00:02 UTC): 19 of 19 attacks refused, then the honest move, 1.00 USDC from
 Stellar to Arc, [accepted](https://stellar.expert/explorer/testnet/tx/cbdba4fd2d9f82633e95d6acbf4b43731b4fe7dbb08622f7489238e130fb62af),
 [landed](https://stellar.expert/explorer/testnet/tx/a7ddf03447c32258607e28e8f6ec6ffcaca1fc87bd63d988544841ac43ddc9a7)
-21 s later on time, and its tip [claimed](https://stellar.expert/explorer/testnet/tx/8621c98370a090653d0d5b5410cce0a29955cc888dc6587a9ba6543fe98926c5).
+20 s later (ledger time) on time, and its tip [claimed](https://stellar.expert/explorer/testnet/tx/8621c98370a090653d0d5b5410cce0a29955cc888dc6587a9ba6543fe98926c5).
 The hosted Pilot, which waits 180 s before taking a lawful move, left it to
 the attacker.
 
