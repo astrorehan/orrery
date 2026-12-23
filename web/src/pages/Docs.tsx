@@ -123,7 +123,7 @@ function Index() {
         {CHAPTERS.map(c => (
           <li key={c.id}><a href={`#/docs/${c.id}`}><Icon3D name={c.icon} size={76} /><b>{c.title}</b><small>{c.hint}</small></a></li>
         ))}
-        <li><a href="#/challenge" className="docs-try"><Icon3D name="key" size={76} /><b>Try to steal from it</b><small>The fastest way to learn it</small></a></li>
+        <li><a href="#/challenge" className="docs-try"><Icon3D name="key" size={76} /><b>Try to rob it</b><small>The fastest way to learn it</small></a></li>
       </ul>
     </main>
   )
@@ -209,7 +209,7 @@ function Codes() {
 function Agents() {
   return (
     <>
-      <p>Open Comet Club’s <a className="inline" href={treasuryHref(HUB.contractId, 'networks')}>Networks</a>, take the next transfer it suggests and send it with your account on this site. Nothing to install. When the money lands in time, the reward is yours.</p>
+      <p>Open Comet Club’s <a className="inline" href={treasuryHref(HUB.contractId, 'networks', 'transfers')}>Transfers</a>, take the next one it suggests and send it with your account on this site. Nothing to install. When the money lands in time, the reward is yours. All on target? Put 2 USDC in first.</p>
       <h2>From a program</h2>
       <ol className="doc-steps">
         <li><FileSearch size={22} aria-hidden="true" /><div><h2>Read</h2><p><code>state()</code> is free to simulate: every pocket’s <code>e</code> (counted), <code>w</code> (landed), band, deviation, quarantine and suspense, plus flights, obligations and today’s budgets.</p></div></li>
@@ -297,7 +297,7 @@ function Keys() {
       <ul className="doc-keys">
         <li><Icon3D name="people" size={64} /><h2>Anyone</h2><p>Sees everything and puts money in. Sends a payout once it is due, and moves money between the treasury’s own networks when that helps. Never picks where money goes.</p></li>
         <li><Icon3D name="passkey" size={64} /><h2>The owner</h2><p>Approves payouts and cancels them: the only way money leaves. Can also stop transfers (<code>freeze</code>), bring everything home (<code>evacuate</code>), and end a pause (<code>unquarantine</code>).</p></li>
-        <li><Icon3D name="guardian" size={64} /><h2>A guardian</h2><p>Optional. May <code>veto</code> any payout before it is paid. Cannot move or approve money.</p></li>
+        <li><Icon3D name="guardian" size={64} /><h2>A guardian</h2><p>Optional. May <code>veto</code> any payout before it is paid. Cannot pay anyone.</p></li>
         <li><Icon3D name="mandate" size={64} /><h2>Both together</h2><p>Change the rules, add a network or a yield account, name a new owner or guardian.</p></li>
         <li><Icon3D name="clock" size={64} /><h2>One key, after a wait</h2><p>The owner replaces or drops the guardian, which cannot stop it. The guardian names a new owner, unless the owner withdraws it. The wait is {duration(Number(RECOVERY))} on a treasury opened here, {delay} on Comet Club.</p></li>
       </ul>
@@ -395,7 +395,7 @@ function Threats() {
               </details>
               <details name="threat">
                 <summary><span>The guardian is lost or hostile</span><em>Payouts vetoed until it is replaced: money delayed, none lost</em><ChevronDown size={17} aria-hidden="true" /></summary>
-                <p>The guardian cannot move or approve money; the owner alone replaces it after the wait; a new owner it names waits too, and the owner withdraws it</p>
+                <p>The guardian cannot pay anyone; the owner alone replaces it after the wait; a new owner it names waits too, and the owner withdraws it</p>
               </details>
               <details name="threat">
                 <summary><span>Both keys stolen</span><em>The treasury</em><ChevronDown size={17} aria-hidden="true" /></summary>
@@ -528,7 +528,8 @@ function Status() {
           <li>Networks of its own or a yield venue for a treasury opened here: the contracts take both, this site has no page for them yet</li>
           <li>A spoke on Avalanche Fuji is configured, not deployed</li>
           <li>Comet Club’s guardian is a plain key on the project’s server, not someone else’s device</li>
-          <li>No audit</li>
+          <li>Mainnet, and an audit</li>
+          <li>A real group: none has used it yet</li>
         </ul>
       </section>
     </div>

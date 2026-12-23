@@ -34,9 +34,11 @@ export function IconButton({ label, children, className = '', ...props }: IconBu
   )
 }
 
-export function SlideButton({ children, onActivate, disabled }: {
+export function SlideButton({ children, onActivate, to, disabled }: {
   children: ReactNode
   onActivate: () => void
+  /** The page it opens, to be fetched before the press. */
+  to?: string
   disabled?: boolean
 }) {
   const [sliding, setSliding] = useState(false)
@@ -58,7 +60,7 @@ export function SlideButton({ children, onActivate, disabled }: {
   return (
     <button type="button" ref={ref}
       className={`lm-slide lm-rim${sliding ? ' is-sliding' : ''}`}
-      onClick={activate} disabled={disabled} aria-busy={sliding}>
+      onClick={activate} disabled={disabled} aria-busy={sliding} data-to={to}>
       <span className="lm-slide-track"><span className="lm-slide-arrow"><ArrowRight /></span></span>
       <span className="lm-slide-label">{children}</span>
     </button>

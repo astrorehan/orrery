@@ -46,8 +46,9 @@ const pages = new Map<string, { preload(): Promise<unknown> }>([
 ])
 
 function warm({ target }: { target: EventTarget }) {
-  const href = target instanceof Element && target.closest('a[href^="#/"]')?.getAttribute('href')
-  if (!href) return
+  const link = target instanceof Element && target.closest<HTMLElement>('a[href^="#/"], [data-to]')
+  if (!link) return
+  const href = link.dataset.to ?? link.getAttribute('href')!
   const route = href.slice(2).split(/[/?]/, 1)[0]
   void pages.get(route)?.preload().catch(() => {}) // Guard handles an error on navigation.
 }
@@ -91,7 +92,7 @@ function App() {
   const known = page === '' || page in TITLES || place !== undefined
 
   useEffect(() => {
-    if (!place) document.title = page && known ? `${TITLES[page]} · Orrery` : known ? 'Orrery · The group’s money, in plain sight' : 'Not found · Orrery'
+    if (!place) document.title = page && known ? `${TITLES[page]} · Orrery` : known ? 'Orrery · A group treasury strangers can run, but can’t rob' : 'Not found · Orrery'
   }, [page, known, place])
 
   // Keep the navigation in place across chapters and tabs. A window over a

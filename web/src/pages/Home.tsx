@@ -46,10 +46,10 @@ export function Home({ reduced }: { reduced: boolean }) {
     <main id="main" className="home" tabIndex={-1}>
       <section className="hero" aria-labelledby="hero-title">
         <div className="hero-copy">
-          <h1 id="hero-title"><span>The group’s money,</span> <span>in plain sight.</span></h1>
-          <p className="hero-lead">A shared USDC treasury on Stellar for your group. Anyone can chip in. Everyone sees the pot and who gets paid. Only the owner approves payouts.</p>
+          <h1 id="hero-title"><span>A group treasury</span> <span>strangers can run,</span> <span>but can’t rob.</span></h1>
+          <p className="hero-lead">Shared USDC on Stellar for events, clubs and teams. Everyone sees the money and the plan. Only the owner approves payouts.</p>
           <div className="hero-actions">
-            <SlideButton onActivate={() => go('#/split')}>Split a bill</SlideButton>
+            <SlideButton to="#/challenge" onActivate={() => go('#/challenge')}>Try to rob it</SlideButton>
             <a className="glass-button lm-rim" href="#/new">Open a treasury</a>
           </div>
         </div>
@@ -73,8 +73,8 @@ export function Home({ reduced }: { reduced: boolean }) {
         <h2 id="finale-title">Open one for your group.</h2>
         <p>Free on testnet. No sign-up.</p>
         <div className="hero-actions">
-          <SlideButton onActivate={() => go('#/new')}>Open a treasury</SlideButton>
-          <a className="glass-button lm-rim" href="#/challenge">Try to steal from it</a>
+          <SlideButton to="#/new" onActivate={() => go('#/new')}>Open a treasury</SlideButton>
+          <a className="glass-button lm-rim" href="#/split">Split a bill</a>
         </div>
         <p className="home-coda">
           <span>On Stellar</span>

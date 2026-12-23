@@ -185,7 +185,7 @@ export function Challenge() {
 
   return (
     <main id="main" className="page challenge" tabIndex={-1}>
-      <PageHead title={`Steal from ${card?.name ?? 'Comet Club'}`}>
+      <PageHead title={`Try to rob ${card?.name ?? 'Comet Club'}`}>
         <nav className="lm-filter" aria-label="Challenge">
           {TABS.map(t => <a key={t.id} href={'#/challenge' + (t.id && '/' + t.id)} aria-current={t.id === tab ? 'page' : undefined}>{t.name}</a>)}
         </nav>

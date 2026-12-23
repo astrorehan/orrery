@@ -41,7 +41,7 @@ async function work(url) {
   })
   const end = await metrics()
   assert(Math.abs(arrow.right - 7) < 2 && arrow.size >= 30, JSON.stringify(arrow))
-  await page.waitForSelector('.open-form, .bill-ticket')
+  await page.waitForSelector('.open-form, .bill-ticket, .attack') // Where the button leads, now and in older builds.
   await page.goto(url + '#/')
   await page.waitForSelector('.engine-facts')
   await page.evaluate(() => document.querySelector('.engine').scrollIntoView({ block: 'center' }))

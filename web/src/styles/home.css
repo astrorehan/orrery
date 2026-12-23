@@ -5,27 +5,28 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: space-between;
-  gap: clamp(20px, 3.4svh, 40px);
+  gap: clamp(18px, 2.8svh, 36px);
   min-height: clamp(700px, 100svh, 1060px);
   margin-top: calc(var(--site-header, 96px) * -1);
-  padding: calc(var(--site-header, 96px) + clamp(8px, 4svh, 46px)) 0 clamp(26px, 5svh, 56px);
+  padding: calc(var(--site-header, 96px) + clamp(4px, 2.6svh, 32px)) 0 clamp(26px, 5svh, 56px);
   overflow: clip;
 }
 .hero-copy { position: relative; z-index: 4; display: grid; justify-items: center; text-align: center; padding-inline: var(--lm-gutter); animation: lm-rise var(--lm-enter) var(--lm-out); pointer-events: none; }
 .hero-copy > * { pointer-events: auto; }
 .hero h1, .engine h2 {
-  font-size: clamp(42px, min(6.6vw, 11.4svh), 104px);
+  font-size: clamp(42px, min(7.4vw, 8.6svh), 96px);
   line-height: .96;
   letter-spacing: -.064em;
   font-weight: var(--lm-weight);
   text-shadow: 0 0 21px #b3e8ff80, 0 0 61px #89c9ff87, 0 5px 18px #14379525;
 }
+/* Three lines: a break anywhere else reads as "treasury strangers". */
 .hero h1 span { display: block; }
 .hero-lead { max-width: 640px; margin-top: 20px; font-size: clamp(16px, 1.3vw, 19px); line-height: 1.45; color: #d6e8ff; text-wrap: balance; }
 .hero-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 24px; }
 
 /* The three uses, each a folder of a treasury that is live. */
-.hero-live { display: flex; align-items: center; justify-content: center; gap: 9px; margin-bottom: clamp(30px, 5.4svh, 52px); font-size: 14px; color: #cfe4ff; }
+.hero-live { display: flex; align-items: center; justify-content: center; gap: 9px; margin-bottom: clamp(28px, 4.4svh, 48px); font-size: 14px; color: #cfe4ff; }
 .hero-folders { display: grid; grid-template-columns: repeat(3, minmax(0, min(24.5vw, 40svh))); justify-content: center; align-items: end; gap: clamp(20px, 3vw, 46px); padding-inline: var(--lm-gutter); }
 .hero-folders .lm-folder:first-child { rotate: -3.2deg; translate: 0 10px; }
 .hero-folders .lm-folder:last-child { rotate: 3.2deg; translate: 0 10px; }
@@ -112,6 +113,7 @@
 
 @media (max-width: 1180px) {
   .hero { align-content: center; gap: clamp(30px, 7svh, 90px); }
+  .hero h1 { font-size: clamp(42px, min(7.4vw, 7.4svh), 96px); }
   .hero-folders { grid-template-columns: repeat(3, minmax(0, 29vw)); gap: 22px; }
   /* The parts are under one another, so the pot goes between the two sides again. */
   .who-does .flow { grid-template-columns: minmax(0, 1fr); justify-items: stretch; gap: 0; width: min(100%, 560px); margin-inline: auto; }
@@ -124,7 +126,7 @@
 }
 @media (max-width: 760px) {
   .hero { min-height: max(640px, 100svh); gap: 26px; align-content: space-between; }
-  .hero h1 { font-size: 10.3vw; }
+  .hero h1 { font-size: 11vw; }
   .hero-actions { gap: 9px; }
   .hero-actions .lm-slide { padding-right: 19px; font-size: 14.5px; }
   .hero-actions .glass-button { padding-inline: 18px; font-size: 14.5px; }

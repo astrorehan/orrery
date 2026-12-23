@@ -101,7 +101,7 @@ async function check(width, height, reduced) {
       .filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.className)), [], `${engine}, ${width}px, ${stage} at ${page.url()}`)
   }
   await page.goto(site)
-  await button('Split a bill').click()
+  await page.getByRole('link', { name: 'Split a bill', exact: true }).click()
   const ticket = page.locator('.bill-ticket')
   await ticket.waitFor()
   assert.match(await ticket.innerText(), /18\.00/)
