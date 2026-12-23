@@ -15,7 +15,7 @@ const routes = {
   home: ['', '.hero-folders .lm-folder-info'],
   app: ['app', '.folders .lm-folder-info'],
   new: ['new', '.kinds'],
-  challenge: ['challenge', '.attack-run:enabled'],
+  challenge: ['challenge', '.plot-send:enabled'],
   docs: ['docs', '.docs-cards'],
   terms: ['terms', '.terms'],
   link: ['pay', '.pay-ticket'],

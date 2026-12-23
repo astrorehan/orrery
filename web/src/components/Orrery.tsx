@@ -464,7 +464,7 @@ export function Orrery({ state, balances = {}, reduced, onSelect, label = 'The t
         {verdict?.state === 'offline' && <span className="verdict-pill lawful"><WifiOff size={14} aria-hidden="true" />Testnet is not answering</span>}
       </div>
       {tries > 0 && (
-        <a className="score" href="#/challenge" title="More attacks, on the Challenge page">
+        <a className="score" href="#/challenge" title="Try it for real, on the Challenge page">
           <span>Treasury <b className="num" key={tries}>{tries}</b></span><i aria-hidden="true" /><span><b className="num">0</b> You</span><ArrowRight size={15} aria-hidden="true" />
         </a>
       )}

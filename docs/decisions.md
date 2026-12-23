@@ -408,6 +408,18 @@ change beside it for five seconds, on the giver's screen and everyone else's.
 needs to know that what helps goes through and that anything else is refused.
 Perimeter, conservation and convergence are for whoever reads the docs.
 
+**On the challenge the visitor writes the attack (23 December).** The page used
+to have eleven buttons, each an attack we had chosen, and by default it only
+asked the contract without sending anything. Everything turned red, as anyone
+could guess, so it proved nothing and felt like a simulation. Now the visitor
+picks what to take, from where, where to and how much, and signs it. There is
+no switch for simulating it. The contract's checks are drawn as
+five questions, in the order it asks them, so a try that gets further looks
+different from one that does not, and the reason is given in the treasury's
+own numbers. The same form can also get a yes: put 2 USDC in, and a move that
+helps goes through. The script's 19 attacks stay in the terminal, under their
+own name.
+
 ## Spoke details
 
 **`inMinTotal` counts only the hub's burns**: source domain 27 and

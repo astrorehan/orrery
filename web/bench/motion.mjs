@@ -112,7 +112,7 @@ async function check(browser, width, height, reduced) {
   await page.keyboard.press('Escape')
   await show('.you:focus')
   await page.locator('.app-nav a[href="#/challenge"]').click()
-  await show('.arena')
+  await show('.stage')
   await page.locator('a[href="#/challenge/recorded"]').click()
   await show('.recorded')
   await effect('choose')

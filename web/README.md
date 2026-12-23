@@ -40,7 +40,8 @@ Pages say network, target, transfer, reward and helper; the contracts' words
 | `#/t/<address>/payouts`, `/activity`, `/people` | The plan, the history, everyone in it | App |
 | `#/t/<address>?be=guardian&notice=<seconds>`, `?be=owner` | An invitation to hold a key; with `&agreed=<signature>`, the answer to it | App |
 | `#/t/<address>/networks/<tab or network>` | Balances, transfers, helpers; a treasury on Stellar alone has no such page | App |
-| `#/challenge`, `/injection`, `/recorded` | Attacks, the injection run, the runs on chain | App |
+| `#/challenge`, `/injection`, `/recorded` | A visitor's own tries, each a signed transaction; the injection run; every try on record | App |
+| `#/challenge/move/<from>/<to>/<amount>` | The same, with that try filled in | App |
 | `#/pay` | Asking for a payment into a network | App |
 | `#/pay?amount=<usdc>&ref=<text>` | The payer's checkout | The mark alone |
 | `#/docs/<chapter>` | One chapter to a page | Site header |

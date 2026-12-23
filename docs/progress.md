@@ -971,6 +971,19 @@ and was owed 0.0199 for it, all in 49 s. A treasury opened in 9 s. From a fresh
 clone, `npm run challenge` took 124 s with its install: 19 of 19 refused, and
 the honest move landed.
 
+Later that day the challenge page was rebuilt ([why](decisions.md#the-site)): a
+visitor writes their own try, and every try is a signed transaction. Tried on
+testnet in a headless browser, on a desktop and a phone-sized screen, with
+accounts the page made. All the money to oneself was refused with 101, a move
+between two places on target with 301, emptying the safe with 402, the yield
+venue as a way out with 108 and a negative amount with 405. Approving a payout
+to oneself, registering an address of one's own and naming oneself the owner
+failed for want of the owner's or the guardian's signature. Each answer came 5
+to 14 s after the button. Then the same page was asked for a yes: 2 USDC in,
+and the move it suggested was accepted
+([`ac14b4d3…`](https://stellar.expert/explorer/testnet/tx/ac14b4d338c229802cdab03e94245b97b3f89ef48d9dd45d4479bea0d5ea791e))
+and earned 0.0173.
+
 ## Next
 
 - Vaults on other networks and a venue for a treasury opened on the site: the

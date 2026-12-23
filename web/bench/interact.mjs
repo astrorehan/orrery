@@ -14,7 +14,7 @@ const calls = await snapshot(process.env.SNAPSHOT)
 const steps = [
   ['App', '.open-app', '.treasuries .folder-new'],
   ['New', '.app-nav [href="#/new"]', '.open-form'],
-  ['Challenge', '.app-nav [href="#/challenge"]', '.arena'],
+  ['Challenge', '.app-nav [href="#/challenge"]', '.stage'],
   ['Recorded', 'a[href="#/challenge/recorded"]', '.recorded'],
   ['All', '.app-nav [href="#/app"]', '.treasuries .folder-new'],
   ['Overview', `.folders a[href="#/t/${club}"]`, '.pot-value'],

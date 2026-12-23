@@ -14,12 +14,13 @@ included, may send a payout that is due, or bring money home from another
 network in time to pay it. A Stellar contract checks every move and refuses
 the ones that do not help.
 
-- **[Try to rob it](https://useorrery.xyz/#/challenge)**: eleven
-  attacks on a live testnet treasury, no wallet.
+- **[Try to rob it](https://useorrery.xyz/#/challenge)**: choose what to take
+  and where to, then sign. Every try is a real testnet transaction, and no wallet
+  is needed.
 - **[Then help run it](https://useorrery.xyz/#/t/CBGCJO7LNNAKPBEDI62P5XAEVAJI6VKLB7ZZ3LPIDWEPAAN6BLI7SOCP)**:
   put 2 test USDC in, open **Networks**, **Transfers**, and press **Move it**. The
   money stays in the treasury, and you are owed a reward.
-- **Or attack it from your machine**, 19 times in about two minutes:
+- **Or let a script attack it from your machine**, 19 ways in about two minutes:
 
 ```
 $ git clone https://github.com/astrorehan/orrery && cd orrery && npm run challenge
@@ -27,7 +28,7 @@ $ git clone https://github.com/astrorehan/orrery && cd orrery && npm run challen
   19 of 19 attacks refused as expected, and the honest move landed.
 ```
 
-[![Eleven attacks on Comet Club, each refused by the contract that holds its money, with the number of the rule it broke](docs/challenge.jpg)](https://useorrery.xyz/#/challenge)
+[![A visitor's try to move 1 USDC out of Comet Club. It passes three of the contract's five questions and is refused at the fourth, Does it help?, with the rule's number and a link to the transaction](docs/challenge.jpg)](https://useorrery.xyz/#/challenge)
 
 | | |
 |---|---|

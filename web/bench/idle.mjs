@@ -12,7 +12,7 @@ const views = {
   home: ['', '.paper-sum'],
   app: ['app', '.folders .paper-sum'],
   new: ['new', '.kinds'],
-  challenge: ['challenge', '.attack-run:enabled'],
+  challenge: ['challenge', '.plot-send:enabled'],
   docs: ['docs', '.docs-cards'],
   checkout: ['pay?amount=10&ref=Comet', '.pay-amount'],
   overview: ['treasury', '.pot-value'],

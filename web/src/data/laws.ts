@@ -91,7 +91,7 @@ function inFlightThrough(pocket: number, flights: Flight[]): bigint {
 const isVenue = (v: Pocket) => v.kind.tag === 'Venue'
 const venueLeg = (p: Pocket, q: Pocket) => isVenue(p) || isVenue(q)
 
-function routeFee(p: Pocket, q: Pocket): bigint {
+export function routeFee(p: Pocket, q: Pocket): bigint {
   if (venueLeg(p, q)) return 0n
   if (p.kind.tag === 'Vault') return q.route.max_fee_out
   if (q.kind.tag === 'Vault') return p.route.max_fee_home

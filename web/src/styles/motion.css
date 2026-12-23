@@ -50,7 +50,7 @@
   /* Move the new content, keeping the frame, tab controls and dialogs still.
      A refresh of the ledger does not restart an entrance. */
   .page:not(.opening, .docs, .treasury, .challenge), .docs-index, .legal, .docs-body.doc-section,
-  .challenge > :is(.arena, .panel), .treasury > :is(.flow, .roles, .panel, .cover, .pockets, .split, .kpis),
+  .challenge > :is(.stage, .panel, .after), .treasury > :is(.flow, .roles, .panel, .cover, .pockets, .split, .kpis),
   .events, .graph-panel > :is(.graph-chart, .graph-map, .table-wrap), .account-restore,
   .lm-window .done, .pay-done, .form-problem:not(:empty), .field-problem, .pay-status:not(:empty) {
     animation: settle 300ms var(--lm-out);
@@ -73,14 +73,14 @@
 
   /* The icon leads the link. Touch gets the same press feedback. */
   :is(.app-nav a, .site-header nav a, .lm-copy, .lm-folder-object, .lm-filter > *, .you,
-      .choice label, .kinds label, .picker label, .pocket-card, .send, .attack-run,
+      .choice label, .kinds label, .picker label, .pocket-card, .send,
       .docs-cards a, .folder-new, .field-tool button, .switcher, .plan-drop):not(:disabled, :has(:disabled)):active {
     scale: .965;
   }
-  .lm-folder-object, .attack-run { transition: scale var(--lm-fast) var(--lm-out); }
+  .lm-folder-object { transition: scale var(--lm-fast) var(--lm-out); }
   :is(.site-header nav a, .app-nav a, .app-foot > a, .glass-button, .lm-icon-button, .lm-slide-arrow,
-      .lm-copy, .ext, .more, .doc-turn a, .folder-new, .send, .attack-own) > svg,
-  .site-brand .brand-mark, .switcher .icon3d, .you > :first-child, .attack-orb, .docs-nav .icon3d {
+      .lm-copy, .ext, .more, .doc-turn a, .folder-new, .send) > svg,
+  .site-brand .brand-mark, .switcher .icon3d, .you > :first-child, .docs-nav .icon3d {
     transition: transform 300ms var(--lm-pop);
   }
   .lm-folder-object:focus-visible .lm-insert { translate: 0 -3cqw; }
@@ -91,10 +91,10 @@
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   :is(a.site-brand, .switcher, .docs-nav a):hover :is(.brand-mark, .icon3d) { transform: rotate(-12deg) scale(1.1); }
   :is(.app-nav a, .app-foot > a, .site-header nav a:not(.open-app), .glass-button, .lm-copy):hover:not(:disabled) > svg,
-  .you:hover > :first-child, .attack-run:enabled:hover .attack-orb {
+  .you:hover > :first-child {
     transform: translateY(-2px) scale(1.1);
   }
-  :is(.folder-new, .attack-own):hover > svg { transform: rotate(90deg) scale(1.12); }
+  .folder-new:hover > svg { transform: rotate(90deg) scale(1.12); }
   .lm-icon-button:hover:enabled .lucide-x { transform: rotate(90deg); }
   :is(.open-app, .more, .doc-turn a, .lm-icon-button):hover > :is(.lucide-arrow-right, .lucide-chevron-right),
   .lm-slide:enabled:not(.is-sliding):hover .lm-slide-arrow > svg { transform: translateX(3px); }
