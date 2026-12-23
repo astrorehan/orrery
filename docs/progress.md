@@ -489,6 +489,8 @@ spoke (three on Arc, whose native USDC a fork cannot move).
 | The guardian alone names a new owner; the owner withdraws it | [`6b0f8522…`](https://stellar.expert/explorer/testnet/tx/6b0f8522f760140ac50421fca86e78efc833ac91b82e1bf040eb91fa36cc5b48), [`ed5d8ca7…`](https://stellar.expert/explorer/testnet/tx/ed5d8ca78b35183bad8f10846c5e093a4c4fec7d877a3a17b4622bea753567ef) |
 | The owner alone replaces a guardian who counts as lost; an hour later, a keeper applies it | [`efd16300…`](https://stellar.expert/explorer/testnet/tx/efd163004622aeb0fd35ecd6e60b1c897bbacd1e25eb64e156624600558565b8), [`2702fed1…`](https://stellar.expert/explorer/testnet/tx/2702fed1a5ab82c4487406a7f06e1277941927f0398635b0c16c52268c2bf8b0) |
 
+![The speaker's payout page: approved by the owner, out of the pot, arrived on Base Sepolia, each with its transaction](receipt.jpg)
+
 ### Money in from another network (22 December, 11:49–12:11 UTC)
 
 A giver's own wallet burns USDC through Circle's CCTP for one treasury, and
@@ -951,6 +953,23 @@ page follows a payout to the other network ([the run above](#two-winners-paid-an
 Eight more are fixed, among them an amount or a plan lost by closing its
 window, and a delivery fee missing from the totals. One stays: a gap of 1.0502
 is shown as 1.06, because that is what covers it.
+
+**23 December.** The site, the README and the link previews open with one
+sentence now, "A group treasury strangers can run, but can't rob.", and the
+main button leads to the challenge ([why](decisions.md#who-it-is-for)). The
+README had said that money kept on other networks pays people there. It does
+not: every payout leaves from Stellar, and that is why the money has to come
+home in time.
+
+[JUDGE.md](../JUDGE.md) is a short path for judges. Its steps were tried on
+testnet, in a headless browser with accounts the page made. An attack signed
+for real was refused after 11 s
+([`d6555b36…`](https://stellar.expert/explorer/testnet/tx/d6555b367f954d533856d74c239bd37da0eee1e421f6505b180663092f706f2f)).
+A visitor put 2 USDC into Comet Club, made the transfer the page suggested
+([`4524a445…`](https://stellar.expert/explorer/testnet/tx/4524a445fd1c2c7a426f8c00a4a14cb8a58124ed8f305d59f73e25fed1d85719))
+and was owed 0.0199 for it, all in 49 s. A treasury opened in 9 s. From a fresh
+clone, `npm run challenge` took 124 s with its install: 19 of 19 refused, and
+the honest move landed.
 
 ## Next
 

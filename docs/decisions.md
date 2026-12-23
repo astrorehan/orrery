@@ -41,6 +41,20 @@ say so, and never call a prize locked or guaranteed. What a group gets
 instead is one running pot whose plan is public, with notice if the owner
 chooses it.
 
+**The challenge moved to the front (23 December).** The landing page opened
+with splitting a bill, which many apps do, and what sets Orrery apart came
+several screens later. It now opens with one sentence, "A group treasury
+strangers can run, but can't rob.", and its main button lets anyone test the
+second half on the live contract, with no wallet. The line under it still says
+what the money is for, who sees it and who decides, so nobody meets the
+mechanism without the use, as they did up to hub v4. Splitting a bill keeps its
+place in the app and at the end of the page.
+
+The sentence is about strangers. The owner is still trusted, and the README
+and the judge guide say so. It is also wider for Comet Club than for a treasury
+opened on the site: that one has a single pot, so strangers there can put money
+in and send payouts that are due, and have nothing to move between networks.
+
 ## Architecture
 
 **The control plane is a Soroban contract; every other chain holds a keyless

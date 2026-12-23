@@ -136,6 +136,8 @@ scripts/ensure-deps.mjs       installs dependencies on a fresh clone before a co
     transfer, reward and helper, never pocket, band, flight, tip or mover
     (`web/test/codes.test.ts` checks it for refusals). It never calls a payout
     locked or guaranteed, and it always says who may do what.
+13. **The same numbers everywhere.** Test counts, timings and transactions
+    stand in README.md, JUDGE.md and this file. Change them together.
 
 ## Helping a treasury
 
