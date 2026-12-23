@@ -108,6 +108,10 @@ Vercel passes `/archive/` on to that copy ([vercel.json](../vercel.json)), so
 both show the same history. Keep the Pages workflow running. Routes are hash
 based, so any static host works.
 
+The docs have their own address, https://docs.useorrery.xyz: the same Vercel
+project and build. `elsewhere()` in `src/data/route.ts` sends each page to its
+own address. Every other host serves both.
+
 ## Design
 
 Lumen's parts live in `src/lumen/` (copied from the UI Collection). A use has

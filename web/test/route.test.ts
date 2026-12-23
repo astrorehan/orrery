@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { NETWORK_TABS, SECTIONS, placeOf, queryOf, treasuryHref } from '../src/data/route.ts'
+import { NETWORK_TABS, SECTIONS, elsewhere, placeOf, queryOf, routeOf, treasuryHref } from '../src/data/route.ts'
 
 const LIVE = 'CLIVE'
 const ID = 'COTHER'
@@ -42,4 +42,16 @@ test('anything else is not a treasury', () => {
 test('the query is read apart from the path', () => {
   assert.equal(queryOf('#/new?kind=prizes').get('kind'), 'prizes')
   assert.equal(queryOf('#/new').get('kind'), null)
+})
+
+test('the docs have their own address, and everything else stays on the site’s', () => {
+  const site = 'useorrery.xyz', docs = 'docs.useorrery.xyz'
+  assert.equal(elsewhere(site, '#/docs/laws'), 'https://docs.useorrery.xyz/#/docs/laws')
+  assert.equal(elsewhere(docs, '#/pay?amount=5&ref=a'), 'https://useorrery.xyz/#/pay?amount=5&ref=a')
+  assert.equal(elsewhere(docs, '#/'), 'https://useorrery.xyz/#/')
+  for (const hash of ['', '#/docs', '#/docs/laws']) assert.equal(elsewhere(docs, hash), undefined, hash)
+  for (const hash of ['', '#/', '#/app']) assert.equal(elsewhere(site, hash), undefined, hash)
+  for (const host of ['localhost', 'astrorehan.github.io']) assert.equal(elsewhere(host, '#/docs'), undefined, host)
+  assert.deepEqual(routeOf(docs, ''), ['docs'])
+  assert.deepEqual(routeOf(site, ''), [])
 })

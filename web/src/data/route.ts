@@ -49,5 +49,22 @@ export function placeOf(route: string[], live: string): Place | undefined {
 export const treasuryHref = (id: string, section: SectionId = 'overview', rest?: string) =>
   ['#/t', id, ...(section === 'overview' ? [] : [section]), ...(rest ? [encodeURIComponent(rest)] : [])].join('/')
 
+const SITE = 'useorrery.xyz'
+const DOCS = `docs.${SITE}`
+
+/** `#/docs/laws` → `['docs', 'laws']`. The docs' own address opens on them. */
+export function routeOf(host: string, hash: string): string[] {
+  if (host === DOCS && hash === '') return ['docs']
+  return hash.replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean)
+}
+
+/** Where a page lives when it is on the other of the site's two addresses. The
+ *  docs have their own; accounts are kept per address, so the app stays on one.
+ *  Any other host (a local build, the console, GitHub Pages) serves both. */
+export function elsewhere(host: string, hash: string): string | undefined {
+  const home = routeOf(host, hash)[0] === 'docs' ? DOCS : SITE
+  return (host === SITE || host === DOCS) && host !== home ? `https://${home}/${hash}` : undefined
+}
+
 /** What follows `?` in the address. */
 export const queryOf = (hash: string) => new URLSearchParams(hash.split('?')[1] ?? '')

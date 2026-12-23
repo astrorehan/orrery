@@ -8,7 +8,7 @@ import { ArrowRight, BookOpen, ChevronsUpDown, CodeXml, FolderOpen, HandCoins, H
 import { DATA_MODE, HUB, REPO } from '../data/config.ts'
 import { clockUtc, short } from '../data/format.ts'
 import { KINDS } from '../data/kinds.ts'
-import { treasuryHref, type Place, type SectionId } from '../data/route.ts'
+import { routeOf, treasuryHref, type Place, type SectionId } from '../data/route.ts'
 import type { Reading } from '../data/store.ts'
 import { useVisit } from '../data/visit.ts'
 import { AccountWindow } from './AccountWindow.tsx'
@@ -22,13 +22,16 @@ export function Mark() {
 
 function subscribe(onChange: () => void) {
   window.addEventListener('hashchange', onChange)
-  return () => window.removeEventListener('hashchange', onChange)
+  window.addEventListener('pageshow', onChange) // Back from the docs' address, the page may be a kept one.
+  return () => {
+    window.removeEventListener('hashchange', onChange)
+    window.removeEventListener('pageshow', onChange)
+  }
 }
 
-/** `#/docs/laws` → `['docs', 'laws']`. */
 export function useRoute(): string[] {
   const hash = useSyncExternalStore(subscribe, () => window.location.hash)
-  return hash.replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean)
+  return routeOf(window.location.hostname, hash)
 }
 
 const SECTIONS: { id: SectionId; name: string; icon: LucideIcon }[] = [

@@ -13,7 +13,7 @@ import { Guard } from './components/Guard.tsx'
 import { Loading } from './components/Loading.tsx'
 import { PageScrollbar } from './components/Scrollbar.tsx'
 import { HUB } from './data/config.ts'
-import { placeOf, queryOf } from './data/route.ts'
+import { elsewhere, placeOf, queryOf } from './data/route.ts'
 import { TreasuryId, useTreasury } from './data/store.ts'
 import { Home } from './pages/Home.tsx'
 import { Open } from './pages/Open.tsx'
@@ -84,6 +84,12 @@ function PagePosition({ where, previous }: { where: string; previous: RefObject<
   return null
 }
 
+/** On the site's other address: go there, and leave nothing here to go back to. */
+function Away({ to }: { to: string }) {
+  useEffect(() => window.location.replace(to), [to])
+  return <main id="main" className="page opening" tabIndex={-1}><Loading>Loading…</Loading></main>
+}
+
 function App() {
   const route = useRoute()
   const reduced = useReducedMotion()
@@ -105,7 +111,9 @@ function App() {
   // A payment link with an invoice in it is a customer's checkout; without one, someone is making the link.
   const asked = queryOf(window.location.hash)
   const invoice = page === 'pay' && asked.has('amount') && asked.has('ref')
-  const view = place ? <Treasury key={place.id} place={place} reduced={reduced} />
+  const away = elsewhere(window.location.hostname, window.location.hash)
+  const view = away ? <Away to={away} />
+    : place ? <Treasury key={place.id} place={place} reduced={reduced} />
     : page === '' ? <Home reduced={reduced} />
     : page === 'app' ? <Treasuries />
     : page === 'new' ? <Open />

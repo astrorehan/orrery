@@ -28,7 +28,7 @@ agents, and for people, in two roles:
 | Spoke lint | `cd contracts/spoke && forge lint` | Expected: no findings |
 | TypeScript | `npm run typecheck && npm test` | 107 tests. They fail if the laws or the error codes drift from Rust, or if a lockfile points at anything but the public npm registry. |
 | Verify | `npm run verify` | Rebuilds the hub, desk, venue and spoke and compares them with what is deployed. Expected: "every contract on chain is this source". The wasm records rustc 1.100.1 and stellar CLI 30.0.1; another toolchain gives other bytes. `-- --no-build` reuses the last build. |
-| Site | `cd web && npm run lint && npm test` | ESLint with the rules of hooks (expected: no findings), then 56 tests covering event filters and recorded runs, the site's own copy of the laws (check order and exact edges), what a plan promises and lacks, splitting a bill, a payout from first to last, pasted lists, the links that hand out a key, its addresses, error codes, XDR and QR codes |
+| Site | `cd web && npm run lint && npm test` | ESLint with the rules of hooks (expected: no findings), then 57 tests covering event filters and recorded runs, the site's own copy of the laws (check order and exact edges), what a plan promises and lacks, splitting a bill, a payout from first to last, pasted lists, the links that hand out a key, its addresses, error codes, XDR and QR codes |
 | Landing page cost | `node web/bench/landing.mjs <url>` | CPU and frames by section on a built site. Needs Playwright (`PLAYWRIGHT` names its folder). Results: [docs/performance.md](docs/performance.md) |
 
 GitHub Actions runs the hub, desk, venue, spoke, TypeScript and site tests, and

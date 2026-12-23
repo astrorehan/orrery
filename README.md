@@ -236,7 +236,7 @@ on every push. The commands are in [AGENTS.md](AGENTS.md#build-and-test).
 | A route or the relayer stops | Delay | Late money stops counting, anyone may stop the route, and anyone may carry the message later |
 | A yield venue loses money | What is in it | Only the owner adds one. New money stops when its rate falls |
 
-The site has the [full list](https://useorrery.xyz/#/docs/threats).
+The site has the [full list](https://docs.useorrery.xyz/#/docs/threats).
 
 ## Real, mocked, not done
 
