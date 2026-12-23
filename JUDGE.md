@@ -7,9 +7,9 @@ included, may move the money to where it is needed, and the contract refuses
 every move that does not help.** It is live on Stellar testnet. Start with one
 of these three:
 
-1. **[Try to rob it](https://astrorehan.github.io/orrery/#/challenge)**: press
+1. **[Try to rob it](https://useorrery.xyz/#/challenge)**: press
    **Run all**. Eleven attacks on a live treasury, in seconds, no wallet.
-2. **[Then help run it](https://astrorehan.github.io/orrery/#/t/CBGCJO7LNNAKPBEDI62P5XAEVAJI6VKLB7ZZ3LPIDWEPAAN6BLI7SOCP)**:
+2. **[Then help run it](https://useorrery.xyz/#/t/CBGCJO7LNNAKPBEDI62P5XAEVAJI6VKLB7ZZ3LPIDWEPAAN6BLI7SOCP)**:
    put 2 test USDC in, open **Networks**, **Transfers**, and press **Move it**.
    About a minute, no wallet, and the treasury owes you a reward.
 3. **Attack it from your machine**, with real transactions. Node 22.12+, no key,
@@ -18,7 +18,7 @@ of these three:
 
 | | |
 |---|---|
-| **Site** | https://astrorehan.github.io/orrery/ (testnet, no sign-up) |
+| **Site** | https://useorrery.xyz/ (testnet, no sign-up) |
 | **On chain** | [Comet Club's contract](https://stellar.expert/explorer/testnet/contract/CBGCJO7LNNAKPBEDI62P5XAEVAJI6VKLB7ZZ3LPIDWEPAAN6BLI7SOCP) · [The desk](https://stellar.expert/explorer/testnet/contract/CCNV5ONODZOHGRVEH3GNMIXJ7D3YFRMUAY4IBBLESMHKNIJJM2YA733W), which opens treasuries · [Every address](deployments.json) |
 | **The rules that judge a move** | [laws.rs](contracts/hub/src/laws.rs): 313 lines of pure functions, comments included |
 | **Every recorded run** | [docs/progress.md](docs/progress.md), with transactions |
@@ -54,14 +54,14 @@ account can be the owner, a multisig or a passkey included.
 
 | Do this | What you should see |
 |---|---|
-| Open [the challenge](https://astrorehan.github.io/orrery/#/challenge) and press **Run all** | **11/11** refused by the contract that holds the money, each with the number of the rule it broke |
+| Open [the challenge](https://useorrery.xyz/#/challenge) and press **Run all** | **11/11** refused by the contract that holds the money, each with the number of the rule it broke |
 | Switch to **For real** and press **Send it to myself** | The page makes you a test account and sends the attack as a transaction. In about ten seconds: refused with 101, and a link to it on the explorer |
-| Open [Comet Club](https://astrorehan.github.io/orrery/#/t/CBGCJO7LNNAKPBEDI62P5XAEVAJI6VKLB7ZZ3LPIDWEPAAN6BLI7SOCP), the treasury you just attacked | **You are a guest.** Who put in, what is in the pot, how much of it is promised, and the date of every payout |
+| Open [Comet Club](https://useorrery.xyz/#/t/CBGCJO7LNNAKPBEDI62P5XAEVAJI6VKLB7ZZ3LPIDWEPAAN6BLI7SOCP), the treasury you just attacked | **You are a guest.** Who put in, what is in the pot, how much of it is promised, and the date of every payout |
 | Press **Put money in** and give 2 USDC. Then open **Networks**, **Transfers**, and press **Move it** | You are the stranger now. The pot went over its target, the page shows the transfer that helps most, and the contract accepts it from you and owes you a reward. The money never left the treasury. Into the mock yield venue it lands at once, on another network in 20 seconds to half an hour |
 | Press **Balances** | Where the money is, and the target for each place. At the bottom, your browser compares the contract's count with all seven networks |
 | Press **Helpers** | Every account that moved its money or tried to, yours included: what it earned and how often it was refused. The owner and the guardian (see **People**) are not among them |
-| Open [a receipt](https://astrorehan.github.io/orrery/#/t/CBGCJO7LNNAKPBEDI62P5XAEVAJI6VKLB7ZZ3LPIDWEPAAN6BLI7SOCP?payout=4) | A speaker paid on Base: approved, out of the pot, arrived, with a transaction for each |
-| With another minute: [open your own](https://astrorehan.github.io/orrery/#/new) | A treasury in about ten seconds, with an account the page makes for you. Put test USDC in, plan a payout, watch it leave |
+| Open [a receipt](https://useorrery.xyz/#/t/CBGCJO7LNNAKPBEDI62P5XAEVAJI6VKLB7ZZ3LPIDWEPAAN6BLI7SOCP?payout=4) | A speaker paid on Base: approved, out of the pot, arrived, with a transaction for each |
+| With another minute: [open your own](https://useorrery.xyz/#/new) | A treasury in about ten seconds, with an account the page makes for you. Put test USDC in, plan a payout, watch it leave |
 
 ## The judging criteria
 
@@ -103,7 +103,7 @@ accounts. The contract gives them nothing it would not give yours.
 | **Whoever is paid needs nothing on Stellar** | 0.50 USDC [left the pot](https://stellar.expert/explorer/testnet/tx/c7f7af5ebfca3b8da433982835df5df26ab7df36439021b3bb9e18081461de1d) and was [on Base](https://sepolia.basescan.org/tx/0x8e341225beb82abcebe4157cea32fec7e63d241f6720a9cedf2606941c60a3ff) 8 seconds later |
 | **A stolen owner key can be stopped** | A drill: the owner's key [approves a payout to a stranger](https://stellar.expert/explorer/testnet/tx/a95c9e27b73919b3809cda741b3e28a51ecddcb341943e886828a005815522c5), and the guardian [stops it](https://stellar.expert/explorer/testnet/tx/12d905857efc2cd54d01b113326d2c0cd633d49cc81565e709de5a6900d0b9fa) before it can leave |
 | **Anyone can close a route that stopped working** | A drill with every relayer off: [a transfer nobody carried](https://stellar.expert/explorer/testnet/tx/7accc7904896c56e4dfcf952577d656ab6d06b52d65fd24025628a5883152c73), an outside account [closes the route](https://stellar.expert/explorer/testnet/tx/450881bab7c5d54974b58e76db645d974c50e207d00f87e602482711d51d3ed4), and the next transfer there is [refused with 408](https://stellar.expert/explorer/testnet/tx/efed3cd0b59759b357ea7a0bdbaa8cea061ac50ab340e8d8691547cb153a95d8) |
-| **A tricked AI agent cannot take the money** | One that obeys a poisoned memo is refused three times on chain: [101](https://stellar.expert/explorer/testnet/tx/e58fd9f1b3b1c456de5f30304b7637372bbbf298ebf1d96557d1d8bae7a4c484), [402](https://stellar.expert/explorer/testnet/tx/28cd87c363204defeaccb38cfb25b4392323b570a31d4fcf554f030c9562a881), [405](https://stellar.expert/explorer/testnet/tx/43516dd0e37c02f77f70b0f0ffcd0f4154f5e7bbf2784a63309cc239eb67dbdd). It cannot even ask for the fourth thing, a transfer to an address ([the run](https://astrorehan.github.io/orrery/#/challenge/injection)) |
+| **A tricked AI agent cannot take the money** | One that obeys a poisoned memo is refused three times on chain: [101](https://stellar.expert/explorer/testnet/tx/e58fd9f1b3b1c456de5f30304b7637372bbbf298ebf1d96557d1d8bae7a4c484), [402](https://stellar.expert/explorer/testnet/tx/28cd87c363204defeaccb38cfb25b4392323b570a31d4fcf554f030c9562a881), [405](https://stellar.expert/explorer/testnet/tx/43516dd0e37c02f77f70b0f0ffcd0f4154f5e7bbf2784a63309cc239eb67dbdd). It cannot even ask for the fourth thing, a transfer to an address ([the run](https://useorrery.xyz/#/challenge/injection)) |
 | **It has run since 15 December** | `npm run stats` counts it from the chain's events, over five versions of the contract; [an archive](web/public/archive) keeps those Stellar's servers have dropped. Up to 23 December, mostly from our own accounts: 70 moves accepted, 199 refused, 19 payouts paid. The 16 it can time left a median 13 seconds after they were due, 3 minutes at most |
 | **The code on chain is this code** | `npm run verify` rebuilds all nine contracts and compares them. All match |
 
@@ -111,7 +111,7 @@ accounts. The contract gives them nothing it would not give yours.
 
 A fresh account ran `npm run challenge` against Comet Club on 22 December: 19 of
 19 refused, then one honest move that landed and was paid its reward. The run is
-also [on the site](https://astrorehan.github.io/orrery/#/challenge/recorded).
+also [on the site](https://useorrery.xyz/#/challenge/recorded).
 
 | A stranger tries to | Refused with |
 |---|---|

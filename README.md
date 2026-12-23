@@ -14,9 +14,9 @@ included, may send a payout that is due, or bring money home from another
 network in time to pay it. A Stellar contract checks every move and refuses
 the ones that do not help.
 
-- **[Try to rob it](https://astrorehan.github.io/orrery/#/challenge)**: eleven
+- **[Try to rob it](https://useorrery.xyz/#/challenge)**: eleven
   attacks on a live testnet treasury, no wallet.
-- **[Then help run it](https://astrorehan.github.io/orrery/#/t/CBGCJO7LNNAKPBEDI62P5XAEVAJI6VKLB7ZZ3LPIDWEPAAN6BLI7SOCP)**:
+- **[Then help run it](https://useorrery.xyz/#/t/CBGCJO7LNNAKPBEDI62P5XAEVAJI6VKLB7ZZ3LPIDWEPAAN6BLI7SOCP)**:
   put 2 test USDC in, open **Networks**, **Transfers**, and press **Move it**. The
   money stays in the treasury, and you are owed a reward.
 - **Or attack it from your machine**, 19 times in about two minutes:
@@ -27,12 +27,12 @@ $ git clone https://github.com/astrorehan/orrery && cd orrery && npm run challen
   19 of 19 attacks refused as expected, and the honest move landed.
 ```
 
-[![Eleven attacks on Comet Club, each refused by the contract that holds its money, with the number of the rule it broke](docs/challenge.jpg)](https://astrorehan.github.io/orrery/#/challenge)
+[![Eleven attacks on Comet Club, each refused by the contract that holds its money, with the number of the rule it broke](docs/challenge.jpg)](https://useorrery.xyz/#/challenge)
 
 | | |
 |---|---|
-| **Site** | https://astrorehan.github.io/orrery/ (testnet, no wallet, no sign-up) |
-| **Examples**, kept by this project | [Comet Cup](https://astrorehan.github.io/orrery/#/t/CCGJYNGXJK43EG72LYKHHHPMKSQBR24GFPXVVO3QJUHADRNMVP6UQPLK), prizes: sponsors put in, three places wait for a date<br>[Team Halley](https://astrorehan.github.io/orrery/#/t/CAM4O6LBMEU47LE2XQGS2TRJ5F3XMMLQ2H6NXBQWL7FIMYO6DTKMQKHV), chipping in: the entry fee is paid, the train tickets are still short<br>[Comet Club](https://astrorehan.github.io/orrery/#/t/CBGCJO7LNNAKPBEDI62P5XAEVAJI6VKLB7ZZ3LPIDWEPAAN6BLI7SOCP), shared cash: dues come in, stipends go out, some of it sits on each of seven networks |
+| **Site** | https://useorrery.xyz/ (testnet, no wallet, no sign-up) |
+| **Examples**, kept by this project | [Comet Cup](https://useorrery.xyz/#/t/CCGJYNGXJK43EG72LYKHHHPMKSQBR24GFPXVVO3QJUHADRNMVP6UQPLK), prizes: sponsors put in, three places wait for a date<br>[Team Halley](https://useorrery.xyz/#/t/CAM4O6LBMEU47LE2XQGS2TRJ5F3XMMLQ2H6NXBQWL7FIMYO6DTKMQKHV), chipping in: the entry fee is paid, the train tickets are still short<br>[Comet Club](https://useorrery.xyz/#/t/CBGCJO7LNNAKPBEDI62P5XAEVAJI6VKLB7ZZ3LPIDWEPAAN6BLI7SOCP), shared cash: dues come in, stipends go out, some of it sits on each of seven networks |
 | **Guide for agents** | [AGENTS.md](AGENTS.md): how to move money and earn the reward, by hand or over MCP |
 
 ## What is new
@@ -82,7 +82,7 @@ public; it does not make the owner honest.
 
 ## How a group uses it
 
-1. **[Open a treasury](https://astrorehan.github.io/orrery/#/new).** Name it
+1. **[Open a treasury](https://useorrery.xyz/#/new).** Name it
    and say what it is for. The page makes you a testnet account.
 2. **Share the link.** Anyone who has it can put USDC in under their own name,
    from Stellar or, with their own wallet, from six other networks.
@@ -94,7 +94,7 @@ public; it does not make the owner honest.
    there yet, or whose payee cannot take USDC, waits, and the page says why.
 5. **Whoever is paid sees it arrive.** Every payout has a link with a
    transaction for each step
-   ([an example, paid on Base](https://astrorehan.github.io/orrery/#/t/CBGCJO7LNNAKPBEDI62P5XAEVAJI6VKLB7ZZ3LPIDWEPAAN6BLI7SOCP?payout=4)).
+   ([an example, paid on Base](https://useorrery.xyz/#/t/CBGCJO7LNNAKPBEDI62P5XAEVAJI6VKLB7ZZ3LPIDWEPAAN6BLI7SOCP?payout=4)).
 
 ![Comet Cup, an example treasury: who put money in, what is in the pot, and who gets paid](docs/treasury.jpg)
 
@@ -105,7 +105,7 @@ Comet Club was deployed from the command line, with a vault of its own on each
 of the other six.
 
 **Splitting a bill** is the short version. Paid 24 USDC for dinner for four?
-[Split a bill](https://astrorehan.github.io/orrery/#/split) shows the 18 to get
+[Split a bill](https://useorrery.xyz/#/split) shows the 18 to get
 back before you need an account, and one link asks each friend for 6. In a
 [testnet run](docs/progress.md#splitting-a-bill), two accounts put in 0.56 and
 0.55, the guest sent the payout, and
@@ -236,7 +236,7 @@ on every push. The commands are in [AGENTS.md](AGENTS.md#build-and-test).
 | A route or the relayer stops | Delay | Late money stops counting, anyone may stop the route, and anyone may carry the message later |
 | A yield venue loses money | What is in it | Only the owner adds one. New money stops when its rate falls |
 
-The site has the [full list](https://astrorehan.github.io/orrery/#/docs/threats).
+The site has the [full list](https://useorrery.xyz/#/docs/threats).
 
 ## Real, mocked, not done
 

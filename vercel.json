@@ -2,6 +2,9 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "npm ci --prefix web",
-  "buildCommand": "VITE_DATA=chain npm run build --prefix web",
-  "outputDirectory": "web/dist"
+  "buildCommand": "VITE_DATA=chain npm run build --prefix web && rm -r web/dist/archive",
+  "outputDirectory": "web/dist",
+  "rewrites": [
+    { "source": "/archive/:file", "destination": "https://astrorehan.github.io/orrery/archive/:file" }
+  ]
 }

@@ -99,11 +99,14 @@ follows the burn: it waits for Circle's signature, has the treasury collect
 the money from the browser's own account, and keeps a note in localStorage
 until it is in, so a page closed halfway goes on at the next visit.
 
-## GitHub Pages
+## Hosting
 
-`.github/workflows/pages.yml` builds with `VITE_DATA=chain` and deploys
-`web/dist` on every push to `main` that touches the site or its inputs.
-Routes are hash based, so any static host works.
+https://useorrery.xyz is served by Vercel, which builds every push to `main`
+with `VITE_DATA=chain`. `.github/workflows/pages.yml` publishes the same site
+to GitHub Pages, also every hour, with the event archive brought up to date.
+Vercel passes `/archive/` on to that copy ([vercel.json](../vercel.json)), so
+both show the same history. Keep the Pages workflow running. Routes are hash
+based, so any static host works.
 
 ## Design
 

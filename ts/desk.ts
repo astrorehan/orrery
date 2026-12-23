@@ -383,7 +383,7 @@ export async function keepDesk(log: Logger = console.log): Promise<void> {
 // npm run desk
 // ----------------------------------------------------------------------
 
-const SITE = "https://astrorehan.github.io/orrery/";
+const SITE = "https://useorrery.xyz/";
 const USAGE = `usage: npm run desk -- deploy
   open "<name>" [--about "..."] [--kind pool|prizes|cash] [--goal N]
   show [treasury]
