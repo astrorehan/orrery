@@ -87,6 +87,10 @@
 .pocket-amount { margin: 2px 0 16px; font-size: 38px; font-weight: 520; line-height: 1.1; letter-spacing: -.055em; }
 .pocket-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 11px; }
 .pocket-foot small { display: inline-flex; align-items: center; gap: 4px; }
+.pocket-add { align-items: center; justify-content: center; gap: 6px; min-height: 232px; text-align: center; background: #0a2a7a1f; }
+.pocket-add > span { display: grid; place-items: center; width: 64px; height: 64px; margin-bottom: 6px; border-radius: 50%; border: 1.5px dashed #b9d3f5; }
+.pocket-add b { font-size: 16px; font-weight: 560; letter-spacing: -.03em; }
+.pocket-add small { font-size: 12px; color: #b3cff4; }
 .payout .chain-logo { margin-left: 4px; }
 .payout { grid-template-columns: auto minmax(0, 1fr) auto; }
 

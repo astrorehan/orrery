@@ -146,7 +146,7 @@ function Start() {
         <li>A payout waits while its money is not there, or while whoever it is for cannot take USDC. The page says which.</li>
         <li>Payouts sent at once take a signature for every {AT_ONCE.Stellar} on Stellar, or every {AT_ONCE.Cctp} to other networks.</li>
         <li>The owner can cancel a payout until it is paid. That stays in the history, like everything else.</li>
-        <li>A treasury opened here keeps its money on Stellar, and takes in and pays out USDC on any of the {SPOKES.length + 1} networks. <a className="inline" href="#/treasury">Comet Club</a> also keeps some on each of them, which takes a deployment: <code>npm run deploy</code>.</li>
+        <li>A treasury takes in and pays out USDC on any of the {SPOKES.length + 1} networks. It keeps its money on Stellar, until the owner adds another under <b>Networks</b>: how much to keep there takes one signature, on Stellar. Payouts still leave from Stellar, so one that needs money from elsewhere waits until it is home.</li>
       </ul>
       <h2>From a terminal</h2>
       <Block code={DESK_COMMANDS} name="Desk commands" />
@@ -487,8 +487,8 @@ function Tests() {
     { n: __TESTS__.desk, name: 'Desk, Rust', what: 'Opening, giving, planning and paying, against the wasm of the hub that is deployed' },
     { n: __TESTS__.spoke, name: 'Spoke, Foundry', what: 'Every command and receipt, with a 1,000-run fuzz' },
     { n: <>{__TESTS__.fork}<i>per spoke</i></>, name: 'Fork, Foundry', what: 'Each deployed spoke against Circle’s real CCTP V2 contracts, on a fork of its chain' },
-    { n: __TESTS__.ts, name: 'TypeScript', what: 'The Pilot’s laws in parity with Rust, the relayer’s decisions, MCP, the site’s XDR and payments' },
-    { n: __TESTS__.site, name: 'This site', what: 'Its own copy of the laws at the same edges, what a plan promises and lacks, a payout from first to last, pasted lists, the links that hand out a key, its error codes and its XDR' },
+    { n: __TESTS__.ts, name: 'TypeScript', what: 'The Pilot’s laws in parity with Rust, the relayer’s decisions, which treasuries it serves and what it may spend, MCP, the site’s XDR and payments' },
+    { n: __TESTS__.site, name: 'This site', what: 'Its own copy of the laws at the same edges, the targets an owner sets, what a plan promises and lacks, a payout from first to last, pasted lists, the links that hand out a key, its error codes and its XDR' },
     { n: <>{mutation.caught}<i>of {mutation.mutants - mutation.unviable}</i></>, name: 'Mutants caught', what: 'cargo mutants on laws.rs and ledger.rs' },
   ]
   return (
@@ -507,7 +507,7 @@ function Status() {
         <h2><Check size={18} strokeWidth={3} aria-hidden="true" />Real, on testnet</h2>
         <ul>
           <li>Every treasury on this site, and the desk that opens them</li>
-          <li>Comet Club’s vaults on {SPOKES.map(s => s.label).join(', ')}</li>
+          <li>The vaults of Comet Club, and of any treasury that adds a network, on {SPOKES.map(s => s.label).join(', ')}</li>
           <li>Circle’s CCTP V2 contracts and attestation service (sandbox), and its Forwarding Service for payouts</li>
           <li>The OpenZeppelin smart account and WebAuthn verifier that own Comet Club</li>
           <li>Stellar’s testnet exchange, where the site buys test USDC for a new account</li>
@@ -525,7 +525,7 @@ function Status() {
       <section>
         <h2><Circle size={17} aria-hidden="true" />Not done</h2>
         <ul>
-          <li>Networks of its own or a yield venue for a treasury opened here: the contracts take both, this site has no page for them yet</li>
+          <li>A yield venue for a treasury opened here, or a new network for one that already has a guardian: the contracts take both, this site has no page for them yet</li>
           <li>A spoke on Avalanche Fuji is configured, not deployed</li>
           <li>Comet Club’s guardian is a plain key on the project’s server, not someone else’s device</li>
           <li>Mainnet, and an audit</li>

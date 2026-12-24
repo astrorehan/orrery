@@ -307,10 +307,10 @@ export const hubCall = (signer: Signer, method: string, args: xdr.ScVal[], id = 
 
 export const settleInbound = (kp: Keypair, message: Uint8Array, attestation: Uint8Array, id = hubId()) =>
   hubCall(kp, "settle_inbound", [sv.bytes(message), sv.bytes(attestation)], id);
-export const flagOverdue = (kp: Keypair, flightId: bigint) => hubCall(kp, "flag_overdue", [sv.u64(flightId)]);
+export const flagOverdue = (kp: Keypair, flightId: bigint, id = hubId()) => hubCall(kp, "flag_overdue", [sv.u64(flightId)], id);
 export const executeObligation = (kp: Keypair, obligationId: bigint) => hubCall(kp, "execute_obligation", [sv.u64(obligationId)]);
-export const requestReport = (kp: Keypair, pocket: string) => hubCall(kp, "request_report", [sv.sym(pocket)]);
-export const claimTips = (kp: Keypair) => hubCall(kp, "claim_tips", [sv.address(kp.publicKey())]);
+export const requestReport = (kp: Keypair, pocket: string, id = hubId()) => hubCall(kp, "request_report", [sv.sym(pocket)], id);
+export const claimTips = (kp: Keypair, id = hubId()) => hubCall(kp, "claim_tips", [sv.address(kp.publicKey())], id);
 export const approveObligation = (owner: Signer, p: Payee, amount: bigint, maxFee: bigint, due: bigint) =>
   hubCall(owner, "approve_obligation", [enc.payee(p), sv.i128(amount), sv.i128(maxFee), sv.u64(due)]);
 /** `count` payments of `amount`, `every` seconds apart from `firstDue`: a payroll or a subscription. */
@@ -340,10 +340,10 @@ export const evacuate = (owner: Signer) => hubCall(owner, "evacuate", []);
 export const rearmVenue = (signers: Signer, pocket: string) => hubCall(signers, "rearm_venue", [sv.sym(pocket)]);
 /** Anyone may write the balances into the ledger, at most once every 15 minutes. */
 export const checkpoint = (kp: Keypair) => hubCall(kp, "checkpoint", []);
-export const setMandate = (owner: Signer, p: Params, bands: Band[]) =>
-  hubCall(owner, "set_mandate", [enc.params(p), xdr.ScVal.scvVec(bands.map(enc.band))]);
-export const registerSpoke = (owner: Signer, name: string, domain: number, address: Buffer, b: Band, r: Route) =>
-  hubCall(owner, "register_spoke", [sv.sym(name), sv.u32(domain), sv.bytes(address), enc.band(b), enc.route(r)]);
+export const setMandate = (owner: Signer, p: Params, bands: Band[], id = hubId()) =>
+  hubCall(owner, "set_mandate", [enc.params(p), xdr.ScVal.scvVec(bands.map(enc.band))], id);
+export const registerSpoke = (owner: Signer, name: string, domain: number, address: Buffer, b: Band, r: Route, id = hubId()) =>
+  hubCall(owner, "register_spoke", [sv.sym(name), sv.u32(domain), sv.bytes(address), enc.band(b), enc.route(r)], id);
 export const registerVenue = (owner: Signer, name: string, venue: string, b: Band, r: Route) =>
   hubCall(owner, "register_venue", [sv.sym(name), sv.address(venue), enc.band(b), enc.route(r)]);
 export const setRoute = (owner: Signer, pocket: string, r: Route) => hubCall(owner, "set_route", [sv.sym(pocket), enc.route(r)]);

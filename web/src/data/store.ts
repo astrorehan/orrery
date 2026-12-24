@@ -6,10 +6,10 @@
 // live hub and the example treasuries holds the rest.
 
 import { createContext, useCallback, useContext, useSyncExternalStore } from 'react'
-import { DATA_MODE, DESK, HUB, RPC, SPOKES, VENUES, isExample, stellar } from './config.ts'
+import { DATA_MODE, DESK, HUB, RPC, VENUES, infoFor, isExample, stellar } from './config.ts'
 import { readLabels, readPage, type Card, type Giver, type Page } from './desk.ts'
 import { fromConsole, fromNative, quoteFrom, type HubState, type Quote } from './model.ts'
-import { AuthError, ContractError, READER, archive, erc20Balance, event, events as eventPage, health, simulate, type ChainEvent, type EventFilter } from './rpc.ts'
+import { AuthError, ContractError, READER, archive, erc20Balance, event, events as eventPage, health, isUp, simulate, type ChainEvent, type EventFilter } from './rpc.ts'
 import { deskAbout, transfersInto, type Arg, type Native } from './xdr.ts'
 
 export type Source = 'console' | 'chain'
@@ -29,6 +29,8 @@ export interface Snapshot {
   readAt?: number
   offset: number
   balances: Record<string, bigint | null>
+  /** Whether each vault on another network is up yet, where that is known. */
+  up: Record<string, boolean>
   events: ChainEvent[]
   /** True once events from the hub's deploy ledger (or the RPC's oldest) are loaded. */
   history: boolean
@@ -88,7 +90,7 @@ class Feed {
   constructor(id: string) {
     this.id = id
     this.live = id === HUB.contractId
-    this.snapshot = { id, source: null, offset: 0, balances: {}, events: [], history: false, agents: null, givers: [], others: 0n, labels: {} }
+    this.snapshot = { id, source: null, offset: 0, balances: {}, up: {}, events: [], history: false, agents: null, givers: [], others: 0n, labels: {} }
   }
 
   subscribe(listener: () => void, reading: Reading) {
@@ -138,8 +140,8 @@ class Feed {
     this.glancesOnly = glance
     this.controller = this.run(this.controller, active && (!glance || !!DESK), this.stateLoop)
     this.events = this.run(this.events, active && (wants.has('history') || wants.has('all')), this.eventLoop)
-    // The console includes balances with state; only the chain needs six extra reads.
-    const chain = this.live && (DATA_MODE === 'chain' || this.snapshot.source === 'chain')
+    // The console includes the live treasury's balances with its state; only the chain needs extra reads.
+    const chain = DATA_MODE === 'chain' || this.snapshot.source === 'chain'
     this.balances = this.run(this.balances, active && chain && (wants.has('balances') || wants.has('all')), this.balanceLoop)
   }
 
@@ -215,24 +217,36 @@ class Feed {
     if (!state && !this.live) return this.set({ missing: true, error: undefined })
     state ??= fromNative(await simulate(RPC, READER, this.id, 'state', [], signal))
     if (signal.aborted) return
+    const more = state.pockets.length !== (this.snapshot.state ?? state).pockets.length
     this.set({ ...words, source: 'chain', state, readAt: Date.now(), offset: Number(state.now) - Date.now() / 1000, missing: false, error: undefined })
+    // A network added just now has a balance to read too.
+    if (more) this.refresh()
   }
 
   private async readBalances(signal: AbortSignal) {
-    const entries = await Promise.all(SPOKES.map(async spoke => {
+    const spokes = this.snapshot.state?.pockets.filter(p => p.kind.tag === 'Spoke') ?? []
+    if (!spokes.length) return
+    const up = { ...this.snapshot.up }
+    const entries = await Promise.all(spokes.map(async ({ name, kind }) => {
+      const { rpc, usdc, address } = infoFor(name, kind)
       try {
-        return [spoke.name, await erc20Balance(spoke.rpc!, spoke.usdc!, spoke.address, signal)] as const
+        // The live treasury's have been up from the start, and one that is up stays up.
+        const [balance, code] = await Promise.all([erc20Balance(rpc!, usdc!, address, signal), this.live || up[name] || isUp(rpc!, address, signal)])
+        up[name] = code
+        return [name, balance] as const
       } catch {
-        return [spoke.name, this.snapshot.balances[spoke.name] ?? null] as const
+        return [name, this.snapshot.balances[name] ?? null] as const
       }
     }))
-    if (!signal.aborted) this.set({ balances: Object.fromEntries(entries) })
+    if (!signal.aborted) this.set({ balances: Object.fromEntries(entries), up })
   }
 
   private async balanceLoop(signal: AbortSignal) {
     // Moving between tabs does not make an up-to-date reading expire.
     await this.rest(this.nextBalances - Date.now(), signal)
     while (!signal.aborted) {
+      // Which networks there are is in the state.
+      while (!this.snapshot.state && !signal.aborted) await this.rest(300, signal)
       await this.readBalances(signal)
       if (signal.aborted) return
       this.nextBalances = Date.now() + BALANCES_MS

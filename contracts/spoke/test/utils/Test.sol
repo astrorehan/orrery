@@ -10,6 +10,8 @@ interface Vm {
     }
 
     function prank(address sender) external;
+    function readFile(string calldata path) external view returns (string memory data);
+    function parseJsonBytes(string calldata json, string calldata key) external pure returns (bytes memory value);
     function warp(uint256 timestamp) external;
     function expectRevert() external;
     function expectRevert(bytes4 selector) external;

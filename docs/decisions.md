@@ -30,7 +30,8 @@ was one. Approving is the owner's; sending what was approved is anyone's.
 
 **The many networks went to the back.** Most treasuries need one pot. A
 treasury opened on the site has a single pocket, the vault on Stellar, and no
-Networks page; it still takes money in from the other networks and pays
+Networks page for its guests (its owner has had one since 24 December, see
+"Networks from the site"); it still takes money in from the other networks and pays
 people there. The machinery for rebalancing is what makes Orrery new, but it
 is the engine, not the reason to come.
 
@@ -419,6 +420,39 @@ different from one that does not, and the reason is given in the treasury's
 own numbers. The same form can also get a yes: put 2 USDC in, and a move that
 helps goes through. The script's 19 attacks stay in the terminal, under their
 own name.
+
+## Networks from the site
+
+- **The owner signs once, on Stellar.** A treasury needs a spoke of its own on
+  each network it uses, and a wallet with gas on six more chains is what kept
+  this on the command line. The spoke is now created with CREATE2 through the
+  deterministic deployment proxy, so its address follows from its code, the
+  network's CCTP contracts and the hub's address. The site works it out,
+  registers it, and whoever puts it up later can only put up that contract.
+- **The network confirms the address first.** A spoke cannot be unregistered.
+  Before the owner signs, the site has the network run the deployment without
+  making it, and stops if the address differs or nobody answers.
+- **The relayer pays, within limits.** It puts up the vaults of treasuries
+  that hold at least 0.1 USDC, at most 10 a day on one network, and only while
+  it keeps gas for messages. It carries at most 60 messages a day for one
+  treasury. A stranger can use up a day's help, not the account behind it. The
+  agents serve at most 100 such treasuries, one of them per round of 15 s; past
+  that, anyone else's relayer or mover has to.
+- **Only this contract is served.** An owner may register any contract as a
+  spoke. The agents ignore every address but the one this code would have.
+- **A network weighs half as much as Stellar.** With equal weights, bringing
+  money home for a payout would gain nothing once it left the network below
+  its target, and the payout would wait. At half, home always wins.
+- **"Now" waits for money that is away.** The hub refuses to send a payout
+  that Stellar alone cannot cover, even when the whole pot can. The site
+  approves such a payout for as soon as the money can be home.
+- **No reward to begin with.** The project's own mover works without one, so
+  adding a network needs no second signature. The owner can set a reward
+  under Helpers; a higher daily budget counts from the next day, as the hub
+  only lets today's shrink.
+- **Not with a guardian, yet.** With a second key,
+  both must sign a change of the rules, and nothing here collects the two
+  signatures for a new network.
 
 ## Spoke details
 

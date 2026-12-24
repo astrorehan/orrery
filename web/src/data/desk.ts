@@ -154,6 +154,8 @@ export async function setNotice(treasury: string, owner: string, seconds: bigint
 }
 
 const WORDS: Record<number, string> = {
+  103: 'A treasury can use 15 networks, and this one does.',
+  104: 'It uses that network already.',
   105: 'That payout is no longer on the plan.',
   106: 'That payout is not due yet.',
   107: 'That address cannot be paid on that network.',

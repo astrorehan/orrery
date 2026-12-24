@@ -341,6 +341,13 @@ contract OrrerySpokeTest is Test {
         eq(spoke.seq(), 0, "nothing was reported");
     }
 
+    /// The site and the relayer put vaults up from OrrerySpoke.json. After a
+    /// change here, copy `bytecode.object` of the build's artifact into it: new
+    /// vaults then get new addresses.
+    function testTheCommittedCreationCodeIsThisSource() public view {
+        eq(vm.parseJsonBytes(vm.readFile("OrrerySpoke.json"), ".creationCode"), type(OrrerySpoke).creationCode, "OrrerySpoke.json");
+    }
+
     // ------------------------------------------------------------------
     // The hub's ledger model
     // ------------------------------------------------------------------

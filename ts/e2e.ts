@@ -94,7 +94,7 @@ export async function e2e(_args: string[]): Promise<void> {
   if (!arc) throw new Error("deploy the arc spoke first: npm run deploy -- arc");
   const mover = await localKey("e2e-mover");
   const relayerKey = await localKey("e2e-relayer");
-  const relayer = new Relayer({ stellarKey: relayerKey, evm, log: (l) => say(l), stateFile: "", lookbackLedgers: 10 });
+  const relayer = new Relayer({ stellarKey: relayerKey, evm, log: (l) => say(l), stateFile: "", alone: true, lookbackLedgers: 10 });
   void relayer.start();
   const evidence: Record<string, unknown> = { at: new Date().toISOString(), hub: hubId(), arc: arc.address };
 

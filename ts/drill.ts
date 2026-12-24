@@ -104,7 +104,7 @@ async function outage(args: string[]): Promise<number> {
   say(`5. Relaying flight #${id} now, late…`);
   let spokeTx: string | undefined;
   const relayer = new Relayer({
-    stellarKey: mover, evm, log: (l) => say(`   ${l}`), stateFile: "",
+    stellarKey: mover, evm, log: (l) => say(`   ${l}`), stateFile: "", alone: true,
     lookbackLedgers: Math.max(10, (await latestLedger()) - start + 10),
     delivered: (name, tx, flight) => { if (name === spoke && flight === id) spokeTx = tx; },
   });

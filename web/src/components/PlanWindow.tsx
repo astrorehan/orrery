@@ -21,7 +21,7 @@ import { begun, keepPlan, type Begun } from '../data/draft.ts'
 import { centUp, duration, short, usdc, when, zone } from '../data/format.ts'
 import { KINDS } from '../data/kinds.ts'
 import type { Payee } from '../data/model.ts'
-import { EVM, answers, batches, newest, parseList, planOf, type PastedList } from '../data/payouts.ts'
+import { EVM, answers, batches, comesHomeIn, newest, parseList, planOf, type PastedList } from '../data/payouts.ts'
 import { treasuryHref } from '../data/route.ts'
 import { canSign } from '../data/signer.ts'
 import { refresh } from '../data/store.ts'
@@ -125,13 +125,16 @@ export function PlanWindow({ onClose }: { onClose: () => void }) {
   const left = plan ? plan.pot - plan.promised - whole : 0n
   const wrongDate = timing === 'date' && (!at || at < Date.now() / 1000 + notice)
     ? notice ? `This treasury gives ${duration(notice)} notice. Pick a later time.` : 'Pick a time that is still ahead.' : undefined
+  /** Money on another network has to come home before a payout can leave: seconds that takes. */
+  const wait = state && timing === 'now' && !notice ? comesHomeIn(state, total + fees) : 0
+  const atOnce = timing === 'now' && !notice && !wait
   const room = MOST_OPEN - (state?.obligations.length ?? 0)
   // Payouts for now are also sent in the transaction, so fewer of them fit in one.
-  const share = (to?: Payee) => 1 / (timing === 'now' && !notice ? AT_ONCE[to?.tag ?? 'Stellar'] : PLAN_MAX)
+  const share = (to?: Payee) => 1 / (atOnce ? AT_ONCE[to?.tag ?? 'Stellar'] : PLAN_MAX)
   const signatures = batches(rows, r => share(payeeOf(r))).length
 
-  const sendsNow = timing === 'now' && !notice && every === 'once'
-  const first = timing === 'date' ? at : Date.now() / 1000 + notice
+  const sendsNow = atOnce && every === 'once'
+  const first = timing === 'date' ? at : Date.now() / 1000 + notice + wait
   const last = when(first + (times - 1) * EVERY[every])
 
   async function submit(e: FormEvent) {
@@ -143,7 +146,7 @@ export function PlanWindow({ onClose }: { onClose: () => void }) {
     }
     const plan: Planned[] = rows.map(r => {
       const payee = payeeOf(r)!
-      return { label: r.label.trim(), payee, amount: parseUsdc6(r.amount)! * 10n, maxFee: payee.tag === 'Cctp' ? FORWARD_FEE : 0n, due: BigInt(at), every: BigInt(EVERY[every]), count: times }
+      return { label: r.label.trim(), payee, amount: parseUsdc6(r.amount)! * 10n, maxFee: payee.tag === 'Cctp' ? FORWARD_FEE : 0n, due: BigInt(wait ? Math.floor(Date.now() / 1000) + wait : at), every: BigInt(EVERY[every]), count: times }
     })
     const asked = rows.some(r => r.asked)
     let paid = 0
@@ -239,7 +242,7 @@ export function PlanWindow({ onClose }: { onClose: () => void }) {
           <Route state="done" label={done.paid ? 'Sent from the pot' : 'On the plan'} from={<Icon3D name={KINDS[card?.kind ?? 'cash'].icon} size={92} />}
             to={done.paid ? <Avatar name={done.first.label} seed={done.first.payee.address} on={done.first.payee} /> : <Icon3D name="calendar" size={92} />} />
           <h3>{done.paid ? done.planned ? `${done.paid} sent, ${done.planned} on the plan.` : done.paid > 1 ? `${done.paid} payouts sent.` : `${usdc(done.first.amount)} USDC sent.` : many > 1 ? `${many} payouts are on the plan.` : 'It is on the plan.'}</h3>
-          <p>{done.planned > 0 && timing === 'now' && !notice ? 'What is on the plan waits for the pot, or for the payee to accept USDC.' : done.paid ? 'Everyone with the link sees it.' : 'Everyone with the link sees it. When it is due, anyone can press Send.'}{done.asked && ' The link you sent now shows them where the money is.'} <Tx hash={done.hash}>Transaction</Tx></p>
+          <p>{done.planned > 0 && !done.first.due && !notice ? 'What is on the plan waits for the pot, or for the payee to accept USDC.' : done.paid ? 'Everyone with the link sees it.' : 'Everyone with the link sees it. When it is due, anyone can press Send.'}{done.asked && ' The link you sent now shows them where the money is.'} <Tx hash={done.hash}>Transaction</Tx></p>
           <div className="form-foot"><button type="button" className="glass-button lm-rim" onClick={onClose} autoFocus>Done</button></div>
         </div>
       </GlassWindow>
@@ -322,7 +325,8 @@ export function PlanWindow({ onClose }: { onClose: () => void }) {
         <div className="form-foot">
           <Submit icon={sendsNow ? Send : PenLine} busy={action.busy} disabled={!canSign || !state || !!list}>{sendsNow ? rows.length > 1 ? `Send ${rows.length} payouts now` : 'Send now' : `Approve ${payouts(rows.length * times)}`}</Submit>
           <p className="form-note">
-            {every !== 'once' ? `${timing === 'now' && !notice ? 'The first goes now' : `The first is due ${when(first)}`}, the last ${last}. ` : timing === 'date' && !wrongDate ? `Due ${when(at)}. ` : ''}
+            {wait > 0 && `Part of the money is on another network and comes home first: this can go in ${duration(wait)}. `}
+            {every !== 'once' ? `${atOnce ? 'The first goes now' : `The first is due ${when(first)}`}, the last ${last}. ` : timing === 'date' && !wrongDate ? `Due ${when(at)}. ` : ''}
             {signatures > 1 ? `${signatures} signatures: one transaction cannot hold them all.` : rows.length > 1 && 'One signature for the whole list.'}
           </p>
         </div>

@@ -119,9 +119,9 @@ function readingFor(place?: Place): Reading {
 }
 
 export function AppShell({ page, place, children }: { page: string; place?: Place; children: ReactNode }) {
-  const { state } = useVisit(readingFor(place))
-  // Only a treasury that uses more than Stellar has networks to show.
-  const sections = SECTIONS.filter(s => s.id !== 'networks' || (state ? state.pockets.length > 1 : place?.id === HUB.contractId) || place?.section === 'networks')
+  const { state, card, role } = useVisit(readingFor(place))
+  // Only a treasury that uses more than Stellar has networks to show, and only its owner can add the first.
+  const sections = SECTIONS.filter(s => s.id !== 'networks' || (state ? state.pockets.length > 1 || (role === 'owner' && !card?.shares) : place?.id === HUB.contractId) || place?.section === 'networks')
   const items = place
     ? sections.map(s => ({ id: s.id as string, href: treasuryHref(place.id, s.id), name: s.name, icon: s.icon, current: s.id === place.section }))
     : PAGES.map(p => ({ ...p, current: p.id === page }))

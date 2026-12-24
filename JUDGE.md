@@ -71,7 +71,7 @@ account can be the owner, a multisig or a passkey included.
 | **Working product** | The judge path above, then `npm run challenge` from a fresh clone. [Tests run on every push](https://github.com/astrorehan/orrery/actions/workflows/tests.yml) |
 | **Innovation** | The usual design picks one agent and limits its key. This one picks nobody, and asks every move to prove that it helps ([how](README.md#what-is-new)). The hackathon's [list of ideas](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/ideas) has "an agent that moves funds between chains […] under a spending policy a human sets". This is one, over CCTP, that nobody has to choose, trust or fund |
 | **Market fit** | People who run events, clubs and teams collect from many and pay many, more than once, on different networks. [What they use today](README.md#compared-with-what-groups-use-today). Trying Orrery takes no wallet and no sign-up. No real group has used it yet |
-| **Code quality** | 289 tests. 292 of 301 mistakes made on purpose in the laws and the ledger are caught, and the other 9 change no answer ([the list](docs/mutation.json)). The bugs the tests found, and what changed, are in [docs/decisions.md](docs/decisions.md) |
+| **Code quality** | 301 tests. 292 of 301 mistakes made on purpose in the laws and the ledger are caught, and the other 9 change no answer ([the list](docs/mutation.json)). The bugs the tests found, and what changed, are in [docs/decisions.md](docs/decisions.md) |
 
 ## One payday, run by strangers
 
@@ -157,10 +157,10 @@ UI Collection.
 
 - **Mainnet and an audit.**
 - **A real group.** The groups and the people in the examples are made up.
-- **Vaults on other networks for a treasury opened on the site.** It has one pot,
-  on Stellar. Strangers can put money in and send payouts that are due, but
-  there is nothing to move between networks. Comet Club was set up from the
-  command line.
+- **Every rule from the site.** An owner can add vaults on other networks there
+  ([a run](docs/progress.md#networks-from-the-site-24-december)), but not a
+  yield venue, and not a network once the treasury has a guardian, since both
+  keys must sign it.
 - **A real yield venue.** This one is a mock. Comet Club's passkey is software,
   too, and its guardian's key is on the same server.
 - **Protection from a dishonest owner.** Orrery makes the plan public. It is not

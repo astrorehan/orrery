@@ -1,12 +1,14 @@
 // The Pilot: Orrery's own agent. It holds no special power: it calls the same
 // permissionless functions as anyone, and the hub's laws decide. It is a
 // deterministic greedy planner (laws.ts) whose every move is confirmed with
-// quote_move first. An LLM is optional and only writes explanations.
+// quote_move first. An LLM is optional and only writes explanations. With
+// tendAll() it also looks after the desk's other treasuries on more networks.
 
 import { Keypair } from "@stellar/stellar-sdk";
-import { deployedSpokes } from "./config.ts";
+import { hubId } from "./config.ts";
 import { usdc7 } from "./cctp.ts";
 import { usdcBalance6 } from "./evm.ts";
+import { Fleet, isUp, type Vault } from "./fleet.ts";
 import {
   BPS,
   checkpoint,
@@ -40,6 +42,10 @@ const lateRail = (f: HubState["flights"][number]) => (f.stage === "Push" || f.st
 
 export interface PilotOptions {
   log?: Logger;
+  /** The treasury it looks after; the live one when left out. */
+  hub?: string;
+  /** That treasury's vaults on other networks, when it is not the live one. */
+  vaults?: () => Vault[];
   /** Only keeper duties, no moves. */
   keeperOnly?: boolean;
   /**
@@ -64,6 +70,11 @@ export class Pilot {
   private open?: { key: string; since: number };
   private trusted = false;
   private lastCheckpoint = 0;
+  private readonly hub: string;
+  /** One of the desk's treasuries. The desk's keeper sends its payouts, and its books need no half-hourly record. */
+  private readonly guest: boolean;
+  private readonly fleet: Fleet;
+  private readonly up = new Set<string>();
   /** Set when the hub has no checkpoint() (hub v2). */
   private noCheckpoints = false;
 
@@ -71,15 +82,30 @@ export class Pilot {
     readonly key: Keypair,
     private readonly opts: PilotOptions = {},
   ) {
-    this.log = opts.log ?? ((l) => console.log(l));
+    this.hub = opts.hub ?? hubId();
+    this.guest = opts.hub !== undefined;
+    this.fleet = new Fleet(this.hub);
+    const log = opts.log ?? ((l: string) => console.log(l));
+    this.log = this.guest ? (l) => log(l.replace("pilot:", `pilot: ${this.hub.slice(0, 10)}…`)) : log;
+  }
+
+  private vaults = () => this.opts.vaults?.() ?? this.fleet.of(this.hub);
+
+  /** Whether money may be sent there: a vault registered but not up yet could not take it in. */
+  private async ready(pocket: string): Promise<boolean> {
+    const v = this.guest && this.vaults().find((x) => x.name === pocket);
+    if (!v || this.up.has(v.address)) return true;
+    if (!(await isUp(v))) return false;
+    this.up.add(v.address);
+    return true;
   }
 
   /** One round: keeper duties, then at most one move. Returns the move's flight id. */
   async tick(): Promise<bigint | undefined> {
-    let st = await state();
+    let st = await state(this.hub);
     await this.keep(st);
     if (this.opts.keeperOnly) return undefined;
-    st = await state();
+    st = await state(this.hub);
     const c = bestMove(st);
     if (!c) {
       this.open = undefined;
@@ -87,6 +113,7 @@ export class Pilot {
     }
     const from = st.pockets[c.from].name;
     const to = st.pockets[c.to].name;
+    if (!(await this.ready(to))) return undefined;
     const grace = this.opts.graceSecs ?? 0;
     if (grace > 0) {
       const key = `${from}>${to}`;
@@ -100,13 +127,13 @@ export class Pilot {
     // The contract has the last word: confirm before sending.
     let q: Quote;
     try {
-      q = await quoteMove(from, to, c.quote.amount);
+      q = await quoteMove(from, to, c.quote.amount, this.hub);
     } catch (err) {
       const code = err instanceof ContractError ? describe(err.code) : (err as Error).message;
       this.log(`pilot: planned ${from} → ${to} ${usdc7(c.quote.amount)} but quote_move says ${code}; waiting`);
       return undefined;
     }
-    const r = await moveFunds(this.key, from, to, q.amount);
+    const r = await moveFunds(this.key, from, to, q.amount, this.hub);
     if (!r.result.accepted) {
       this.log(`pilot: ${from} → ${to} refused with ${describe(r.result.code)} (state changed since the quote)`);
       return undefined;
@@ -123,11 +150,11 @@ export class Pilot {
     for (const f of st.flights) {
       const rail = st.pockets[lateRail(f)];
       if (st.now > f.deadline && !rail.quarantined) {
-        const r = await flagOverdue(this.key, f.id);
+        const r = await flagOverdue(this.key, f.id, this.hub);
         this.log(`pilot: flight #${f.id} is late, breaker opened on ${rail.name} · stellar tx ${r.hash}`);
       }
     }
-    for (const o of st.obligations) {
+    for (const o of this.guest ? [] : st.obligations) {
       if (st.now < o.due) continue;
       try {
         const r = await executeObligation(this.key, o.id);
@@ -151,7 +178,7 @@ export class Pilot {
     // minutes to attest). So the Pilot waits one SLA for that receipt, and one
     // more after each report it asks for: asking again sooner only sends more
     // receipts down the same slow road.
-    for (const s of deployedSpokes()) {
+    for (const s of this.vaults()) {
       const p = st.pockets.find((x) => x.name === s.name);
       if (!p || st.flights.some((f) => f.from === p.index || f.to === p.index)) continue;
       if (Date.now() - (this.lastLook.get(s.name) ?? 0) < LOOK_EVERY_MS) continue;
@@ -170,7 +197,7 @@ export class Pilot {
       }
       if (Date.now() - (seen.asked ?? seen.since) < s.chain.slaSecs * 1000) continue;
       try {
-        const r = await requestReport(this.key, s.name);
+        const r = await requestReport(this.key, s.name, this.hub);
         seen.asked = Date.now();
         this.log(`pilot: ${s.name} holds ${usdc7(onChain - p.book.bal)} USDC the hub has not counted after ${Math.round((Date.now() - seen.since) / 60_000)} min; report requested · stellar tx ${r.hash}`);
       } catch (err) {
@@ -180,15 +207,15 @@ export class Pilot {
         seen.asked = Date.now();
       }
     }
-    await this.writeCheckpoint();
-    const owed = await tipsOwed(this.key.publicKey());
+    if (!this.guest) await this.writeCheckpoint();
+    const owed = await tipsOwed(this.key.publicKey(), this.hub);
     if (owed > 0n) {
       if (!this.trusted) {
         const tx = await ensureUsdcTrust(this.key);
         if (tx) this.log(`pilot: added a USDC trustline to receive tips · stellar tx ${tx}`);
         this.trusted = true;
       }
-      const r = await claimTips(this.key);
+      const r = await claimTips(this.key, this.hub);
       this.log(`pilot: claimed ${usdc7(owed, 4)} USDC of tips · stellar tx ${r.hash}`);
     }
   }
@@ -222,15 +249,54 @@ export class Pilot {
 
   async run(intervalMs = 10_000, stop = () => false): Promise<void> {
     while (!stop()) {
-      try {
-        await this.tick();
-      } catch (err) {
-        // Usually a busy public RPC ("preflight queue full"): the next tick retries.
-        const text = (err as Error).message.split("\n")[0];
-        if (this.quiet.ok("tick", text)) this.log(`pilot: ${text}`);
-      }
+      await this.round();
       await sleep(intervalMs);
     }
+  }
+
+  /** A tick whose failure waits for the next one. */
+  async round(): Promise<void> {
+    try {
+      await this.tick();
+    } catch (err) {
+      // Usually a busy public RPC ("preflight queue full").
+      const text = (err as Error).message.split("\n")[0];
+      if (this.quiet.ok("tick", text)) this.log(`pilot: ${text}`);
+    }
+  }
+}
+
+/** How often the Pilot looks for treasuries that started to use another network. */
+const LOOK_FOR_GUESTS_MS = 60_000;
+
+/**
+ * The live treasury every round, and after it one of the desk's other
+ * treasuries that use more networks, in turn. One loop, since one account
+ * signs for all of them.
+ */
+export async function tendAll(key: Keypair, opts: Pick<PilotOptions, "log" | "graceSecs">, intervalMs: number): Promise<void> {
+  const own = new Pilot(key, opts);
+  const fleet = new Fleet();
+  const guests = new Map<string, Pilot>();
+  const quiet = new Quiet();
+  let lookAt = 0;
+  for (let turn = 0; ; turn++) {
+    await own.round();
+    if (Date.now() >= lookAt) {
+      lookAt = Date.now() + LOOK_FOR_GUESTS_MS;
+      await fleet.refresh().catch((err) => {
+        const text = (err as Error).message.split("\n")[0];
+        if (quiet.ok("treasuries", text)) opts.log?.(`pilot: looking for treasuries: ${text}`);
+      });
+    }
+    const hubs = fleet.hubs.slice(1);
+    if (hubs.length) {
+      const hub = hubs[turn % hubs.length];
+      let guest = guests.get(hub);
+      if (!guest) guests.set(hub, (guest = new Pilot(key, { ...opts, hub, vaults: () => fleet.of(hub) })));
+      await guest.round();
+    }
+    await sleep(intervalMs);
   }
 }
 

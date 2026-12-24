@@ -95,6 +95,8 @@ export interface PocketInfo {
   usdc?: string
   /** EVM chains: Circle's contract that burns USDC for another network; and for a wallet, the chain id and the gas token. */
   tokenMessenger?: string
+  /** Circle's contract there that takes messages in. */
+  transmitter?: string
   chainId?: number
   gas?: string
   deployTx?: string
@@ -136,6 +138,7 @@ export const SPOKES: PocketInfo[] = Object.entries(DEPLOYMENTS.spokes).flatMap((
     rpc: chain.rpc,
     usdc: chain.usdc,
     tokenMessenger: chain.tokenMessenger,
+    transmitter: chain.messageTransmitter,
     chainId: chain.chainId,
     gas: chain.gas,
     deployTx: spoke.deployTx,
@@ -173,8 +176,13 @@ export function pocketInfo(name: string): PocketInfo {
   return byName.get(name) ?? { name, label: name, short: name, kind: 'evm', domain: -1, explorer: '', address: '', sla: 0 }
 }
 
-/** A pocket's facts, from its live kind when this build does not know it (a venue registered later). */
+/** A pocket's facts, from its live kind where this build knows another: another treasury's vault, or a venue registered later. */
 export function infoFor(name: string, kind?: PocketKind): PocketInfo {
+  if (kind?.tag === 'Spoke') {
+    const net = networkOf(kind.domain)
+    // Same network, another treasury's vault: not the live one's address, nor its history.
+    if (net && !kind.address.toLowerCase().endsWith(net.address.slice(2).toLowerCase())) return { ...net, name, address: `0x${kind.address.slice(-40)}`, deployTx: undefined, registerTx: undefined }
+  }
   const info = pocketInfo(name)
   if (kind?.tag !== 'Venue' || info.kind === 'venue') return info
   return {

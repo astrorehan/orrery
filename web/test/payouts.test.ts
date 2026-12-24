@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { U, type ChainEvent, type HubState, type Obligation } from '../src/data/model.ts'
 import { deliveryOf, type CircleMessage } from '../src/data/cctp.ts'
-import { answer, answers, batches, collected, feeOf, newest, parseList, payoutsNamed, planOf, roleOf, storiesOf, type Story } from '../src/data/payouts.ts'
+import { answer, answers, batches, collected, comesHomeIn, feeOf, newest, parseList, payoutsNamed, planOf, roleOf, storiesOf, type Story } from '../src/data/payouts.ts'
 
 const G = 'GBUD4HPC7FKX77K3DSZ4M3VQVYE2YHGPABRYF2WONGR655YHVOGJH7RI'
 const EVM = '0x3E0748F2280038357D25f800D2135651d4497D87'
@@ -13,7 +13,7 @@ const payout = (id: number, amount: number, due: number, more: Partial<Obligatio
 /** A treasury with `here` USDC on Stellar and `away` on another network, at time 100. */
 const world = (here: number, away: number, obligations: Obligation[], more: Partial<HubState> = {}): HubState => ({
   now: 100n, d: 0n, flights: [], obligations, frozen: false, tips_owed: 0n, vault_balance: usdc(here), owner: 'OWNER', notice: 0n, recovery: 0n, proposals: [],
-  pockets: [{ e: usdc(here) }, ...(away ? [{ e: usdc(away) }] : [])] as HubState['pockets'],
+  pockets: [{ e: usdc(here), kind: { tag: 'Vault' } }, ...(away ? [{ e: usdc(away), kind: { tag: 'Spoke' }, band: { sla_secs: 300n } }] : [])] as HubState['pockets'],
   params: {} as HubState['params'], budget: { day: 0n, fee_left: 0n, tip_left: 0n }, ...more,
 })
 const said = (st: HubState) => planOf(st).lines.map(l => [Number(l.o.id), l.status, Number(l.missing) / Number(U)])
@@ -34,6 +34,13 @@ test('earlier payouts take their share first; one that is short takes nothing', 
 test('money on another network counts for the plan, but has to come home before a payout can go', () => {
   assert.deepEqual(said(world(2, 10, [payout(1, 5, 50)])), [[1, 'gathering', 0]])
   assert.deepEqual(said(world(2, 10, [payout(1, 5, 500)])), [[1, 'scheduled', 0]])
+})
+
+test('a payout for now waits only for money that has to come home, and no longer than that takes', () => {
+  assert.equal(comesHomeIn(world(5, 10, []), usdc(5)), 0, 'all of it is on Stellar')
+  assert.equal(comesHomeIn(world(5, 10, []), usdc(5.1)), 900)
+  assert.equal(comesHomeIn(world(5, 1, [], { tips_owed: usdc(0.5) }), usdc(5)), 900, 'part of what is there is owed to helpers')
+  assert.equal(comesHomeIn(world(5, 1, []), usdc(7)), 0, 'waiting would not help: the pot is short')
 })
 
 test('rewards owed to helpers are not there to be paid out', () => {

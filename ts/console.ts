@@ -138,7 +138,7 @@ export async function serve(port: number, agents: boolean, graceSecs = 0): Promi
   void pollEvents();
   if (agents) {
     const { Relayer } = await import("./relayer.ts");
-    const { Pilot } = await import("./pilot.ts");
+    const { tendAll } = await import("./pilot.ts");
     const { keepDesk } = await import("./desk.ts");
     loadAgentLog();
     const log = agentLine;
@@ -146,7 +146,7 @@ export async function serve(port: number, agents: boolean, graceSecs = 0): Promi
     const pilot = await localKey("pilot");
     hostedAgents = { relayer: relayer.publicKey(), pilot: pilot.publicKey() };
     void new Relayer({ stellarKey: relayer, log }).start();
-    void new Pilot(pilot, { log, graceSecs }).run(15_000);
+    void tendAll(pilot, { log, graceSecs }, 15_000);
     void keepDesk(log);
     log(`relayer and Pilot started (Pilot every 15 s, grace ${graceSecs} s)`);
     // RPC forgets events after about 7 days: keep every hub's events in web/public/archive.

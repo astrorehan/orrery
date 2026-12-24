@@ -48,12 +48,12 @@ test("a burn that puts money in a treasury becomes a job; no other burn does", (
     topics: encodeEventTopics({ abi, args: { burnToken: "0x036cbd53842c5426634e7929541ec2318f3dcf7e", depositor, minFinalityThreshold: 1000 } }) as Hex[],
     data: encodeAbiParameters(abi[0].inputs.filter((i) => !("indexed" in i && i.indexed)), [amount, treasury, domain, other, caller, 0n, "0x6e616d65"]),
   });
-  assert.ok(isGift(burn({}), spoke));
-  assert.ok(!isGift(burn({ domain: 6 }), spoke), "to another network");
-  assert.ok(!isGift(burn({ caller: other }), spoke), "anyone may mint it: not addressed to a treasury");
-  assert.ok(!isGift(burn({ depositor: spoke }), spoke), "a recall, which the spoke's own log names");
-  assert.ok(!isGift(burn({ amount: 9_999n }), spoke), "dust");
-  assert.ok(!isGift({ topics: [toEventSelector("Receipt(uint64,uint64,uint256,uint256,uint256)")], data: "0x" }, spoke));
+  assert.ok(isGift(burn({}), [spoke]));
+  assert.ok(!isGift(burn({ domain: 6 }), [spoke]), "to another network");
+  assert.ok(!isGift(burn({ caller: other }), [spoke]), "anyone may mint it: not addressed to a treasury");
+  assert.ok(!isGift(burn({ depositor: spoke }), [spoke]), "a recall, which the spoke's own log names");
+  assert.ok(!isGift(burn({ amount: 9_999n }), [spoke]), "dust");
+  assert.ok(!isGift({ topics: [toEventSelector("Receipt(uint64,uint64,uint256,uint256,uint256)")], data: "0x" }, [spoke]));
 });
 
 test("an RPC that refuses a wide log query is recognized", () => {

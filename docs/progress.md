@@ -628,6 +628,34 @@ After a reload, **Finish your plan** recovered the same payee and 1.75
 amount. The same treasury had one [approval](https://stellar.expert/explorer/testnet/tx/c943e50d975285eac96b1ac5822497c5982cf5fe0a583ba35c30b277a7257262).
 We then [cancelled it](https://stellar.expert/explorer/testnet/tx/0d543dc17457fb17217f0baa895d6dfc762f4fd87bb8a7968b6cc727fcb77c94).
 
+### Networks from the site (24 December)
+
+On 24 December 2026 (UTC), one treasury opened in a headless browser got
+vaults on two more networks. Its owner is a key that browser made, and holds
+nothing on any other chain. This project's relayer, mover and keeper ran from
+the same code; the reward was off, so the moves paid nothing.
+
+| What happened | Transaction |
+|---|---|
+| The owner opened the treasury, on Stellar alone | [Open](https://stellar.expert/explorer/testnet/tx/afb09c8b5098f955834c3074cb6cc88306d62817907882b42afcf7bccd6b819b) |
+| The owner added Arc, with one signature on Stellar | [Add](https://stellar.expert/explorer/testnet/tx/8529b122a9a6b9cde2c1a6265da40a974def640000b952b3642a2741ccd5d86d) |
+| The owner put in 3.00 on Stellar | [Put in](https://stellar.expert/explorer/testnet/tx/2500eaee022a6a0b15bdc2d75ce926558a38661eb033182eb313afdd5840106f) |
+| The relayer put up the vault on Arc, at the address the site had worked out | [Vault](https://testnet.arcscan.app/tx/0xba65049b4a1c64286bcdad8014e7f54d713b77bbb3e6c179bf007db671d91af7) |
+| 1.00 left for Arc, and its receipt was back 20 s later | [Move](https://stellar.expert/explorer/testnet/tx/7372cfbe059b6ffac349e76907aaf7ab9d3355c86304a201f8ba78430300578e) |
+| The owner lowered Arc's target to 0.50–0.80, and 0.20 came home | [Home](https://stellar.expert/explorer/testnet/tx/928daa198ccfaa9e4c1d686f587e644d24d619a8fe93ccead96801bab2197b67) |
+| The owner approved a payout of 2.60, more than Stellar held | [Approve](https://stellar.expert/explorer/testnet/tx/e7f47f7637859460d6ecbfd2ff985fa615e834367de40e4dec9ba30c553a4c66) |
+| 0.40 came home for it, 55 s after the approval | [Home](https://stellar.expert/explorer/testnet/tx/b4363ea4fe28b68b8829bfc44e781c64af0ea1b52c7f7bd9d00b300997127eb4) |
+| The owner added Base, and its vault went up | [Vault](https://sepolia.basescan.org/tx/0x450f7c52cc97b8808a73e05ab2a26fa3898ee8b35b3ba5e768744970a176dd32) |
+| **Bring everything home** set Arc's target to zero, and its last 0.40 came back | [Home](https://stellar.expert/explorer/testnet/tx/b0704cc0ff6cf3c7bf6ee2e5145fea3a386cc45eab804688c634372e35caedcd) |
+| 0.10 left for Base | [Move](https://stellar.expert/explorer/testnet/tx/27ce2f7bef2b63e7ffeac1d92ab06d2ecbdbb9f91f8744c169db7c2f219d9c67) |
+| The payout of 2.60 left when it came due | [Pay](https://stellar.expert/explorer/testnet/tx/5c2522cef91bdab7303055e7a2d8710166c6674fddee463abd1532fdb4bb21d2) |
+| Base's receipt for the 0.10 landed, about 17 min after it left | [Receipt](https://stellar.expert/explorer/testnet/tx/48808becccd523770fd8fe2e46fb79b9c1a2058bfcdc5a555d302db0cfbf87f8) |
+
+The owner's screens and a guest's were read on a desktop, and the owner's on a
+phone-sized screen too. The guest saw the same balances and none of the
+controls. Then a second browser became the guardian, and the page said what it
+can no longer do: add a network or change a target.
+
 ## Log
 
 **15 December.** Built the core from the experiments: the hub (laws, ledger,
@@ -986,8 +1014,8 @@ and earned 0.0173.
 
 ## Next
 
-- Vaults on other networks and a venue for a treasury opened on the site: the
-  contracts take them, the site has no page for them yet.
+- A venue for a treasury opened on the site, and new networks for one with a
+  guardian: the contracts take both, the site has no page for them yet.
 - The owner's passkey in a browser.
 - An audit, then a venue adapter for a real lending market on mainnet.
 - A spoke on Avalanche Fuji (no AVAX: its faucets need mainnet activity or a

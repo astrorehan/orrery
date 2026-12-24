@@ -2,7 +2,7 @@
 // its way between them, and who helps to keep them stocked.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRight, Bot, Check, Clock, Flag, Fuel, Gift, Link2, PlaneLanding, PlaneTakeoff, Radio, Send, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { ArrowRight, Bot, Check, Clock, Flag, Fuel, Gift, Hourglass, Link2, PlaneLanding, PlaneTakeoff, Plus, Radio, Send, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { SlideButton } from '../../lumen/components/Glass.tsx'
 import { Account, Countdown, Tx } from '../../components/Bits.tsx'
 import { ChainLogo } from '../../components/ChainLogo.tsx'
@@ -10,17 +10,19 @@ import { Problem } from '../../components/Form.tsx'
 import { Icon3D } from '../../components/Icon3D.tsx'
 import { Loading } from '../../components/Loading.tsx'
 import { Moved, Rewards } from '../../components/Moved.tsx'
+import { AddNetwork, RewardForm, setupText } from '../../components/NetworkForms.tsx'
 import { BandBar, PocketWindow, bandText, standingText } from '../../components/Pocket.tsx'
 import { TreasuryGraph } from '../../components/TreasuryGraph.tsx'
 import { World } from '../../components/World.tsx'
 import { useAction } from '../../components/useAction.ts'
-import { infoFor, lawCode, pocketInfo } from '../../data/config.ts'
+import { HUB, infoFor, lawCode, pocketInfo } from '../../data/config.ts'
 import { books } from '../../data/books.ts'
 import { dateUtc, duration, short, usdc, usdc6, weighted } from '../../data/format.ts'
 import { lastMove, movers } from '../../data/history.ts'
 import { bestMove } from '../../data/laws.ts'
 import { standing, type HubState, type Pocket, type Quote } from '../../data/model.ts'
 import { useNames } from '../../data/names.ts'
+import { unused } from '../../data/networks.ts'
 import { ContractError, type ChainEvent } from '../../data/rpc.ts'
 import { treasuryHref, type NetworkTab, type Place } from '../../data/route.ts'
 import { call, canSign, type Sent } from '../../data/signer.ts'
@@ -35,7 +37,8 @@ const TABS: { id: NetworkTab; name: string }[] = [
 ]
 
 export function Networks({ place, reduced }: { place: Place; reduced: boolean }) {
-  const { state, balances, events, history, offset, agents, error } = useVisit()
+  const { state, card, role, balances, up, events, history, offset, agents, error } = useVisit()
+  const [adding, setAdding] = useState(false)
   const names = useNames()
   const pending = error ? 'Waiting for testnet…' : 'Reading the networks…'
   const at = (rest?: string) => treasuryHref(place.id, 'networks', rest)
@@ -52,19 +55,26 @@ export function Networks({ place, reduced }: { place: Place; reduced: boolean })
       window.history.back()
     } else window.location.replace(at(place.tab === 'balances' ? undefined : place.tab))
   }
+  /** The live treasury's rules come from mandate.json; a bill is one pot. With a guardian, both keys sign a new network. */
+  const mine = role === 'owner' && place.id !== HUB.contractId && !card?.shares && canSign
+  const mayAdd = mine && !!state && !state.guardian && unused(state).length > 0
+  const alone = state?.pockets.length === 1
   return (
     <>
       <div className="tabs-line">
-        <nav className="lm-filter" aria-label="Networks">
-          {TABS.map(t => <a key={t.id} href={at(t.id === 'balances' ? undefined : t.id)} aria-current={t.id === place.tab ? 'page' : undefined}>{t.name}</a>)}
-        </nav>
-        {place.tab === 'balances' && <p className="band-key" aria-hidden="true"><i className="key-band" />Target<i className="key-floor" />Always kept</p>}
-        {place.tab === 'helpers' && <a className="more" href="#/docs/agents">Become a helper<ArrowRight size={15} aria-hidden="true" /></a>}
+        {!alone && (
+          <nav className="lm-filter" aria-label="Networks">
+            {TABS.map(t => <a key={t.id} href={at(t.id === 'balances' ? undefined : t.id)} aria-current={t.id === place.tab ? 'page' : undefined}>{t.name}</a>)}
+          </nav>
+        )}
+        {place.tab === 'balances' && !alone && <p className="band-key" aria-hidden="true"><i className="key-band" />Target{state?.pockets.some(p => p.band.floor > 0n) && <><i className="key-floor" />Always kept</>}</p>}
+        {place.tab === 'helpers' && !alone && <a className="more" href="#/docs/agents">Become a helper<ArrowRight size={15} aria-hidden="true" /></a>}
       </div>
 
-      {place.tab === 'balances' && <Balances state={state} balances={balances} onOpen={open} pending={pending} />}
+      {(place.tab === 'balances' || alone) && <Balances state={state} balances={balances} up={up} onOpen={open} onAdd={mayAdd ? () => setAdding(true) : undefined} pending={pending} />}
+      {mine && state?.guardian && (place.tab === 'balances' || alone) && <p className="notice-line">This treasury has a guardian, and both keys must sign for a new network or target. This page cannot do that yet.</p>}
 
-      {place.tab === 'transfers' && (
+      {place.tab === 'transfers' && !alone && (
         <>
           <div className="split">
             <Flights state={state} offset={offset} events={events} pending={pending} names={names} />
@@ -75,18 +85,19 @@ export function Networks({ place, reduced }: { place: Place; reduced: boolean })
         </>
       )}
 
-      {place.tab === 'helpers' && (
+      {place.tab === 'helpers' && !alone && (
         <>
-          <Budgets state={state} />
+          {mine && state && !state.guardian ? <section className="panel"><RewardForm key={String(state.params.tip_budget)} id={place.id} state={state} /></section> : <Budgets state={state} />}
           <Helpers events={events} history={history} names={names} pending={pending} />
           {agents && agents.length > 0 && <AgentLog lines={agents} />}
         </>
       )}
 
       {place.pocket && (
-        <PocketWindow pockets={state?.pockets ?? []} name={place.pocket} balance={balances[place.pocket]}
+        <PocketWindow id={place.id} state={state} owner={mine} name={place.pocket} balance={balances[place.pocket]} up={up[place.pocket]}
           now={state ? Number(state.now) : Date.now() / 1000} onClose={close} onPick={name => window.location.replace(at(name))} />
       )}
+      {adding && state && <AddNetwork id={place.id} state={state} onClose={() => setAdding(false)} />}
     </>
   )
 }
@@ -114,7 +125,7 @@ function onChain(p: Pocket, chain: bigint | null | undefined, vault: bigint): st
   }
 }
 
-function Balances({ state, balances, onOpen, pending }: { state?: HubState; balances: Record<string, bigint | null>; onOpen: (name: string) => void; pending: string }) {
+function Balances({ state, balances, up, onOpen, onAdd, pending }: { state?: HubState; balances: Record<string, bigint | null>; up: Record<string, boolean>; onOpen: (name: string) => void; onAdd?: () => void; pending: string }) {
   if (!state) return <Loading>{pending}</Loading>
   return (
     <>
@@ -123,12 +134,13 @@ function Balances({ state, balances, onOpen, pending }: { state?: HubState; bala
           const info = infoFor(p.name, p.kind)
           const s = standing(p)
           const ok = s.kind === 'in' && !p.quarantined && !p.impaired
+          const setup = setupText(state, p, up[p.name])
           return (
             <li key={p.name}>
               <button type="button" className="pocket-card lm-rim" data-ok={ok || undefined} onClick={() => onOpen(p.name)}>
                 <span className="pocket-top">
                   <World info={info} size={84} />
-                  <span className={`lm-chip ${ok ? 'lm-chip-positive' : 'lm-chip-paper'}`}>{ok ? <Check size={14} strokeWidth={2.6} aria-hidden="true" /> : <TriangleAlert size={14} aria-hidden="true" />}<span className={ok ? 'sr-only' : ''}>{standingText(p)}</span></span>
+                  {setup ? <span className="lm-chip lm-chip-paper" title={setup}><Hourglass size={14} aria-hidden="true" /><span>Setting up</span></span> : <span className={`lm-chip ${ok ? 'lm-chip-positive' : 'lm-chip-paper'}`}>{ok ? <Check size={14} strokeWidth={2.6} aria-hidden="true" /> : <TriangleAlert size={14} aria-hidden="true" />}<span className={ok ? 'sr-only' : ''}>{standingText(p)}</span></span>}
                 </span>
                 <span className="pocket-name"><b>{info.short}</b><small>{kindText(p)}</small></span>
                 <span className="pocket-amount num">{usdc(p.e)}</span>
@@ -141,8 +153,17 @@ function Balances({ state, balances, onOpen, pending }: { state?: HubState; bala
             </li>
           )
         })}
+        {onAdd && (
+          <li>
+            <button type="button" className="pocket-card pocket-add lm-rim" onClick={onAdd}>
+              <span aria-hidden="true"><Plus size={26} /></span>
+              <b>Add a network</b>
+              <small>Keep some USDC on Arc, Base and others</small>
+            </button>
+          </li>
+        )}
       </ul>
-      <Books state={state} balances={balances} />
+      {state.pockets.length > 1 && <Books state={state} balances={balances} />}
     </>
   )
 }
@@ -351,10 +372,11 @@ function Budget({ icon: Icon, name, left, of }: { icon: LucideIcon; name: string
 
 /** What the owner lets helpers spend and earn in a day. */
 function Budgets({ state }: { state?: HubState }) {
+  if (state && !state.params.tip_budget && !state.params.fee_budget) return null
   return (
     <dl className="kpis" aria-busy={!state}>
-      <Budget icon={Gift} name="Rewards" left={state?.budget.tip_left} of={state?.params.tip_budget} />
-      <Budget icon={Fuel} name="Network fees" left={state?.budget.fee_left} of={state?.params.fee_budget} />
+      {state?.params.tip_budget !== 0n && <Budget icon={Gift} name="Rewards" left={state?.budget.tip_left} of={state?.params.tip_budget} />}
+      {state?.params.fee_budget !== 0n && <Budget icon={Fuel} name="Network fees" left={state?.budget.fee_left} of={state?.params.fee_budget} />}
     </dl>
   )
 }

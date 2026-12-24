@@ -1,6 +1,7 @@
-// The relayer: carries Orrery's CCTP messages in both directions, for every
-// deployed spoke, and money put in from another network, for every treasury of
-// the desk. Event driven: hub events on Stellar, and spoke logs and Circle's
+// The relayer: carries Orrery's CCTP messages in both directions, for the live
+// treasury and every treasury of the desk with vaults on other networks, puts
+// those vaults up, and brings in money somebody put in from another network.
+// Event driven: hub events on Stellar, and spoke logs and Circle's
 // burns on each EVM chain, name the transactions that sent messages; Circle's
 // attestation service (Iris) returns the messages; the relayer delivers each
 // one to the only function that can take it.
@@ -13,12 +14,13 @@ import path from "node:path";
 import { decodeEventLog, parseAbi, toEventSelector, type Hex } from "viem";
 import { type PrivateKeyAccount } from "viem/accounts";
 import { Keypair, StrKey } from "@stellar/stellar-sdk";
-import { STATE_DIR, chainByDomain, deployedSpokes, ensureStateDir, hubId, stellar, writeAtomic, type EvmChain } from "./config.ts";
+import { STATE_DIR, chainByDomain, ensureStateDir, stellar, writeAtomic, type EvmChain } from "./config.ts";
 import { KIND_REPORT, STELLAR_DOMAIN, evmFrom32, evmTo32, isForwarded, parseBurn, parseCommand, parseHeader, parseReceipt, usdc6, usdc7, bytes, type Burn, type Header } from "./cctp.ts";
 import { evmAccount, nonceUsed, publicClient, spokeAbi, transmitterAbi, usdcBalance6, walletClient } from "./evm.ts";
+import { Allowance, Fleet, NOBODY, affordable, isUp, putUp, type Spent, type Vault } from "./fleet.ts";
 import { lookup, type Attested, type Lookup } from "./iris.ts";
 import { settleInbound, state as hubState } from "./hub.ts";
-import { ContractError, contract32, cursorLedger, events, invoke, latestLedger, oldestLedger, simulate, sv, type ChainEvent } from "./stellar.ts";
+import { ContractError, cursorLedger, events, invoke, latestLedger, oldestLedger, simulate, sv, usdcBalance, type ChainEvent } from "./stellar.ts";
 
 /** A transaction Circle still knows no message of after this long sent none: dropped. */
 const UNKNOWN_TTL_MS = 6 * 3600 * 1000;
@@ -44,6 +46,17 @@ export function forwardAction(minted: boolean, ageMs: number, destinationCaller:
   if (minted || !/^0x0{64}$/.test(destinationCaller)) return "done";
   return ageMs < FORWARD_GRACE_MS ? "wait" : "mint";
 }
+
+/** How often to look for treasuries that started to use another network. */
+const LOOK_MS = 20_000;
+/** getEvents takes five filters of five contracts each. */
+const FILTER = 5;
+const GROUP = 25;
+/** The least a treasury holds before the relayer pays to put its vault up: what the smallest move takes. */
+const WORTH_A_VAULT = 1_000_000n;
+/** What the relayer spends on treasuries that are not its own, in a day: vaults put up on one network, and messages carried for one treasury. */
+const VAULTS_A_DAY = 10;
+const CARRIED_A_DAY = 60;
 
 /** deliver(): the message cannot be delivered yet, so its job stays. */
 const WAIT = Symbol("wait");
@@ -114,11 +127,11 @@ const LEAST_GIFT6 = 10_000n;
  * contract it is for can collect it. A spoke's own burn is a recall, which its
  * `Recalled` log names already.
  */
-export function isGift(log: { topics: readonly Hex[]; data: Hex }, spoke: string): boolean {
+export function isGift(log: { topics: readonly Hex[]; data: Hex }, spokes: string[]): boolean {
   try {
     const { eventName, args } = decodeEventLog({ abi: WATCHED, topics: log.topics as [Hex, ...Hex[]], data: log.data });
     return eventName === "DepositForBurn" && args.destinationDomain === STELLAR_DOMAIN && args.destinationCaller === args.mintRecipient
-      && args.amount >= LEAST_GIFT6 && args.depositor.toLowerCase() !== spoke.toLowerCase();
+      && args.amount >= LEAST_GIFT6 && !spokes.includes(args.depositor.toLowerCase());
   } catch {
     return false;
   }
@@ -163,7 +176,11 @@ export function dropJob(job: Job, now: number): boolean {
 }
 
 interface Saved {
-  stellarCursor?: string;
+  /** One per group of treasuries whose events are read together, the live one's first. */
+  cursors: string[];
+  /** Treasuries whose events have been read from their first network on. */
+  hubs: string[];
+  spent: Spent;
   blocks: Record<string, string>;
   jobs: Job[];
   done: string[];
@@ -196,7 +213,9 @@ export interface RelayerOptions {
   lookbackLedgers?: number;
   /** Where cursors and pending jobs are kept; "" keeps them in memory only. */
   stateFile?: string;
-  /** Called after a message is delivered on a spoke's chain (`flight` names the push it completed). */
+  /** Carry the live treasury's messages only, not those of the desk's other treasuries. */
+  alone?: boolean;
+  /** Called after a message of the live treasury is delivered on a spoke's chain (`flight` names the push it completed). */
   delivered?: (spoke: string, tx: string, flight?: bigint) => void;
 }
 
@@ -204,9 +223,13 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const short = (h: string) => `${h.slice(0, 10)}…`;
 
 export class Relayer {
-  private readonly hub = hubId();
-  private readonly hub32 = contract32(this.hub);
-  private readonly spokes = deployedSpokes();
+  private readonly fleet: Fleet;
+  private readonly allowance: Allowance;
+  /** Networks whose logs are being read. */
+  private readonly watched = new Set<string>();
+  /** Vaults not known to be up yet, and when to look again. */
+  private readonly missing = new Map<Vault, number>();
+  private lookAt = 0;
   private readonly evm: PrivateKeyAccount | undefined;
   private readonly log: Logger;
   private readonly file: string;
@@ -214,8 +237,8 @@ export class Relayer {
   private running = false;
   /** When this relayer last delivered a REPORT to each spoke. */
   private reported = new Map<string, number>();
-  /** Where to read the hub's events from when there is no cursor to follow (see resume). */
-  private restart: number | undefined;
+  /** Where to read a group's events from when there is no cursor to follow (see resume). */
+  private readonly restart = new Map<number, number>();
   private readonly quiet = new Quiet();
 
   /** A failure that a retry handles: logged once per ten minutes while it repeats. */
@@ -225,14 +248,21 @@ export class Relayer {
   }
 
   constructor(private readonly opts: RelayerOptions) {
+    this.fleet = new Fleet(undefined, opts.alone ? NOBODY : undefined);
     this.evm = opts.evm ?? evmAccount();
     this.log = opts.log ?? ((l) => console.log(l));
     ensureStateDir();
     this.file = opts.stateFile ?? path.join(STATE_DIR, "relayer.json");
-    this.saved = { blocks: {}, jobs: [], done: [] };
+    this.saved = { cursors: [], hubs: [], spent: { day: 0 }, blocks: {}, jobs: [], done: [] };
     try {
-      if (fs.existsSync(this.file)) this.saved = JSON.parse(fs.readFileSync(this.file, "utf8"));
+      if (fs.existsSync(this.file)) {
+        const { stellarCursor, ...saved } = JSON.parse(fs.readFileSync(this.file, "utf8")) as Partial<Saved> & { stellarCursor?: string };
+        Object.assign(this.saved, saved);
+        // A file from when it served one treasury.
+        if (stellarCursor && !this.saved.cursors.length) this.saved.cursors = [stellarCursor];
+      }
     } catch {}
+    this.allowance = new Allowance(this.saved.spent);
   }
 
   private save(): void {
@@ -251,8 +281,69 @@ export class Relayer {
   async start(): Promise<void> {
     this.running = true;
     if (!this.evm) this.log("relayer: no EVM_KEY_FILE, so messages to spoke chains wait for another relayer");
-    const loops = [this.stellarLoop(), this.jobLoop(), ...this.spokes.map((s) => this.evmLoop(s.name, s.chain, s.address))];
-    await Promise.all(loops);
+    // Know every treasury before the first read: a cursor moves past the events of one it does not know.
+    while (this.running && !(await this.look())) await sleep(5000);
+    await Promise.all([this.stellarLoop(), this.jobLoop()]);
+  }
+
+  /** Find treasuries and networks that are new, and start watching them. False when testnet did not answer. */
+  private async look(): Promise<boolean> {
+    if (Date.now() < this.lookAt) return true;
+    this.lookAt = Date.now() + LOOK_MS;
+    try {
+      const fresh = await this.fleet.refresh();
+      for (const v of fresh) if (v.hub !== this.fleet.home) this.missing.set(v, 0);
+      for (const { chain } of this.fleet.vaults) {
+        if (this.watched.has(chain.name)) continue;
+        this.watched.add(chain.name);
+        void this.evmLoop(chain);
+      }
+      return true;
+    } catch (err) {
+      this.lookAt = 0;
+      this.failed("looking for treasuries", err);
+      return false;
+    }
+  }
+
+  /**
+   * Put up the vaults that treasuries registered and nobody has put up yet,
+   * so the first move there does not wait for it. An empty treasury has
+   * nothing to move, and the project's gas is not for whoever opens many.
+   */
+  private async putUpMissing(): Promise<void> {
+    for (const [v, next] of this.missing) {
+      if (Date.now() < next) continue;
+      this.missing.set(v, Date.now() + LOOK_MS);
+      try {
+        if (!(await isUp(v))) {
+          if (!this.evm || (await usdcBalance(v.hub)) < WORTH_A_VAULT) continue;
+          await this.vaultFor(v, this.evm);
+        }
+        this.missing.delete(v);
+      } catch (err) {
+        this.failed(`the vault of ${label(v)}`, err, "; retrying");
+      }
+    }
+  }
+
+  /** Put one vault up, within the day's allowance and only while there is gas left for messages. */
+  private async vaultFor(v: Vault, account: PrivateKeyAccount): Promise<void> {
+    if (!(await affordable(v.chain, account.address))) throw new Error(`not enough gas left on ${v.chain.name}`);
+    const kind = `vaults on ${v.chain.name}`;
+    if (!this.allowance.left(kind, VAULTS_A_DAY)) throw new Error(`${VAULTS_A_DAY} vaults put up on ${v.chain.name} today; the next ones wait for tomorrow`);
+    const tx = await putUp(v, account);
+    if (!tx) return; // somebody else was first
+    this.allowance.count(kind);
+    this.save();
+    this.log(`relayer: put up the vault of ${label(v)} at ${v.address} · ${v.chain.name} tx ${tx}`);
+  }
+
+  /** Whether the relayer may still spend gas on this treasury today. Its own has no limit. */
+  private mayCarry(hub: string): boolean {
+    if (hub === this.fleet.home || this.allowance.left(hub, CARRIED_A_DAY)) return true;
+    this.failed(`messages of ${short(hub)}`, new Error(`${CARRIED_A_DAY} carried today; the rest wait for tomorrow or another relayer`));
+    return false;
   }
 
   stop(): void {
@@ -264,24 +355,57 @@ export class Relayer {
   // --------------------------------------------------------------------
 
   private async stellarLoop(): Promise<void> {
-    let failures = 0;
+    const failures = new Map<number, number>();
     while (this.running) {
+      let full = false;
+      await this.look();
+      await this.catchUp();
+      // In the order they were found, which a restart keeps: a treasury that changed groups could miss events.
+      const { home } = this.fleet;
+      const hubs = [home, ...(this.opts.alone ? [] : this.saved.hubs.filter((h) => h !== home))];
+      for (let at = 0, group = 0; at < hubs.length; at += GROUP, group++) {
+        try {
+          const cursor = this.saved.cursors[group];
+          const from = cursor ? { cursor } : { startLedger: this.restart.get(group) ?? (await this.lookback()) };
+          const page = await this.hubEvents(hubs.slice(at, at + GROUP), from);
+          this.saved.cursors[group] = page.cursor;
+          this.restart.delete(group);
+          this.save();
+          failures.delete(group);
+          full ||= page.events.length === 200;
+        } catch (err) {
+          this.failed("stellar events", err);
+          const n = (failures.get(group) ?? 0) + 1;
+          failures.set(group, n);
+          if (n % 3 === 0) await this.resume(group);
+        }
+      }
+      if (!full) await sleep(3000);
+    }
+  }
+
+  private lookback = async () => Math.max(1, (await latestLedger()) - (this.opts.lookbackLedgers ?? 720));
+
+  /** One page of these treasuries' events; the transactions that sent a message become jobs. */
+  private async hubEvents(hubs: string[], from: Parameters<typeof events>[1]) {
+    const more = [];
+    for (let i = FILTER; i < hubs.length; i += FILTER) more.push({ type: "contract" as const, contractIds: hubs.slice(i, i + FILTER) });
+    const page = await events(hubs.slice(0, FILTER), from, 200, more);
+    for (const [tx, name] of sendingTxs(page.events)) this.watch(STELLAR_DOMAIN, tx, `hub ${name}`);
+    return page;
+  }
+
+  /** A treasury found just now may have moved money before its group's cursor: read its last hour once. */
+  private async catchUp(): Promise<void> {
+    for (const hub of this.fleet.hubs.slice(1)) {
+      if (this.saved.hubs.includes(hub)) continue;
       try {
-        const from = this.saved.stellarCursor
-          ? { cursor: this.saved.stellarCursor }
-          : { startLedger: this.restart ?? Math.max(1, (await latestLedger()) - (this.opts.lookbackLedgers ?? 720)) };
-        const page = await events([this.hub], from);
-        for (const [tx, name] of sendingTxs(page.events)) this.watch(STELLAR_DOMAIN, tx, `hub ${name}`);
-        this.saved.stellarCursor = page.cursor;
-        this.restart = undefined;
-        this.save();
-        failures = 0;
-        if (page.events.length === 200) continue;
+        await this.hubEvents([hub], { startLedger: await this.lookback() });
+        this.saved.hubs.push(hub);
+        this.log(`relayer: serving ${hub} on ${this.fleet.of(hub).map((v) => v.chain.name).join(", ")}`);
       } catch (err) {
         this.failed("stellar events", err);
-        if (++failures % 3 === 0) await this.resume();
       }
-      await sleep(3000);
     }
   }
 
@@ -290,17 +414,18 @@ export class Relayer {
    * (about 7 days). A relayer stopped that long reads again from the oldest
    * ledger RPC has, and says which ledgers it never saw.
    */
-  private async resume(): Promise<void> {
+  private async resume(group: number): Promise<void> {
     try {
       const oldest = await oldestLedger();
-      const cursor = this.saved.stellarCursor;
-      const at = cursor ? cursorLedger(cursor) : this.restart;
+      const cursor = this.saved.cursors[group];
+      const at = cursor ? cursorLedger(cursor) : this.restart.get(group);
       if (at === undefined || at >= oldest) return;
       // The window moves one ledger every 5 s; start a little inside it.
-      this.restart = oldest + 10;
-      this.saved.stellarCursor = undefined;
+      const from = oldest + 10;
+      this.restart.set(group, from);
+      this.saved.cursors[group] = "";
       this.save();
-      if (cursor) this.log(`relayer: RPC no longer keeps ledger ${at}, where this relayer stopped; reading again from ledger ${this.restart}. A hub transaction in between is not watched: carry it with npm run relay -- <tx>`);
+      if (cursor) this.log(`relayer: RPC no longer keeps ledger ${at}, where this relayer stopped; reading again from ledger ${from}. A hub transaction in between is not watched: carry it with npm run relay -- <tx>`);
     } catch {}
   }
 
@@ -311,6 +436,7 @@ export class Relayer {
    * delivered is left as it is.
    */
   async carry(txs: { domain: number; tx: string }[], limitMs = 15 * 60_000): Promise<{ waiting: number; unknown: number }> {
+    await this.fleet.refresh().catch((err) => this.failed("looking for treasuries", err));
     for (const t of txs) this.watch(t.domain, t.tx, "by hand");
     this.running = true;
     const loop = this.jobLoop();
@@ -331,7 +457,9 @@ export class Relayer {
     return { waiting: this.saved.jobs.length, unknown };
   }
 
-  private async evmLoop(name: string, chain: EvmChain, spoke: `0x${string}`): Promise<void> {
+  /** Every vault on one network, and every burn there that is for a treasury. */
+  private async evmLoop(chain: EvmChain): Promise<void> {
+    const { name } = chain;
     const client = publicClient(chain);
     // Public RPCs cap eth_getLogs ranges, and some lower the cap without notice:
     // halve the window when refused, and widen it again after a run of successes.
@@ -345,12 +473,13 @@ export class Relayer {
         const head = await client.getBlockNumber();
         const latest = head > 5n ? head - 5n : head;
         const saved = this.saved.blocks[name];
+        const spokes = this.fleet.vaults.filter((v) => v.chain === chain).map((v) => v.address.toLowerCase() as Hex);
         let from = saved ? BigInt(saved) + 1n : latest > 5000n ? latest - 5000n : 0n;
         while (from <= latest) {
           const to = from + span - 1n < latest ? from + span - 1n : latest;
           let logs;
           try {
-            logs = await client.getLogs({ address: [spoke, chain.tokenMessenger], events: WATCHED, fromBlock: from, toBlock: to });
+            logs = await client.getLogs({ address: [...spokes, chain.tokenMessenger], events: WATCHED, fromBlock: from, toBlock: to });
           } catch (err) {
             if (!tooWide(err) || span <= MIN_LOG_SPAN) throw err;
             span = span / 2n > MIN_LOG_SPAN ? span / 2n : MIN_LOG_SPAN;
@@ -365,7 +494,7 @@ export class Relayer {
           for (const l of logs) {
             if (!l.transactionHash) continue;
             if (sendsMessage(l)) this.watch(chain.domain, l.transactionHash, `${name} spoke`);
-            else if (isGift(l, spoke)) this.watch(chain.domain, l.transactionHash, `put in from ${name}`, GIFT_GRACE_MS);
+            else if (isGift(l, spokes)) this.watch(chain.domain, l.transactionHash, `put in from ${name}`, GIFT_GRACE_MS);
           }
           this.saved.blocks[name] = to.toString();
           from = to + 1n;
@@ -385,6 +514,8 @@ export class Relayer {
   private async jobLoop(): Promise<void> {
     while (this.running) {
       const now = Date.now();
+      // Here, between deliveries: both spend from one account, whose transactions go one at a time.
+      await this.putUpMissing();
       for (const job of [...this.saved.jobs]) {
         if (job.next > now) continue;
         if (dropJob(job, now)) {
@@ -445,37 +576,42 @@ export class Relayer {
     const h = parseHeader(m.message);
     const chain = chainByDomain(h.destinationDomain);
     if (!chain) return undefined;
-    const command = h.sender === this.hub32;
+    const sender = this.fleet.byHub32(h.sender);
+    const command = sender !== undefined;
     const burn = command ? undefined : parseBurn(m.message);
     if (burn && isForwarded(burn)) return this.payout(chain, m, h, burn, seen);
-    const spoke = this.spokes.find((s) => s.chain.domain === h.destinationDomain);
-    if (!spoke) return undefined;
-    const spoke32 = evmTo32(spoke.address);
-    if (burn && burn.mintRecipient !== spoke32) return undefined;
+    const vault = this.fleet.vaults.find((v) => v.chain.domain === h.destinationDomain && (command ? v.hub === sender : evmTo32(v.address) === burn?.mintRecipient));
+    if (!vault) return undefined;
     if (await nonceUsed(chain, h.nonce as Hex)) return undefined;
     const report = command && parseCommand(h.body)?.kind === KIND_REPORT;
-    if (report && !(await this.reportWanted(spoke.name, chain, spoke.address))) return undefined;
+    if (report && !(await this.reportWanted(vault))) return undefined;
     if (!this.evm) {
-      this.log(`relayer: ${spoke.name} message ${short(h.nonce)} is attested; no EVM key to deliver it`);
+      this.log(`relayer: ${this.called(vault)} message ${short(h.nonce)} is attested; no EVM key to deliver it`);
       return undefined;
     }
+    if (!this.mayCarry(vault.hub)) return WAIT;
+    if (vault.hub !== this.fleet.home && !(await isUp(vault))) await this.vaultFor(vault, this.evm);
     const wallet = walletClient(chain, this.evm);
     const args = [m.message, m.attestation] as const;
     const hash = command
       ? await wallet.writeContract({ address: chain.messageTransmitter, abi: transmitterAbi, functionName: "receiveMessage", args, chain: wallet.chain, account: this.evm })
-      : await wallet.writeContract({ address: spoke.address, abi: spokeAbi, functionName: "completeInbound", args, chain: wallet.chain, account: this.evm });
+      : await wallet.writeContract({ address: vault.address, abi: spokeAbi, functionName: "completeInbound", args, chain: wallet.chain, account: this.evm });
+    if (vault.hub !== this.fleet.home) this.allowance.count(vault.hub);
     const receipt = await publicClient(chain).waitForTransactionReceipt({ hash, pollingInterval: 1000, timeout: 180_000 });
     if (receipt.status !== "success") {
       if (await nonceUsed(chain, h.nonce as Hex)) return undefined; // another relayer was first
       throw new Error(`${chain.name} tx ${hash} reverted`);
     }
     // Only a delivered report counts as on its way: one that failed is retried at once.
-    if (report) this.reported.set(spoke.name, Date.now());
+    if (report) this.reported.set(vault.address, Date.now());
     const what = command ? describeCommand(h.body) : `push #${burn?.hookId} of ${usdc6(burn?.amount6 ?? 0n)} USDC completed`;
-    this.log(`relayer: ${spoke.name} ← ${what} · ${chain.name} tx ${hash}`);
-    this.opts.delivered?.(spoke.name, hash, burn?.hookId);
+    this.log(`relayer: ${this.called(vault)} ← ${what} · ${chain.name} tx ${hash}`);
+    if (vault.hub === this.fleet.home) this.opts.delivered?.(vault.name, hash, burn?.hookId);
     return hash;
   }
+
+  /** A vault in a log line: the live treasury's by its network, any other with its treasury. */
+  private called = (v: Vault) => (v.hub === this.fleet.home ? v.name : label(v));
 
   /**
    * A payout to another chain, burned for Circle's Forwarding Service, which
@@ -493,8 +629,11 @@ export class Relayer {
       this.log(`relayer: payout of ${usdc6(burn.amount6)} USDC to ${payee} is not forwarded yet; no EVM key to mint it`);
       return undefined;
     }
+    const payer = this.fleet.byHub32(burn.messageSender);
+    if (payer && !this.mayCarry(payer)) return WAIT;
     const wallet = walletClient(chain, this.evm);
     const hash = await wallet.writeContract({ address: chain.messageTransmitter, abi: transmitterAbi, functionName: "receiveMessage", args: [m.message, m.attestation], chain: wallet.chain, account: this.evm });
+    if (payer && payer !== this.fleet.home) this.allowance.count(payer);
     const receipt = await publicClient(chain).waitForTransactionReceipt({ hash, pollingInterval: 1000, timeout: 180_000 });
     if (receipt.status !== "success") {
       if (await nonceUsed(chain, h.nonce as Hex)) return undefined; // Circle was first after all
@@ -512,13 +651,15 @@ export class Relayer {
    * cost to themselves. Skipping is safe: the message stays valid, and any
    * relayer may still deliver it.
    */
-  private async reportWanted(name: string, chain: EvmChain, address: `0x${string}`): Promise<boolean> {
-    if (Date.now() - (this.reported.get(name) ?? 0) < chain.slaSecs * 1000) {
+  private async reportWanted(v: Vault): Promise<boolean> {
+    const { chain, address } = v;
+    const name = this.called(v);
+    if (Date.now() - (this.reported.get(address) ?? 0) < chain.slaSecs * 1000) {
       this.log(`relayer: ${name} REPORT skipped: one is already on its way`);
       return false;
     }
-    const [st, onChain] = await Promise.all([hubState(this.hub), usdcBalance6(chain, address)]);
-    const counted = st.pockets.find((p) => p.name === name)?.book.bal;
+    const [st, onChain] = await Promise.all([hubState(v.hub), usdcBalance6(chain, address)]);
+    const counted = st.pockets.find((p) => p.name === v.name)?.book.bal;
     if (counted !== undefined && onChain * 10n === counted) {
       this.log(`relayer: ${name} REPORT skipped: the hub already counts all ${usdc6(onChain)} USDC it holds`);
       return false;
@@ -540,7 +681,8 @@ export class Relayer {
 
   private async landOnStellar(m: Attested, h: Header): Promise<string | undefined> {
     const from = chainByDomain(h.sourceDomain)?.name ?? `domain ${h.sourceDomain}`;
-    const receipt = h.recipient === this.hub32 ? parseReceipt(h.body) : undefined;
+    const reported = this.fleet.byHub32(h.recipient);
+    const receipt = reported ? parseReceipt(h.body) : undefined;
     if (receipt) {
       const r = await invoke(this.opts.stellarKey, stellar.messageTransmitter, "receive_message", [
         sv.address(this.opts.stellarKey.publicKey()),
@@ -548,19 +690,22 @@ export class Relayer {
         sv.bytes(bytes(m.attestation)),
       ]);
       const names = receipt.id ? `for flight #${receipt.id}` : "(report)";
-      this.log(`relayer: hub ← ${from} receipt seq ${receipt.seq} ${names}, balance ${usdc6(receipt.bal6)} USDC · stellar tx ${r.hash}`);
+      this.log(`relayer: ${this.hubName(reported)} ← ${from} receipt seq ${receipt.seq} ${names}, balance ${usdc6(receipt.bal6)} USDC · stellar tx ${r.hash}`);
       return r.hash;
     }
     const burn = parseBurn(m.message);
     if (!burn) return undefined;
-    const recalled = this.spokes.some((s) => s.chain.domain === h.sourceDomain && evmTo32(s.address) === burn.messageSender);
+    const recalled = this.fleet.vaults.some((v) => v.chain.domain === h.sourceDomain && evmTo32(v.address) === burn.messageSender);
     const put = recalled ? undefined : await this.putIn(m, burn, from);
-    if (put || burn.mintRecipient !== this.hub32) return put;
+    const hub = this.fleet.byHub32(burn.mintRecipient);
+    if (put || !hub) return put;
     // The hub this relayer was started for, even if deployments.json has moved on to a new one.
-    const r = await settleInbound(this.opts.stellarKey, bytes(m.message), bytes(m.attestation), this.hub);
-    this.log(`relayer: hub ← ${from} burn of ${usdc6(burn.amount6)} USDC${burn.hookId ? ` for flight #${burn.hookId}` : ""} settled · stellar tx ${r.hash}`);
+    const r = await settleInbound(this.opts.stellarKey, bytes(m.message), bytes(m.attestation), hub);
+    this.log(`relayer: ${this.hubName(hub)} ← ${from} burn of ${usdc6(burn.amount6)} USDC${burn.hookId ? ` for flight #${burn.hookId}` : ""} settled · stellar tx ${r.hash}`);
     return r.hash;
   }
+
+  private hubName = (hub?: string) => (hub && hub !== this.fleet.home ? short(hub) : "hub");
 
   /** Money someone put in from another network, collected through the desk, which writes down their name. Undefined for a contract that is no treasury of the desk. */
   private async putIn(m: Attested, burn: Burn, from: string): Promise<string | undefined> {
@@ -577,6 +722,8 @@ export class Relayer {
     }
   }
 }
+
+const label = (v: Vault) => `${short(v.hub)} on ${v.chain.name}`;
 
 function describeCommand(body: Uint8Array): string {
   const c = parseCommand(body);

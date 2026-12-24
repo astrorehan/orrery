@@ -84,6 +84,8 @@ export function unstrkey(address: string): Uint8Array {
 
 export const toHex = (bytes: Uint8Array) => Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
 
+export const fromHex = (text: string): Uint8Array => Uint8Array.from(text.replace(/^0x/, '').match(/../g) ?? [], pair => parseInt(pair, 16))
+
 export function toBase64(bytes: Uint8Array): string {
   let text = ''
   for (const byte of bytes) text += String.fromCharCode(byte)

@@ -34,7 +34,7 @@ export function People({ onAct }: { onAct: (act: Act) => void }) {
       <div className="roles">
         <Part icon="people" name="Anyone" who="with the link" you={role === 'guest'} can={[
           'See the pot, the plan and every payment', 'Put money in', 'Send a payout the owner approved, once it is due',
-          ...(networks ? ['Even out the networks, for a small reward'] : []),
+          ...(networks ? ['Even out the networks, for a reward if the owner sets one'] : []),
         ]} cannot="Cannot choose who gets paid" />
         <Part icon="passkey" name="Owner" who={<Account address={state.owner} />} you={role === 'owner'} can={[
           'Choose who gets paid, how much and when', 'Cancel a payout before it is sent',

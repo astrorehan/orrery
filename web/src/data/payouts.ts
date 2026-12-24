@@ -78,6 +78,19 @@ export function planOf(st: HubState, now = Number(st.now)): Plan {
   return { pot, promised, fees, short, runsOut: short ? runsOut(pot, st.obligations) : undefined, lines }
 }
 
+/** Seconds a helper gets to start a transfer home, on top of what the transfer takes. */
+const START = 600
+
+/**
+ * Seconds until `need` can leave from Stellar, when part of it is on another
+ * network and has to come home first. 0 when it is all there, or when even
+ * the whole pot does not cover it.
+ */
+export function comesHomeIn(st: HubState, need: bigint): number {
+  if (st.vault_balance - st.tips_owed >= need || counted(st) < need) return 0
+  return START + Math.max(0, ...st.pockets.filter(p => p.kind.tag === 'Spoke' && p.e > 0n).map(p => Number(p.band.sla_secs)))
+}
+
 /**
  * What has come in so far, at least: what was given by name, or the pot and
  * what is known to have been paid from it, when more came without a name.

@@ -30,6 +30,8 @@
 .field input::placeholder { color: #ffffff5e; }
 .field input[aria-invalid="true"] { border-color: #ffb3b3; }
 .field-problem { padding-inline: 4px; font-size: 12.5px; color: #ffd9d9; overflow-wrap: anywhere; }
+/* Two short fields that belong together. */
+.form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); align-items: start; gap: 12px; }
 .field-big input { height: 78px; padding: 0 84px 0 22px; border-radius: 22px; font-size: 38px; font-weight: 560; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
 .field-big .field-box > i { right: 24px; font-size: 16px; }
 
@@ -41,6 +43,10 @@
 .choice input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .choice label:has(:checked) { background: #fff; color: #134aa4; box-shadow: var(--lm-shadow); }
 .choice label:has(:focus-visible) { outline: 3px solid #fff; outline-offset: 3px; }
+
+/* A form inside a network's window. */
+.target-form { margin-top: 18px; }
+.reward-form { max-width: 560px; }
 
 .submit { justify-self: start; min-width: 190px; }
 .submit .lm-slide-label { font-variant-numeric: tabular-nums; }

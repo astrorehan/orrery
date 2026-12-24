@@ -23,12 +23,12 @@ agents, and for people, in two roles:
 | Hub wasm | `stellar contract build --manifest-path contracts/hub/Cargo.toml` | Writes `target/wasm32v1-none/release/orrery_hub.wasm` (about 76 KB) |
 | Desk tests | `cargo test -p orrery-desk` | 19 tests against the deployed hub's wasm |
 | Mock venue tests | `cargo test -p orrery-venue-mock` | 3 tests |
-| Spoke tests | `cd contracts/spoke && forge test` | 18 tests, including a 1,000-run fuzz. Needs no network and no git submodules. |
+| Spoke tests | `cd contracts/spoke && forge test` | 19 tests, including a 1,000-run fuzz. Needs no network and no git submodules. |
 | Spoke fork tests | `npm run fork-test -- [spoke]` | 7 tests per deployed spoke, on a fork of its chain, against Circle's real CCTP V2 contracts. Needs each chain's public RPC; skipped by plain `forge test`. |
 | Spoke lint | `cd contracts/spoke && forge lint` | Expected: no findings |
-| TypeScript | `npm run typecheck && npm test` | 107 tests. They fail if the laws or the error codes drift from Rust, or if a lockfile points at anything but the public npm registry. |
+| TypeScript | `npm run typecheck && npm test` | 113 tests. They fail if the laws or the error codes drift from Rust, or if a lockfile points at anything but the public npm registry. |
 | Verify | `npm run verify` | Rebuilds the hub, desk, venue and spoke and compares them with what is deployed. Expected: "every contract on chain is this source". The wasm records rustc 1.100.1 and stellar CLI 30.0.1; another toolchain gives other bytes. `-- --no-build` reuses the last build. |
-| Site | `cd web && npm run lint && npm test` | ESLint with the rules of hooks (expected: no findings), then 63 tests covering event filters and recorded runs, the site's own copy of the laws (check order and exact edges), how far a try on the challenge gets and why it is refused, what a plan promises and lacks, splitting a bill, a payout from first to last, pasted lists, the links that hand out a key, its addresses, error codes, XDR and QR codes |
+| Site | `cd web && npm run lint && npm test` | ESLint with the rules of hooks (expected: no findings), then 68 tests covering event filters and recorded runs, the site's own copy of the laws (check order and exact edges), how far a try on the challenge gets and why it is refused, what a plan promises and lacks, the targets an owner sets for a network, splitting a bill, a payout from first to last, pasted lists, the links that hand out a key, its addresses, error codes, XDR and QR codes |
 | Landing page cost | `node web/bench/landing.mjs <url>` | CPU and frames by section on a built site. Needs Playwright (`PLAYWRIGHT` names its folder). Results: [docs/performance.md](docs/performance.md) |
 
 GitHub Actions runs the hub, desk, venue, spoke, TypeScript and site tests, and
@@ -65,6 +65,7 @@ contracts/spoke/src/          OrrerySpoke.sol (keyless, immutable), CCTP interfa
 ts/config.ts                  chains/*.json, deployments.json, keys; writeAtomic() for state files
 ts/cctp.ts, ts/iris.ts        CCTP V2 messages (mirrors cctp.rs and the spoke); Circle's attestation service
 ts/laws.ts                    TypeScript copy of laws.rs, used by the Pilot to plan moves
+ts/fleet.ts                   which treasuries the agents serve: the live one, and the desk's with vaults on other networks
 ts/hub.ts                     typed client for the hub; CODES mirrors the hub's and desk's errors.rs
 ts/desk.ts                    typed client, npm run desk and the keeper that pays the other treasuries' due payouts
 ts/relayer.ts, ts/pilot.ts    the hub's two off-chain agents; neither holds power over the treasury
@@ -81,6 +82,7 @@ ts/drill.ts                   live drills: a flight nobody relays (outage), a pa
 ts/ttl.ts                     npm run ttl: pays for every entry the live treasury, the desk and the examples read
 ts/books.ts                   the hub's count against every chain's balances (web/src/data/books.ts)
 chains/*.json                 one file per chain; deployments.json says what is live
+web/src/data/vault.ts         a vault's address before it exists (CREATE2); the site and the relayer share it
 web/src/data/                 what the site reads and computes: its copy of the laws, codes, XDR, plans, payments, the graph's flows
 web/src/pages/treasury/       one file per tab of a treasury
 demo/plans/                   the examples' payout lists, as npm run desk -- plan takes them
@@ -117,7 +119,11 @@ scripts/ensure-deps.mjs       installs dependencies on a fresh clone before a co
    (6xx for the desk) and to `CODES` in `ts/hub.ts`.
 7. **The spoke has no owner and no upgrade path.** Changing it means
    deploying again. Spokes cannot be unregistered, so a new spoke also means
-   a new hub (`npm run deploy -- --fresh arc`).
+   a new hub (`npm run deploy -- --fresh arc`). Treasuries opened on the site
+   put their vaults up from `contracts/spoke/OrrerySpoke.json`, and the agents
+   serve only the addresses that follow from it: with other code there, every
+   vault already up would stop being served. Add new code beside it, never in
+   its place.
 8. **After a hub change**, run the full `cargo test`. The soak and the world
    properties are the tests that found real bugs; see
    [docs/decisions.md](docs/decisions.md).
@@ -143,8 +149,9 @@ scripts/ensure-deps.mjs       installs dependencies on a fresh clone before a co
 
 Comet Club, the live treasury on seven networks, is the `hub.contractId` field
 in [deployments.json](deployments.json). `ORRERY_HUB` points every command
-below at another one. A treasury opened on the site has a single pocket, so
-there is nothing to move in it, only due payouts to send.
+below at another one. A treasury opened on the site starts with a single
+pocket, where there is nothing to move, only due payouts to send. Once its
+owner adds a network, the same loop works there.
 
 ### The loop
 

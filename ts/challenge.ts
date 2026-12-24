@@ -404,7 +404,7 @@ async function follow(id: bigint, startLedger: number, mover: Keypair, before: H
   const deadline = flight ? Number(flight.deadline - before.now) : 600;
   let relayer: Relayer | undefined;
   if (evmAccount()) {
-    relayer = new Relayer({ stellarKey: mover, log: (l) => say(`    ${l}`), stateFile: "", lookbackLedgers: 5 });
+    relayer = new Relayer({ stellarKey: mover, log: (l) => say(`    ${l}`), stateFile: "", alone: true, lookbackLedgers: 5 });
     void relayer.start();
     say(`    relaying it ourselves (EVM_KEY_FILE is set)`);
   } else {

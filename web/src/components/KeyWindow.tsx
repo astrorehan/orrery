@@ -77,6 +77,7 @@ function Ask({ be, state }: { be: Key; state: HubState }) {
       {be === 'guardian' && <Choice label="Every payout waits first, so there is time to stop it" value={notice} onPick={setNotice} options={WAITS} />}
       <LinkCard title={be === 'guardian' ? 'Send this to someone you trust' : 'Send this to whoever takes over'} link={`${linkTo(id, 'people')}?be=${be}${be === 'guardian' ? `&notice=${notice}` : ''}`} />
       <p className="form-note">They agree in their own browser and send you a link back. Nothing changes before you open that one.</p>
+      {be === 'guardian' && <p className="form-note">Set up other networks first: with a guardian, this site cannot add or change them yet.</p>}
     </div>
   )
 }

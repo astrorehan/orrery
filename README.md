@@ -99,11 +99,13 @@ public; it does not make the owner honest.
 
 ![Comet Cup, an example treasury: who put money in, what is in the pot, and who gets paid](docs/treasury.jpg)
 
-**One limit to know first.** A treasury opened on the site keeps its money on
-Stellar, and collects and pays on all seven networks. Strangers can put money
-in and send payouts that are due; with one pot, there is nothing to move.
-Comet Club was deployed from the command line, with a vault of its own on each
-of the other six.
+**Money on more than one network.** A treasury starts with one pot, on
+Stellar, and already collects and pays on all seven networks. Its owner can
+add a vault of its own on any of the other six: pick the network, say how much
+to keep there, and sign once on Stellar. No wallet or gas is needed on the
+other side. The vault's address follows from the treasury, so anyone can put
+it up and nobody can put anything else there; this project's relayer does it.
+Every payout still leaves from Stellar, and what it needs comes home first.
 
 **Splitting a bill** is the short version. Paid 24 USDC for dinner for four?
 [Split a bill](https://useorrery.xyz/#/split) shows the 18 to get
@@ -214,9 +216,9 @@ power over any treasury. If they stop, nothing is lost: anyone can run them.
 | Hub (Rust) | 79 | Every law at its exact edge, random worlds where relayers stall, reorder and forge, a 10,000-action soak |
 | Desk (Rust) | 19 | Opening, giving, planning and paying, against the deployed hub's wasm |
 | Mock venue (Rust) | 3 | Its shares and its rate |
-| Spoke (Solidity) | 18 | With a 1,000-run fuzz. 7 more per chain run on forks, against Circle's real CCTP contracts (3 on Arc, whose native USDC a fork cannot move) |
-| Agents and tools (TypeScript) | 107 | The laws and codes against Rust, messages, the relayer, MCP, the desk, wallet calls against viem |
-| Site (TypeScript) | 56 | The laws, plans, bill splits, receipts, pasted lists, links and codes |
+| Spoke (Solidity) | 19 | With a 1,000-run fuzz. 7 more per chain run on forks, against Circle's real CCTP contracts (3 on Arc, whose native USDC a fork cannot move) |
+| Agents and tools (TypeScript) | 113 | The laws and codes against Rust, messages, the relayer, whom it serves and what it may spend, MCP, the desk, wallet calls and vault addresses against viem |
+| Site (TypeScript) | 68 | The laws, targets, plans, bill splits, receipts, pasted lists, links and codes |
 | Mutants | 292 of 301 caught | Changes made on purpose to the laws and the ledger. The other 9 change no answer ([docs/mutation.json](docs/mutation.json)) |
 
 After every action, the random worlds check that nothing leaves except approved
@@ -259,8 +261,9 @@ account, with an on-chain WebAuthn verifier, that owns Comet Club.
 **Not done:**
 - Mainnet, and an audit.
 - A real group. Nobody has run a real event or club on it yet.
-- Networks of its own or a venue for a treasury opened on the site. The
-  contracts take both; the site has no page for them yet.
+- A venue for a treasury opened on the site, and a new network for one that
+  already has a guardian (both keys must sign it). The contracts take both;
+  the site has no page for them yet.
 - Shared ownership in the site. The contract takes any Stellar account as the
   owner, a multisig or a smart account included.
 - A real yield venue.

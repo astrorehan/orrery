@@ -17,7 +17,7 @@ const BUSY_RPC = -32004
 /** Milliseconds before a busy endpoint is asked again. */
 const WAITS = [700, 2000]
 
-async function jsonRpc<T>(url: string, method: string, params: unknown, signal?: AbortSignal): Promise<T> {
+export async function jsonRpc<T>(url: string, method: string, params: unknown, signal?: AbortSignal): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     const response = await fetch(url, {
       method: 'POST',
@@ -181,6 +181,10 @@ export async function spokeLogs(rpc: string, spoke: string, from: number, to: nu
   const logs = await jsonRpc<(EvmLog & { removed?: boolean })[]>(rpc, 'eth_getLogs', [{ address: spoke, topics: [[PAYMENT_TOPIC, RECEIPT_TOPIC]], fromBlock: `0x${from.toString(16)}`, toBlock: `0x${to.toString(16)}` }], signal)
   return logs.filter(l => !l.removed && l.blockNumber && l.transactionHash)
 }
+
+/** Whether a contract is up at an address on an EVM chain. */
+export const isUp = async (rpc: string, address: string, signal?: AbortSignal): Promise<boolean> =>
+  await jsonRpc<string>(rpc, 'eth_getCode', [address, 'latest'], signal) !== '0x'
 
 /** A USDC balance on an EVM chain, in 6-decimal units. */
 export async function erc20Balance(rpc: string, token: string, holder: string, signal?: AbortSignal): Promise<bigint> {
