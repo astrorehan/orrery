@@ -4,6 +4,7 @@
 
 import errorsSource from '../../../contracts/hub/src/errors.rs?raw'
 import deskErrorsSource from '../../../contracts/desk/src/errors.rs?raw'
+import type { Realm } from 'letmein-stellar'
 import { parseCodes, type LawCode } from './codes.ts'
 import type { PocketKind } from './model.ts'
 
@@ -48,6 +49,8 @@ export interface Deployments {
   spokes: Record<string, SpokeDeployment>
   venues?: Record<string, VenueDeployment>
   desk?: DeskDeployment
+  /** The contracts for owners with a LetMeIn passkey, and Orrery's client ID at Google: a `Realm` of the letmein-stellar package. */
+  letmein?: Realm
   evidence: Record<string, unknown>
   /** Earlier hubs, oldest first. */
   history?: RetiredHub[]

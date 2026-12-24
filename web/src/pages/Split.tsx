@@ -16,7 +16,7 @@ import { useUnready } from '../components/useUnready.ts'
 import { activeOf, useAccounts } from '../data/account.ts'
 import { billCard, billPayout, splitBill, FORWARD_FEE, type Bill } from '../data/bill.ts'
 import { DESK, PAID_BILL, SPOKES } from '../data/config.ts'
-import { NAME_MAX, bytesIn, openTreasury, planPayouts } from '../data/desk.ts'
+import { NAME_MAX, bytesIn, newSalt, openTreasury, planPayouts } from '../data/desk.ts'
 import { keepPlan } from '../data/draft.ts'
 import { CENT, short, usdcExact, usdcPlain } from '../data/format.ts'
 import { PEOPLE_MAX } from '../data/kinds.ts'
@@ -41,6 +41,7 @@ export function Split() {
   const [network, setNetwork] = useState('')
   const [tried, setTried] = useState(false)
   const [opened, setOpened] = useState<string>()
+  const [salt] = useState(newSalt)
   const action = useAction()
   const mine = who === 'me'
   const to = address.trim()
@@ -72,7 +73,7 @@ export function Split() {
     }
     await action.run(async say => {
       const owner = mine ? await allowUsdc(say) : me
-      const result = await openTreasury(billCard(label, bill), say, owner)
+      const result = await openTreasury(billCard(label, bill), salt, say, owner)
       const { id } = result
       setOpened(id)
       remember(id)

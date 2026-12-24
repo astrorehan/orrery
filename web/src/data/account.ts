@@ -2,10 +2,13 @@
 // account in this browser with WebCrypto's Ed25519, and friendbot funds it.
 // Its key stays in this browser's storage, is sent nowhere, and can be copied
 // out as a secret seed. Or the visitor signs with their own wallet, Varial
-// (called Freighter until 2026).
+// (called Freighter until 2026). An owner may also hold their treasuries with
+// a LetMeIn account (letmein-key.ts): a contract that opens with a passkey. It
+// agrees to calls, and this browser's account sends them and pays the fees.
 
 import { useSyncExternalStore } from 'react'
 import { FRIENDBOT, PASSPHRASE } from './config.ts'
+import { fromText, toText, type LetMeInKey } from './letmein.ts'
 import { consentPayload, envelope, feeBump, fromBase64, isStrkey, signaturePayload, strkey, toBase64, toHex, unstrkey, type Call, type Consent, type Signature } from './xdr.ts'
 
 /** WebCrypto, and so signing, exists only on https and localhost; friendbot only on testnet. */
@@ -18,6 +21,8 @@ export interface Accounts {
   browser?: string
   /** The visitor's own wallet, while it is connected. */
   wallet?: string
+  /** The visitor's LetMeIn account, while this browser has a passkey that is in it. It only owns treasuries. */
+  letmein?: string
   /** Whether the browser account's key has been copied out, or came from a copy: without one it goes when this browser's storage does. */
   kept?: boolean
 }
@@ -32,6 +37,8 @@ export interface Signer {
 
 const KEY = 'orrery.account'
 const WALLET = 'orrery.wallet'
+/** The LetMeIn account and this browser's way into it, as letmein.ts writes them. */
+const LETMEIN = 'orrery.letmein'
 /** The account whose key is known to exist outside this browser. */
 const KEPT = 'orrery.kept'
 /** The key's home before accounts outlived their tab. */
@@ -65,9 +72,16 @@ function saved(): Saved | undefined {
   }
 }
 
+/** The visitor's LetMeIn account, or the one this browser has asked for. */
+export function letmeinKey(): LetMeInKey | undefined {
+  const text = get(LETMEIN)
+  try { return text ? fromText(text) : undefined } catch { return undefined }
+}
+
 function read(): Accounts {
   const browser = saved()?.address
-  return { browser, wallet: get(WALLET) ?? undefined, kept: !!browser && get(KEPT) === browser }
+  const letmein = letmeinKey()
+  return { browser, wallet: get(WALLET) ?? undefined, letmein: letmein?.rule === undefined ? undefined : letmein.home.account, kept: !!browser && get(KEPT) === browser }
 }
 
 let current: Accounts = typeof window === 'undefined' ? {} : read()
@@ -79,25 +93,32 @@ function update() {
 
 function subscribe(changed: () => void) {
   const elsewhere = (e: StorageEvent) => {
-    if (e.key === KEY || e.key === WALLET || e.key === KEPT) update()
+    if (e.key === KEY || e.key === WALLET || e.key === KEPT || e.key === LETMEIN) update()
   }
   listeners.add(changed)
   window.addEventListener('storage', elsewhere)
   return () => { listeners.delete(changed); window.removeEventListener('storage', elsewhere) }
 }
 
+/** None of it is secret: the passkey itself stays in the phone or the password manager. */
+export function keepLetMeIn(key: LetMeInKey | undefined) {
+  put(LETMEIN, key ? toText(key) : null)
+  update()
+}
+
 /** This visitor's accounts, kept up to date in every tab. */
 export const useAccounts = (): Accounts => useSyncExternalStore(subscribe, () => current, () => current)
 export const accounts = () => current
-/** The account that signs when nothing asks for a particular one. */
+/** The account that signs and pays when nothing asks for a particular one. */
 export const activeOf = (a: Accounts) => a.wallet ?? a.browser
-export const holds = (a: Accounts, address?: string) => !!address && (a.browser === address || a.wallet === address)
+export const holds = (a: Accounts, address?: string) => !!address && (a.browser === address || a.wallet === address || a.letmein === address)
 
-async function sha256(bytes: Uint8Array): Promise<Uint8Array> {
+export async function sha256(bytes: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as BufferSource))
 }
 
-const networkId = () => sha256(new TextEncoder().encode(PASSPHRASE))
+/** The id of the network, which everything signed for it starts with. */
+export const networkId = () => sha256(new TextEncoder().encode(PASSPHRASE))
 
 /** What a signature of `tx` covers on this network. Its hash is the transaction's. */
 async function digestOf(tx: Uint8Array, bump = false): Promise<Uint8Array> {

@@ -133,7 +133,7 @@ function RoleLine({ visit: { id, role, me, state, givers, isMe }, plan, paid }: 
   return (
     <>
       <p className="role-line" data-role={role}>
-        <span className="role-face">{me && (role !== 'guest' || next || got || given) ? <Avatar seed={me} size={34} /> : role === 'guest' ? <Eye size={18} aria-hidden="true" /> : <KeyRound size={18} aria-hidden="true" />}</span>
+        <span className="role-face">{me && (role !== 'guest' || next || got || given) ? <Avatar seed={role === 'owner' ? state!.owner : me} size={34} /> : role === 'guest' ? <Eye size={18} aria-hidden="true" /> : <KeyRound size={18} aria-hidden="true" />}</span>
         <span><b>{who}</b> {what}</span>
         {only
           ? <button type="button" className="more" onClick={() => setAccount(true)}>Save your key<ArrowRight size={15} aria-hidden="true" /></button>

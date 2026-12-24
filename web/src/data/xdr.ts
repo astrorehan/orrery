@@ -205,7 +205,16 @@ function writeHead({ source, fee = 100, seq = 1n, maxTime }: Head, operations: n
 }
 
 /** A contract, one of its functions, and what it is given. */
-export interface Call { contract: string; fn: string; args?: Arg[] }
+export interface Call {
+  contract: string
+  fn: string
+  args?: Arg[]
+  /** The calls it makes in turn that need the same account's consent. */
+  inside?: Call[]
+}
+
+/** A call and every call listed inside it. */
+export const callsIn = ({ inside = [] }: Call): number => inside.reduce((sum, call) => sum + callsIn(call), 1)
 
 /** InvokeContractArgs. */
 function writeCall(w: Writer, { contract, fn, args = [] }: Call): Writer {
@@ -235,11 +244,17 @@ export function transaction({ contract, fn, args, auth = [], resources, ...head 
   return w.done()
 }
 
-/** SorobanAuthorizedInvocation: this call, and none that it makes in turn. */
-const writeAllowed = (w: Writer, call: Call): Writer => writeCall(w.u32(0), call).u32(0)
+/** SorobanAuthorizedInvocation: this call, and of those it makes in turn only the ones listed inside it. */
+function writeAllowed(w: Writer, call: Call): Writer {
+  const { inside = [] } = call
+  writeCall(w.u32(0), call).u32(inside.length)
+  for (const next of inside) writeAllowed(w, next)
+  return w
+}
 
 /** An account's consent to one call that another account sends: once, and until a ledger. */
 export interface Consent { who: string; nonce: bigint; until: number }
+/** `signature` is a key's 64 bytes. An account that is a contract (C…) has a form of its own, so there it is an SCVal, as XDR. */
 export interface SignedConsent extends Consent { signature: Uint8Array }
 
 /** What the signature of a consent covers (HashIDPreimage, ENVELOPE_TYPE_SOROBAN_AUTHORIZATION). */
@@ -255,10 +270,25 @@ export function authorization(call: Call, consent?: SignedConsent): Uint8Array {
   const w = new Writer()
   if (!consent) return writeAllowed(w.u32(0), call).done() // SOROBAN_CREDENTIALS_SOURCE_ACCOUNT
   const { who, nonce, until, signature } = consent
-  w.u32(1).u32(0).u32(0).fixed(unstrkey(who)).u64(nonce).u32(until) // SOROBAN_CREDENTIALS_ADDRESS, an account
-  writeArg(w, { vec: [{ map: [['public_key', { bytes: unstrkey(who) }], ['signature', { bytes: signature }]] }] })
+  w.u32(1) // SOROBAN_CREDENTIALS_ADDRESS
+  if (who.startsWith('C')) w.u32(1).fixed(unstrkey(who)) // a contract
+  else w.u32(0).u32(0).fixed(unstrkey(who)) // a key
+  w.u64(nonce).u32(until)
+  if (who.startsWith('C')) w.fixed(signature)
+  else writeArg(w, { vec: [{ map: [['public_key', { bytes: unstrkey(who) }], ['signature', { bytes: signature }]] }] })
   return writeAllowed(w, call).done()
 }
+
+/** The hash of these bytes is what the desk opens an owner's treasury under (`open` in contracts/desk). */
+export function treasurySeed(owner: string, salt: Uint8Array): Uint8Array {
+  const w = new Writer()
+  writeArg(w, { address: owner })
+  return w.fixed(salt).done()
+}
+
+/** The hash of these bytes is the id of a contract that `deployer` makes under `salt` (HashIDPreimage, ENVELOPE_TYPE_CONTRACT_ID). */
+export const contractIdPayload = (networkId: Uint8Array, deployer: string, salt: Uint8Array): Uint8Array =>
+  new Writer().u32(8).fixed(networkId).u32(0).u32(1).fixed(unstrkey(deployer)).fixed(salt).done()
 
 /** Kinds of envelope: a transaction, and a fee bump around one. */
 const TX = 2

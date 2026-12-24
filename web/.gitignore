@@ -1,3 +1,5 @@
 node_modules/
 dist/
+# The LetMeIn package comes built
+!vendor/letmein-stellar/dist/
 *.tsbuildinfo

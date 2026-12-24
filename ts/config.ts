@@ -77,6 +77,8 @@ export interface Deployments {
     ledger: number;
     deployedAt: string;
   };
+  /** The site's contracts for owners with a LetMeIn passkey: a `Realm` of the letmein-stellar package. */
+  letmein?: { clientId: string; directory: string; verifier: string; keys: string; shortestWait: number; highestLimit: string };
   desk?: {
     contractId: string;
     wasmHash: string;

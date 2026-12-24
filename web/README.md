@@ -23,6 +23,9 @@ guest), and what only someone else may do is shown as theirs, not hidden.
 Pages say network, target, transfer, reward and helper; the contracts' words
 (pocket, band, flight, tip, mover) stay in the docs.
 
+`public/privacy.html` says what the site keeps, what becomes public and what
+happens to a Google login. Change it with the code: Google links to it.
+
 ## Pages
 
 `src/main.tsx` picks the page and its frame (`src/components/Shell.tsx`):
@@ -82,6 +85,41 @@ simulates, signs, sends and waits. The signer is one of two
 - **An account made in this browser**, an Ed25519 key in localStorage, funded
   by friendbot. It can be copied out and pasted in on another device.
 - **The visitor's own wallet**, through Varial (Freighter's new name).
+
+A treasury's owner may also be a [LetMeIn](https://github.com/astrorehan/letmein)
+account: a contract that a passkey opens (`src/data/letmein-key.ts`, with the
+`letmein-stellar` package, which is in [`vendor`](vendor) until it is on npm). It cannot send a transaction, so the browser's
+account sends the owner's calls and pays for them, and has no say in them.
+
+- **It signs what the site built.** The call, and the calls it makes in turn
+  that need the owner (`inside`), are written here from what is on the page.
+  What a node suggests is never signed.
+- **The treasury knows its address only**, never its name.
+- **No payout before there is a guardian.** `planPayouts` in `src/data/desk.ts`,
+  the only way the site approves one, reads the treasury first
+  (`src/data/guard.ts`): payouts must wait (an hour, a day or three days), and a
+  guardian must hold a key that is not in this browser. Naming the guardian
+  sets both, with a wait of 14 days before the owner alone can replace them,
+  twice the week a new phone waits. Whoever stops halfway finds the next step
+  on the treasury's page. These are limits of this website on contracts that
+  don't have them: another program could have the same passkey approve without.
+- **Trying again on the same form opens no second treasury.** Its address follows from the owner
+  and a salt the form keeps, so the site works it out before it signs.
+- **The alarm needs an open app page.** `LetMeInAlarm` asks the network every 20
+  seconds while the site is open, about the last week, which is what a node
+  remembers. Nobody is told while it is closed.
+- **Half an answer is no answer.** If not every rule of the account can be read,
+  the site says so, and opens no treasury for it.
+- **Its passkey works on this site only.** Browsers tie a passkey to a domain.
+  A practice account opened on LetMeIn's own site comes in here as a new phone
+  does: with its spare key, after the wait. One with a Google login doesn't,
+  because that login was made for another app.
+- **The spare key** is the owner's Google login, or a practice one that anybody
+  can use, for trying it out. Google's goes to Orrery's own client ID and the
+  verifier and directory made for it (`letmein` in `deployments.json`). Its
+  window comes back to the front page, so `src/main.tsx` looks for it before it
+  draws anything. The console and `npm run preview` have other addresses, which
+  Google refuses: use the site, or `npm run dev` at `http://localhost:5180`.
 
 A giver with no USDC gets it on testnet's exchange, in the same step.
 

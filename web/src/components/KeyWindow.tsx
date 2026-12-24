@@ -14,10 +14,11 @@ import { Qr } from './Qr.tsx'
 import { Route } from './Route.tsx'
 import { linkTo } from './ShareWindow.tsx'
 import { useAction } from './useAction.ts'
-import { holds, useAccounts, type Accounts } from '../data/account.ts'
+import { activeOf, holds, useAccounts, type Accounts } from '../data/account.ts'
 import { unpackAgreement, type Agreement } from '../data/agreement.ts'
 import { duration, short } from '../data/format.ts'
-import { NOTICES, agreeTo, nameKey, type Key, type Notice } from '../data/keys.ts'
+import { LACK, NOTICES, byPasskey, isWait, lackOf, recoveryFor, type Notice } from '../data/guard.ts'
+import { agreeTo, nameKey, type Key } from '../data/keys.ts'
 import type { HubState } from '../data/model.ts'
 import { canSign } from '../data/signer.ts'
 import { refresh } from '../data/store.ts'
@@ -32,13 +33,23 @@ type Step = { at: 'ask' } | { at: 'agree' } | { at: 'finish'; agreement: Agreeme
 /** What this visitor has to do here, from the link they came with and the key they hold. */
 function stepFor(be: Key, link: URLSearchParams, state: HubState, mine: Accounts): Step {
   const by = be === 'guardian' ? state.owner : state.guardian
-  if (be === 'guardian' && state.guardian) return { at: 'no', why: 'It has a guardian already.' }
+  const lack = lackOf(state, address => holds(mine, address))
+  /** Its guardian stays, and agrees to a wait. */
+  const again = be === 'guardian' && state.guardian && state.notice === 0n
+  if (be === 'guardian' && state.guardian && !again) return { at: 'no', why: lack ? LACK[lack] : 'It has a guardian already.' }
   if (!by) return { at: 'no', why: 'Only a guardian can name a new owner, and it has none.' }
   if (be === 'owner' && holds(mine, state.owner)) return { at: 'no', why: 'You are the owner already.' }
   const agreed = link.get('agreed')
-  if (agreed === null) return holds(mine, by) ? { at: 'ask' } : { at: 'agree' }
+  if (agreed === null) {
+    if (holds(mine, by)) return { at: 'ask' }
+    if (again && activeOf(mine) !== state.guardian) return { at: 'no', why: 'Only its guardian can agree to this. Open the link where you hold that key.' }
+    return { at: 'agree' }
+  }
   const agreement = unpackAgreement(agreed)
   if (!agreement) return { at: 'no', why: 'Part of that link is missing. Copy all of it, or ask for it again.' }
+  if (be === 'guardian' && !isWait(agreement.notice)) return { at: 'no', why: 'That link gives the guardian no time to stop a payout. Ask them for a new one.' }
+  if (again && agreement.who !== state.guardian) return { at: 'no', why: 'That is not from its guardian. Remove the guardian first, to name another.' }
+  if (be === 'guardian' && byPasskey(state.owner) && holds(mine, agreement.who)) return { at: 'no', why: 'That key is in this browser too, so whoever takes it has both. Ask someone with a key of their own.' }
   return holds(mine, by) ? { at: 'finish', agreement, by } : { at: 'no', why: `This link is for the ${be === 'guardian' ? 'owner' : 'guardian'}. Open it where you hold that key.` }
 }
 
@@ -51,8 +62,8 @@ export function KeyWindow({ be, link, state, onClose }: { be: Key; link: URLSear
   return (
     <GlassWindow title={step.at === 'agree' ? be === 'guardian' ? `Be the guardian of ${name}?` : `Become the owner of ${name}?` : TITLE[be]} onClose={onClose}>
       {step.at === 'ask' ? <Ask be={be} state={state} />
-        : step.at === 'agree' ? <Agree be={be} notice={Number(link.get('notice')) || 86_400} wait={Number(state.recovery)} />
-        : step.at === 'finish' ? <Finish be={be} {...step} wait={Number(state.recovery)} onClose={onClose} />
+        : step.at === 'agree' ? <Agree be={be} notice={isWait(Number(link.get('notice'))) ? Number(link.get('notice')) : 86_400} state={state} />
+        : step.at === 'finish' ? <Finish be={be} {...step} state={state} onClose={onClose} />
         : <div className="done"><Icon3D name="guardian" size={104} /><p>{step.why}</p></div>}
     </GlassWindow>
   )
@@ -74,10 +85,11 @@ function Ask({ be, state }: { be: Key; state: HubState }) {
   const [notice, setNotice] = useState<Notice>(WAITS.some(w => w.id === now) ? now : '86400')
   return (
     <div className="form">
+      {be === 'guardian' && byPasskey(state.owner) && <p className="form-note">{state.guardian ? LACK.notice : 'A passkey owns this treasury, so this site approves no payout before it has a guardian. That is a rule of this site: the contract itself does not ask for one.'}</p>}
       {be === 'guardian' && <Choice label="Every payout waits first, so there is time to stop it" value={notice} onPick={setNotice} options={WAITS} />}
-      <LinkCard title={be === 'guardian' ? 'Send this to someone you trust' : 'Send this to whoever takes over'} link={`${linkTo(id, 'people')}?be=${be}${be === 'guardian' ? `&notice=${notice}` : ''}`} />
+      <LinkCard title={be === 'guardian' ? state.guardian ? 'Send this to your guardian' : 'Send this to someone you trust' : 'Send this to whoever takes over'} link={`${linkTo(id, 'people')}?be=${be}${be === 'guardian' ? `&notice=${notice}` : ''}`} />
       <p className="form-note">They agree in their own browser and send you a link back. Nothing changes before you open that one.</p>
-      {be === 'guardian' && <p className="form-note">Set up other networks first: with a guardian, this site cannot add or change them yet.</p>}
+      {be === 'guardian' && !state.guardian && <p className="form-note">Set up other networks first: with a guardian, this site cannot add or change them yet.</p>}
     </div>
   )
 }
@@ -95,7 +107,7 @@ const MAY: Record<Key, (wait: number) => [LucideIcon, string][]> = {
   ],
 }
 
-function Agree({ be, notice, wait }: { be: Key; notice: number; wait: number }) {
+function Agree({ be, notice, state }: { be: Key; notice: number; state: HubState }) {
   const { id, me } = useVisit()
   const [agreed, setAgreed] = useState<string>()
   const action = useAction()
@@ -109,12 +121,12 @@ function Agree({ be, notice, wait }: { be: Key; notice: number; wait: number }) 
   }
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    void action.run(async say => setAgreed(await agreeTo(id, be, notice, say)))
+    void action.run(async say => setAgreed(await agreeTo(id, be, notice, state, say)))
   }
   return (
     <form className="form" onSubmit={submit}>
       <ul className="can">
-        {MAY[be](be === 'guardian' ? notice : wait).map(([Icon, text]) => <li key={text}><Icon size={18} aria-hidden="true" />{text}</li>)}
+        {MAY[be](be === 'guardian' ? notice : Number(state.recovery)).map(([Icon, text]) => <li key={text}><Icon size={18} aria-hidden="true" />{text}</li>)}
         {be === 'guardian' && <li className="cannot"><Lock size={18} aria-hidden="true" />Not pay anyone: only the owner can</li>}
       </ul>
       <div className="form-foot">
@@ -126,15 +138,16 @@ function Agree({ be, notice, wait }: { be: Key; notice: number; wait: number }) 
   )
 }
 
-function Finish({ be, agreement, by, wait, onClose }: { be: Key; agreement: Agreement; by: string; wait: number; onClose: () => void }) {
+function Finish({ be, agreement, by, state, onClose }: { be: Key; agreement: Agreement; by: string; state: HubState; onClose: () => void }) {
   const { id } = useVisit()
   const [hash, setHash] = useState<string>()
   const action = useAction()
   const who = short(agreement.who, 4, 4)
+  const wait = Number(state.recovery)
   const submit = (e: FormEvent) => {
     e.preventDefault()
     void action.run(async say => {
-      setHash((await nameKey(id, be, by, agreement, say)).hash)
+      setHash((await nameKey(id, be, by, agreement, state, say)).hash)
       refresh(id)
     })
   }
@@ -150,7 +163,7 @@ function Finish({ be, agreement, by, wait, onClose }: { be: Key; agreement: Agre
       ) : (
         <>
           <h3>They agree.</h3>
-          <p><Account address={agreement.who} /> {be === 'guardian' ? `can then stop a payout, and every payout waits ${duration(agreement.notice)}. The rules change only if you both sign.` : `becomes the owner in ${duration(wait)}, unless the present one objects.`}</p>
+          <p><Account address={agreement.who} /> {be === 'guardian' ? `can then stop a payout, and every payout waits ${duration(agreement.notice)}. The rules change only if you both sign, and to remove them alone you wait ${duration(Number(recoveryFor(state)))}.` : `becomes the owner in ${duration(wait)}, unless the present one objects.`}</p>
           <div className="form-foot"><Submit icon={be === 'guardian' ? ShieldCheck : KeyRound} busy={action.busy} disabled={!canSign}>{be === 'guardian' ? 'Name them guardian' : 'Propose them'}</Submit></div>
           <Problem>{action.error}</Problem>
         </>

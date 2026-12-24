@@ -12,8 +12,10 @@ import { ShareWindow } from '../components/ShareWindow.tsx'
 import { PageHead, sectionName } from '../components/Shell.tsx'
 import { collection } from '../data/bill.ts'
 import { isExample, PAID_BILL } from '../data/config.ts'
+import { holds, useAccounts } from '../data/account.ts'
 import { NAME_MAX } from '../data/desk.ts'
 import { toPlan } from '../data/draft.ts'
+import { LACK, lackOf } from '../data/guard.ts'
 import { isKey, type Key } from '../data/keys.ts'
 import { KINDS } from '../data/kinds.ts'
 import { remember } from '../data/mine.ts'
@@ -66,6 +68,9 @@ export function Treasury({ place, reduced }: { place: Place; reduced: boolean })
     if (next.size || asked.size) { setAsked(noted(id, next)); setAct(actOf(next)) }
   }
   const found = !!state
+  const mine = useAccounts()
+  /** What the owner has to do before this site approves a payout. */
+  const lack = role === 'owner' && state ? lackOf(state, address => holds(mine, address)) : undefined
   useEffect(() => {
     if (found && !isExample(id)) remember(id)
   }, [found, id])
@@ -115,6 +120,14 @@ export function Treasury({ place, reduced }: { place: Place; reduced: boolean })
         </header>
       ) : <PageHead title={sectionName(section)}>{actions}</PageHead>}
 
+      {lack && (
+        <p className="frozen key-change to-do">
+          <Icon3D name="guardian" size={28} />
+          <span><b>No payouts yet.</b> {LACK[lack]}</span>
+          {lack !== 'apart' ? <span className="sure"><button type="button" onClick={() => setAct('guardian')}>{lack === 'guardian' ? 'Name one' : 'Ask them'}</button></span>
+            : section !== 'people' && <span className="sure"><a href={treasuryHref(id, 'people')}>People</a></span>}
+        </p>
+      )}
       {section === 'overview' && <Overview onAct={show} />}
       {section === 'payouts' && <Payouts onAct={show} />}
       {section === 'activity' && <Activity />}
@@ -124,7 +137,7 @@ export function Treasury({ place, reduced }: { place: Place; reduced: boolean })
       {(act === 'put' || act === 'cover') && <PutIn from={asked.get('put') === 'network' ? 'network' : undefined} cover={act === 'cover'} ask={asking.get(id)} onClose={close} />}
       {act === 'get' && <GetPaid label={(asked.get('get') ?? '').slice(0, NAME_MAX)} after={BigInt(/^\d{1,18}$/.exec(asked.get('after') ?? '')?.[0] ?? 0)} onClose={close} />}
       {act === 'payout' && <PayoutWindow key={asked.toString()} number={asked.get('payout') ?? ''} wallet={asked.get('via') === 'network'} onClose={close} />}
-      {act === 'plan' && <PlanWindow onClose={close} />}
+      {act === 'plan' && (lack ? state && <KeyWindow be="guardian" link={new URLSearchParams()} state={state} onClose={close} /> : <PlanWindow onClose={close} />)}
       {(act === 'guardian' || act === 'owner') && state && <KeyWindow key={asked.toString()} be={act} link={asked} state={state} onClose={close} />}
       {(act === 'share' || act === 'opened') && <ShareWindow onClose={close} opened={act === 'opened'} />}
     </main>

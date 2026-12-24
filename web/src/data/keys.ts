@@ -7,6 +7,8 @@
 
 import { packAgreement, type Agreement } from './agreement.ts'
 import { landed } from './desk.ts'
+import { isWait, recoveryFor } from './guard.ts'
+import type { HubState } from './model.ts'
 import { AuthError } from './rpc.ts'
 import { agree, call, type OnStage, type Sent } from './signer.ts'
 import type { Arg } from './xdr.ts'
@@ -14,27 +16,22 @@ import type { Arg } from './xdr.ts'
 export type Key = 'guardian' | 'owner'
 export const isKey = (text: string | null): text is Key => text === 'guardian' || text === 'owner'
 
-/** How long everyone sees a payout before it can go, in seconds. */
-export const NOTICES = { '0': 'None', '3600': '1 hour', '86400': '1 day', '259200': '3 days' }
-export type Notice = keyof typeof NOTICES
-
-/** Seconds one key alone must wait to replace the other, on a treasury opened here. The contract wants it at least as long as the notice. */
-export const RECOVERY = 259_200n
-
 /** The call that both sign. A new owner is proposed: the present one has the recovery delay to object. */
-const change = (key: Key, notice: number): [fn: string, args: (who: string) => Arg[]] => key === 'guardian'
-  ? ['set_guardian', who => [{ address: who }, { u64: BigInt(notice) }, { u64: RECOVERY }]]
-  : ['propose_owner', who => [{ address: who }]]
+function change(key: Key, notice: number, state: HubState): [fn: string, args: (who: string) => Arg[]] {
+  if (key === 'owner') return ['propose_owner', who => [{ address: who }]]
+  if (!isWait(notice)) throw new Error('That link gives the guardian no time to stop a payout. Ask for a new one.')
+  return ['set_guardian', who => [{ address: who }, { u64: BigInt(notice) }, { u64: recoveryFor(state) }]]
+}
 
 /** Agree to hold a key of this treasury. Returns what to send back. */
-export async function agreeTo(treasury: string, key: Key, notice: number, onStage?: OnStage): Promise<string> {
-  const [fn, args] = change(key, notice)
+export async function agreeTo(treasury: string, key: Key, notice: number, state: HubState, onStage?: OnStage): Promise<string> {
+  const [fn, args] = change(key, notice, state)
   return packAgreement({ ...await agree(treasury, fn, args, onStage), notice })
 }
 
 /** Name whoever agreed: `by` is the owner for a guardian, the guardian for a new owner. */
-export async function nameKey(treasury: string, key: Key, by: string, { notice, ...agreed }: Agreement, onStage?: OnStage): Promise<Sent> {
-  const [fn, args] = change(key, notice)
+export async function nameKey(treasury: string, key: Key, by: string, { notice, ...agreed }: Agreement, state: HubState, onStage?: OnStage): Promise<Sent> {
+  const [fn, args] = change(key, notice, state)
   try {
     return landed(await call(treasury, fn, () => args(agreed.who), { as: by, with: agreed, onStage }), 'Naming them')
   } catch (error) {

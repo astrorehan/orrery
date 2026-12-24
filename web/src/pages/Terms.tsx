@@ -27,11 +27,11 @@ export function Terms() {
           <p>Or connect a wallet: Varial on Stellar, or an Ethereum wallet to pay from another network. It shows you each transaction, and the site never sees its keys.</p>
         </Term>
         <Term icon="passkey" title="Privacy">
-          <p>No sign-up, cookies, analytics or tracking. Your browser keeps the account above, your name as you last typed it, the treasuries you opened or visited, a plan you have not signed yet, where you asked to be paid, and transfers still on their way; nobody else sees them.</p>
+          <p>No sign-up, cookies, analytics or tracking. Your browser keeps the account above, which passkey opens your LetMeIn account, your name as you last typed it, the treasuries you opened or visited, a plan you have not signed yet, where you asked to be paid, and transfers still on their way. Some of that information also becomes public when you send a transaction. <a className="inline" href="privacy.html">The privacy page</a> says what happens to a Google login, and what is public.</p>
           <p>The endpoints under Other services see your IP address, as any website does. When the Orrery console serves the page, it also reads the console’s <code>/api</code>.</p>
         </Term>
         <Term icon="antenna" title="Other services">
-          <p>Your browser reads public endpoints run by others: Stellar testnet RPC (<code>{new URL(RPC).host}</code>), the public RPC of {SPOKES.map(s => s.label).join(', ')}, Circle’s service that signs for transfers between networks (<code>{new URL(IRIS).host}</code>){FRIENDBOT && <>, and friendbot (<code>{new URL(FRIENDBOT).host}</code>)</>}. Explorer links lead to <code>{new URL(stellar.explorer).host}</code> and each network’s explorer. Their own terms and privacy policies apply.</p>
+          <p>Your browser reads public endpoints run by others: Stellar testnet RPC (<code>{new URL(RPC).host}</code>), the public RPC of {SPOKES.map(s => s.label).join(', ')}, Circle’s service that signs for transfers between networks (<code>{new URL(IRIS).host}</code>){FRIENDBOT && <>, and friendbot (<code>{new URL(FRIENDBOT).host}</code>)</>}. Signing in with Google, if you choose to, opens <code>accounts.google.com</code>. Explorer links lead to <code>{new URL(stellar.explorer).host}</code> and each network’s explorer. Their own terms and privacy policies apply.</p>
           <p>The site’s Content-Security-Policy lets it reach only these endpoints, and run only its own scripts.</p>
         </Term>
         <Term icon="stop" title="No warranty">

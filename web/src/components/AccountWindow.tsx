@@ -1,5 +1,5 @@
 // The visitor's account: the one this browser made, its balance and its key,
-// or a wallet of their own.
+// or a wallet of their own; and a LetMeIn account to own treasuries with.
 
 import { useEffect, useState } from 'react'
 import { KeyRound, Wallet } from 'lucide-react'
@@ -9,6 +9,7 @@ import { Account, External } from './Bits.tsx'
 import { Avatar } from './Avatar.tsx'
 import { Field, Problem, Submit } from './Form.tsx'
 import { Icon3D } from './Icon3D.tsx'
+import { LetMeIn } from './LetMeIn.tsx'
 import { activeOf, connectWallet, create, disconnectWallet, hasWallet, markKept, restore, secret, useAccounts } from '../data/account.ts'
 import { usdc } from '../data/format.ts'
 import { canSign, usdcOf } from '../data/signer.ts'
@@ -92,6 +93,7 @@ export function AccountWindow({ onClose }: { onClose: () => void }) {
               : wallet === false && <External href={WALLET_HOME}>Not in this browser</External>}
         </div>
         <Problem>{problem ?? (canSign ? undefined : 'This page can sign only over https.')}</Problem>
+        {canSign && <LetMeIn />}
       </div>
     </GlassWindow>
   )

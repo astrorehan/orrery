@@ -278,6 +278,29 @@ function authAddress(entry: xdr.SorobanAuthorizationEntry): string | undefined {
 }
 
 /**
+ * What the node says a call needs signed, once every entry is found to be for
+ * that call: the same contract, function and arguments, and one entry for each
+ * address. The node only suggests these. One that lies could have the owner
+ * sign another payout, or the same one twice, and send it itself.
+ *
+ * What an entry says below its root needs no check. It counts only when the
+ * contract that was called makes that very call, and every call here goes to a
+ * contract we chose.
+ */
+export function onlyThisCall(entries: xdr.SorobanAuthorizationEntry[], contractId: string, method: string, args: xdr.ScVal[]): xdr.SorobanAuthorizationEntry[] {
+  const itself = new xdr.InvokeContractArgs({ contractAddress: Address.fromString(contractId).toScAddress(), functionName: method, args });
+  const asked = xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(itself).toXdr("base64");
+  const seen = new Set<string | undefined>();
+  for (const entry of entries) {
+    const who = authAddress(entry);
+    if (entry.rootInvocation.function.toXdr("base64") !== asked) throw new Error(`the node asked for a signature on something other than ${method}; nothing was signed`);
+    if (seen.has(who)) throw new Error(`the node asked ${who ?? "the sender"} to sign ${method} twice; nothing was signed`);
+    seen.add(who);
+  }
+  return entries;
+}
+
+/**
  * A call that other addresses must authorize: simulate to learn which, have
  * their signers sign, simulate again (signatures change the resources, and a
  * WebAuthn check is not cheap), then sign the envelope and submit.
@@ -291,7 +314,7 @@ async function invokeWithAuth<T>(s: Signers, contractId: string, method: string,
       .build();
   const first = await server.simulateTransaction(build([]));
   if (rpc.Api.isSimulationError(first)) throw simulationFailure(first);
-  const entries = (first as rpc.Api.SimulateTransactionSuccessResponse).result?.auth ?? [];
+  const entries = onlyThisCall((first as rpc.Api.SimulateTransactionSuccessResponse).result?.auth ?? [], contractId, method, args);
   const signed = await Promise.all(
     entries.map(async (entry) => {
       const who = authAddress(entry);
@@ -324,7 +347,7 @@ export async function refusedOnLedger(s: Signers, contractId: string, method: st
       .build();
   const first = await server.simulateTransaction(build([]));
   if (rpc.Api.isSimulationError(first)) throw simulationFailure(first);
-  const entries = (first as rpc.Api.SimulateTransactionSuccessResponse).result?.auth ?? [];
+  const entries = onlyThisCall((first as rpc.Api.SimulateTransactionSuccessResponse).result?.auth ?? [], contractId, method, args);
   const signed = await Promise.all(
     entries.map(async (entry) => {
       const who = authAddress(entry);

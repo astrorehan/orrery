@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b44ce" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="description" content="What Orrery's site keeps in your browser, what becomes public, and what happens to a Google login." />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <title>Privacy · Orrery</title>
+    <style>
+      body { margin: 0; background: linear-gradient(160deg, #0b44ce, #062a86 60%, #03164e) fixed; color: #dcebff; font: 16.5px/1.6 Inter, system-ui, sans-serif; }
+      main, header, footer { box-sizing: border-box; max-width: 720px; margin: 0 auto; padding: 0 22px; }
+      header { padding-top: 26px; }
+      header a { display: inline-flex; align-items: center; gap: 10px; color: #fff; font-size: 19px; font-weight: 600; letter-spacing: -.03em; text-decoration: none; }
+      h1 { margin: 44px 0 4px; color: #fff; font-size: 42px; line-height: 1.1; letter-spacing: -.05em; }
+      h2 { margin: 38px 0 8px; color: #fff; font-size: 22px; letter-spacing: -.03em; }
+      p { margin: 0 0 12px; }
+      ul { margin: 0 0 12px; padding-left: 20px; }
+      li { margin-bottom: 9px; }
+      b { color: #fff; }
+      a { color: #fff; }
+      footer { margin-top: 48px; padding-top: 18px; padding-bottom: 40px; border-top: 1px solid #ffffff2b; font-size: 14.5px; }
+      footer a { margin-right: 18px; }
+    </style>
+  </head>
+  <body>
+    <header><a href="./"><img src="./favicon.svg" alt="" width="30" height="30" />Orrery</a></header>
+    <main>
+      <h1>Privacy</h1>
+      <p>Last changed on 25 December 2026.</p>
+      <p>Orrery runs in your browser and on public test networks. It has no sign-up, no cookies, no analytics and no server that collects your data.</p>
+
+      <h2>What we get from Google</h2>
+      <p>Signing in with Google is optional. It gives a treasury’s owner a spare key, for the day their phone is gone. We ask Google for one thing: a signed login token. It holds your Google account’s ID number, and not your name, email address or picture. Your browser receives it, and no server of ours does. What happens next depends on what you do:</p>
+      <ul>
+        <li><b>Opening an account.</b> The page reads your ID number and discards the token. Only a hash made from your ID number is written to Stellar. Somebody who knows your ID number already could check that the hash is yours.</li>
+        <li><b>Asking for your account on a new phone.</b> A Stellar testnet node receives the whole token, including your ID number, when it checks your request. If the transaction reaches the ledger, anyone can read the token there and nobody can delete it, including us. The page says so before you do it. The token can approve that one request and nothing else.</li>
+      </ul>
+      <p>Approving payouts never uses Google. We use the token only for what you approved. We don’t sell it, share it with anyone else or use it for advertising.</p>
+
+      <h2>What is public</h2>
+      <p>Treasuries exist to be seen. All of this is on public ledgers for good, and nobody can delete it:</p>
+      <ul>
+        <li><b>On Stellar:</b> a treasury’s name and description, its owner’s and guardian’s addresses, who put money in, with the name they typed, every planned and paid payout with its label, and attempts on the challenge page that reach the ledger. A name an owner takes off is gone from the page, but not from the ledger’s history.</li>
+        <li><b>With a passkey:</b> your LetMeIn account’s name and address, the public part of its passkeys, and the hash of your Google ID number. The treasury itself shows only the address.</li>
+        <li><b>On other networks:</b> payments you send from your own Ethereum wallet, with your address, the amount, and the name or invoice number that goes with them.</li>
+      </ul>
+
+      <h2>What stays in your browser</h2>
+      <p>The site keeps these in this browser’s storage, and clearing the site’s data removes them:</p>
+      <ul>
+        <li>the test account it made for you, <b>with its secret key</b>, or the address of the wallet you connected</li>
+        <li>your LetMeIn account’s name and address, and which passkey opens it. The passkey itself is kept by your phone or your password manager</li>
+        <li>your name as you last typed it, and the treasuries you opened or visited</li>
+        <li>a plan you haven’t signed yet, an address you gave to be paid at, and transfers still on their way</li>
+      </ul>
+
+      <h2>Who else is involved</h2>
+      <p>Your browser connects to services run by others. Like any website, they can see your IP address and what you ask them:</p>
+      <ul>
+        <li>Vercel, which hosts this site. It fetches the record of older events from GitHub</li>
+        <li>the Stellar Development Foundation’s test network, and its faucet for test money</li>
+        <li>the public nodes of the other test networks, and Circle’s service for transfers between networks</li>
+        <li>Google, if you sign in with it, and your own wallet, if you connect one</li>
+      </ul>
+
+      <h2>Stopping</h2>
+      <p>You can remove Orrery from your Google account at <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a>. What is already on a ledger stays there.</p>
+
+      <h2>Questions</h2>
+      <p>Ask us at <a href="https://github.com/astrorehan/orrery/issues">github.com/astrorehan/orrery/issues</a>. Issues are public, so leave out anything private.</p>
+    </main>
+    <footer><a href="./">Home</a><a href="./#/terms">Terms</a><a href="https://github.com/astrorehan/orrery">GitHub</a></footer>
+  </body>
+</html>

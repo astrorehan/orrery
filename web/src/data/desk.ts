@@ -2,13 +2,14 @@
 // them (contracts/desk). One simulated call reads everything a treasury's
 // page shows; the calls below are what a person does there.
 
-import { accounts, create } from './account.ts'
+import { accounts, activeOf, create, holds, networkId, sha256 } from './account.ts'
 import { DESK, RPC } from './config.ts'
+import { byPasskey, mayPlan } from './guard.ts'
 import { kindOfCard, sharesFrom } from './kinds.ts'
 import { big, fromNative, payeeFrom, type HubState, type Payee } from './model.ts'
 import { READER, simulate } from './rpc.ts'
 import { call, problem, spend, type OnStage, type Sent } from './signer.ts'
-import type { Arg, Native } from './xdr.ts'
+import { contractIdPayload, strkey, treasurySeed, type Arg, type Call as ContractCall, type Native } from './xdr.ts'
 
 /** The limits in contracts/desk/src/lib.rs, in bytes. */
 export const NAME_MAX = 48
@@ -86,13 +87,37 @@ export const landed = (sent: Sent, what: string): Sent => {
   return sent
 }
 
-/** The opening event gives us the owner and the ledger clock for a first payout. */
-export async function openTreasury(card: Card, onStage?: OnStage, as?: string) {
-  const salt = crypto.getRandomValues(new Uint8Array(32))
-  const sent = landed(await call(DESK!, 'open', me => [{ address: me }, { bytes: salt }, cardArg(card)], { onStage, as }), 'Opening the treasury')
-  const opened = sent.events.find(e => e.name === 'opened')
-  if (!opened) throw new Error('The treasury was opened, but testnet did not say where. It is in this account’s history.')
-  return { id: String(opened.topics[0]), owner: String(opened.topics[1]), now: BigInt(Date.parse(opened.closedAt) / 1000) }
+/** 32 bytes that tell one treasury of an owner from the next. */
+export const newSalt = () => crypto.getRandomValues(new Uint8Array(32))
+
+/** Where the desk puts the treasury an owner opens with this salt. */
+const addressOf = async (owner: string, salt: Uint8Array) =>
+  strkey('C', await sha256(contractIdPayload(await networkId(), DESK!, await sha256(treasurySeed(owner, salt)))))
+
+/**
+ * Opens a treasury, and says where it is and what the ledger's clock says. Its
+ * address follows from the owner and the salt, so it is worked out here and
+ * not taken from an answer: what is signed next may be about it. Trying again
+ * with the same salt finds the treasury when only the answer was lost, and
+ * never opens a second one.
+ */
+export async function openTreasury(card: Card, salt: Uint8Array, onStage?: OnStage, as?: string) {
+  const owner = as ?? activeOf(accounts()) ?? await create()
+  const id = await addressOf(owner, salt)
+  try {
+    const sent = landed(await call(DESK!, 'open', () => [{ address: owner }, { bytes: salt }, cardArg(card)], { onStage, as: owner }), 'Opening the treasury')
+    const opened = sent.events.find(e => e.name === 'opened' && e.topics[0] === id && e.topics[1] === owner)
+    if (!opened) throw new Error('Testnet’s answer is not about the treasury this page asked for. Try again: it opens no second one.')
+    return { id, owner, now: BigInt(Date.parse(opened.closedAt) / 1000) }
+  } catch (error) {
+    const there = await readPage(id).catch(() => undefined)
+    if (there?.state.owner !== owner) {
+      // The answer was lost, not the call: it may still land.
+      if (error instanceof TypeError) throw new Error('Testnet did not answer. Try again in a moment: it opens no second treasury.', { cause: error })
+      throw error
+    }
+    return { id, owner, now: there.state.now }
+  }
 }
 
 /** Put USDC in under a name, buying the test USDC first if the account has none. */
@@ -117,9 +142,26 @@ export async function collect(treasury: string, message: Uint8Array, attestation
  */
 export const AT_ONCE = { Stellar: 8, Cctp: 4 }
 
-/** Approve payouts with one signature, the owner's. Those for now are paid in the same transaction. */
+/** What the desk asks of the treasury itself for one line of a plan. The owner has to agree to that too (`plan` in contracts/desk). */
+export const approvalOf = (contract: string, p: Planned): ContractCall => {
+  const args: Arg[] = [partyArg(p.payee), { i128: p.amount }, { i128: p.maxFee }, { u64: p.due }]
+  return p.count === 1
+    ? { contract, fn: 'approve_obligation', args }
+    : { contract, fn: 'approve_standing_order', args: [...args, { u64: p.every }, { u32: p.count }] }
+}
+
+/**
+ * Approve payouts with one signature, the owner's. Those for now are paid in
+ * the same transaction. A passkey's treasury is looked at again first: this is
+ * the only way the site has to approve a payout, so no page gets around it.
+ */
 export async function planPayouts(treasury: string, owner: string, payouts: Planned[], onStage?: OnStage): Promise<Sent> {
-  return landed(await call(DESK!, 'plan', () => [{ address: treasury }, { vec: payouts.map(payoutArg) }], { as: owner, onStage, watch: treasury }), 'The plan')
+  if (byPasskey(owner)) {
+    onStage?.('signing')
+    const no = mayPlan((await readPage(treasury)).state, owner, address => holds(accounts(), address))
+    if (no) throw new Error(no)
+  }
+  return landed(await call(DESK!, 'plan', () => [{ address: treasury }, { vec: payouts.map(payoutArg) }], { as: owner, onStage, watch: treasury, inside: payouts.map(p => approvalOf(treasury, p)) }), 'The plan')
 }
 
 /** Send payouts that are due. Anyone can: whom and how much was the owner's decision. */

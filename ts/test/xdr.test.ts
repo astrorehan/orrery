@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Address, Contract, FeeBumpTransaction, Keypair, StrKey, type Transaction, TransactionBuilder, authorizeInvocation, hash, nativeToScVal, xdr } from "@stellar/stellar-sdk";
-import { argBase64, authorization, consentPayload, deskAbout as webDeskAbout, envelope, feeBump, merge, signaturePayload, transaction, transfersInto as webTransfersInto } from "../../web/src/data/xdr.ts";
+import { argBase64, authorization, callsIn, consentPayload, contractIdPayload, deskAbout as webDeskAbout, envelope, feeBump, merge, signaturePayload, transaction, transfersInto as webTransfersInto, treasurySeed } from "../../web/src/data/xdr.ts";
 import { deskAbout, transfersInto } from "../stellar.ts";
 import { stellar } from "../config.ts";
 
@@ -68,4 +68,43 @@ test("an account's consent to somebody else's call is signed and written as the 
 
   const own = new xdr.SorobanAuthorizationEntry({ credentials: xdr.SorobanCredentials.sorobanCredentialsSourceAccount(), rootInvocation: invocation });
   assert.equal(Buffer.from(authorization(call)).toString("base64"), own.toXDR("base64"));
+});
+
+test("a smart account's consent, with the calls inside it, encodes as the SDK encodes it", async () => {
+  const treasury = StrKey.encodeContract(Buffer.alloc(32, 9));
+  const who = StrKey.encodeContract(Buffer.alloc(32, 11));
+  const approve = (due: bigint) => ({ contract: treasury, fn: "approve_obligation", args: [{ i128: 5n }, { u64: due }] });
+  const call = { contract, fn: "plan", args: [{ address: treasury }], inside: [approve(1n), approve(2n)] };
+  assert.equal(callsIn(call), 3);
+
+  const allowed = (on: string, functionName: string, args: xdr.ScVal[], subInvocations: xdr.SorobanAuthorizedInvocation[] = []) => new xdr.SorobanAuthorizedInvocation({
+    function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(new xdr.InvokeContractArgs({ contractAddress: Address.fromString(on).toScAddress(), functionName, args })),
+    subInvocations,
+  });
+  const inner = (due: bigint) => allowed(treasury, "approve_obligation", [nativeToScVal(5n, { type: "i128" }), nativeToScVal(due, { type: "u64" })]);
+  const invocation = allowed(contract, "plan", [Address.fromString(treasury).toScVal()], [inner(1n), inner(2n)]);
+  // What a smart account takes as a signature is up to it: any SCVal.
+  const signature = xdr.ScVal.scvVec([xdr.ScVal.scvU32(7)]);
+  const until = 1_234_567;
+  let signed: Uint8Array | undefined;
+  const signer = async (_: unknown, payload: Uint8Array) => { signed = payload; return { signatureScVal: signature }; };
+  const entry = await authorizeInvocation({ signer, publicKey: who, validUntilLedgerSeq: until, invocation, networkPassphrase: stellar.networkPassphrase!, authV2: false });
+  const nonce = BigInt((entry.credentials as unknown as { address: { nonce: bigint } }).address.nonce);
+  const consent = { who, nonce, until };
+  assert.deepEqual(Buffer.from(hash(Buffer.from(consentPayload(hash(Buffer.from(stellar.networkPassphrase!)), call, consent)))), Buffer.from(signed!));
+  assert.equal(Buffer.from(authorization(call, { ...consent, signature: new Uint8Array(signature.toXDR()) })).toString("base64"), entry.toXDR("base64"));
+});
+
+test("the address of a treasury is worked out as the network works it out", () => {
+  const network = hash(Buffer.from(stellar.networkPassphrase!));
+  for (const owner of [Keypair.random().publicKey(), StrKey.encodeContract(Buffer.alloc(32, 11))]) {
+    const salt = Buffer.alloc(32, 3);
+    const seed = Buffer.concat([Address.fromString(owner).toScVal().toXDR(), salt]);
+    assert.deepEqual(Buffer.from(treasurySeed(owner, salt)), seed);
+    const preimage = xdr.HashIdPreimage.envelopeTypeContractId(new xdr.HashIdPreimageContractId({
+      networkId: network,
+      contractIdPreimage: xdr.ContractIdPreimage.contractIdPreimageFromAddress(new xdr.ContractIdPreimageFromAddress({ address: Address.fromString(contract).toScAddress(), salt: hash(seed) })),
+    }));
+    assert.deepEqual(Buffer.from(contractIdPayload(network, contract, hash(seed))), Buffer.from(preimage.toXDR()));
+  }
 });

@@ -9,7 +9,7 @@ import { World } from '../components/World.tsx'
 import { AGENT_ACCOUNTS, CODES, DEPLOYMENTS, DESK, DESK_CODES, FROM, HISTORY, HUB, HUB_VERSION, REPO, SPOKES, VAULT, VENUES, stellarAccount, stellarTx, txUrl } from '../data/config.ts'
 import { LAWS } from '../data/codes.ts'
 import { AT_ONCE } from '../data/desk.ts'
-import { RECOVERY } from '../data/keys.ts'
+import { recoveryFor } from '../data/guard.ts'
 import { dateUtc, duration, short } from '../data/format.ts'
 import { treasuryHref } from '../data/route.ts'
 import { breakerProof, guardianRun, mandateProof, migrationRun, oldKeyProof, onHub, passkeyRun, payeeProof, recoveryRun, vetoProof, venueRun } from '../data/evidence.ts'
@@ -299,9 +299,9 @@ function Keys() {
         <li><Icon3D name="passkey" size={64} /><h2>The owner</h2><p>Approves payouts and cancels them: the only way money leaves. Can also stop transfers (<code>freeze</code>), bring everything home (<code>evacuate</code>), and end a pause (<code>unquarantine</code>).</p></li>
         <li><Icon3D name="guardian" size={64} /><h2>A guardian</h2><p>Optional. May <code>veto</code> any payout before it is paid. Cannot pay anyone.</p></li>
         <li><Icon3D name="mandate" size={64} /><h2>Both together</h2><p>Change the rules, add a network or a yield account, name a new owner or guardian.</p></li>
-        <li><Icon3D name="clock" size={64} /><h2>One key, after a wait</h2><p>The owner replaces or drops the guardian, which cannot stop it. The guardian names a new owner, unless the owner withdraws it. The wait is {duration(Number(RECOVERY))} on a treasury opened here, {delay} on Comet Club.</p></li>
+        <li><Icon3D name="clock" size={64} /><h2>One key, after a wait</h2><p>The owner replaces or drops the guardian, which cannot stop it. The guardian names a new owner, unless the owner withdraws it. The wait is {duration(Number(recoveryFor({ owner: 'G', recovery: 0n })))} on a treasury opened here, {duration(Number(recoveryFor({ owner: 'C', recovery: 0n })))} if a passkey owns it, and {delay} on Comet Club.</p></li>
       </ul>
-      <p>A treasury opened here starts with an owner and no guardian: that one key decides alone. Under People the owner can make every payout wait in public first, for up to 3 days, and name a guardian. That takes two links: one asks a person you trust, the other brings back their signature, because <code>set_guardian</code> needs both.</p>
+      <p>A treasury opened here starts with an owner and no guardian: that one key decides alone. It can be a key in the browser, a wallet, or a passkey on a phone through <External href="https://useletmein.xyz">LetMeIn</External>, a separate project: lose the phone and a login gets the owner back in, after a wait in which the old phone can say no. The alarm for that shows only while this site is open: nothing is sent to the owner, and Stellar’s nodes forget a request after about a week. Under People the owner can make every payout wait in public first, for up to 3 days, and name a guardian. That takes two links: one asks a person you trust, the other brings back their signature, because <code>set_guardian</code> needs both. For a treasury that a passkey owns, this site approves no payout before that is done. The contract itself doesn’t ask for it.</p>
       <h2>Comet Club’s keys</h2>
       <dl className="facts doc-facts">
               {passkey && <div><dt>Owner</dt><dd><External href={stellarAccount(passkey.account)} className="mono">{short(passkey.account, 6, 6)}</External></dd></div>}
@@ -519,7 +519,8 @@ function Status() {
           <li>Comet Club, Comet Cup, Team Halley and the paid bill use made-up names and real testnet transactions</li>
           {venue?.mock && <li>The yield venue: it pays a fixed {venue.aprBps !== undefined ? `${venue.aprBps / 100}% APR` : 'rate'} from a reserve, and its admin can only cut the rate, to show the breaker</li>}
           <li>CCTP, in the hub’s contract tests only; the spoke’s fork tests run against Circle’s real contracts</li>
-          <li>The owner’s passkey: a software authenticator, not a device</li>
+          <li>Comet Club’s passkey: a software authenticator, not a device</li>
+          <li>The practice login, one of the two spare keys for an owner with a LetMeIn passkey: anyone can sign in as anyone</li>
         </ul>
       </section>
       <section>

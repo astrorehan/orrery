@@ -12,6 +12,7 @@ import { routeOf, treasuryHref, type Place, type SectionId } from '../data/route
 import type { Reading } from '../data/store.ts'
 import { useVisit } from '../data/visit.ts'
 import { AccountWindow } from './AccountWindow.tsx'
+import { LetMeInAlarm } from './LetMeIn.tsx'
 import { Avatar } from './Avatar.tsx'
 import { Icon3D, iconImage } from './Icon3D.tsx'
 import '../styles/app.css'
@@ -144,7 +145,7 @@ export function AppShell({ page, place, children }: { page: string; place?: Plac
           <You inside={!!place} />
         </div>
       </header>
-      <div className="app-body">{children}</div>
+      <div className="app-body"><LetMeInAlarm />{children}</div>
     </div>
   )
 }
@@ -170,6 +171,7 @@ export function Footer({ app }: { app?: boolean }) {
         <small>Stellar testnet only. Not audited.</small>
         <nav aria-label="More">
           <a href="#/terms">Terms</a>
+          <a href="privacy.html">Privacy</a>
           <a href={REPO} target="_blank" rel="noreferrer">GitHub</a>
           {DATA_MODE !== 'chain' && <ConsoleLink />}
         </nav>
@@ -185,6 +187,7 @@ export function Footer({ app }: { app?: boolean }) {
         <a href="#/challenge">Challenge</a>
         <a href="#/docs">Docs</a>
         <a href="#/terms">Terms</a>
+        <a href="privacy.html">Privacy</a>
         <a href={REPO} target="_blank" rel="noreferrer">GitHub</a>
       </nav>
       <small>Stellar testnet only. Not audited. MIT licensed.</small>

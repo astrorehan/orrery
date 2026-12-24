@@ -3,14 +3,14 @@
 // site also gets the account what it needs first: test XLM from friendbot,
 // and test USDC from Stellar's own exchange.
 
-import { accounts, activeOf, signerFor, throwaway, type Signer } from './account.ts'
+import { accounts, activeOf, create, signerFor, throwaway, type Signer } from './account.ts'
 import { FRIENDBOT, HUB, RPC, USDC_ISSUER } from './config.ts'
-import { ContractError, READER, getTransaction, health, ledgerEntry, prepare, sendTransaction, simulate, transactionEvents, type ChainEvent } from './rpc.ts'
-import { MOST_FEE, accountBalance, accountKey, accountSequence, authorization, fromBase64, merge, transaction, transactionResultCode, trustline, trustlineBalance, trustlineKey, type Arg, type SignedConsent } from './xdr.ts'
+import { AuthError, ContractError, READER, getTransaction, health, ledgerEntry, prepare, sendTransaction, simulate, transactionEvents, type ChainEvent } from './rpc.ts'
+import { MOST_FEE, accountBalance, accountKey, accountSequence, authorization, fromBase64, merge, transaction, transactionResultCode, trustline, trustlineBalance, trustlineKey, type Arg, type Call as ContractCall, type SignedConsent } from './xdr.ts'
 
 export { canSign } from './account.ts'
 
-export type Stage = 'queued' | 'account' | 'funding' | 'usdc' | 'trustline' | 'signing' | 'confirm' | 'sending' | 'waiting'
+export type Stage = 'queued' | 'account' | 'funding' | 'usdc' | 'trustline' | 'signing' | 'confirm' | 'passkey' | 'sending' | 'waiting'
 
 export const STAGES: Record<Stage, string> = {
   queued: 'Waiting for the previous transaction…',
@@ -20,6 +20,7 @@ export const STAGES: Record<Stage, string> = {
   trustline: 'Letting it hold USDC…',
   signing: 'Checking and signing…',
   confirm: 'Confirm in your wallet…',
+  passkey: 'Confirm with your passkey…',
   sending: 'Sending…',
   waiting: 'Waiting for Stellar…',
 }
@@ -127,14 +128,41 @@ interface Call {
   watch?: string
   /** Another account's signature under the same call, where it needs two. */
   with?: SignedConsent
+  /** The calls it makes in turn that the owner has to agree to as well. A LetMeIn account signs those by name. */
+  inside?: ContractCall[]
 }
 
-async function callNow(contract: string, fn: string, args: (me: string) => Arg[], { as, watch = contract, with: other }: Call, onStage: OnStage): Promise<Sent> {
-  const me = await signer(as, onStage)
-  const callArgs = args(me.address)
-  const both = other && [authorization({ contract, fn, args: callArgs }), authorization({ contract, fn, args: callArgs }, other)]
+/** Ledgers a LetMeIn account's consent stays good: about five minutes. */
+const SOON = 60
+
+/**
+ * The consent of the visitor's LetMeIn account. What it covers is built here,
+ * from the call itself: nothing a node suggests is ever signed. The call is
+ * tried first, so most refusals show before anyone is asked for a passkey.
+ */
+async function letmeinConsent(who: string, payer: string, call: ContractCall, onStage: OnStage): Promise<SignedConsent> {
+  onStage('signing')
+  await prepare(RPC, payer, call.contract, call.fn, call.args ?? [])
+  const { agree } = await import('./letmein-key.ts')
+  const { latestLedger } = await health(RPC)
+  const consent = { who, nonce: crypto.getRandomValues(new BigInt64Array(1))[0], until: latestLedger + SOON }
+  onStage('passkey')
+  return { ...consent, signature: await agree(call, consent) }
+}
+
+async function callNow(contract: string, fn: string, args: (me: string) => Arg[], { as, watch = contract, with: other, inside }: Call, onStage: OnStage): Promise<Sent> {
+  const letmein = as !== undefined && as === accounts().letmein ? as : undefined
+  // A LetMeIn account cannot send a transaction: this browser's account does, and it pays the fee.
+  const me = await signer(letmein ? accounts().browser ?? await create() : as, onStage)
+  const callArgs = args(letmein ?? me.address)
+  const asked = { contract, fn, args: callArgs, inside }
+  const first = letmein ? authorization(asked, await letmeinConsent(letmein, me.address, asked, onStage)) : other && authorization(asked)
+  const both = first && [first, ...(other ? [authorization({ contract, fn, args: callArgs }, other)] : [])]
   return submit(me, async (seq, xlm) => {
-    const prepared = await prepare(RPC, me.address, contract, fn, callArgs, both)
+    const prepared = await prepare(RPC, me.address, contract, fn, callArgs, both).catch(error => {
+      if (letmein && !other && error instanceof AuthError) throw new Error('Your LetMeIn account no longer lets this phone in. Look at it under “You”.', { cause: error })
+      throw error
+    })
     // What a call pays for storage follows the size of the whole network's: it can outgrow the fee field.
     const fee = 1000 + prepared.resourceFee
     const dear = fee > MOST_FEE

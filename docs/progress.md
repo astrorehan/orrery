@@ -1012,11 +1012,50 @@ and the move it suggested was accepted
 ([`ac14b4d3…`](https://stellar.expert/explorer/testnet/tx/ac14b4d338c229802cdab03e94245b97b3f89ef48d9dd45d4479bea0d5ea791e))
 and earned 0.0173.
 
+## An owner with a passkey (24 December)
+
+An owner can use a [LetMeIn](https://github.com/astrorehan/letmein) account
+on the site. The treasury records its address. The site builds the calls the
+passkey signs, including each approval in a payout list
+([how it signs](../web/README.md#signing)).
+
+On Stellar testnet, `web/bench/letmein.mjs` ran the built site in separate
+Chromium sessions with virtual passkeys. This run took 5 min 41 s and used a
+practice login as the spare key. Anyone who knows the name can use it.
+
+| Who | What happened | Transaction |
+|---|---|---|
+| The owner | Opened account `CDV6B4BR…` and treasury `CAQ63ZYN…`. The browser lost the second reply on purpose. A retry on the same form found the treasury without opening another | [`d2f52409…`](https://stellar.expert/explorer/testnet/tx/d2f524094acdbb1f96b44460390f6d0947862dde7ee76ac06befb29cd6aa3a72), [`de2b9853…`](https://stellar.expert/explorer/testnet/tx/de2b98537ceeeb958a9168ae12b3375794257a5b78c984ca53e248072767b164) |
+| | Closed the guardian window and came back. The site would not approve a payout, even after the owner set a day's notice | [`4c8ccded…`](https://stellar.expert/explorer/testnet/tx/4c8ccdedb2765a32af8c3a3cb3db50b03930de14abd514b051f2b099f68ef6a3) |
+| | Named a guardian who agreed in a separate browser. The treasury now had a day's notice and a 14-day wait to replace a key | [`52a15668…`](https://stellar.expert/explorer/testnet/tx/52a15668b78fc99f3d47101aee86b2c21ac8b8854fb85949acdc1fbbe4377577) |
+| | Approved 5 USDC for hosting | [`b11fc41c…`](https://stellar.expert/explorer/testnet/tx/b11fc41c712ea84d530c7f86d322fbb21ba421285d373cd21f344edf4c882879) |
+| A stranger | Asked for the account with the practice login | [`6ce5c67d…`](https://stellar.expert/explorer/testnet/tx/6ce5c67d57704278dd21ab9578ed36ab23227c694fd5ef435ac49e900ae8f231) |
+| The owner | Refused the request on the first phone | [`4d6189e4…`](https://stellar.expert/explorer/testnet/tx/4d6189e48de6084761061663e60ae3604bb237774075f08d39b00777f8d905f1) |
+| | After the pause, asked for the account on a new phone and got in after the wait | [`c4932394…`](https://stellar.expert/explorer/testnet/tx/c4932394dc9981b8566431e203f09d482fdee63b96f66942c44b744c40be2479), [`e8aab261…`](https://stellar.expert/explorer/testnet/tx/e8aab26107cb2d595f655e9d40618c7b05b3c43ea24b25d9f4b6c7a4764647ad) |
+| | Removed the first phone. Its next payout approval failed before submission | [`3d9437ce…`](https://stellar.expert/explorer/testnet/tx/3d9437cefa90e0bddf578c61e69261498e62fe44830f3c9c41d10a6a080fcc0a) |
+| | Approved 5 USDC for a domain name from the new phone | [`1a8d5b67…`](https://stellar.expert/explorer/testnet/tx/1a8d5b6761665fa80bef5a0f76a04b33e5bec0335dcbedb8973e5594963ec991) |
+
+The pot stayed empty. Neither payout left it. Requiring a guardian and a
+positive notice before approval is a rule of the site. The hub itself allows
+the owner to approve without either. The alarm needs an open page and reads
+about a week of events. Nothing is sent to a phone while the site is closed.
+
+Orrery has its own Google client ID, verifier and directory on testnet
+(`letmein` in [deployments.json](../deployments.json)). They use LetMeIn's
+registry of Google's public keys. A stand-in for Google's page supplied an
+account number to [open an account](https://stellar.expert/explorer/testnet/tx/71e34675e074397f87f6673dd7c1e85963962f2d6ad35584f28e1aa4003bd8ce).
+The site blocked recovery while the keys waited for activation on 25 December at
+17:03:24 UTC. This run used no real Google login.
+
+The command line checks the contract, function and arguments of each root
+call before the owner or guardian signs. It also refuses duplicate requests
+for the same signature ([tests](../ts/test/stellar.test.ts)).
+
 ## Next
 
 - A venue for a treasury opened on the site, and new networks for one with a
   guardian: the contracts take both, the site has no page for them yet.
-- The owner's passkey in a browser.
+- A real person's Google login as a LetMeIn owner's spare key, tried by hand.
 - An audit, then a venue adapter for a real lending market on mainnet.
 - A spoke on Avalanche Fuji (no AVAX: its faucets need mainnet activity or a
   coupon).

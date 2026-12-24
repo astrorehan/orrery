@@ -77,6 +77,17 @@ Orrery works across chains and asks every move to prove that it helps.
 The contract enforces this, not the site, and the page tells every visitor
 which of these they are.
 
+An owner can hold the treasury with a passkey instead of a key in the browser,
+through [LetMeIn](https://github.com/astrorehan/letmein), a separate project:
+the owner is then a contract that a phone opens, and a Google login gets them
+back in when the phone is gone, after a week in which the old phone can say no.
+The alarm appears only while the app is open. Nothing is sent to the owner,
+and Stellar's nodes forget a request after about a week. Before the site lets
+this owner approve a payout, a guardian must agree to hold a separate key
+and each payout must wait an hour, a day or three days. The guardian can stop
+it during that time. The hub itself allows approvals without either safeguard
+([a run on testnet](docs/progress.md#an-owner-with-a-passkey-24-december)).
+
 What Orrery does not do: putting money in buys no share, no vote and no right
 to a refund, and the owner is trusted to keep the plan. Orrery makes the plan
 public; it does not make the owner honest.
@@ -217,8 +228,8 @@ power over any treasury. If they stop, nothing is lost: anyone can run them.
 | Desk (Rust) | 19 | Opening, giving, planning and paying, against the deployed hub's wasm |
 | Mock venue (Rust) | 3 | Its shares and its rate |
 | Spoke (Solidity) | 19 | With a 1,000-run fuzz. 7 more per chain run on forks, against Circle's real CCTP contracts (3 on Arc, whose native USDC a fork cannot move) |
-| Agents and tools (TypeScript) | 113 | The laws and codes against Rust, messages, the relayer, whom it serves and what it may spend, MCP, the desk, wallet calls and vault addresses against viem |
-| Site (TypeScript) | 68 | The laws, targets, plans, bill splits, receipts, pasted lists, links and codes |
+| Agents and tools (TypeScript) | 129 | The laws and codes against Rust, messages, the relayer, whom it serves and what it may spend, MCP, the desk, wallet calls and vault addresses against viem |
+| Site (TypeScript) | 75 | The laws, targets, plans, bill splits, receipts, pasted lists, links and codes |
 | Mutants | 292 of 301 caught | Changes made on purpose to the laws and the ledger. The other 9 change no answer ([docs/mutation.json](docs/mutation.json)) |
 
 After every action, the random worlds check that nothing leaves except approved
@@ -255,11 +266,16 @@ account, with an on-chain WebAuthn verifier, that owns Comet Club.
 - Comet Club's passkey is a software one, in a script, not on a phone. Its
   guardian key is on the same server, so it shows the mechanism, not the
   separation.
+- Next to a real Google login, the site offers a LetMeIn owner a practice one:
+  anyone can sign in as anyone, and the owner's phone has a minute to say no. It
+  shows the path, and protects nothing.
 - The groups, the bill and the people in the examples are made up. Their
   transactions ran on testnet.
 
 **Not done:**
 - Mainnet, and an audit.
+- A message to a LetMeIn owner when another phone asks for their account while
+  the site is closed.
 - A real group. Nobody has run a real event or club on it yet.
 - A venue for a treasury opened on the site, and a new network for one that
   already has a guardian (both keys must sign it). The contracts take both;

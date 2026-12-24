@@ -1,5 +1,6 @@
 import { StrictMode, Suspense, use, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ComponentType, type RefObject } from 'react'
 import { createRoot } from 'react-dom/client'
+import { returnFromGoogle } from 'letmein-stellar/browser'
 import './styles/base.css'
 import './lumen/styles/tokens.css'
 import './lumen/styles/backdrop.css'
@@ -152,4 +153,5 @@ function App() {
   )
 }
 
-createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
+// In the small window that comes back from Google, the login goes to the page that asked, and nothing is drawn.
+if (!returnFromGoogle()) createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)

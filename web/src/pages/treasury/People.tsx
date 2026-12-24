@@ -15,7 +15,8 @@ import { holds, useAccounts } from '../../data/account.ts'
 import { HUB, chainLabel } from '../../data/config.ts'
 import { ABOUT_MAX, NAME_MAX, bytesIn, describeTreasury, setNotice, takeNameOff, type Card, type Giver } from '../../data/desk.ts'
 import { ago, duration, shortOf, usdc, usdcPlain } from '../../data/format.ts'
-import { NOTICES, dropGuardian, type Notice } from '../../data/keys.ts'
+import { NOTICES, byPasskey, type Notice } from '../../data/guard.ts'
+import { dropGuardian } from '../../data/keys.ts'
 import { KINDS, KIND_IDS } from '../../data/kinds.ts'
 import { partyKey, type HubState } from '../../data/model.ts'
 import { refresh } from '../../data/store.ts'
@@ -157,7 +158,7 @@ function Settings({ id, state, card }: { id: string; state: HubState; card: Card
         {!state.guardian && (
           <div className="form">
             <Choice label="How long everyone sees a payout before it can go" value={current} onPick={seconds => void wait.run(onStage => setNotice(id, state.owner, BigInt(seconds), onStage)).then(() => refresh(id))}
-              options={(Object.keys(NOTICES) as Notice[]).map(k => ({ id: k, name: NOTICES[k] }))} />
+              options={(Object.keys(NOTICES) as Notice[]).filter(k => k !== '0' || current === '0' || !byPasskey(state.owner)).map(k => ({ id: k, name: NOTICES[k] }))} />
             <p className="form-note">{wait.busy ?? 'Notice gives your group time to speak up. It also rules out “Send now”.'}</p>
             <Problem>{wait.error}</Problem>
           </div>
