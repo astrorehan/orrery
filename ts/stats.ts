@@ -9,7 +9,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { stellar } from "./config.ts";
+import { deployedSpokes, stellar } from "./config.ts";
 import { ARCHIVE_DIR, PAYMENTS_FILE, hubs } from "./archive.ts";
 import { event, lastPage, type RawEvent } from "../web/src/data/events.ts";
 import { countedBy, currentPayments, type PaymentArchive } from "../web/src/data/payments.ts";
@@ -78,7 +78,7 @@ function paymentsIn(current: ChainEvent[]): { spoke: string; paid: number; count
   if (!fs.existsSync(PAYMENTS_FILE)) return [];
   const archive = JSON.parse(fs.readFileSync(PAYMENTS_FILE, "utf8")) as PaymentArchive;
   const by = new Map<string, { spoke: string; paid: number; counted: number[] }>();
-  for (const p of currentPayments(archive)) {
+  for (const p of currentPayments(archive, deployedSpokes())) {
     const row = by.get(p.spoke) ?? { spoke: p.spoke, paid: 0, counted: [] };
     by.set(p.spoke, row);
     row.paid++;

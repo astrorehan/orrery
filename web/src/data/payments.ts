@@ -164,8 +164,20 @@ export function mergePayments(a: Payment[], b: Payment[]): Payment[] {
   return [...seen.values()].sort((x, y) => x.at - y.at || x.block - y.block || x.log - y.log)
 }
 
-/** The archive's payments into the spokes of today: one from before a spoke's own first block went to a retired hub's. */
-export const currentPayments = (archive: PaymentArchive) => archive.payments.filter(p => p.block >= (archive.spokes[p.spoke]?.from ?? Infinity))
+/**
+ * The archive's payments into the spokes of today: one from before a spoke's
+ * own first block went to a retired hub's. When `spokes` is given, a spoke's
+ * archived address must also match its current one (an archive left over from
+ * a retired hub otherwise carries its old payments onto the new one).
+ */
+export function currentPayments(archive: PaymentArchive, spokes?: { name: string; address: string }[]): Payment[] {
+  const expected = spokes && new Map(spokes.map(s => [s.name, s.address.toLowerCase()]))
+  return archive.payments.filter(p => {
+    const span = archive.spokes[p.spoke]
+    if (!span || p.block < span.from) return false
+    return !expected || expected.get(p.spoke) === span.address.toLowerCase()
+  })
+}
 
 /** The last block of this spoke the archive has read; 0 if it has not read this spoke (or a spoke of that name at another address). */
 export function archivedTo(archive: PaymentArchive | undefined, name: string, address: string): number {

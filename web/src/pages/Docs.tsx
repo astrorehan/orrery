@@ -197,7 +197,7 @@ function Codes() {
       </div>
       {groups.filter(g => !law || g.law === law).map(g => (
         <section key={g.law} className="code-group" aria-label={g.law}>
-          <h3>{g.law}</h3>
+          <h2>{g.law}</h2>
           <ul>{g.codes.map(c => <li key={c.code}><Code code={c.code} named /><span><Meaning text={c.meaning} /></span></li>)}</ul>
         </section>
       ))}

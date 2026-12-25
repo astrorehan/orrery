@@ -127,6 +127,11 @@ test("the archive's progress is per spoke, not per address", () => {
   const at = (spoke: string, block: number): Payment => ({ spoke, block, tx: "0x1", log: 0, at: 1, payer: shared, ref: "0x", amount6: "1", seq: 1 });
   const kept = currentPayments({ ...archive, payments: [at("op", 53_026_027), at("op", 53_026_028), at("arb", 9)] });
   assert.deepEqual(kept.map((p) => p.block), [53_026_028]);
+  // An archive left over from a retired hub carries none of its payments onto the new spoke.
+  const sameSpoke = currentPayments({ ...archive, payments: [at("op", 53_026_028)] }, [{ name: "op", address: shared.toUpperCase().replace("0X", "0x") }]);
+  assert.deepEqual(sameSpoke.map((p) => p.block), [53_026_028]);
+  const newSpoke = currentPayments({ ...archive, payments: [at("op", 53_026_028)] }, [{ name: "op", address: "0x0000000000000000000000000000000000000001" }]);
+  assert.deepEqual(newSpoke, []);
 });
 
 test("the books get every payment, newest first, with references that cannot run as formulas", () => {

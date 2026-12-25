@@ -125,11 +125,11 @@ export function useReceived(view: 'history' | 'checkout' | 'off' = 'history'): {
       const cached = view === 'history' && lastRound && lastRound.until > Date.now() ? lastRound : undefined
       const saved = cached?.saved ?? await paymentArchive(signal)
       if (signal.aborted) return
-      const complete = saved !== undefined
-      let list = cached?.list ?? (saved ? currentPayments(saved) : [])
+      const spokes = SPOKES.filter(s => s.rpc)
+      const complete = saved !== undefined && spokes.every(s => archivedTo(saved, s.name, s.address) > 0)
+      let list = cached?.list ?? (saved ? currentPayments(saved, SPOKES) : [])
       let shown = complete ? shape(list) : undefined
       if (complete) setReceived({ payments: list, complete })
-      const spokes = SPOKES.filter(s => s.rpc)
       // Per spoke, the last block read with no gap since the archive's last one.
       const read = cached ? new Map(cached.read) : new Map(spokes.map(s => [s.name, archivedTo(saved, s.name, s.address)]))
       if (cached) await sleep(cached.until - Date.now(), signal)
