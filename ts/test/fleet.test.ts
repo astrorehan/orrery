@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { evmChain, hubId } from "../config.ts";
-import { Allowance, Fleet, NOBODY, vaultAt, vaultsOf, type FleetClient, type Registered } from "../fleet.ts";
+import { Allowance, Fleet, NOBODY, VAULT_CODE, VAULT_CODE_V1, vaultAt, vaultsOf, type FleetClient, type Registered } from "../fleet.ts";
 import { contract32 } from "../stellar.ts";
 
 const A = "CCGJYNGXJK43EG72LYKHHHPMKSQBR24GFPXVVO3QJUHADRNMVP6UQPLK";
@@ -17,6 +17,15 @@ test("only a vault of this code, for this treasury, on a known network is served
   assert.deepEqual(vaultsOf(A, [{ ...arc, address: "0x00000000000000000000000000000000deadbeef" }]), [], "a contract the owner wrote");
   assert.deepEqual(vaultsOf(A, [{ ...arc, domain: evmChain("base").domain }]), [], "its address on another network");
   assert.deepEqual(vaultsOf(A, [{ ...arc, domain: 99 }]), [], "a network the agents do not know");
+});
+
+test("a vault put up from the first code is still served, as what it is", () => {
+  const chain = evmChain("arc");
+  const old: Registered = { name: "arc", domain: chain.domain, address: vaultAt(chain, A, VAULT_CODE_V1) };
+  assert.notEqual(old.address, vaultAt(chain, A));
+  assert.deepEqual(vaultsOf(A, [old]).map((v) => [v.address, v.code === VAULT_CODE_V1]), [[old.address, true]]);
+  assert.deepEqual(vaultsOf(A, [on(A, "arc")]).map((v) => v.code === VAULT_CODE), [true]);
+  assert.deepEqual(vaultsOf(B, [old]), [], "another treasury's");
 });
 
 test("a treasury is served from its first network on, and each vault is new once", async () => {

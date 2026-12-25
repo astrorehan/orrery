@@ -8,6 +8,7 @@
 import { Address, StrKey, type rpc } from "@stellar/stellar-sdk";
 import type { PrivateKeyAccount } from "viem/accounts";
 import spokeCode from "../contracts/spoke/OrrerySpoke.json" with { type: "json" };
+import spokeCodeV1 from "../contracts/spoke/OrrerySpoke.v1.json" with { type: "json" };
 import { PROXY, vaultAddress, vaultDeployData } from "../web/src/data/vault.ts";
 import { chainByDomain, deployedSpokes, hubId, loadDeployments, type EvmChain } from "./config.ts";
 import { hex } from "./cctp.ts";
@@ -17,6 +18,9 @@ import { contract32, native, server, xdr } from "./stellar.ts";
 type Hex = `0x${string}`;
 
 export const VAULT_CODE = spokeCode.creationCode as Hex;
+/** What vaults were put up from before 25 December 2026. A registered vault cannot be exchanged, so it is still served. */
+export const VAULT_CODE_V1 = spokeCodeV1.creationCode as Hex;
+const CODES = [VAULT_CODE, VAULT_CODE_V1];
 
 export interface Vault {
   hub: string;
@@ -25,15 +29,17 @@ export interface Vault {
   name: string;
   chain: EvmChain;
   address: Hex;
+  /** What it is, or will be, put up from. */
+  code?: Hex;
 }
 
 const known = new Map<string, Hex>();
 
 /** Where a treasury's vault on a network lives, whether or not it is up yet. */
-export function vaultAt(chain: EvmChain, hub: string): Hex {
-  const key = `${chain.name}:${hub}`;
+export function vaultAt(chain: EvmChain, hub: string, code = VAULT_CODE): Hex {
+  const key = `${chain.name}:${hub}:${CODES.indexOf(code)}`;
   let address = known.get(key);
-  if (!address) known.set(key, (address = vaultAddress(VAULT_CODE, chain, StrKey.decodeContract(hub))));
+  if (!address) known.set(key, (address = vaultAddress(code, chain, StrKey.decodeContract(hub))));
   return address;
 }
 
@@ -56,7 +62,7 @@ export async function affordable(chain: EvmChain, account: Hex): Promise<boolean
 export async function putUp(v: Vault, account: PrivateKeyAccount): Promise<Hex | undefined> {
   if (await isUp(v)) return undefined;
   const wallet = walletClient(v.chain, account);
-  const data = vaultDeployData(VAULT_CODE, v.chain, StrKey.decodeContract(v.hub));
+  const data = vaultDeployData(v.code ?? VAULT_CODE, v.chain, StrKey.decodeContract(v.hub));
   const hash = await wallet.sendTransaction({ to: PROXY, data, chain: wallet.chain, account });
   const receipt = await publicClient(v.chain).waitForTransactionReceipt({ hash, pollingInterval: 1000, timeout: 180_000 });
   if (receipt.status === "success") return hash;
@@ -75,7 +81,8 @@ export interface Registered { name: string; domain: number; address: Hex }
 export function vaultsOf(hub: string, spokes: Registered[]): Vault[] {
   return spokes.flatMap(({ name, domain, address }) => {
     const chain = chainByDomain(domain);
-    return chain && address === vaultAt(chain, hub) ? [{ hub, hub32: contract32(hub), name, chain, address }] : [];
+    const code = chain && CODES.find((c) => address === vaultAt(chain, hub, c));
+    return code ? [{ hub, hub32: contract32(hub), name, chain, address, code }] : [];
   });
 }
 
