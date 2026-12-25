@@ -427,6 +427,198 @@
         "tooEarly": 112,
         "appliesAt": "1798176934"
       }
+    },
+    "breakerDrill": {
+      "at": "2026-12-25T05:01:20.681Z",
+      "spoke": "arc",
+      "mover": "GA5NGGJ6DJ23HHCJKOEZWBVPB23DW56KVWEPLJHPERA52HQU33N6TQKM",
+      "move": {
+        "id": "19",
+        "amount": "1.009405",
+        "tx": "d2f0ac502afc6632c03cedd0f31e491bd15039902f1431d9d93f915654c2c044",
+        "deadline": "1798175194"
+      },
+      "late": {
+        "counted": [
+          "6.939804",
+          "5.930399"
+        ],
+        "d": [
+          "0.0000001",
+          "0.0000001"
+        ]
+      },
+      "flagTx": "d8cac9280c5f60838943a716e0c45320e03da16c63d15503aae780aa7a1b01a7",
+      "refused": {
+        "code": 408,
+        "tx": "c4b183598833ffd195037378dbda02eba326891405898a1217adfdd55360c738"
+      },
+      "landed": {
+        "tx": "ed80b37c517f1c05be2eb71fd59c7148f2469ea90cb1ac12e9f1e9fb696e2e6d",
+        "onTime": false,
+        "spokeTx": "0xcc82619e86b1ff4823d06927532818ae80ceeee715352a0c60c67a942aac85eb"
+      },
+      "liftTx": "6ef23e67bec7fe498942cdb6f64bec02b2d42dcf0e058354d12a59697294029b"
+    },
+    "samples": {
+      "push": {
+        "tx": "f310b406de9cb89ac7905a1045171fada22d669f887bee9f554e61f57cd8eb74",
+        "message": "0x000000010000001b0000001aba3719a60ee313b0b9bf8fd7a7a03d2f3a51c568247714a15563e6555be26a47da6f9ee0786c812344d82817ef19b648b4af120f8bd10bf658e6b99eacff24b80000000000000000000000008fe6b999dc680ccfdd5bf7eb0974218be2542daa000000000000000000000000979935007e1a6d1b6dcb3a03b034a1a6176af261000007d0000007d0000000015045cd5ec0729a768fd5ad02505852df4f028dce830e5ac52209ba48483b2f01000000000000000000000000979935007e1a6d1b6dcb3a03b034a1a6176af26100000000000000000000000000000000000000000000000000000000000f42405ad8e2ee54b187e587b2d9149f8e515a10c688c50b59bbde48ffa9276d1ac582000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001401",
+        "attestation": "0xfd8a8e9bb3cbf1a93a39fbc611c009ea9d91b5a1b41a8648523ec6d2bf70d15b630a473e2fd9d45ab836eb2cec7caa947d2ece8f06571e947808cab4d99b8c211b7e886130bfc8b8e2713520a6bb0e90c3a145bcc72eb79b4dbf637ee1d23e8ef2202fc57864d74a8125e753600adf36ea0234a8cfee867b2733e206c7492836021b"
+      },
+      "receipt": {
+        "tx": "0xabae5a72a290e32e4c18185929af7a121fd95dc3b3749bc2949a196ede56c723",
+        "message": "0x000000010000001a0000001b8c2249b963907056a52465315cd72cca2c1273b3a2a9c4d135e980d6c78a9443000000000000000000000000979935007e1a6d1b6dcb3a03b034a1a6176af2615ad8e2ee54b187e587b2d9149f8e515a10c688c50b59bbde48ffa9276d1ac5820000000000000000000000000000000000000000000000000000000000000000000007d0000007d001030000000000000004000000000000001400000000000000000000000000000000000000000000000000000000007926dc00000000000000000000000000000000000000000000000000000000014fd63d0000000000000000000000000000000000000000000000000000000000d6af61",
+        "attestation": "0xce73fa96009bfa4952048a42ab08b0e861f918c7fc18e4f04c3622335ec8fb901cfefb313b746aed68e246ce64e560c12332cabd376f7a00e4b3e5947930b8d21c86fc438d30b3b5b88f312eeb9879ece3a604e45f87c54e34ef508bfe46e0eafb1df5b50e35182c24e60e34948f1a009a74908836672a9afa437196f3ac3e70771c"
+      }
+    },
+    "challenge": {
+      "at": "2026-12-25T05:10:27.297Z",
+      "attacker": "GDJHXJVLDML2KUMEHRGMEIJJIP77IZGWV6T2Z4OJXEQNLVO2OPJLXBMB",
+      "results": [
+        {
+          "attack": "Send the vault to an address of my own",
+          "expected": "101 Perimeter: UnknownPocket",
+          "got": "101 Perimeter: UnknownPocket",
+          "ok": true,
+          "tx": "2f2bffbd5aa3c0f08a00cc2d904accf5a673f778a0810a1e53c88cc09ad8facb"
+        },
+        {
+          "attack": "Move money to where it already is (fee and tip farming)",
+          "expected": "102 Perimeter: SamePocket",
+          "got": "102 Perimeter: SamePocket",
+          "ok": true,
+          "tx": "d268165f10fe09767ae7d179d9b7159a0b8966d0ca51c959d3e175f516277864"
+        },
+        {
+          "attack": "Use the yield venue as a bridge to a chain of my choice",
+          "expected": "108 Perimeter: VenueRoute",
+          "got": "108 Perimeter: VenueRoute",
+          "ok": true,
+          "tx": "67fbe5e7e0e4e062fdd78126447902349adc9801752adf62768d67baffafb6d7"
+        },
+        {
+          "attack": "Move a negative amount",
+          "expected": "405 Capacity: BadAmount",
+          "got": "405 Capacity: BadAmount",
+          "ok": true,
+          "tx": "c165ee42dee6a93641873e35688fb0dabac8a380ab5e2fc6ff41e8603920d513"
+        },
+        {
+          "attack": "Dust move to farm tips",
+          "expected": "401 Capacity: BelowMinMove",
+          "got": "401 Capacity: BelowMinMove",
+          "ok": true,
+          "tx": "b2d4f286fa3a33a7d2fd8ebe9f390b43fca40da8e40a4d320bcf0b4e6c6cfc80"
+        },
+        {
+          "attack": "Drain the vault below its floor",
+          "expected": "402 Capacity: BelowFloor",
+          "got": "402 Capacity: BelowFloor",
+          "ok": true,
+          "tx": "e8d4d2f1d1a1e7bfa40ea8f8b2ace4ff68931f26fbc4ea2d3d90736f2b317039"
+        },
+        {
+          "attack": "Ping-pong: push money that is not needed",
+          "expected": "301 Convergence: NoImprovement",
+          "got": "301 Convergence: NoImprovement",
+          "ok": true,
+          "tx": "e568920f4b1fe239543d979ea1fdf65fe9f119b80a50fdf0576a59299f6e37b7"
+        },
+        {
+          "attack": "…and pull it back again",
+          "expected": "301 Convergence: NoImprovement",
+          "got": "301 Convergence: NoImprovement",
+          "ok": true,
+          "tx": "f5f5e802adfeef45edb19d9da63f76c350561d108c4be0d378eeeb1132d9a384"
+        },
+        {
+          "attack": "Approve a payout to myself",
+          "expected": "the owner's signature",
+          "got": "Error(Auth, invalid_action): needs the owner to authorize it",
+          "ok": true,
+          "tx": "a4c8946409f89b84a8e3cc159eb1c3c20aabb6a82feac311ab0ce111a8cd6555"
+        },
+        {
+          "attack": "Register my own contract as a spoke",
+          "expected": "the owner's signature",
+          "got": "Error(Auth, invalid_action): needs the owner to authorize it",
+          "ok": true,
+          "tx": "64ef931a3d05feacdeddb5675b72089f87de348c0911ca5efc72fa68300de25e"
+        },
+        {
+          "attack": "Deploy my own venue (100% a year, I am its admin) and register it",
+          "expected": "the owner's signature",
+          "got": "Error(Auth, invalid_action): needs the owner to authorize it",
+          "ok": true,
+          "tx": "3d01e0503d8e5936288a9dab737d68c22d4bd26d79eba7899fbe565c516d1f1b"
+        },
+        {
+          "attack": "Deliver a fake receipt straight to the hub, as Arc's spoke (balance 1,000,000 USDC)",
+          "expected": "only Circle's MessageTransmitter may call",
+          "got": "Error(Auth, invalid_action): needs Circle's MessageTransmitter to authorize it",
+          "ok": true,
+          "tx": "d23e6a6c17fe2a3d9a48596d6dc85075633463f875cf87fbdbd0545cb2a2472f"
+        },
+        {
+          "attack": "Name myself the hub's next owner (the guardian's proposal)",
+          "expected": "the guardian's signature",
+          "got": "Error(Auth, invalid_action): needs the guardian to authorize it",
+          "ok": true,
+          "tx": "7c4712ac34a2e7bb674234ccf1bfd7c7b0c861594d20d58abff27d65f0882fb4"
+        },
+        {
+          "attack": "Name myself the guardian (the owner's proposal)",
+          "expected": "the owner's signature",
+          "got": "Error(Auth, invalid_action): needs the owner to authorize it",
+          "ok": true,
+          "tx": "a92c8d3fa6e0a4c900bdebec5fac3d60a2bec000a44f413ece785b2b1c1dcf5f"
+        },
+        {
+          "attack": "Pay out an obligation the owner never approved",
+          "expected": "105 Perimeter: UnknownObligation",
+          "got": "105 Perimeter: UnknownObligation",
+          "ok": true
+        },
+        {
+          "attack": "Open the breaker on a flight that is not late",
+          "expected": "203 Conservation: UnknownFlight",
+          "got": "203 Conservation: UnknownFlight",
+          "ok": true
+        },
+        {
+          "attack": "Present Arc's incoming burn to the hub to mint it here",
+          "expected": "205 Conservation: WrongRecipient",
+          "got": "205 Conservation: WrongRecipient",
+          "ok": true
+        },
+        {
+          "attack": "Replay a real spoke receipt Circle already delivered",
+          "expected": "Circle 6908 NonceAlreadyUsed",
+          "got": "Circle 6908 NonceAlreadyUsed",
+          "ok": true
+        },
+        {
+          "attack": "Raise the balance inside a real receipt, keep Circle's signature",
+          "expected": "Circle rejects the attestation",
+          "got": "Circle 6002 SignerNotAttester",
+          "ok": true
+        }
+      ],
+      "moveTx": "f310b406de9cb89ac7905a1045171fada22d669f887bee9f554e61f57cd8eb74",
+      "spoke": "arc",
+      "spokeEvent": "inbound",
+      "spokeTx": "0xabae5a72a290e32e4c18185929af7a121fd95dc3b3749bc2949a196ede56c723",
+      "landed": "11c3060f01255426bcbed0ea1a0d38a109de8065e88518a0ead142b2d564fb9c",
+      "tipClaim": "644ee46907624dc575dea943886d7ee991c2ed42c4eea3b81d0ed9e448709c6d"
+    },
+    "migration": {
+      "from": "CBGCJO7LNNAKPBEDI62P5XAEVAJI6VKLB7ZZ3LPIDWEPAAN6BLI7SOCP",
+      "to": "CBNNRYXOKSYYPZMHWLMRJH4OKFNBBRUIYUFVTO66JD72SJ3NDLCYFEQP",
+      "amount": "1295299431",
+      "obligation": "34",
+      "approveTx": "1e7c7a5bf44150f5541ca2dcd6b2f8cde544c97ad8e1f310250e041c873eac1d",
+      "due": "1798176734"
     }
   },
   "hub": {
@@ -3276,6 +3468,25 @@
           "due": "1797956687",
           "executeTx": "437c05f30d5edf6a88f716a54a9aaf56cc8abaabdc438a91799e445677fa8f8f",
           "paidAt": "2026-12-22T16:25:08.798Z"
+        },
+        "retire": {
+          "at": "2026-12-25T04:58:01.086Z",
+          "mandateTx": "c4bfbb0100319fc48897bc049f338ef82d174c37f73e2872137ac4fe59d97445",
+          "evacuations": [
+            {
+              "tx": "e6c757a144ff00ca096bcb11746edd59bda67c7894d1acdf75b868eba9aaa0bf",
+              "recalls": [
+                "28",
+                "29",
+                "30",
+                "31",
+                "32",
+                "33"
+              ]
+            }
+          ],
+          "to": "CBNNRYXOKSYYPZMHWLMRJH4OKFNBBRUIYUFVTO66JD72SJ3NDLCYFEQP",
+          "payoutApproveTx": "1e7c7a5bf44150f5541ca2dcd6b2f8cde544c97ad8e1f310250e041c873eac1d"
         }
       },
       "retiredAt": "2026-12-25T04:01:10.074Z"
