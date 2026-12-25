@@ -1,12 +1,21 @@
-# Packages that come with the repository
+# LetMeIn in Orrery
 
-`letmein-stellar` is the unpacked, unchanged output of `npm pack -w client` in
-[LetMeIn](https://github.com/astrorehan/letmein), licence included. It is here
-because it is not on npm yet. Don't edit it. To take a newer one, or to check
-this one, pack it there and compare:
+Orrery installs `letmein-stellar` from this folder. It contains the unpacked
+package built from [LetMeIn](https://github.com/astrorehan/letmein) before
+[version 0.1.0 was published on npm](https://www.npmjs.com/package/letmein-stellar/v/0.1.0).
+Only the package README changed before publication. The code, types,
+licence and package metadata match.
+
+To check the copy, run these commands from `web/vendor`. The first comparison
+should print nothing. The second shows the README changes.
 
 ```sh
-tar xzf letmein-stellar-0.1.0.tgz && diff -r package path/to/orrery/web/vendor/letmein-stellar
+tmp=$(mktemp -d)
+npm pack letmein-stellar@0.1.0 --pack-destination "$tmp"
+tar -xzf "$tmp/letmein-stellar-0.1.0.tgz" -C "$tmp"
+diff -r -x README.md letmein-stellar "$tmp/package"
+diff -u letmein-stellar/README.md "$tmp/package/README.md"
 ```
 
-Once it is on npm, `web/package.json` can name its version instead of this folder.
+Keep this copy intact. To upgrade, replace the whole package and check the
+site against the new version.

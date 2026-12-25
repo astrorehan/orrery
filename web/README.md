@@ -86,10 +86,12 @@ simulates, signs, sends and waits. The signer is one of two
   by friendbot. It can be copied out and pasted in on another device.
 - **The visitor's own wallet**, through Varial (Freighter's new name).
 
-A treasury's owner may also be a [LetMeIn](https://github.com/astrorehan/letmein)
-account: a contract that a passkey opens (`src/data/letmein-key.ts`, with the
-`letmein-stellar` package, which is in [`vendor`](vendor) until it is on npm). It cannot send a transaction, so the browser's
-account sends the owner's calls and pays for them, and has no say in them.
+A [LetMeIn](https://github.com/astrorehan/letmein) account can own a treasury.
+Its owner approves calls with a passkey. The browser account sends the
+transaction and pays the fee. It cannot approve calls for the owner.
+
+`src/data/letmein-key.ts` uses the [local copy](vendor) of
+[`letmein-stellar@0.1.0`](https://www.npmjs.com/package/letmein-stellar/v/0.1.0).
 
 - **It signs what the site built.** The call, and the calls it makes in turn
   that need the owner (`inside`), are written here from what is on the page.
