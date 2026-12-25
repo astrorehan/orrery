@@ -23,10 +23,10 @@ agents, and for people, in two roles:
 | Hub wasm | `stellar contract build --manifest-path contracts/hub/Cargo.toml` | Writes `target/wasm32v1-none/release/orrery_hub.wasm` (about 76 KB) |
 | Desk tests | `cargo test -p orrery-desk` | 19 tests against the deployed hub's wasm |
 | Mock venue tests | `cargo test -p orrery-venue-mock` | 3 tests |
-| Spoke tests | `cd contracts/spoke && forge test` | 19 tests, including a 1,000-run fuzz. Needs no network and no git submodules. |
-| Spoke fork tests | `npm run fork-test -- [spoke]` | 7 tests per deployed spoke, on a fork of its chain, against Circle's real CCTP V2 contracts. Needs each chain's public RPC; skipped by plain `forge test`. |
+| Spoke tests | `cd contracts/spoke && forge test` | 20 tests, including a 1,000-run fuzz. Needs no network and no git submodules. |
+| Spoke fork tests | `npm run fork-test -- [spoke]` | 8 tests per deployed spoke (3 on Arc), on a fork of its chain, against Circle's real CCTP V2 contracts. Needs each chain's public RPC; skipped by plain `forge test`. |
 | Spoke lint | `cd contracts/spoke && forge lint` | Expected: no findings |
-| TypeScript | `npm run typecheck && npm test` | 129 tests. They fail if the laws or the error codes drift from Rust, or if a lockfile points at anything but the public npm registry. |
+| TypeScript | `npm run typecheck && npm test` | 130 tests. They fail if the laws or the error codes drift from Rust, or if a lockfile points at anything but the public npm registry. |
 | Verify | `npm run verify` | Rebuilds the hub, desk, venue and spoke and compares them with what is deployed. Expected: "every contract on chain is this source". The wasm records rustc 1.100.1 and stellar CLI 30.0.1; another toolchain gives other bytes. `-- --no-build` reuses the last build. |
 | Site | `cd web && npm run lint && npm test` | ESLint with the rules of hooks (expected: no findings), then 77 tests covering event filters and recorded runs, the site's own copy of the laws (check order and exact edges), how far a try on the challenge gets and why it is refused, what a plan promises and lacks, the targets an owner sets for a network, splitting a bill, a payout from first to last, pasted lists, the links that hand out a key, its addresses, error codes, XDR and QR codes, what the browser remembers of a LetMeIn account, and what a passkey's treasury lacks before a payout |
 | An owner with a passkey | `node web/bench/letmein.mjs <url>` | On testnet, about six minutes on a built site at `localhost`. A LetMeIn owner opens a treasury, names a guardian and approves a payout. The owner refuses a stranger with the spare key, recovers on a new phone and removes the lost one. Needs Playwright as below |
@@ -121,11 +121,14 @@ scripts/ensure-deps.mjs       installs dependencies on a fresh clone before a co
    (6xx for the desk) and to `CODES` in `ts/hub.ts`.
 7. **The spoke has no owner and no upgrade path.** Changing it means
    deploying again. Spokes cannot be unregistered, so a new spoke also means
-   a new hub (`npm run deploy -- --fresh arc`). Treasuries opened on the site
-   put their vaults up from `contracts/spoke/OrrerySpoke.json`, and the agents
-   serve only the addresses that follow from it: with other code there, every
-   vault already up would stop being served. Add new code beside it, never in
-   its place.
+   a new hub: `npm run desk -- reopen`, then `npm run deploy -- arc`, or
+   `npm run deploy -- --fresh arc` when the hub's own code changed. Treasuries
+   opened on the site put their vaults up from
+   `contracts/spoke/OrrerySpoke.json`, and the agents serve only the addresses
+   that follow from it or from an earlier code (`OrrerySpoke.v1.json`). When
+   the code changes, keep the old file under the next number and add it to
+   `CODES` in `ts/fleet.ts`: without it, every vault already up would stop
+   being served.
 8. **After a hub change**, run the full `cargo test`. The soak and the world
    properties are the tests that found real bugs; see
    [docs/decisions.md](docs/decisions.md).

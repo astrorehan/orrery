@@ -10,7 +10,7 @@ of these three:
 1. **[Try to rob it](https://useorrery.xyz/#/challenge)**: choose what to take
    and where to, and press **Sign and send**. Every try is a real transaction on a
    live treasury. About ten seconds each, no wallet.
-2. **[Then help run it](https://useorrery.xyz/#/t/CBGCJO7LNNAKPBEDI62P5XAEVAJI6VKLB7ZZ3LPIDWEPAAN6BLI7SOCP)**:
+2. **[Then help run it](https://useorrery.xyz/#/t/CBNNRYXOKSYYPZMHWLMRJH4OKFNBBRUIYUFVTO66JD72SJ3NDLCYFEQP)**:
    put 2 test USDC in, open **Networks**, **Transfers**, and press **Move it**.
    About a minute, no wallet, and the treasury owes you a reward.
 3. **Let a script attack it from your machine**, 19 ways. Node 22.12+, no key,
@@ -20,7 +20,7 @@ of these three:
 | | |
 |---|---|
 | **Site** | https://useorrery.xyz/ (testnet, no sign-up) |
-| **On chain** | [Comet Club's contract](https://stellar.expert/explorer/testnet/contract/CBGCJO7LNNAKPBEDI62P5XAEVAJI6VKLB7ZZ3LPIDWEPAAN6BLI7SOCP) · [The desk](https://stellar.expert/explorer/testnet/contract/CCNV5ONODZOHGRVEH3GNMIXJ7D3YFRMUAY4IBBLESMHKNIJJM2YA733W), which opens treasuries · [Every address](deployments.json) |
+| **On chain** | [Comet Club's contract](https://stellar.expert/explorer/testnet/contract/CBNNRYXOKSYYPZMHWLMRJH4OKFNBBRUIYUFVTO66JD72SJ3NDLCYFEQP) · [The desk](https://stellar.expert/explorer/testnet/contract/CCNV5ONODZOHGRVEH3GNMIXJ7D3YFRMUAY4IBBLESMHKNIJJM2YA733W), which opens treasuries · [Every address](deployments.json) |
 | **The rules that judge a move** | [laws.rs](contracts/hub/src/laws.rs): 313 lines of pure functions, comments included |
 | **Every recorded run** | [docs/progress.md](docs/progress.md), with transactions |
 | **Why it is built this way** | [docs/decisions.md](docs/decisions.md) |
@@ -57,11 +57,11 @@ account can be the owner, a multisig or a passkey included.
 |---|---|
 | Open [the challenge](https://useorrery.xyz/#/challenge). It starts with everything in the pot, to yourself. Press **Sign and send** | The page makes you a test account and sends that as a transaction. In about ten seconds it is refused at the first question, **Where to?**, with 101 and a link to it on the explorer |
 | Now a try of your own: another network, another amount, or **Become the owner** | How many of the contract's questions it gets past, and why it stops there, in the treasury's numbers of that moment. **How to get a yes**, below, is the same form with a move that helps |
-| Open [Comet Club](https://useorrery.xyz/#/t/CBGCJO7LNNAKPBEDI62P5XAEVAJI6VKLB7ZZ3LPIDWEPAAN6BLI7SOCP), the treasury you just attacked | **You are a guest.** Who put in, what is in the pot, how much of it is promised, and the date of every payout |
+| Open [Comet Club](https://useorrery.xyz/#/t/CBNNRYXOKSYYPZMHWLMRJH4OKFNBBRUIYUFVTO66JD72SJ3NDLCYFEQP), the treasury you just attacked | **You are a guest.** Who put in, what is in the pot, how much of it is promised, and the date of every payout |
 | Press **Put money in** and give 2 USDC. Then open **Networks**, **Transfers**, and press **Move it** | You are the stranger now. The pot went over its target, the page shows the transfer that helps most, and the contract accepts it from you and owes you a reward. The money never left the treasury. Into the mock yield venue it lands at once, on another network in 20 seconds to half an hour |
 | Press **Balances** | Where the money is, and the target for each place. At the bottom, your browser compares the contract's count with all seven networks |
 | Press **Helpers** | Every account that moved its money or tried to, yours included: what it earned and how often it was refused. The owner and the guardian (see **People**) are not among them |
-| Open [a receipt](https://useorrery.xyz/#/t/CBGCJO7LNNAKPBEDI62P5XAEVAJI6VKLB7ZZ3LPIDWEPAAN6BLI7SOCP?payout=4) | A speaker paid on Base: approved, out of the pot, arrived, with a transaction for each |
+| Open [a receipt](https://useorrery.xyz/#/t/CBNNRYXOKSYYPZMHWLMRJH4OKFNBBRUIYUFVTO66JD72SJ3NDLCYFEQP?payout=7) | A speaker paid on Base: approved, out of the pot, arrived, with a transaction for each |
 | With another minute: [open your own](https://useorrery.xyz/#/new) | A treasury in about ten seconds, with an account the page makes for you. Put test USDC in, plan a payout, watch it leave |
 
 ## The judging criteria
@@ -71,7 +71,7 @@ account can be the owner, a multisig or a passkey included.
 | **Working product** | The judge path above, then `npm run challenge` from a fresh clone. [Tests run on every push](https://github.com/astrorehan/orrery/actions/workflows/tests.yml) |
 | **Innovation** | The usual design picks one agent and limits its key. This one picks nobody, and asks every move to prove that it helps ([how](README.md#what-is-new)). The hackathon's [list of ideas](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/ideas) has "an agent that moves funds between chains […] under a spending policy a human sets". This is one, over CCTP, that nobody has to choose, trust or fund |
 | **Market fit** | People who run events, clubs and teams collect from many and pay many, more than once, on different networks. [What they use today](README.md#compared-with-what-groups-use-today). Trying Orrery takes no wallet and no sign-up. No real group has used it yet |
-| **Code quality** | 326 tests. 292 of 301 mistakes made on purpose in the laws and the ledger are caught, and the other 9 change no answer ([the list](docs/mutation.json)). The bugs the tests found, and what changed, are in [docs/decisions.md](docs/decisions.md) |
+| **Code quality** | 328 tests. 292 of 301 mistakes made on purpose in the laws and the ledger are caught, and the other 9 change no answer ([the list](docs/mutation.json)). The bugs the tests found, and what changed, are in [docs/decisions.md](docs/decisions.md) |
 
 ## One payday, run by strangers
 

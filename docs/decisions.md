@@ -456,6 +456,28 @@ own name.
 
 ## Spoke details
 
+**A push has to be addressed to Circle's TokenMessenger (found by our own
+review, fixed on 25 December).** `completeInbound` checked that a message was a
+burn from the hub that minted to the spoke, but not that it was sent to the
+contract that mints. It is the same mistake the hub had before v5: CCTP
+carries any message to any recipient, and Circle signs it all the same. A
+stranger could send one to a contract of their own, shaped like the hub's
+burn, and the spoke would add an amount to `inMinTotal` that never arrived. No
+money could be taken, but the hub's count would be wrong, the rail
+quarantined, and with an absurd amount the counter would overflow and the
+spoke could never complete a real push again. The spoke now compares the
+header's recipient with the TokenMessenger it was built with
+(`NotForThisSpoke`). A unit test and a fork test against Circle's contracts
+send that message; both fail on the old code. Nobody used it on
+Comet Club, whose count matched every network.
+
+A spoke cannot be changed or unregistered, so Comet Club was opened again at a
+new address with new spokes, by the same owner, with the same hub code
+([the move](progress.md#comet-club-moves-25-december)). Treasuries opened on
+the site use the fixed code from that day. A vault put up before it keeps the
+old code for ever: the agents still serve it, and its owner should open a new
+treasury to be rid of the flaw.
+
 **`inMinTotal` counts only the hub's burns**: source domain 27 and
 `messageSender == hub`. Any other burn to the spoke is a customer deposit; the
 hub learns about it from the next receipt's balance. A burn from the hub's
@@ -689,6 +711,9 @@ public endpoint. Any endpoint can be swapped in the chain file.
   and once everything has landed, the passkey approves one payout of the
   vault to the new hub. It waits out the notice in public like any payout,
   and the guardian can veto it.
+- **New spokes, same hub code.** When only the spokes change, the desk opens
+  the next hub (`npm run desk -- reopen`): the owner is the owner from the
+  first ledger on, and the desk and every other treasury stay as they are.
 - **Agents stay on the hub they started with.** The relayer and the Pilot
   pin the hub at start, so deploying a new hub cannot take over half of a
   running agent's calls while the old hub still has money in flight.

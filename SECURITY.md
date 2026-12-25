@@ -14,7 +14,7 @@ claim: no caller, and no agent however it is prompted, can
 - make a move that does not bring the treasury closer to the owner's bands.
 
 `npm run challenge` tries the obvious attacks against the live testnet hub.
-The threat model and its limits are in the [README](README.md#threat-model).
+The threat model and its limits are in the [README](README.md#what-can-go-wrong).
 
 ## Reporting
 

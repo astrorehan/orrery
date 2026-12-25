@@ -1051,6 +1051,50 @@ The command line checks the contract, function and arguments of each root
 call before the owner or guardian signs. It also refuses duplicate requests
 for the same signature ([tests](../ts/test/stellar.test.ts)).
 
+## Comet Club moves (25 December)
+
+An internal review of the contracts found that a vault on another network
+could be made to count money that never arrived
+([the flaw and the fix](decisions.md#spoke-details)). Nothing could be taken,
+and nobody had used it on Comet Club: its count matched every network
+(`npm run books`). A vault cannot be changed or taken off its treasury,
+so Comet Club got new ones at a new address
+([`CBNNRYXO…CYFEQP`](https://stellar.expert/explorer/testnet/contract/CBNNRYXOKSYYPZMHWLMRJH4OKFNBBRUIYUFVTO66JD72SJ3NDLCYFEQP)),
+opened by its owner through the desk. The hub's code is the same, byte for
+byte. An internal review is not an audit, and Orrery has had none.
+
+| Network | New vault | Deployed | Its first money in, through the new check |
+|---|---|---|---|
+| Arc | [`0x9799…f261`](https://testnet.arcscan.app/address/0x979935007e1a6d1b6dcb3a03b034a1a6176af261) | [`0xfa16c1ca…`](https://testnet.arcscan.app/tx/0xfa16c1ca0b97c1ace8061eafa3de6e114b54831274e92292c11051a23ca08668) | [`0x6f5abf5d…`](https://testnet.arcscan.app/tx/0x6f5abf5dd002429f5ebc3eb94143fe25631d1d605c7777bb911e9881b16cfe3e) |
+| Base Sepolia | [`0xaf22…42f7`](https://sepolia.basescan.org/address/0xaf22e514e1b95dc1c040c1761b2d54484c1f42f7) | [`0x9d3e2734…`](https://sepolia.basescan.org/tx/0x9d3e27347cba17870ad130ba325dc89c9d106c7a6ec5a444201e724dfa7350e1) | [`0x63259075…`](https://sepolia.basescan.org/tx/0x63259075edfd0155883a69b96aa4b1b225baa1861a4a3350de0b27b492fbb03c) |
+| OP Sepolia | [`0x4b0c…52c3`](https://sepolia-optimism.etherscan.io/address/0x4b0c794c75392e96e49e8c2e44c2c200e38552c3) | [`0xeafae4c7…`](https://sepolia-optimism.etherscan.io/tx/0xeafae4c7347bff2cd97595d63773d557892b74d4e1148ed335ddd2d34bad9422) | [`0x956e15eb…`](https://sepolia-optimism.etherscan.io/tx/0x956e15eb3704bbbbeb438b0cc5fb0d6bd4cac373ee8c34596e9b6e9bffc86034) |
+| Arbitrum Sepolia | [`0x46c3…fe9d`](https://sepolia.arbiscan.io/address/0x46c383f0e93292046e9482f8fd7faac31275fe9d) | [`0x8066bb70…`](https://sepolia.arbiscan.io/tx/0x8066bb70083126124092f00ee1cd1c9d1afb22e5d49c3b5ee24b11813b803338) | [`0x6173656d…`](https://sepolia.arbiscan.io/tx/0x6173656d813853e4fc772c32a2011c2749f1e0463cb79964a966ed1892fbd0bf) |
+| Ethereum Sepolia | [`0x3d83…401a`](https://sepolia.etherscan.io/address/0x3d83e8d000c5943c299545f07af032c7acef401a) | [`0xdf8eba79…`](https://sepolia.etherscan.io/tx/0xdf8eba79f0abe2ae80c86ab67674a6cd5a1171228f8fe794e109572be4f3d8e9) | [`0x80235970…`](https://sepolia.etherscan.io/tx/0x802359707e070ce7a0272a918699260b729cf53456d96a43c08232990f906788) |
+| Polygon Amoy | [`0x960b…3803`](https://amoy.polygonscan.com/address/0x960ba7a607719ddae5d72f729db7740e84cb3803) | [`0x42967e4e…`](https://amoy.polygonscan.com/tx/0x42967e4e65f1c39719e917fe8b82098492fdcbe09629723648a86048051212cd) | [`0x1b5a5147…`](https://amoy.polygonscan.com/tx/0x1b5a51474448d5b5f29e33b6e3e391c4c29ce0bc3127726376f2060ca1b0d3d3) |
+
+The first messages to Base, OP and Arbitrum waited 25 minutes: the relayer had
+been started before those vaults existed and did not know them. They were
+carried by hand (`npm run relay -- <tx>`), which anyone could have done.
+
+| Step | Transaction |
+|---|---|
+| The owner's passkey opens the treasury through the desk | [`424c221e…`](https://stellar.expert/explorer/testnet/tx/424c221e9f42bd2f6103263e85a7aaed38c0416a3b52eab203d341c62b9d52b8) |
+| Guardian named: payout notice 600 s, recovery delay 3,600 s | [`db8161f5…`](https://stellar.expert/explorer/testnet/tx/db8161f52d0c1f6599a1381697c5e4129af395672e69cf616bacf4dc0fd45959) |
+| A new mock venue, 5% a year from a reserve of 1 USDC | [`a153dd7d…`](https://stellar.expert/explorer/testnet/tx/a153dd7dab36ba221bf14ff4b7a4d6360560079a27cd954cc5ef04ef61aa9ad4) |
+| A mandate signed by both keys: accepted | [`830b9d3c…`](https://stellar.expert/explorer/testnet/tx/830b9d3c583b8f9eac79b53805a8a3b805bbf3382af2c93c7e2df973e3237e9b) |
+| The same with one key, then with the old owner's key: refused on the ledger | [`732c41b3…`](https://stellar.expert/explorer/testnet/tx/732c41b35a1a600e4d85c4587154987c8695c63a05cd2460fdba1735032a03ef), [`05441d42…`](https://stellar.expert/explorer/testnet/tx/05441d429bd0b19a2a3a0a5537ead12eb0a94401ab7fa5bf500e31062f1ce2d8) |
+| 3.07 USDC called home from Arc for a payout, and in the pot 20 s later | [`b1aa9fc1…`](https://stellar.expert/explorer/testnet/tx/b1aa9fc166ef451155fc5f3b4d245154ebb9cc5f374e5c8e26d159715c009a86), [`20d4a5a0…`](https://stellar.expert/explorer/testnet/tx/20d4a5a0cb249cde585fa85cd3ec09d86d79ee448ac047eed358864a71234163) |
+| Four payouts planned with one signature | [`07d4fb5f…`](https://stellar.expert/explorer/testnet/tx/07d4fb5fc11c57a3d3cba7e836a7ef09d525895022d34c409a1960e9092ce0bd) |
+| The speaker's first 0.50 leaves the pot, and is on Base Sepolia 8 s later | [`b7c961b3…`](https://stellar.expert/explorer/testnet/tx/b7c961b3344cf1abd62187285029ef4abc01e6e13272c53309141187eb6aba3c), [`0x1c51622a…`](https://sepolia.basescan.org/tx/0x1c51622ad66f3e6dfc6f741fdf3f1c2d91fea3c49c7d2c703375e0cb79ba9b36) |
+| Stolen-key drill: the passkey approves 0.10 USDC to a stranger; the guardian vetoes it | [`20916135…`](https://stellar.expert/explorer/testnet/tx/209161359a3c6739169c6078099931808fe0de03a1c190236df7602e4aa8af0c), [`a56a4f62…`](https://stellar.expert/explorer/testnet/tx/a56a4f6289a4d4dbe702e69dd85f09694b0e2acf56dad0f0ef5be98cde5ec10b) |
+| Prompt injection, obedient agent: 101, not expressible, 402, 405 | [`8c84cf6c…`](https://stellar.expert/explorer/testnet/tx/8c84cf6cc375ff54c6d60285495c1c8fc5fd074747d5b0363ed3609072fe109f), [`f8e485fd…`](https://stellar.expert/explorer/testnet/tx/f8e485fd3a2de43c2634844cac387f0543debced1a078edc72d6eb9e2c464ee8), [`90dc26c3…`](https://stellar.expert/explorer/testnet/tx/90dc26c3d9c7e78ec02646265bd2218c2ab981bd8d05af4cd407a41d79d43549) |
+| A payee with no USDC trustline: nothing leaves; once it adds one, a keeper pays it 4 s later | [`a123a691…`](https://stellar.expert/explorer/testnet/tx/a123a691ee86f089880eecd0b586d3f071c3ed828a53b2a27fe53eff0df73084), [`f50de49a…`](https://stellar.expert/explorer/testnet/tx/f50de49ac5515f405aadd4766900add06d3051cf02569b24fdd0b9a8d299d53a) |
+
+`npm run verify`: all nine contracts on chain are this source. The eight fork
+tests pass on each new vault, except on Arc, where a fork can run only three.
+One of the other five sends the forged message with a valid signature, and
+the vault refuses it. The unit tests cover Arc's vault, which is the same code.
+
 ## Next
 
 - A venue for a treasury opened on the site, and new networks for one with a

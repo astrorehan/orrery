@@ -17,7 +17,7 @@ the ones that do not help.
 - **[Try to rob it](https://useorrery.xyz/#/challenge)**: choose what to take
   and where to, then sign. Every try is a real testnet transaction, and no wallet
   is needed.
-- **[Then help run it](https://useorrery.xyz/#/t/CBGCJO7LNNAKPBEDI62P5XAEVAJI6VKLB7ZZ3LPIDWEPAAN6BLI7SOCP)**:
+- **[Then help run it](https://useorrery.xyz/#/t/CBNNRYXOKSYYPZMHWLMRJH4OKFNBBRUIYUFVTO66JD72SJ3NDLCYFEQP)**:
   put 2 test USDC in, open **Networks**, **Transfers**, and press **Move it**. The
   money stays in the treasury, and you are owed a reward.
 - **Or let a script attack it from your machine**, 19 ways in about two minutes:
@@ -33,7 +33,7 @@ $ git clone https://github.com/astrorehan/orrery && cd orrery && npm run challen
 | | |
 |---|---|
 | **Site** | https://useorrery.xyz/ (testnet, no wallet, no sign-up) |
-| **Examples**, kept by this project | [Comet Cup](https://useorrery.xyz/#/t/CCGJYNGXJK43EG72LYKHHHPMKSQBR24GFPXVVO3QJUHADRNMVP6UQPLK), prizes: sponsors put in, three places wait for a date<br>[Team Halley](https://useorrery.xyz/#/t/CAM4O6LBMEU47LE2XQGS2TRJ5F3XMMLQ2H6NXBQWL7FIMYO6DTKMQKHV), chipping in: the entry fee is paid, the train tickets are still short<br>[Comet Club](https://useorrery.xyz/#/t/CBGCJO7LNNAKPBEDI62P5XAEVAJI6VKLB7ZZ3LPIDWEPAAN6BLI7SOCP), shared cash: dues come in, stipends go out, some of it sits on each of seven networks |
+| **Examples**, kept by this project | [Comet Cup](https://useorrery.xyz/#/t/CCGJYNGXJK43EG72LYKHHHPMKSQBR24GFPXVVO3QJUHADRNMVP6UQPLK), prizes: sponsors put in, three places wait for a date<br>[Team Halley](https://useorrery.xyz/#/t/CAM4O6LBMEU47LE2XQGS2TRJ5F3XMMLQ2H6NXBQWL7FIMYO6DTKMQKHV), chipping in: the entry fee is paid, the train tickets are still short<br>[Comet Club](https://useorrery.xyz/#/t/CBNNRYXOKSYYPZMHWLMRJH4OKFNBBRUIYUFVTO66JD72SJ3NDLCYFEQP), shared cash: dues come in, stipends go out, some of it sits on each of seven networks |
 | **Guide for agents** | [AGENTS.md](AGENTS.md): how to move money and earn the reward, by hand or over MCP |
 
 ## What is new
@@ -106,7 +106,7 @@ public; it does not make the owner honest.
    there yet, or whose payee cannot take USDC, waits, and the page says why.
 5. **Whoever is paid sees it arrive.** Every payout has a link with a
    transaction for each step
-   ([an example, paid on Base](https://useorrery.xyz/#/t/CBGCJO7LNNAKPBEDI62P5XAEVAJI6VKLB7ZZ3LPIDWEPAAN6BLI7SOCP?payout=4)).
+   ([an example, paid on Base](https://useorrery.xyz/#/t/CBNNRYXOKSYYPZMHWLMRJH4OKFNBBRUIYUFVTO66JD72SJ3NDLCYFEQP?payout=7)).
 
 ![Comet Cup, an example treasury: who put money in, what is in the pot, and who gets paid](docs/treasury.jpg)
 
@@ -176,7 +176,7 @@ behind the claims, [docs/progress.md](docs/progress.md) those of every run, and
 | Contract | |
 |---|---|
 | Desk | [`CCNV5ONODZOHGRVEH3GNMIXJ7D3YFRMUAY4IBBLESMHKNIJJM2YA733W`](https://stellar.expert/explorer/testnet/contract/CCNV5ONODZOHGRVEH3GNMIXJ7D3YFRMUAY4IBBLESMHKNIJJM2YA733W) |
-| Hub of Comet Club | [`CBGCJO7LNNAKPBEDI62P5XAEVAJI6VKLB7ZZ3LPIDWEPAAN6BLI7SOCP`](https://stellar.expert/explorer/testnet/contract/CBGCJO7LNNAKPBEDI62P5XAEVAJI6VKLB7ZZ3LPIDWEPAAN6BLI7SOCP) |
+| Hub of Comet Club | [`CBNNRYXOKSYYPZMHWLMRJH4OKFNBBRUIYUFVTO66JD72SJ3NDLCYFEQP`](https://stellar.expert/explorer/testnet/contract/CBNNRYXOKSYYPZMHWLMRJH4OKFNBBRUIYUFVTO66JD72SJ3NDLCYFEQP) |
 | Hub of Comet Cup | [`CCGJYNGXJK43EG72LYKHHHPMKSQBR24GFPXVVO3QJUHADRNMVP6UQPLK`](https://stellar.expert/explorer/testnet/contract/CCGJYNGXJK43EG72LYKHHHPMKSQBR24GFPXVVO3QJUHADRNMVP6UQPLK) |
 | Hub of Team Halley | [`CAM4O6LBMEU47LE2XQGS2TRJ5F3XMMLQ2H6NXBQWL7FIMYO6DTKMQKHV`](https://stellar.expert/explorer/testnet/contract/CAM4O6LBMEU47LE2XQGS2TRJ5F3XMMLQ2H6NXBQWL7FIMYO6DTKMQKHV) |
 
@@ -227,9 +227,9 @@ power over any treasury. If they stop, nothing is lost: anyone can run them.
 | Hub (Rust) | 79 | Every law at its exact edge, random worlds where relayers stall, reorder and forge, a 10,000-action soak |
 | Desk (Rust) | 19 | Opening, giving, planning and paying, against the deployed hub's wasm |
 | Mock venue (Rust) | 3 | Its shares and its rate |
-| Spoke (Solidity) | 19 | With a 1,000-run fuzz. 7 more per chain run on forks, against Circle's real CCTP contracts (3 on Arc, whose native USDC a fork cannot move) |
-| Agents and tools (TypeScript) | 129 | The laws and codes against Rust, messages, the relayer, whom it serves and what it may spend, MCP, the desk, wallet calls and vault addresses against viem |
-| Site (TypeScript) | 75 | The laws, targets, plans, bill splits, receipts, pasted lists, links and codes |
+| Spoke (Solidity) | 20 | With a 1,000-run fuzz. 8 more per chain run on forks, against Circle's real CCTP contracts (3 on Arc, whose native USDC a fork cannot move) |
+| Agents and tools (TypeScript) | 130 | The laws and codes against Rust, messages, the relayer, whom it serves and what it may spend, MCP, the desk, wallet calls and vault addresses against viem |
+| Site (TypeScript) | 77 | The laws, targets, plans, bill splits, receipts, pasted lists, links and codes |
 | Mutants | 292 of 301 caught | Changes made on purpose to the laws and the ledger. The other 9 change no answer ([docs/mutation.json](docs/mutation.json)) |
 
 After every action, the random worlds check that nothing leaves except approved
@@ -246,7 +246,7 @@ on every push. The commands are in [AGENTS.md](AGENTS.md#build-and-test).
 | The owner breaks a promise, or cancels a payout | The money goes elsewhere, in public | Orrery shows the plan and does not lock it. A notice gives people time to see a change |
 | The owner's key is stolen | The treasury | With a notice and a guardian, each payout waits in public and the guardian stops it. Either key can replace the other after a delay |
 | A mover is hostile, or an AI agent is tricked | A lawful move that helps less | The three laws, and a daily budget for fees |
-| A CCTP message is forged, replayed or sent to someone else | None | Only Circle's contracts deliver, each message once, and the hub checks sender and recipient |
+| A CCTP message is forged, replayed or sent to someone else | None | Only Circle's contracts deliver, each message once, and the hub and the vaults check sender and recipient |
 | A route or the relayer stops | Delay | Late money stops counting, anyone may stop the route, and anyone may carry the message later |
 | A yield venue loses money | What is in it | Only the owner adds one. New money stops when its rate falls |
 
