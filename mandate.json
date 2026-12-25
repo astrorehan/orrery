@@ -5,7 +5,7 @@
     "epsilon": "0.01",
     "kappa": 10,
     "feeBudget": "5",
-    "tipBudget": "0.5",
+    "tipBudget": "2",
     "tipRatePpm": 10000,
     "tipCap": "0.05"
   },
@@ -20,6 +20,6 @@
     "amoy": { "lo": "1", "hi": "10", "floor": "0", "weightBps": 10000, "maxFeeOut": "0", "maxFeeHome": "0", "cap": "50" }
   },
   "venues": {
-    "yield": { "lo": "5", "hi": "100", "floor": "0", "weightBps": 10000, "slaSecs": 5, "cap": "50", "aprBps": 500, "reserve": "1" }
+    "yield": { "lo": "5", "hi": "200", "floor": "0", "weightBps": 10000, "slaSecs": 5, "cap": "50", "aprBps": 500, "reserve": "1" }
   }
 }

@@ -11,7 +11,7 @@ import { PayoutWindow } from '../components/Receipt.tsx'
 import { ShareWindow } from '../components/ShareWindow.tsx'
 import { PageHead, sectionName } from '../components/Shell.tsx'
 import { collection } from '../data/bill.ts'
-import { isExample, PAID_BILL } from '../data/config.ts'
+import { HISTORY, HUB, isExample, PAID_BILL } from '../data/config.ts'
 import { holds, useAccounts } from '../data/account.ts'
 import { NAME_MAX } from '../data/desk.ts'
 import { toPlan } from '../data/draft.ts'
@@ -120,6 +120,13 @@ export function Treasury({ place, reduced }: { place: Place; reduced: boolean })
         </header>
       ) : <PageHead title={sectionName(section)}>{actions}</PageHead>}
 
+      {HISTORY.some(old => old.hub.contractId === id) && (
+        <p className="frozen key-change to-do">
+          <Icon3D name="comet" size={28} />
+          <span><b>This is an earlier address.</b> Its money has moved to a new one. What happened here stays on the record.</span>
+          <span className="sure"><a href={treasuryHref(HUB.contractId)}>Open it</a></span>
+        </p>
+      )}
       {lack && (
         <p className="frozen key-change to-do">
           <Icon3D name="guardian" size={28} />

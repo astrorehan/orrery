@@ -462,10 +462,12 @@ burn from the hub that minted to the spoke, but not that it was sent to the
 contract that mints. It is the same mistake the hub had before v5: CCTP
 carries any message to any recipient, and Circle signs it all the same. A
 stranger could send one to a contract of their own, shaped like the hub's
-burn, and the spoke would add an amount to `inMinTotal` that never arrived. No
-money could be taken, but the hub's count would be wrong, the rail
-quarantined, and with an absurd amount the counter would overflow and the
-spoke could never complete a real push again. The spoke now compares the
+burn, and the spoke would add an amount to `inMinTotal` that never arrived. Nobody
+could take money this way, but the hub's count would be wrong and the rail
+quarantined. An absurd amount was worse: it overflowed the counter, so the
+spoke could never complete a real push again and that push's USDC would be
+stuck for good, and it overflowed the hub's own sum, so the treasury's page
+could not be read. The spoke now compares the
 header's recipient with the TokenMessenger it was built with
 (`NotForThisSpoke`). A unit test and a fork test against Circle's contracts
 send that message; both fail on the old code. Nobody used it on

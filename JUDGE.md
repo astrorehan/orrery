@@ -87,12 +87,12 @@ no power over the treasury.
 | 21:57:38 | The payout is due, and a stranger sends it | [`67421554…`](https://stellar.expert/explorer/testnet/tx/67421554e41259afac97192a8744dfd10f1f85afd56651213fac448cdadb5c17) |
 | 21:57:44 | 3.38 USDC is on Base | [`0x2b4b3849…`](https://sepolia.basescan.org/tx/0x2b4b38497e6b1f272feaacad817240b374e3244e6ac8514cf3b73a47383bbe04) |
 
-That was an earlier version of the contract. On the current one, on 22 December at
-Comet Club's last address, a payout was [approved](https://stellar.expert/explorer/testnet/tx/a6ea4a71ba15182b46e32cbbf20ca94ae0c278220f7e0620b4c48e20b7141e48),
-five seconds later a stranger [brought the pot 1.01](https://stellar.expert/explorer/testnet/tx/e6b91ed512cddac393de13c6acef1f77a98b629ab7643e0c7702814579f579c4)
+That was an earlier version of the contract. On the current one, on 25 December, a
+payout was [approved](https://stellar.expert/explorer/testnet/tx/46ab0007c5a5614bd5a7994b3a7dea3ddd8a13675388a897a3b8a19fca46f807),
+five seconds later a stranger [brought the pot 5.00](https://stellar.expert/explorer/testnet/tx/291b799c7656bdd053c0ff53493ccd04512b0737e51cfc63292d9d039d603509)
 from the mock yield venue, and the payout
-[left](https://stellar.expert/explorer/testnet/tx/781dab5fd0cfe537762023f77601030ea15af979bb08f524741f30e70088586f)
-15 seconds after it was due. The strangers in both are this project's own test
+[left](https://stellar.expert/explorer/testnet/tx/a25078cc9b54943d4567e0a8632450f936deade19a44949a82c4b9c1cdb2225e)
+5 seconds after it was due. The strangers in both are this project's own test
 accounts. The contract gives them nothing it would not give yours.
 
 ## Check the claims

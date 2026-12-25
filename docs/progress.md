@@ -1055,8 +1055,9 @@ for the same signature ([tests](../ts/test/stellar.test.ts)).
 
 An internal review of the contracts found that a vault on another network
 could be made to count money that never arrived
-([the flaw and the fix](decisions.md#spoke-details)). Nothing could be taken,
-and nobody had used it on Comet Club: its count matched every network
+([the flaw and the fix](decisions.md#spoke-details)). Nobody could take
+money that way, but a later transfer could get stuck for good. It was not used
+on Comet Club: its count matched every network
 (`npm run books`). A vault cannot be changed or taken off its treasury,
 so Comet Club got new ones at a new address
 ([`CBNNRYXO…CYFEQP`](https://stellar.expert/explorer/testnet/contract/CBNNRYXOKSYYPZMHWLMRJH4OKFNBBRUIYUFVTO66JD72SJ3NDLCYFEQP)),
@@ -1094,6 +1095,22 @@ carried by hand (`npm run relay -- <tx>`), which anyone could have done.
 | anyone opens the breaker; the next move to Arc is refused with 408 | [`d8cac928…`](https://stellar.expert/explorer/testnet/tx/d8cac9280c5f60838943a716e0c45320e03da16c63d15503aae780aa7a1b01a7), [`c4b18359…`](https://stellar.expert/explorer/testnet/tx/c4b183598833ffd195037378dbda02eba326891405898a1217adfdd55360c738) |
 | the push arrives late, with no tip; the owner closes the breaker | [`ed80b37c…`](https://stellar.expert/explorer/testnet/tx/ed80b37c517f1c05be2eb71fd59c7148f2469ea90cb1ac12e9f1e9fb696e2e6d), [`6ef23e67…`](https://stellar.expert/explorer/testnet/tx/6ef23e67bec7fe498942cdb6f64bec02b2d42dcf0e058354d12a59697294029b) |
 | Challenge: 19 of 19 attacks refused. The honest move, 1.00 USDC to Arc as flight #20, lands 21 s later, and the attacker claims its 0.01 USDC | [`f310b406…`](https://stellar.expert/explorer/testnet/tx/f310b406de9cb89ac7905a1045171fada22d669f887bee9f554e61f57cd8eb74), [`11c3060f…`](https://stellar.expert/explorer/testnet/tx/11c3060f01255426bcbed0ea1a0d38a109de8065e88518a0ead142b2d564fb9c), [`644ee469…`](https://stellar.expert/explorer/testnet/tx/644ee46907624dc575dea943886d7ee991c2ed42c4eea3b81d0ed9e448709c6d) |
+| The guardian alone names a new owner; the owner withdraws it | [`46d2f037…`](https://stellar.expert/explorer/testnet/tx/46d2f037d871d941512da9d27e0bb738a42ae9ceabec23623d43c87bc0ae315e), [`7446df39…`](https://stellar.expert/explorer/testnet/tx/7446df395fc8feeb104c60f2883060b04a82278471adbc75d25c14f8855ed2ba) |
+| The owner alone replaces a guardian who counts as lost; an hour later, a keeper applies it | [`89098889…`](https://stellar.expert/explorer/testnet/tx/8909888926ebb1757603dccfaf9b71a2597f4f9861fa5df7c6b0efb3219bb461), [`3d6af46f…`](https://stellar.expert/explorer/testnet/tx/3d6af46fc1531054c493e91e8fe288e60c57594c703abf4324e289d830744f91) |
+| A payout of 3 USDC is approved: the vault's target rises, and a stranger brings 5.000111 from the venue in one transaction, for no fee | [`46ab0007…`](https://stellar.expert/explorer/testnet/tx/46ab0007c5a5614bd5a7994b3a7dea3ddd8a13675388a897a3b8a19fca46f807), [`291b799c…`](https://stellar.expert/explorer/testnet/tx/291b799c7656bdd053c0ff53493ccd04512b0737e51cfc63292d9d039d603509) |
+| and the payout goes out on time | [`a25078cc…`](https://stellar.expert/explorer/testnet/tx/a25078cc9b54943d4567e0a8632450f936deade19a44949a82c4b9c1cdb2225e) |
+
+The old address was then emptied under its own rules (`npm run migrate`).
+
+| Step | Transaction |
+|---|---|
+| Both keys set every band to zero and the vault's to unbounded | [`c4bfbb01…`](https://stellar.expert/explorer/testnet/tx/c4bfbb0100319fc48897bc049f338ef82d174c37f73e2872137ac4fe59d97445) |
+| `evacuate`: moves frozen, the venue pays back 91.53 USDC, RECALL to all six old vaults | [`e6c757a1…`](https://stellar.expert/explorer/testnet/tx/e6c757a144ff00ca096bcb11746edd59bda67c7894d1acdf75b868eba9aaa0bf) |
+| 22 minutes later the last recall is home. The passkey approves one payout of the whole pot, 129.5299431 USDC, to the new address, due after the notice | [`1e7c7a5b…`](https://stellar.expert/explorer/testnet/tx/1e7c7a5bf44150f5541ca2dcd6b2f8cde544c97ad8e1f310250e041c873eac1d) |
+| A keeper sends it 10 s after it is due | [`75a1cce4…`](https://stellar.expert/explorer/testnet/tx/75a1cce4e4f11acfc7992444663a33456da6b0fcc396447ac01d10762373960e) |
+
+What is left there is 0.0973016 USDC of rewards its helpers may still claim.
+The old page stays up and points to the new one.
 
 `npm run verify`: all nine contracts on chain are this source. The eight fork
 tests pass on each new vault, except on Arc, where a fork can run only three.
