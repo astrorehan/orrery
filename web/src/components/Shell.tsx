@@ -168,7 +168,7 @@ export function Footer({ app }: { app?: boolean }) {
   if (app) {
     return (
       <footer className="footer app-footer">
-        <small>Stellar testnet only. Not audited.</small>
+        <small>Stellar testnet only.</small>
         <nav aria-label="More">
           <a href="#/terms">Terms</a>
           <a href="privacy.html">Privacy</a>
@@ -190,7 +190,7 @@ export function Footer({ app }: { app?: boolean }) {
         <a href="privacy.html">Privacy</a>
         <a href={REPO} target="_blank" rel="noreferrer">GitHub</a>
       </nav>
-      <small>Stellar testnet only. Not audited. MIT licensed.</small>
+      <small>Stellar testnet only. MIT licensed.</small>
     </footer>
   )
 }
