@@ -1,7 +1,7 @@
 // Run against web/dist with VITE_DATA=chain. The readings come from the
 // testnet bill in demo/bill.json. No account, server or network required.
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import deployment from '../../deployments.json' with { type: 'json' }
 import recorded from '../../demo/bill-delivery.json' with { type: 'json' }
@@ -20,6 +20,9 @@ const reader = 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF'
 const pageCall = invocation(reader, deployment.desk.contractId, 'page', [{ address: sample.treasury }])
 const labelsCall = invocation(reader, deployment.desk.contractId, 'labels', [{ address: sample.treasury }, { vec: [{ u64: 1n }] }])
 const sendCheck = invocation(reader, sample.treasury, 'execute_obligation', [{ u64: 1n }])
+// The recorded readings are older than Comet Club's move, so they have it under its old address.
+const clubCall = address => invocation(reader, deployment.desk.contractId, 'page', [{ address }])
+calls[clubCall(deployment.hub.contractId)] = calls[clubCall('CBGCJO7LNNAKPBEDI62P5XAEVAJI6VKLB7ZZ3LPIDWEPAAN6BLI7SOCP')]
 const paid = archive.events.find(e => scval(e.topic[0]) === 'paid')
 
 async function check(width, height, reduced) {
@@ -45,7 +48,8 @@ async function check(width, height, reduced) {
       }
       const file = new URL(url.pathname.slice(1) || 'index.html', root)
       assert(file.href.startsWith(root.href))
-      return route.fulfill({ path: file.pathname })
+      // A treasury without an archive file yet is a plain 404 to the site.
+      return existsSync(file) ? route.fulfill({ path: file.pathname }) : route.fulfill({ status: 404 })
     }
     if (offline) return route.fulfill({ status: 403, headers })
     if (url.pathname.endsWith('/messages/27') && url.searchParams.get('transactionHash') === paid.txHash) {
