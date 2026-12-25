@@ -39,6 +39,7 @@ contract OrrerySpoke {
 
     // CCTP V2 message layout: 148-byte header, then the burn message body.
     uint256 private constant SOURCE_DOMAIN_AT = 4;
+    uint256 private constant RECIPIENT_AT = 76;
     uint256 private constant DESTINATION_CALLER_AT = 108;
     uint256 private constant MINT_RECIPIENT_AT = 148 + 36;
     uint256 private constant AMOUNT_AT = 148 + 68;
@@ -99,6 +100,11 @@ contract OrrerySpoke {
     /// hub sent count toward `inMinTotal`; any other burn here is a deposit.
     function completeInbound(bytes calldata message, bytes calldata attestation) external {
         bytes32 self = bytes32(uint256(uint160(address(this))));
+        // Anyone may send any message through CCTP, and Circle signs it. Only one
+        // addressed to Circle's TokenMessenger is a burn, and mints what it says.
+        if (bytes32(message[RECIPIENT_AT:RECIPIENT_AT + 32]) != bytes32(uint256(uint160(address(messenger))))) {
+            revert NotForThisSpoke();
+        }
         if (bytes32(message[DESTINATION_CALLER_AT:DESTINATION_CALLER_AT + 32]) != self) revert NotForThisSpoke();
         if (bytes32(message[MINT_RECIPIENT_AT:MINT_RECIPIENT_AT + 32]) != self) revert NotForThisSpoke();
 

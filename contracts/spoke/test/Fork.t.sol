@@ -266,6 +266,35 @@ contract SpokeForkTest is Test {
         transmitter.receiveMessage(message, attestation);
     }
 
+    /// Anyone may send any message through CCTP, and Circle signs it. This one is
+    /// shaped like a burn from the hub, but addressed to a stranger's contract.
+    function forgedPush(uint64 id, uint256 amount) internal returns (bytes memory) {
+        bytes32 self = bytes32(uint256(uint160(address(spoke))));
+        bytes32 accomplice = bytes32(uint256(uint160(address(new SaysYes()))));
+        bytes memory body = abi.encodePacked(
+            uint32(1), remoteUsdc, self, amount, hub, uint256(0), uint256(0), uint256(0), abi.encodePacked(id, uint8(1))
+        );
+        return abi.encodePacked(header(keccak256("a stranger on Stellar"), accomplice, self), body);
+    }
+
+    /// This source, against Circle's real contracts: a forged push is refused,
+    /// and a real one still arrives.
+    function test_fork_a_message_that_is_not_a_burn_is_refused() public forked movesUsdc {
+        if (remoteUsdc == bytes32(0)) vm.skip(true);
+        spoke = new OrrerySpoke(spoke.transmitter(), spoke.messenger(), spoke.usdc(), hub, spoke.reportInterval());
+        uint256[2] memory claims = [uint256(1_000_000e6), type(uint256).max];
+        for (uint256 i; i < claims.length; i++) {
+            bytes memory m = forgedPush(42, claims[i]);
+            bytes memory a = attest(m);
+            vm.expectRevert(OrrerySpoke.NotForThisSpoke.selector);
+            spoke.completeInbound(m, a);
+        }
+        bytes memory honest = push(43, 2_000_000, 1_000);
+        spoke.completeInbound(honest, attest(honest));
+        eq(usdc.balanceOf(address(spoke)), 2_000_000, "minted");
+        eq(spoke.inMinTotal(), 1_999_000, "counted once");
+    }
+
     function test_fork_a_customer_pays_with_real_usdc() public forked movesUsdc {
         address customer = address(0xC0FFEE);
         vm.startPrank(address(spoke));
@@ -296,5 +325,12 @@ contract SpokeForkTest is Test {
         vm.prank(address(0xA11CE));
         ok(transmitter.receiveMessage(message, attestation), "delivered by a stranger");
         eq(usdc.balanceOf(payee), before + amount - fee, "minted at the payee, less the fee Circle executed");
+    }
+}
+
+/// A stranger's contract that accepts whatever Circle hands it.
+contract SaysYes {
+    function handleReceiveFinalizedMessage(uint32, bytes32, uint32, bytes calldata) external pure returns (bool) {
+        return true;
     }
 }

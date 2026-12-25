@@ -39,6 +39,11 @@ contract OrrerySpokeTest is Test {
         return bytes32(uint256(uint160(address(spoke))));
     }
 
+    /// Circle's TokenMessenger here: the recipient of every burn.
+    function minter() internal view returns (bytes32) {
+        return bytes32(uint256(uint160(address(messenger))));
+    }
+
     function header(uint32 source, bytes32 sender, bytes32 recipient, bytes32 destinationCaller, uint32 finality)
         internal
         returns (bytes memory)
@@ -72,7 +77,7 @@ contract OrrerySpokeTest is Test {
             uint32(1), token, recipient, amount, messageSender, maxFee, feeExecuted, uint256(0), abi.encodePacked(id, uint8(1))
         );
         bytes32 remote = transmitter.REMOTE_MESSENGER();
-        return abi.encodePacked(header(source, remote, remote, caller, 2000), body);
+        return abi.encodePacked(header(source, remote, minter(), caller, 2000), body);
     }
 
     /// A burn to the spoke, sent the way the hub sends it: the spoke is both
@@ -223,6 +228,26 @@ contract OrrerySpokeTest is Test {
         eq(bal, 500e6 - 20_000, "balance");
         eq(inMin, 500e6 - 50_000, "inMinTotal");
         eq(out, 0, "outTotal");
+    }
+
+    /// A message a stranger sent to a contract of their own, shaped like a burn
+    /// from the hub. Circle signs it like any other, and nothing is minted.
+    function testAMessageThatIsNotABurnIsRefused() public {
+        bytes32 accomplice = bytes32(uint256(uint160(address(new SaysYes()))));
+        uint256[2] memory claims = [uint256(1_000_000e6), type(uint256).max];
+        for (uint256 i = 0; i < claims.length; i++) {
+            bytes memory body = abi.encodePacked(
+                uint32(1), bytes32(0), me(), claims[i], HUB, uint256(0), uint256(0), uint256(0), abi.encodePacked(uint64(42), uint8(1))
+            );
+            bytes memory m = abi.encodePacked(header(STELLAR, keccak256("a stranger"), accomplice, me(), 2000), body);
+            bytes memory att = transmitter.attest(m);
+            vm.expectRevert(OrrerySpoke.NotForThisSpoke.selector);
+            spoke.completeInbound(m, att);
+        }
+        eq(spoke.inMinTotal(), 0, "nothing counted");
+        eq(spoke.seq(), 0, "nothing reported");
+        complete(burn(STELLAR, HUB, 5e6, 0, 0, 43));
+        eq(spoke.inMinTotal(), 5e6, "real pushes still arrive");
     }
 
     function testOtherBurnsAreDeposits() public {
@@ -391,5 +416,12 @@ contract OrrerySpokeTest is Test {
             eq(spoke.outTotal(), recalled, "outTotal");
             eq(usdc.balanceOf(address(spoke)) + recalled, deposits + minted, "conservation");
         }
+    }
+}
+
+/// A stranger's contract that accepts whatever Circle hands it.
+contract SaysYes {
+    function handleReceiveFinalizedMessage(uint32, bytes32, uint32, bytes calldata) external pure returns (bool) {
+        return true;
     }
 }
