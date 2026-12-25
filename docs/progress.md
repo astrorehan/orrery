@@ -1117,6 +1117,33 @@ tests pass on each new vault, except on Arc, where a fork can run only three.
 One of the other five sends the forged message with a valid signature, and
 the vault refuses it. The unit tests cover Arc's vault, which is the same code.
 
+## Paid with a passkey (25 December)
+
+A payout link asks somebody where their money should go. It now also takes a
+passkey: the site opens a LetMeIn account for them, and its address goes into
+the line they send back. What arrives there leaves again from the account
+window, to any Stellar address that takes USDC, with one passkey prompt.
+No contract changed.
+
+`web/bench/paid.mjs` ran the built site on testnet in two Chromium sessions,
+the friend's at phone size with a virtual passkey and a practice login as the
+spare key. It took 63 seconds, and read each balance from the USDC contract.
+
+| Who | What happened | Transaction |
+|---|---|---|
+| The owner | Opened the treasury `CAJHMGD7…`, with an ordinary account in the browser | [`6a0d996b…`](https://stellar.expert/explorer/testnet/tx/6a0d996b2f2a04c7c10075a18e88162230a7320fdd7c2468fac4de3271baee85) |
+| | Put 3 USDC in | [`8cb7f335…`](https://stellar.expert/explorer/testnet/tx/8cb7f33506e1b158506e0ca8da94a0dd50f219b230151c6ee62fd3ceac2f0d59) |
+| A friend without a wallet | Opened the payout link and made a passkey, which opened account `CDNT36EU…`. Got a line to send back | [`9f938fe3…`](https://stellar.expert/explorer/testnet/tx/9f938fe3778e82d4d0389b61a1991c7faceda4914b5ed3757d5d8049864688bb) |
+| The owner | Approved 2 USDC to it, and it left the pot at once | [`aa8c3102…`](https://stellar.expert/explorer/testnet/tx/aa8c3102f51a23459c9ebf5df9f989519cfeb58563977244e64a52a234d32796) |
+| The friend | Tried to send to an account that takes no USDC. Refused before anything was signed | |
+| | Sent 1.25 USDC on, and 0.75 stayed | [`c85800b8…`](https://stellar.expert/explorer/testnet/tx/c85800b8b845dc3ce7d3b545fd1830a8742bee1f8b4cdea6422cc368047f1c74) |
+
+This was a virtual passkey, not one on a phone, and no real Google login.
+
+The alarm used to stay silent when Stellar did not answer, which looked the
+same as nobody asking. It now says that it could not check, and so does a
+phone that waits for an account.
+
 ## Next
 
 - A venue for a treasury opened on the site, and new networks for one with a

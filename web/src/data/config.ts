@@ -78,6 +78,8 @@ export const FRIENDBOT = stellar.friendbot
 export const PASSPHRASE = stellar.networkPassphrase ?? 'Test SDF Network ; September 2015'
 /** USDC on Stellar as a classic asset: a mover needs a trustline to it to claim tips. */
 export const USDC_ISSUER = stellar.usdcIssuer
+/** The contract that holds USDC on Stellar, for accounts that are contracts too. */
+export const USDC = stellar.usdc
 /** Circle's service that signs for USDC burned on another network, and its contract on Stellar that checks the signature. */
 export const IRIS = stellar.iris!
 export const TRANSMITTER = stellar.messageTransmitter!

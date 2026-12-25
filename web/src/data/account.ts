@@ -21,7 +21,7 @@ export interface Accounts {
   browser?: string
   /** The visitor's own wallet, while it is connected. */
   wallet?: string
-  /** The visitor's LetMeIn account, while this browser has a passkey that is in it. It only owns treasuries. */
+  /** The visitor's LetMeIn account, while this browser has a passkey that is in it. It owns treasuries, and can be paid. */
   letmein?: string
   /** Whether the browser account's key has been copied out, or came from a copy: without one it goes when this browser's storage does. */
   kept?: boolean

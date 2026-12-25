@@ -100,7 +100,10 @@ public; it does not make the owner honest.
    from Stellar or, with their own wallet, from six other networks.
 3. **Plan the payouts.** Type them or paste a list: who, how much, when, on any
    of the seven networks. A winner whose address you do not have gets a link
-   and sends one line back. One signature plans up to 16.
+   and sends one line back. Without a wallet, they can make an account with a
+   passkey there, and later send the USDC on from it
+   ([a run on testnet](docs/progress.md#paid-with-a-passkey-25-december)). One
+   signature plans up to 16.
 4. **They go out when they are due.** Anyone may send a payout the owner
    approved, and this project runs a keeper that does. One whose money is not
    there yet, or whose payee cannot take USDC, waits, and the page says why.
@@ -229,7 +232,7 @@ power over any treasury. If they stop, nothing is lost: anyone can run them.
 | Mock venue (Rust) | 3 | Its shares and its rate |
 | Spoke (Solidity) | 20 | With a 1,000-run fuzz. 8 more per chain run on forks, against Circle's real CCTP contracts (3 on Arc, whose native USDC a fork cannot move) |
 | Agents and tools (TypeScript) | 130 | The laws and codes against Rust, messages, the relayer, whom it serves and what it may spend, MCP, the desk, wallet calls and vault addresses against viem |
-| Site (TypeScript) | 77 | The laws, targets, plans, bill splits, receipts, pasted lists, links and codes |
+| Site (TypeScript) | 78 | The laws, targets, plans, bill splits, receipts, pasted lists, links and codes |
 | Mutants | 292 of 301 caught | Changes made on purpose to the laws and the ledger. The other 9 change no answer ([docs/mutation.json](docs/mutation.json)) |
 
 After every action, the random worlds check that nothing leaves except approved
@@ -266,16 +269,18 @@ account, with an on-chain WebAuthn verifier, that owns Comet Club.
 - Comet Club's passkey is a software one, in a script, not on a phone. Its
   guardian key is on the same server, so it shows the mechanism, not the
   separation.
-- Next to a real Google login, the site offers a LetMeIn owner a practice one:
-  anyone can sign in as anyone, and the owner's phone has a minute to say no. It
-  shows the path, and protects nothing.
+- Next to a real Google login, the site offers a practice one as the spare key
+  of a LetMeIn account: anyone can sign in as anyone, and the first phone has a
+  minute to say no. It shows the path, and protects nothing.
 - The groups, the bill and the people in the examples are made up. Their
   transactions ran on testnet.
 
 **Not done:**
 - Mainnet, and an audit.
-- A message to a LetMeIn owner when another phone asks for their account while
-  the site is closed.
+- A message to whoever has a LetMeIn account when another phone asks for it
+  while the site is closed.
+- Sending USDC from a LetMeIn account to another network: it goes to Stellar
+  addresses only.
 - A real group. Nobody has run a real event or club on it yet.
 - A venue for a treasury opened on the site, and a new network for one that
   already has a guardian (both keys must sign it). The contracts take both;

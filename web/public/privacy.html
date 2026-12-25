@@ -32,18 +32,18 @@
       <p>Orrery runs in your browser and on public test networks. It has no sign-up, no cookies, no analytics and no server that collects your data.</p>
 
       <h2>What we get from Google</h2>
-      <p>Signing in with Google is optional. It gives a treasury’s owner a spare key, for the day their phone is gone. We ask Google for one thing: a signed login token. It holds your Google account’s ID number, and not your name, email address or picture. Your browser receives it, and no server of ours does. What happens next depends on what you do:</p>
+      <p>Signing in with Google is optional. It gives an account with a passkey a spare key, for the day the phone is gone. We ask Google for one thing: a signed login token. It holds your Google account’s ID number, and not your name, email address or picture. Your browser receives it, and no server of ours does. What happens next depends on what you do:</p>
       <ul>
         <li><b>Opening an account.</b> The page reads your ID number and discards the token. Only a hash made from your ID number is written to Stellar. Somebody who knows your ID number already could check that the hash is yours.</li>
         <li><b>Asking for your account on a new phone.</b> A Stellar testnet node receives the whole token, including your ID number, when it checks your request. If the transaction reaches the ledger, anyone can read the token there and nobody can delete it, including us. The page says so before you do it. The token can approve that one request and nothing else.</li>
       </ul>
-      <p>Approving payouts never uses Google. We use the token only for what you approved. We don’t sell it, share it with anyone else or use it for advertising.</p>
+      <p>Approving payouts and sending money on never uses Google. We use the token only for what you approved. We don’t sell it, share it with anyone else or use it for advertising.</p>
 
       <h2>What is public</h2>
       <p>Treasuries exist to be seen. All of this is on public ledgers for good, and nobody can delete it:</p>
       <ul>
         <li><b>On Stellar:</b> a treasury’s name and description, its owner’s and guardian’s addresses, who put money in, with the name they typed, every planned and paid payout with its label, and attempts on the challenge page that reach the ledger. A name an owner takes off is gone from the page, but not from the ledger’s history.</li>
-        <li><b>With a passkey:</b> your LetMeIn account’s name and address, the public part of its passkeys, and the hash of your Google ID number. The treasury itself shows only the address.</li>
+        <li><b>With a passkey:</b> your LetMeIn account’s name and address, the public part of its passkeys, and the hash of your Google ID number. A treasury it owns, or is paid by, shows only the address.</li>
         <li><b>On other networks:</b> payments you send from your own Ethereum wallet, with your address, the amount, and the name or invoice number that goes with them.</li>
       </ul>
 

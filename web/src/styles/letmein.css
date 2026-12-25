@@ -9,3 +9,5 @@
 .letmein-alarm > span:first-of-type { flex: 1 1 260px; }
 .letmein-alarm b { font-weight: 600; }
 .letmein-alarm button { padding: 9px 16px; border-radius: 99px; background: #1553c8; color: #fff; font-weight: 560; }
+.letmein-unsure { margin: 16px 28px 0; padding: 10px 18px; border-radius: 16px; background: #0316464d; color: #dcebff; font-size: 13.5px; line-height: 1.4; }
+.letmein-send { display: grid; gap: 14px; }

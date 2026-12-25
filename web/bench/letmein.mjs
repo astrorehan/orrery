@@ -15,6 +15,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
+import { GOOGLE_FROM } from '../src/data/letmein.ts'
 
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright')
 const [url = 'http://localhost:5181/'] = process.argv.slice(2)
@@ -208,12 +209,12 @@ try {
   await other.getByRole('button', { name: 'Ask for it' }).click()
   await shot(other, '11-google')
   const forged = other.locator('.letmein .form-problem:not(:empty)')
-  // Before Google's keys count (GOOGLE_FROM in src/data/letmein.ts), the site asks for nothing.
+  // Before Google's keys count, the site asks for nothing. After that, the contract has to refuse this login itself.
   await other.getByRole('button', { name: 'Ask with Google' }).or(forged).waitFor({ timeout: 60_000 })
   if (!await forged.isVisible()) await other.getByRole('button', { name: 'Ask with Google' }).click()
   await forged.waitFor({ timeout: 60_000 })
   say(`its login cannot ask for the account: ${await forged.textContent()}`)
-  assert.match(await forged.textContent(), /Google/)
+  assert.match(await forged.textContent(), Date.now() < GOOGLE_FROM ? /can ask for an account from/ : /no key with that name/)
   say('done')
 } catch (error) {
   for (const [i, context] of browser.contexts().entries()) await context.pages()[0]?.screenshot({ path: `${process.env.SHOTS ?? '.'}/broke-${i}.png` })

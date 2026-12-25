@@ -38,7 +38,7 @@ happens to a Google login. Change it with the code: Google links to it.
 | `#/split` | Divide a bill, open a treasury and approve one payout | App |
 | `#/t/<address>` | One treasury: who put in, the pot, who gets paid | App |
 | `#/t/<address>?put&amount=<usdc>` | The same, asking for that amount; `?put=network` is where a wallet's own browser starts | App |
-| `#/t/<address>?get=<what for>&after=<number>` | Asks somebody where to pay them; they get a line to send back and, once a payout by that name comes after that one, its receipt | App |
+| `#/t/<address>?get=<what for>&after=<number>` | Asks somebody where to pay them: an account made here, a passkey's, or their own address. They get a line to send back and, once a payout by that name comes after that one, its receipt | App |
 | `#/t/<address>?payout=<number>` | One payout from first to last. On a bill this is also where to contribute, with `&via=network` to continue in a wallet | App |
 | `#/t/<address>/payouts`, `/activity`, `/people` | The plan, the history, everyone in it | App |
 | `#/t/<address>?be=guardian&notice=<seconds>`, `?be=owner` | An invitation to hold a key; with `&agreed=<signature>`, the answer to it | App |
@@ -86,9 +86,11 @@ simulates, signs, sends and waits. The signer is one of two
   by friendbot. It can be copied out and pasted in on another device.
 - **The visitor's own wallet**, through Varial (Freighter's new name).
 
-A [LetMeIn](https://github.com/astrorehan/letmein) account can own a treasury.
-Its owner approves calls with a passkey. The browser account sends the
-transaction and pays the fee. It cannot approve calls for the owner.
+A [LetMeIn](https://github.com/astrorehan/letmein) account can own a treasury,
+or be paid by one and send that USDC on to another Stellar address
+(`sendUsdc` in `src/data/signer.ts`). A passkey approves its calls. The
+browser account sends the transaction and pays the fee. It cannot approve calls
+for the LetMeIn account.
 
 `src/data/letmein-key.ts` uses the [local copy](vendor) of
 [`letmein-stellar@0.1.0`](https://www.npmjs.com/package/letmein-stellar/v/0.1.0).
@@ -109,15 +111,16 @@ transaction and pays the fee. It cannot approve calls for the owner.
   and a salt the form keeps, so the site works it out before it signs.
 - **The alarm needs an open app page.** `LetMeInAlarm` asks the network every 20
   seconds while the site is open, about the last week, which is what a node
-  remembers. Nobody is told while it is closed.
+  remembers. When it cannot ask, it says so. Nobody is told while the site is
+  closed.
 - **Half an answer is no answer.** If not every rule of the account can be read,
   the site says so, and opens no treasury for it.
 - **Its passkey works on this site only.** Browsers tie a passkey to a domain.
   A practice account opened on LetMeIn's own site comes in here as a new phone
   does: with its spare key, after the wait. One with a Google login doesn't,
   because that login was made for another app.
-- **The spare key** is the owner's Google login, or a practice one that anybody
-  can use, for trying it out. Google's goes to Orrery's own client ID and the
+- **The spare key** is a Google login, or a practice one that anybody can use,
+  for trying it out. Google's goes to Orrery's own client ID and the
   verifier and directory made for it (`letmein` in `deployments.json`). Its
   window comes back to the front page, so `src/main.tsx` looks for it before it
   draws anything. The console and `npm run preview` have other addresses, which

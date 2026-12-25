@@ -4,7 +4,7 @@
 // and test USDC from Stellar's own exchange.
 
 import { accounts, activeOf, create, signerFor, throwaway, type Signer } from './account.ts'
-import { FRIENDBOT, HUB, RPC, USDC_ISSUER } from './config.ts'
+import { FRIENDBOT, HUB, RPC, USDC, USDC_ISSUER } from './config.ts'
 import { AuthError, ContractError, READER, getTransaction, health, ledgerEntry, prepare, sendTransaction, simulate, transactionEvents, type ChainEvent } from './rpc.ts'
 import { MOST_FEE, accountBalance, accountKey, accountSequence, authorization, fromBase64, merge, transaction, transactionResultCode, trustline, trustlineBalance, trustlineKey, type Arg, type Call as ContractCall, type SignedConsent } from './xdr.ts'
 
@@ -182,8 +182,9 @@ async function callNow(contract: string, fn: string, args: (me: string) => Arg[]
   }, watch, onStage)
 }
 
-/** An account's USDC, in stroops; undefined when it has no trustline, so it cannot be paid. */
+/** An account's USDC, in stroops; undefined when it has no trustline, so it cannot be paid. One that is a contract needs none. */
 export async function usdcOf(address: string, signal?: AbortSignal): Promise<bigint | undefined> {
+  if (address.startsWith('C')) return BigInt(await simulate(RPC, READER, USDC, 'balance', [{ address }], signal) as bigint)
   const line = await ledgerEntry(RPC, trustlineKey(address, 'USDC', USDC_ISSUER!), signal)
   return line === undefined ? undefined : trustlineBalance(line)
 }
@@ -285,6 +286,13 @@ export const allowUsdc = (onStage: OnStage = silent): Promise<string> => enqueue
   await ensureUsdc(me, 0n, onStage)
   return me.address
 }, onStage)
+
+/** Sends USDC from an account of the visitor's to another address on Stellar. Returns the transaction. */
+export async function sendUsdc(from: string, to: string, amount: bigint, onStage: OnStage = silent): Promise<string> {
+  const sent = await call(USDC, 'transfer', me => [{ address: me }, { address: to }, { i128: amount }], { as: from, onStage })
+  if (!sent.ok) throw new Error('The payment failed on chain, and the money is still in your account.')
+  return sent.hash
+}
 
 /** One call to the live hub from the visitor's account. */
 export const send = (fn: string, args: (mover: string) => Arg[], onStage: OnStage = silent): Promise<Sent> =>

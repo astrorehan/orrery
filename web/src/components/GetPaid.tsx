@@ -1,13 +1,14 @@
 // The link somebody was sent about their payout. First it asks where the
-// money should go: they need no wallet, an account made here will do, and what
-// they get is one line to send back, which the owner pastes into the plan
+// money should go: they need no wallet, since a passkey or an account made here
+// will do, and what they get is one line to send back, which the owner pastes into the plan
 // (answers in payouts.ts). From then on it shows them what became of it.
 
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Reply as ReplyIcon } from 'lucide-react'
+import { Fingerprint, Reply as ReplyIcon } from 'lucide-react'
 import { GlassWindow } from '../lumen/components/Glass.tsx'
 import { Avatar } from './Avatar.tsx'
 import { Choice, Field, Problem, Submit } from './Form.tsx'
+import { LetMeIn } from './LetMeIn.tsx'
 import { PassOn } from './PassOn.tsx'
 import { Picker } from './Picker.tsx'
 import { Receipt } from './Receipt.tsx'
@@ -32,6 +33,7 @@ const isReply = (p: Payee, r?: Reply) => !!r && (p.tag === 'Stellar' ? p.address
 /** `label` is what the payout is for, as the owner wrote it; `after` is the newest payout there was when they asked. */
 export function GetPaid({ label, after, onClose }: { label: string; after: bigint; onClose: () => void }) {
   const { id, card, state, events, history, labels, me, isMe } = useVisit('history')
+  const { letmein } = useAccounts()
   const [reply, setReply] = useState(() => replyTo(id, label))
   /** The form is wanted, whatever is known already. */
   const [form, setForm] = useState(false)
@@ -53,6 +55,7 @@ export function GetPaid({ label, after, onClose }: { label: string; after: bigin
       <GlassWindow title={`A payout from ${card?.name ?? 'this treasury'}`} onClose={onClose}>
         <div className="form">
           <Receipt payout={found} name={label} mine={!!own && isMe(own.payee)} />
+          {letmein && found.payee.address === letmein && found.paid.length > 0 && <p className="form-note">It is in your LetMeIn account. To send it on, open “You”.</p>}
           <div className="form-foot center">
             {own ? <button type="button" className="glass-button lm-rim" onClick={onClose}>Done</button>
               : reply ? <p className="form-problem">That is not the address you sent back ({short(reply.to, 6, 4)}). Ask the owner about it.</p>
@@ -86,9 +89,9 @@ export function GetPaid({ label, after, onClose }: { label: string; after: bigin
 
 function Ask({ label, before, onTouch, onReply }: { label: string; before?: Reply; onTouch: () => void; onReply: (reply: Reply) => void }) {
   const { me } = useVisit()
-  const { wallet } = useAccounts()
-  const [way, setWay] = useState<'here' | 'own'>(canSign && (!before || before.to === me) ? 'here' : 'own')
-  const [own, setOwn] = useState(before && before.to !== me ? before.to : '')
+  const { wallet, letmein } = useAccounts()
+  const [way, setWay] = useState<'here' | 'passkey' | 'own'>(!canSign ? 'own' : letmein && (!before || before.to === letmein) ? 'passkey' : !before || before.to === me ? 'here' : 'own')
+  const [own, setOwn] = useState(before && before.to !== me && before.to !== letmein ? before.to : '')
   const [network, setNetwork] = useState(before?.on ?? '')
   const [tried, setTried] = useState(false)
   const action = useAction()
@@ -102,28 +105,40 @@ function Ask({ label, before, onTouch, onReply }: { label: string; before?: Repl
     setTried(true)
     if (way === 'own' && (!address || problem || (abroad && !network))) return
     onTouch()
-    void action.run(async say => onReply(way === 'here' ? { to: await allowUsdc(say) } : { to: address, on: abroad ? network : undefined }))
+    void action.run(async say => {
+      if (way === 'own') return onReply({ to: address, on: abroad ? network : undefined })
+      if (way === 'here') return onReply({ to: await allowUsdc(say) })
+      say('Checking your account')
+      // A phone that was taken out of the account could never send the money on.
+      await (await import('../data/letmein-key.ts')).mustBeClean()
+      onReply({ to: letmein! })
+    })
   }
-
   return (
-    <form className="form" onSubmit={submit} noValidate>
+    <div className="form">
       {label && <p className="get-for"><Avatar name={label} seed={label} size={42} /><span><small>For</small><b>{label}</b></span></p>}
-      <Choice label="Where should it go?" value={way} onPick={next => { onTouch(); setWay(next); setTried(false); action.clear() }} options={[
-        ...(canSign ? [{ id: 'here' as const, name: wallet ? 'My wallet' : 'An account here' }] : []),
+      <Choice label="Where should it go?" value={way} onPick={next => { if (action.busy) return; onTouch(); setWay(next); setTried(false); action.clear() }} options={[
+        ...(canSign ? [{ id: 'here' as const, name: wallet ? 'My wallet' : 'An account here' }, { id: 'passkey' as const, name: 'A passkey', icon: Fingerprint }] : []),
         { id: 'own', name: 'Another address' },
       ]} />
-      {way === 'here' ? <p className="form-note">{me ? `${short(me, 4, 4)}, ${wallet ? 'the wallet you connected' : 'your account in this browser'}.` : 'No wallet and no sign-up: a test account is made in this browser.'}</p> : (
-        <>
-          <Field label="Address" value={own} onChange={e => { onTouch(); setOwn(e.target.value); action.clear() }} placeholder="G… or 0x…" spellCheck={false} problem={problem} disabled={!!action.busy} autoFocus />
-          {abroad && <Picker label="On which test network" value={network} onPick={setNetwork} options={NETWORKS} disabled={!!action.busy} />}
-        </>
+      {/* Making the passkey's account is a form of its own. Once it exists, the reply follows. */}
+      {way === 'passkey' && !letmein ? <LetMeIn paid /> : (
+        <form className="form" style={{ padding: 0 }} onSubmit={submit} noValidate>
+          {way === 'passkey' ? <p className="form-note">{short(letmein!, 4, 4)}, your LetMeIn account. You send the money on from here with your passkey.</p>
+            : way === 'here' ? <p className="form-note">{me ? `${short(me, 4, 4)}, ${wallet ? 'the wallet you connected' : 'your account in this browser'}.` : 'No wallet and no sign-up: a test account is made in this browser.'}</p> : (
+              <>
+                <Field label="Address" value={own} onChange={e => { onTouch(); setOwn(e.target.value); action.clear() }} placeholder="G… or 0x…" spellCheck={false} problem={problem} disabled={!!action.busy} autoFocus />
+                {abroad && <Picker label="On which test network" value={network} onPick={setNetwork} options={NETWORKS} disabled={!!action.busy} />}
+              </>
+            )}
+          <div className="form-foot">
+            <Submit icon={ReplyIcon} busy={action.busy} disabled={way === 'own' && abroad && !network}>Prepare my reply</Submit>
+            <p className="form-note">You send it back, and the owner approves the payout.</p>
+          </div>
+          <Problem>{action.error}</Problem>
+        </form>
       )}
-      <div className="form-foot">
-        <Submit icon={ReplyIcon} busy={action.busy} disabled={way === 'own' && abroad && !network}>Prepare my reply</Submit>
-        <p className="form-note">You send it back, and the owner approves the payout.</p>
-      </div>
-      <Problem>{action.error}</Problem>
-    </form>
+    </div>
   )
 }
 

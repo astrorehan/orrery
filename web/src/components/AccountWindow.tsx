@@ -1,5 +1,5 @@
 // The visitor's account: the one this browser made, its balance and its key,
-// or a wallet of their own; and a LetMeIn account to own treasuries with.
+// or a wallet of their own; and a LetMeIn account, which a passkey opens.
 
 import { useEffect, useState } from 'react'
 import { KeyRound, Wallet } from 'lucide-react'
@@ -10,24 +10,13 @@ import { Avatar } from './Avatar.tsx'
 import { Field, Problem, Submit } from './Form.tsx'
 import { Icon3D } from './Icon3D.tsx'
 import { LetMeIn } from './LetMeIn.tsx'
+import { useUsdc } from './useUsdc.ts'
 import { activeOf, connectWallet, create, disconnectWallet, hasWallet, markKept, restore, secret, useAccounts } from '../data/account.ts'
 import { usdc } from '../data/format.ts'
-import { canSign, usdcOf } from '../data/signer.ts'
+import { canSign } from '../data/signer.ts'
 import '../styles/account.css'
 
 const WALLET_HOME = 'https://docs.varialwallet.com/'
-
-/** An account's test USDC, read when it is shown. */
-export function useUsdc(address?: string, again?: unknown): bigint | undefined {
-  const [held, setHeld] = useState<{ of: string; usdc: bigint }>()
-  useEffect(() => {
-    if (!address) return
-    const controller = new AbortController()
-    usdcOf(address, controller.signal).then(usdc => setHeld({ of: address, usdc: usdc ?? 0n }), () => {})
-    return () => controller.abort()
-  }, [address, again])
-  return held && held.of === address ? held.usdc : undefined
-}
 
 export function AccountWindow({ onClose }: { onClose: () => void }) {
   const accounts = useAccounts()

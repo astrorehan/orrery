@@ -137,7 +137,7 @@ function Start() {
         <li><FolderPlus size={22} aria-hidden="true" /><div><h2>Open it</h2><p>Say what it is for, give it a name, and you are its owner. The site makes a testnet account in your browser and fills it with test money; a wallet of your own works too. <a className="inline" href="#/new">Open a treasury.</a></p></div></li>
         <li><Share2 size={22} aria-hidden="true" /><div><h2>Share the link</h2><p>Whoever has it sees the pot, the plan and every transaction. Looking needs no account. The link can also ask each of them for an amount.</p></div></li>
         <li><HandCoins size={22} aria-hidden="true" /><div><h2>Collect</h2><p>Anyone may put money in under a name, from Stellar or from {FROM.length} other networks. It is a contribution: it buys no share and no vote, and only the owner can send it back.</p></div></li>
-        <li><ListChecks size={22} aria-hidden="true" /><div><h2>Plan the payouts</h2><p>Who, how much and when: one by one, pasted as a list, or repeating. One signature plans up to 16, and everyone sees them. No address for a winner? “ask them” gives you a link, and they send one line back.</p></div></li>
+        <li><ListChecks size={22} aria-hidden="true" /><div><h2>Plan the payouts</h2><p>Who, how much and when: one by one, pasted as a list, or repeating. One signature plans up to 16, and everyone sees them. No address for a winner? “ask them” gives you a link, and they send one line back. No wallet needed: they can be paid with a passkey.</p></div></li>
         <li><Send size={22} aria-hidden="true" /><div><h2>They get paid</h2><p>Once a payout is due and the pot covers it, anyone can press Send; the project’s keeper does if nobody has. The money goes to whom the plan names, on Stellar or, through Circle, on another network. Each payout has a link that shows it arrive, and the winner’s own link turns into it.</p></div></li>
       </ol>
       <h2>Good to know</h2>
@@ -520,7 +520,7 @@ function Status() {
           {venue?.mock && <li>The yield venue: it pays a fixed {venue.aprBps !== undefined ? `${venue.aprBps / 100}% APR` : 'rate'} from a reserve, and its admin can only cut the rate, to show the breaker</li>}
           <li>CCTP, in the hub’s contract tests only; the spoke’s fork tests run against Circle’s real contracts</li>
           <li>Comet Club’s passkey: a software authenticator, not a device</li>
-          <li>The practice login, one of the two spare keys for an owner with a LetMeIn passkey: anyone can sign in as anyone</li>
+          <li>The practice login, one of the two spare keys of a LetMeIn account: anyone can sign in as anyone</li>
         </ul>
       </section>
       <section>
