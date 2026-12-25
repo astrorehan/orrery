@@ -149,6 +149,29 @@ export async function deployDesk(deployer: Keypair, record: boolean, log: Logger
   return c.id;
 }
 
+/**
+ * Open the live treasury again, at a new address with the same owner and the
+ * desk's same hub code, and retire the one in deployments.json to `history`.
+ * For when its spokes must be replaced: a spoke cannot be unregistered. The
+ * desk stays, so no other treasury is touched. Then `npm run deploy` puts up
+ * spokes and a venue, and `npm run migrate` moves the money over.
+ */
+export async function reopen(log: Logger = console.log): Promise<string> {
+  const { hub: old, desk } = loadDeployments();
+  if (!old || !desk || old.wasmHash !== desk.hubWasmHash) throw new Error("the desk opens another hub than the live one: npm run deploy -- --fresh");
+  if (hubId() !== old.contractId) throw new Error("unset ORRERY_HUB: this retires the hub in deployments.json");
+  const r = await open(await ownerSigner(), CLUB);
+  const d = loadDeployments();
+  (d.history ??= []).push({ hub: d.hub, spokes: d.spokes, venues: d.venues, evidence: d.evidence, retiredAt: new Date().toISOString() });
+  d.hub = { contractId: r.result, wasmHash: desk.hubWasmHash, owner: old.owner, deployTx: r.hash, ledger: r.ledger, deployedAt: new Date().toISOString() };
+  d.spokes = {};
+  d.venues = {};
+  d.evidence = {};
+  saveDeployments(d);
+  log(`${JSON.stringify(CLUB.name)} is now ${r.result} · ${explorerTx("stellar", r.hash)}`);
+  return r.result;
+}
+
 // ----------------------------------------------------------------------
 // A plan file
 // ----------------------------------------------------------------------
@@ -385,6 +408,7 @@ export async function keepDesk(log: Logger = console.log): Promise<void> {
 
 const SITE = "https://useorrery.xyz/";
 const USAGE = `usage: npm run desk -- deploy
+  reopen                         the live treasury at a new address, same owner
   open "<name>" [--about "..."] [--kind pool|prizes|cash] [--goal N]
   show [treasury]
   put-in <amount> [--name "..."] [--to <treasury>]
@@ -417,6 +441,10 @@ async function show(treasury: string): Promise<void> {
 export async function desk([cmd, ...args]: string[]): Promise<void> {
   if (cmd === "deploy" && !args.length) {
     await deployDesk(ownerKey(), true);
+    return;
+  }
+  if (cmd === "reopen" && !args.length) {
+    await reopen();
     return;
   }
   const str = { type: "string" } as const;
