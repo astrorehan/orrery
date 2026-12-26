@@ -35,13 +35,14 @@ function page<P extends object>(load: () => Promise<ComponentType<P>>) {
 const Treasury = page(() => import('./pages/Treasury.tsx').then(m => m.Treasury))
 const Split = page(() => import('./pages/Split.tsx').then(m => m.Split))
 const Challenge = page(() => import('./pages/Challenge.tsx').then(m => m.Challenge))
+const Agents = page(() => import('./pages/Agents.tsx').then(m => m.Agents))
 const Docs = page(() => import('./pages/Docs.tsx').then(m => m.Docs))
 const Terms = page(() => import('./pages/Terms.tsx').then(m => m.Terms))
 const Pay = page(() => import('./pages/Pay.tsx').then(m => m.Pay))
 const NotFound = page(() => import('./pages/Terms.tsx').then(m => m.NotFound))
 
 const pages = new Map<string, { preload(): Promise<unknown> }>([
-  ['challenge', Challenge], ['split', Split],
+  ['agents', Agents], ['challenge', Challenge], ['split', Split],
   ['t', Treasury], ['treasury', Treasury], ['docs', Docs], ['terms', Terms], ['pay', Pay],
 ])
 
@@ -60,7 +61,7 @@ function onMotion(change: () => void) {
 }
 const useReducedMotion = () => useSyncExternalStore(onMotion, () => motion.matches)
 
-const TITLES: Record<string, string> = { app: 'Treasuries', new: 'Open a treasury', split: 'Split a bill', challenge: 'Challenge', docs: 'Docs', terms: 'Terms', pay: 'Pay' }
+const TITLES: Record<string, string> = { app: 'Treasuries', new: 'Open a treasury', split: 'Split a bill', agents: 'Agents at work', challenge: 'Challenge', docs: 'Docs', terms: 'Terms', pay: 'Pay' }
 /** Pages with the app's rail around them. */
 const IN_APP = ['app', 'new', 'split', 'challenge']
 
@@ -98,14 +99,14 @@ function App() {
   const known = page === '' || page in TITLES || place !== undefined
 
   useEffect(() => {
-    if (!place) document.title = page && known ? `${TITLES[page]} · Orrery` : known ? 'Orrery · A group treasury strangers can run, but can’t rob' : 'Not found · Orrery'
+    if (!place) document.title = page && known ? `${TITLES[page]} · Orrery` : known ? 'Orrery · Your group plans the payments. Agents do the work.' : 'Not found · Orrery'
   }, [page, known, place])
 
   // Keep the navigation in place across chapters and tabs. A window over a
   // network is still the same tab, so opening it preserves the scroll position.
   const screen = place ? `${place.id}/${place.section}` : page
   const where = place?.section === 'networks' ? `${screen}/${place.tab}`
-    : page === 'docs' || page === 'challenge' ? `${page}/${route[1] ?? ''}` : screen
+    : page === 'docs' || page === 'challenge' || page === 'agents' ? `${page}/${route[1] ?? ''}` : screen
   const previous = useRef(where)
 
   // A payment link with an invoice in it is a customer's checkout; without one, someone is making the link.
@@ -118,6 +119,7 @@ function App() {
     : page === 'app' ? <Treasuries />
     : page === 'new' ? <Open />
     : page === 'split' ? <Split />
+    : page === 'agents' ? <Agents step={route[1]} />
     : page === 'challenge' ? <Challenge />
     : page === 'docs' ? <Docs section={route[1]} />
     : page === 'terms' ? <Terms />

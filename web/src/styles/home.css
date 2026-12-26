@@ -20,10 +20,14 @@
   font-weight: var(--lm-weight);
   text-shadow: 0 0 21px #b3e8ff80, 0 0 61px #89c9ff87, 0 5px 18px #14379525;
 }
-/* Three lines: a break anywhere else reads as "treasury strangers". */
-.hero h1 span { display: block; }
+.hero h1 { font-size: clamp(42px, min(6.1vw, 8.6svh), 92px); }
+.hero h1 > span { display: block; }
+.hero h1 > span + span { color: #c7e9ff; }
 .hero-lead { max-width: 640px; margin-top: 20px; font-size: clamp(16px, 1.3vw, 19px); line-height: 1.45; color: #d6e8ff; text-wrap: balance; }
 .hero-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 24px; }
+.hero-links { display: flex; align-items: center; gap: 22px; margin-top: 6px; }
+.hero-links a { display: flex; align-items: center; gap: 5px; min-height: 40px; color: #e3efff; font-size: 14px; font-weight: 530; }
+.hero-links a:hover, .engine-agent:hover, .engine-challenge:hover span { text-decoration: underline; text-underline-offset: 4px; }
 
 /* The three uses, each a folder of a treasury that is live. */
 .hero-live { display: flex; align-items: center; justify-content: center; gap: 9px; margin-bottom: clamp(28px, 4.4svh, 48px); font-size: 14px; color: #cfe4ff; }
@@ -70,6 +74,8 @@
 .engine { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); height: clamp(800px, 106svh, 1100px); padding-top: clamp(40px, 8svh, 90px); }
 .engine h2 { font-size: clamp(38px, 5.8vw, 84px); }
 .engine .hero-lead { max-width: 620px; }
+.engine-agent.more { color: #fff; margin-top: 10px; }
+.engine-challenge { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 64px auto 0; width: fit-content; padding: 12px var(--lm-gutter); font-size: clamp(19px, 2.4vw, 36px); line-height: 1.15; font-weight: 550; letter-spacing: -.05em; }
 .hero-stage { position: relative; min-height: 0; }
 .engine-facts { position: absolute; z-index: 5; left: var(--lm-gutter); bottom: 24px; display: grid; gap: 9px; font-size: 13.5px; color: #bfd8fa; }
 .engine-facts li { display: flex; align-items: center; gap: 9px; }
@@ -113,7 +119,7 @@
 
 @media (max-width: 1180px) {
   .hero { align-content: center; gap: clamp(30px, 7svh, 90px); }
-  .hero h1 { font-size: clamp(42px, min(7.4vw, 7.4svh), 96px); }
+  .hero h1 { font-size: min(6vw, 7.4svh); }
   .hero-folders { grid-template-columns: repeat(3, minmax(0, 29vw)); gap: 22px; }
   /* The parts are under one another, so the pot goes between the two sides again. */
   .who-does .flow { grid-template-columns: minmax(0, 1fr); justify-items: stretch; gap: 0; width: min(100%, 560px); margin-inline: auto; }
@@ -126,10 +132,15 @@
 }
 @media (max-width: 760px) {
   .hero { min-height: max(640px, 100svh); gap: 26px; align-content: space-between; }
-  .hero h1 { font-size: 11vw; }
+  .hero h1 { font-size: min(9.6vw, 58px); }
+  .hero h1 span span { display: block; }
   .hero-actions { gap: 9px; }
   .hero-actions .lm-slide { padding-right: 19px; font-size: 14.5px; }
   .hero-actions .glass-button { padding-inline: 18px; font-size: 14.5px; }
+  .hero .hero-actions { margin-top: 18px; }
+  .hero .hero-actions .lm-slide { padding-inline: 45px 13px; font-size: 14px; --size: 44px; }
+  .hero .hero-actions .glass-button { height: 44px; padding-inline: 12px; font-size: 14px; }
+  .hero-links { margin-top: 4px; }
   /* Centre with end padding. A centred flex row overflows on the left too,
      beyond the start of the scrollable area. */
   .hero-folders {

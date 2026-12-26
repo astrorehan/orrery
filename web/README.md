@@ -10,6 +10,7 @@ cd web
 npm install
 npm run dev        # http://127.0.0.1:5180, /api proxied to a local console on :8787
 npm run build      # type check, then web/dist
+npm run replay     # check the records and create ../target/orrery-replay.html
 npm run preview    # serve web/dist on :5181
 npm run lint
 npm test
@@ -30,6 +31,7 @@ Pages say network, target, transfer, reward and helper; the contracts' words
 | Route | Page | Frame |
 |---|---|---|
 | `#/` | Landing | Site header |
+| `#/agents`, `#/agents/payment`, `#/agents/transfer`, `#/agents/challenge` | Three read-only Comet Club recordings with transaction links | Site header |
 | `#/app` | Your treasuries, ones you were sent, and the examples | App |
 | `#/new?kind=prizes` | Opening one (`pool`, `prizes` or `cash`) | App |
 | `#/split` | Divide a bill, open a treasury and approve one payout | App |
@@ -37,6 +39,7 @@ Pages say network, target, transfer, reward and helper; the contracts' words
 | `#/t/<address>?put&amount=<usdc>` | The same, asking for that amount; `?put=network` is where a wallet's own browser starts | App |
 | `#/t/<address>?get=<what for>&after=<number>` | Asks somebody where to pay them; they get a line to send back and, once a payout by that name comes after that one, its receipt | App |
 | `#/t/<address>?payout=<number>` | One payout from first to last. On a bill this is also where to contribute, with `&via=network` to continue in a wallet | App |
+| `#/t/<Comet Club v5>?payout=4&first` | The speaker's first receipt, even after later payments | App |
 | `#/t/<address>/payouts`, `/activity`, `/people` | The plan, the history, everyone in it | App |
 | `#/t/<address>?be=guardian&notice=<seconds>`, `?be=owner` | An invitation to hold a key; with `&agreed=<signature>`, the answer to it | App |
 | `#/t/<address>/networks/<tab or network>` | Balances, transfers, helpers; a treasury on Stellar alone has no such page | App |
@@ -50,6 +53,12 @@ Pages say network, target, transfer, reward and helper; the contracts' words
 
 ## Where the data comes from
 
+- **The [agent replay](../docs/agent-demo.md)** reads a small, fixed set
+  of events. It needs no accounts or live network data. From a production
+  build, run `node bench/agents.mjs` with `PLAYWRIGHT` set to a Playwright
+  installation. Use `BROWSER=webkit` for the WebKit run. After
+  `npm run replay`, use `node bench/agents.mjs --file` to check the
+  standalone file with its network connection disabled.
 - **A treasury**: the desk's `page()`, simulated on Soroban RPC, in one read:
   the hub's state, the card, the givers and the payouts' labels. Served by
   `npm run console`, the live treasury's state comes from its `/api` instead,

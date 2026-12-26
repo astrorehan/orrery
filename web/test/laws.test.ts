@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { bestMove, checkMove, plan, type Side } from '../src/data/laws.ts'
+import { projection, suggestion } from '../src/data/suggestion.ts'
 import { BPS, U, UNBOUNDED, type Band, type HubState, type Pocket } from '../src/data/model.ts'
 
 /** The `return NNN` codes of a function, in source order. */
@@ -34,6 +35,30 @@ const world = (pockets: Pocket[]): HubState => ({
   now: 1_000n, d: 0n, pockets, flights: [], obligations: [],
   params: { min_move: U / 10n, epsilon: U / 1000n, kappa: 10n, fee_budget: 5n * U, tip_budget: U / 2n, tip_rate_ppm: 10_000n, tip_cap: U / 20n },
   budget: { day: 0n, fee_left: 5n * U, tip_left: U / 2n }, frozen: false, tips_owed: 0n, vault_balance: 0n, owner: '',
+})
+
+test('a suggestion shows the fee once and never counts a credit twice against overdue money', () => {
+  const st = world([pocket(0, 'vault', 18, band(10, 12)), pocket(1, 'arc', 0, band(3, 100))])
+  st.pockets[1].backlog = U
+  const choice = suggestion(st)!
+  const { expected } = choice
+  const [from, to] = projection(choice, expected)!
+  assert.equal(from.after, 18n * U - expected.amount)
+  assert.equal(to.after, expected.amount - U / 100n - U)
+  assert.equal(projection(choice, { ...expected, fee: 0n }), undefined)
+  assert.equal(projection(choice, { ...expected, gain: expected.gain + 1n }), undefined)
+  assert.equal(projection(choice, { ...expected, tip: 0n }), undefined)
+})
+
+test('a new target invalidates a quote even when the balances did not change. A tick alone does not', () => {
+  const st = world([pocket(0, 'vault', 18, band(10, 12)), pocket(1, 'arc', 0, band(3, 100))])
+  const key = suggestion(st)!.key
+  st.now += 5n
+  assert.equal(suggestion(st)!.key, key)
+  st.pockets[1].hi_eff += U
+  assert.notEqual(suggestion(st)!.key, key)
+  st.pockets[1].quarantined = true
+  assert.equal(suggestion(st), undefined)
 })
 
 test('a balanced treasury has no lawful move', () => {

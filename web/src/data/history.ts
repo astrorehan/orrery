@@ -338,10 +338,10 @@ export interface LastMove {
 }
 
 /** The latest accepted move, and when (and whether on time) it landed. */
-export function lastMove(events: ChainEvent[]): LastMove | undefined {
+export function lastMove(events: ChainEvent[], actor?: string): LastMove | undefined {
   for (let i = events.length - 1; i >= 0; i--) {
     const e = events[i]
-    if (e.name !== 'moved') continue
+    if (e.name !== 'moved' || (actor && e.topics[0] !== actor)) continue
     const id = String(e.data.id)
     const landed = events.find(l => l.name === 'landed' && String(l.topics[0]) === id)
     return {

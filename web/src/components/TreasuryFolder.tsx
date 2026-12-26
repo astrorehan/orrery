@@ -41,9 +41,11 @@ export const potOf = (page: Page) => `${usdc(counted(page.state))} USDC`
 
 /** A treasury from its address, read once. `use` puts what it is for on the front, and its name under it. */
 export function TreasuryFolder({ id, order, use }: { id: string; order?: number; use?: Kind }) {
-  const { page, missing } = useGlance(id)
+  const { page, missing, error } = useGlance(id)
   if (missing && !use) return null
   const kind = page?.card.kind ?? use ?? 'cash'
-  const note = page ? use ? `${page.card.name} · ${potOf(page)}` : potOf(page) : missing ? KINDS[kind].line : 'Reading testnet…'
-  return <Folder href={treasuryHref(id)} title={use ? KINDS[use].name : page?.card.name ?? '…'} note={note} art={iconImage(KINDS[kind].icon, 108)} papers={papersOf(page, kind)} order={order} />
+  const note = error ? page ? 'Last known balance · ' + potOf(page) : 'Waiting for testnet…'
+    : page ? use ? `${page.card.name} · ${potOf(page)}` : potOf(page) : missing ? KINDS[kind].line : 'Reading testnet…'
+  const title = use === 'cash' ? 'Workshop fund' : use ? KINDS[use].name : page?.card.name ?? '…'
+  return <Folder href={treasuryHref(id)} title={title} note={note} art={iconImage(KINDS[kind].icon, 108)} papers={papersOf(page, kind)} order={order} />
 }

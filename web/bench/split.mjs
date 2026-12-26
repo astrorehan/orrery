@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { fileURLToPath } from 'node:url'
 import deployment from '../../deployments.json' with { type: 'json' }
 import recorded from '../../demo/bill-delivery.json' with { type: 'json' }
 import sample from '../../demo/bill.json' with { type: 'json' }
@@ -45,7 +46,7 @@ async function check(width, height, reduced) {
       }
       const file = new URL(url.pathname.slice(1) || 'index.html', root)
       assert(file.href.startsWith(root.href))
-      return route.fulfill({ path: file.pathname })
+      return route.fulfill({ path: fileURLToPath(file) })
     }
     if (offline) return route.fulfill({ status: 403, headers })
     if (url.pathname.endsWith('/messages/27') && url.searchParams.get('transactionHash') === paid.txHash) {
@@ -101,7 +102,7 @@ async function check(width, height, reduced) {
       .filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.className)), [], `${engine}, ${width}px, ${stage} at ${page.url()}`)
   }
   await page.goto(site)
-  await page.getByRole('link', { name: 'Split a bill', exact: true }).click()
+  await page.locator('.hero').getByRole('link', { name: 'Split a bill', exact: true }).click()
   const ticket = page.locator('.bill-ticket')
   await ticket.waitFor()
   assert.match(await ticket.innerText(), /18\.00/)

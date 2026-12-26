@@ -123,7 +123,7 @@ function Index() {
         {CHAPTERS.map(c => (
           <li key={c.id}><a href={`#/docs/${c.id}`}><Icon3D name={c.icon} size={76} /><b>{c.title}</b><small>{c.hint}</small></a></li>
         ))}
-        <li><a href="#/challenge" className="docs-try"><Icon3D name="key" size={76} /><b>Try to rob it</b><small>The fastest way to learn it</small></a></li>
+        <li><a href="#/challenge" className="docs-try"><Icon3D name="key" size={76} /><b>Try to rob it</b><small>Test the rules on Stellar</small></a></li>
       </ul>
     </main>
   )
@@ -209,6 +209,7 @@ function Codes() {
 function Agents() {
   return (
     <>
+      <p><a className="inline" href="#/agents">Watch an agent work</a> in three recorded testnet examples. Run <code>npm run demo</code> from a fresh clone to check the saved records without a wallet or network connection.</p>
       <p>Open Comet Club’s <a className="inline" href={treasuryHref(HUB.contractId, 'networks', 'transfers')}>Transfers</a>, take the next one it suggests and send it with your account on this site. Nothing to install. When the money lands in time, the reward is yours. All on target? Put 2 USDC in first.</p>
       <h2>From a program</h2>
       <ol className="doc-steps">

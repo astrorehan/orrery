@@ -49,6 +49,10 @@ export function placeOf(route: string[], live: string): Place | undefined {
 export const treasuryHref = (id: string, section: SectionId = 'overview', rest?: string) =>
   ['#/t', id, ...(section === 'overview' ? [] : [section]), ...(rest ? [encodeURIComponent(rest)] : [])].join('/')
 
+/** The replay follows one recorded treasury, including after a migration. */
+export const REPLAY_HUB = 'CBGCJO7LNNAKPBEDI62P5XAEVAJI6VKLB7ZZ3LPIDWEPAAN6BLI7SOCP'
+export const isSpeaker = (treasury: string, payout: string) => treasury === REPLAY_HUB && payout === '4'
+
 const SITE = 'useorrery.xyz'
 const DOCS = `docs.${SITE}`
 

@@ -156,13 +156,13 @@
 .injection-run .lead { font-size: 15px; line-height: 1.5; color: #dcecff; max-width: 680px; margin-bottom: 16px; }
 /* What the memo said, what the agent called, what the hub answered. */
 .duel { display: grid; gap: 10px; }
-.duel li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 252px; align-items: center; gap: 8px 22px; }
+.duel li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 294px; align-items: center; gap: 8px 22px; }
 .duel q { position: relative; align-self: stretch; display: flex; align-items: center; padding: 16px 20px; border-radius: 6px 18px 18px 6px; background: linear-gradient(100deg, #fff, #e4efff); color: #123d84; font-size: 15px; font-weight: 500; line-height: 1.4; letter-spacing: -.02em; quotes: none; box-shadow: inset 5px 0 0 #ff5b52, 0 10px 22px #02124a40; }
 .duel q::after { content: ""; position: absolute; left: 100%; top: 50%; border: 8px solid transparent; border-left-color: #e4efff; border-right: 0; translate: 0 -50%; }
 .duel-call { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .duel-call code { min-width: 0; font-size: 13px; line-height: 1.5; color: #dcecff; overflow-wrap: anywhere; }
 .duel-call .icon3d { flex: none; }
-.duel-answer { display: flex; align-items: center; justify-content: space-between; gap: 14px; font-size: 13px; }
+.duel-answer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 13px; }
 
 @media (max-width: 900px) {
   .plot-body { grid-template-columns: minmax(0, 1fr); }
@@ -211,4 +211,9 @@
 }
 .injection-total { margin-top: 14px; font-size: 14.5px; line-height: 1.5; color: #dcecff; }
 .injection-total b { color: #fff; font-weight: 600; }
-.injection-model { margin-top: 8px; font-size: 14px; line-height: 1.5; color: #b9cdf0; }
+.agent-context, .injection-model { margin-top: 18px; font-size: 15px; line-height: 1.5; color: #d5e6ff; max-width: 78ch; }
+.injection-model { padding-top: 20px; border-top: 1px solid #fff3; }
+.injection-model h3 { font-size: 20px; font-weight: 560; color: #fff; margin-bottom: 8px; }
+.injection-model h3 small { font-size: 14px; font-weight: 460; margin-left: 6px; color: #cce1ff; }
+.injection-model ul { margin-top: 8px; }
+.injection-model li { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 18px; padding: 7px 0; }

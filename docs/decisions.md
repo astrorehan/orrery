@@ -55,6 +55,25 @@ and the judge guide say so. It is also wider for Comet Club than for a treasury
 opened on the site: that one has a single pot, so strangers there can put money
 in and send payouts that are due, and have nothing to move between networks.
 
+**Show what the agent did for the group (24 December).** The live
+challenge shows why a contract can refuse an outside destination. An
+organizer needs to see the work that an agent can do while the organizer
+is away. Start with a workshop speaker. One approval scheduled twelve
+payments. Pilot signed the first send. A separate transfer shows the
+other job Pilot can do when a treasury has several balances. The last
+example compares a refusal and a useful transfer by one test account.
+Keep opening a treasury, splitting a bill and trying the challenge on
+the first screen.
+
+**Give each claim its own evidence.** The contract event identifies
+the payout. The signed transaction identifies the account that called
+the contract. The USDC mint on the destination network shows delivery.
+An earned reward and a claimed reward also need different events.
+The [replay](agent-demo.md) reads a small selection of the v5 archive.
+Visitors can inspect it without keys, a live network or a new transfer.
+The current quote stays on the live treasury page. A change in balances
+or an expired reading invalidates the old suggestion.
+
 ## Architecture
 
 **The control plane is a Soroban contract; every other chain holds a keyless

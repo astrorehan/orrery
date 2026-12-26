@@ -1,34 +1,50 @@
-> **Judging Orrery?** Start with [JUDGE.md](JUDGE.md): a three-minute path with no wallet, the transactions
-> behind the claims, what the contract refuses, and what is not done.
-
 # Orrery
 
 [![Tests](https://github.com/astrorehan/orrery/actions/workflows/tests.yml/badge.svg)](https://github.com/astrorehan/orrery/actions/workflows/tests.yml)
 
-**A group treasury strangers can run, but can't rob.**
+**Your group plans the payments. Agents do the work.**
 
-Orrery holds a group's USDC on Stellar: a hackathon's prizes, a club's dues, a
-team's budget. Everyone sees the money and the plan. Only the owner approves
-payouts. The rest needs nobody's trust: any account, a stranger's bot
-included, may send a payout that is due, or bring money home from another
-network in time to pay it. A Stellar contract checks every move and refuses
-the ones that do not help.
+Orrery is a shared USDC treasury on Stellar. A club can collect dues, pay
+speakers on a schedule and show members where the money went. Only the
+owner approves payouts. Any account can send a funded payout when it is
+due. An agent can do that while the owner is offline.
 
-- **[Try to rob it](https://useorrery.xyz/#/challenge)**: choose what to take
-  and where to, then sign. Every try is a real testnet transaction, and no wallet
-  is needed.
-- **[Then help run it](https://useorrery.xyz/#/t/CBGCJO7LNNAKPBEDI62P5XAEVAJI6VKLB7ZZ3LPIDWEPAAN6BLI7SOCP)**:
-  put 2 test USDC in, open **Networks**, **Transfers**, and press **Move it**. The
-  money stays in the treasury, and you are owed a reward.
-- **Or let a script attack it from your machine**, 19 ways in about two minutes:
+[Watch an agent work](https://useorrery.xyz/#/agents) ·
+[86-second walkthrough](docs/agent-walkthrough.mp4) ·
+[Open a treasury](https://useorrery.xyz/#/new) ·
+[Guide for judges](JUDGE.md)
 
-```
-$ git clone https://github.com/astrorehan/orrery && cd orrery && npm run challenge
-  ...
-  19 of 19 attacks refused as expected, and the honest move landed.
-```
+[![Comet Club on a phone. Pilot sends a workshop payment, restores the Arc balance and the contract refuses a separate request to pay a stranger.](docs/agents.jpg)](https://useorrery.xyz/#/agents)
 
-[![A visitor's try to move 1 USDC out of Comet Club. It passes three of the contract's five questions and is refused at the fourth, Does it help?, with the rule's number and a link to the transaction](docs/challenge.jpg)](https://useorrery.xyz/#/challenge)
+## Check the demo
+
+From a fresh clone with Node 22.12 or later, run `npm run demo`.
+The check reads local testnet records. It needs no installation, network,
+wallet or secrets. Three separate runs show what an agent can do.
+
+| What happened in Comet Club | Evidence |
+|---|---|
+| The owner approved 12 speaker payments. Pilot sent the first 0.50 USDC. It reached Base Sepolia in 8 seconds. | [Approval](https://stellar.expert/explorer/testnet/tx/a00c230bf60a77266e52d44b00d97252b65e9d61e0270f6e0a3b881795ac439a) · [First receipt](https://useorrery.xyz/#/t/CBGCJO7LNNAKPBEDI62P5XAEVAJI6VKLB7ZZ3LPIDWEPAAN6BLI7SOCP?payout=4&first) |
+| Pilot saw 0 USDC on Arc against a target of 3 to 100. It moved 5 USDC from Stellar without the owner's key. Stellar recorded the arrival 20 seconds later. | [Before](https://stellar.expert/explorer/testnet/tx/2b0bcf119866caba85aa4fe1afbfc64a3e08330be085c4c55c1624b400803dba) · [Transfer](https://stellar.expert/explorer/testnet/tx/09bbbafdbcd849cc248f75348ab5c5d50a3d667f6dc14918ba8a46b3d25ebb8b) · [Arrival](https://stellar.expert/explorer/testnet/tx/c9bbce5a9173d43b19a5bc0c7e050825c2b4a013165cb473b9d4197397d499e0) |
+| A test account failed 19 attempts to break the rules. It then moved 2.50 USDC to the club's Base account and claimed a reward. | [Compare requests](https://useorrery.xyz/#/agents/challenge) · [Reward](https://stellar.expert/explorer/testnet/tx/eebd0a10d7cb504b22bb17a9e146e6fbe5f6da0978c1da884dd964f5a42833f6) |
+
+Run `npm ci` and `npm test` to check the [signed payout transactions](demo/pilot-payments.json).
+The [record guide](docs/agent-demo.md) explains how to reproduce the checks.
+For an interactive file that opens without a server, run
+`npm ci --prefix web` and `npm run replay --prefix web`. Open
+`target/orrery-replay.html` in a browser.
+
+To make your own request, [open the challenge](https://useorrery.xyz/#/challenge).
+**Sign and send** submits a real testnet transaction.
+
+**Scope.** These are project accounts on testnet. A treasury opened on the
+site keeps USDC on Stellar and can collect and pay on seven networks.
+Comet Club also holds balances on other networks. Its yield account is
+simulated. The owner can cancel unpaid payouts.
+
+Pilot uses fixed rules. The [AI experiment](https://useorrery.xyz/#/challenge/injection)
+shows what happened when a script and an AI model read the same memo.
+The contract checks the transfer in both cases.
 
 | | |
 |---|---|
@@ -174,12 +190,14 @@ code and constructor arguments. All 9 match. It needs stellar CLI 30.0.1, Rust
 
 ## Run it
 
-Node 22.12+. These need no key and no wallet. The first four install their own
-dependencies; for the rest, run `npm install` once.
+Use Node 22.12 or later. The demo needs no packages. Run `npm ci` at
+the repository root for the other tools. The live commands below can
+create test accounts and submit transactions.
 
 ```
-npm run challenge        # a fresh account tries to rob the live treasury: 19 attacks, then one honest move
-npm run injection        # an AI agent obeys a poisoned memo, and the hub refuses
+npm run demo             # check local records only
+npm run challenge        # a fresh account tests the live treasury and tries a useful transfer
+npm run injection        # a script follows a poisoned memo by default. The model is optional.
 npm run stats            # what every version of the hub did: moves, refusals, how long they took
 npm run books            # the hub's count against every chain's balances
 npm run desk             # open a treasury, put money in, plan and pay, from the command line
@@ -201,7 +219,7 @@ npm run deploy -- --fresh arc base yield    # a treasury with networks of its ow
 ```
 
 Every other account is a throwaway one, funded by friendbot and kept in
-`.orrery/`, which git ignores. [ts/cli.ts](ts/cli.ts) lists every command.
+`.orrery/`, which git ignores. [ts/cli.ts](ts/cli.ts) lists the live commands.
 
 This project's server runs the keeper, a relayer and a mover
 ([ops/orrery-agents.service](ops/orrery-agents.service)). None of them holds
@@ -215,8 +233,8 @@ power over any treasury. If they stop, nothing is lost: anyone can run them.
 | Desk (Rust) | 19 | Opening, giving, planning and paying, against the deployed hub's wasm |
 | Mock venue (Rust) | 3 | Its shares and its rate |
 | Spoke (Solidity) | 18 | With a 1,000-run fuzz. 7 more per chain run on forks, against Circle's real CCTP contracts (3 on Arc, whose native USDC a fork cannot move) |
-| Agents and tools (TypeScript) | 107 | The laws and codes against Rust, messages, the relayer, MCP, the desk, wallet calls against viem |
-| Site (TypeScript) | 56 | The laws, plans, bill splits, receipts, pasted lists, links and codes |
+| Agents and tools (TypeScript) | 108 | The laws and codes against Rust, messages, the relayer, MCP, the desk, payment signatures and wallet calls against viem |
+| Site (TypeScript) | 77 | The laws, replay, quotes, plans, bill splits, receipts, pasted lists, links and codes |
 | Mutants | 292 of 301 caught | Changes made on purpose to the laws and the ledger. The other 9 change no answer ([docs/mutation.json](docs/mutation.json)) |
 
 After every action, the random worlds check that nothing leaves except approved

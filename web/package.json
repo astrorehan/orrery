@@ -9,8 +9,9 @@
     "dev": "vite",
     "check": "tsc --noEmit",
     "build": "npm run check && vite build",
+    "replay": "node --experimental-strip-types ../scripts/demo.mjs && node scripts/export-replay.mjs",
     "preview": "vite preview",
-    "test": "node --test test/*.test.ts",
+    "test": "node --experimental-strip-types --test test/*.test.ts",
     "lint": "eslint ."
   },
   "dependencies": {

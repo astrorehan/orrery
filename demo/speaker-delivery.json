@@ -1,0 +1,34 @@
+{
+  "payment": "c7f7af5ebfca3b8da433982835df5df26ab7df36439021b3bb9e18081461de1d",
+  "sender": "GC2PRB5W3ZAZBDSSACGMEA3T6IGFIXO7PC47WZUFLQQCUZ7CVRDCZTNE",
+  "messages": [
+    {
+      "status": "complete",
+      "destinationMintTxHash": "0x8e341225beb82abcebe4157cea32fec7e63d241f6720a9cedf2606941c60a3ff",
+      "decodedMessage": {
+        "destinationDomain": "6",
+        "decodedMessageBody": {
+          "mintRecipient": "0x3e0748f2280038357d25f800d2135651d4497d87",
+          "amount": "600000",
+          "feeExecuted": "100000"
+        }
+      }
+    }
+  ],
+  "base": {
+    "chainId": 84532,
+    "status": "0x1",
+    "timestamp": "0x6b2a5560",
+    "blockNumber": "0x4798621",
+    "blockHash": "0x645ee6e08e741b024ac3eedf3a1dc528f6fa2e3cae922b73e7510e029944add6",
+    "transactionHash": "0x8e341225beb82abcebe4157cea32fec7e63d241f6720a9cedf2606941c60a3ff",
+    "logIndex": "0x4",
+    "address": "0x036cbd53842c5426634e7929541ec2318f3dcf7e",
+    "topics": [
+      "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+      "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "0x0000000000000000000000003e0748f2280038357d25f800d2135651d4497d87"
+    ],
+    "data": "0x000000000000000000000000000000000000000000000000000000000007a120"
+  }
+}

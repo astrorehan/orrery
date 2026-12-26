@@ -14,18 +14,18 @@ import { BandBar, PocketWindow, bandText, standingText } from '../../components/
 import { TreasuryGraph } from '../../components/TreasuryGraph.tsx'
 import { World } from '../../components/World.tsx'
 import { useAction } from '../../components/useAction.ts'
-import { infoFor, lawCode, pocketInfo } from '../../data/config.ts'
+import { AGENT_ACCOUNTS, HUB, infoFor, lawCode, pocketInfo } from '../../data/config.ts'
 import { books } from '../../data/books.ts'
-import { dateUtc, duration, short, usdc, usdc6, weighted } from '../../data/format.ts'
+import { dateUtc, duration, short, usdc, usdc6, usdcExact, weighted } from '../../data/format.ts'
 import { lastMove, movers } from '../../data/history.ts'
-import { bestMove } from '../../data/laws.ts'
 import { standing, type HubState, type Pocket, type Quote } from '../../data/model.ts'
 import { useNames } from '../../data/names.ts'
 import { ContractError, type ChainEvent } from '../../data/rpc.ts'
 import { treasuryHref, type NetworkTab, type Place } from '../../data/route.ts'
 import { call, canSign, type Sent } from '../../data/signer.ts'
 import { measured, median, type Rail } from '../../data/stats.ts'
-import { askHub, refresh } from '../../data/store.ts'
+import { askHub, refresh, useFreshReading } from '../../data/store.ts'
+import { suggestion, projection, type Suggestion } from '../../data/suggestion.ts'
 import { useVisit } from '../../data/visit.ts'
 
 const TABS: { id: NetworkTab; name: string }[] = [
@@ -77,6 +77,7 @@ export function Networks({ place, reduced }: { place: Place; reduced: boolean })
 
       {place.tab === 'helpers' && (
         <>
+          {place.id === HUB.contractId && <Pilot events={events} />}
           <Budgets state={state} />
           <Helpers events={events} history={history} names={names} pending={pending} />
           {agents && agents.length > 0 && <AgentLog lines={agents} />}
@@ -224,79 +225,108 @@ function Flights({ state, offset, events, pending, names }: { state?: HubState; 
   )
 }
 
-type Suggestion = { from: string; to: string; quote: Quote } | { none: string; onTarget?: boolean } | { error: string }
+/** The public site can attribute events even when it has no console log. */
+function Pilot({ events }: { events: ChainEvent[] }) {
+  const last = useMemo(() => AGENT_ACCOUNTS.pilot ? lastMove(events, AGENT_ACCOUNTS.pilot) : undefined, [events])
+  return (
+    <section className="panel pilot-note">
+      <Icon3D name="robot" size={64} />
+      <div>
+        <h2>Meet Pilot</h2>
+        <p>Our agent follows the same rules as any helper. It can move funds between the club’s accounts. Only the owner approves payouts.</p>
+        {last && <p>Last recorded transfer · {dateUtc(last.movedAt)} · <Tx hash={last.moveTx}>{usdcExact(last.amount)} USDC from {pocketInfo(last.from).short} to {pocketInfo(last.to).short}</Tx></p>}
+        <a className="more" href="#/agents/transfer">Replay Pilot’s transfer to Arc<ArrowRight size={15} aria-hidden="true" /></a>
+      </div>
+    </section>
+  )
+}
 
-/** Moves into or out of a venue settle in the transaction that makes them. */
-const atOnce = (st: HubState | undefined, from: string, to: string) =>
-  !!st?.pockets.some(p => (p.name === from || p.name === to) && p.kind.tag === 'Venue')
-
-/** The transfer that would help most right now, for anyone to make. */
+/** Keep the last submission visible while a new candidate is being checked. */
 function NextMove({ id, state, pending }: { id: string; state?: HubState; pending: string }) {
-  const { me } = useVisit()
-  const [answer, setAnswer] = useState<Suggestion | null>(null)
+  const { me, readAt, error } = useVisit()
+  const fresh = useFreshReading(readAt)
+  const best = useMemo(() => state && suggestion(state), [state])
   const [sent, setSent] = useState<Sent>()
   const action = useAction()
   const move = (from: string, to: string, amount: bigint) => action.run(async onStage => {
     setSent(await call(id, 'move_funds', mover => [{ address: mover }, { symbol: from }, { symbol: to }, { i128: amount }], { onStage }))
     refresh(id)
   })
-  const key = state ? [state.d, state.flights.length, state.budget.fee_left, ...state.pockets.map(p => `${p.e}:${p.w}`)].join('|') : ''
-  useEffect(() => {
-    if (!state) return
-    const best = bestMove(state)
-    if (!best) {
-      setAnswer(state.d === 0n
-        ? { none: 'Every network holds what the owner wants it to.', onTarget: true }
-        : { none: 'Nothing would help more than it costs right now, or the money it needs is still on its way.' })
-      return
-    }
-    const from = state.pockets[best.from].name
-    const to = state.pockets[best.to].name
-    const controller = new AbortController()
-    askHub(from, to, best.quote.amount, controller.signal, id)
-      .then(result => setAnswer(result instanceof ContractError
-        ? { none: `The contract refused the best candidate: ${lawCode(result.code).say.toLowerCase()} (${result.code}).` }
-        : { from, to, quote: result }))
-      .catch(() => { if (!controller.signal.aborted) setAnswer({ error: 'Could not reach testnet to confirm it.' }) })
-    return () => controller.abort()
-    // The key holds everything bestMove reads.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key])
 
   return (
     <section className="panel next-move" aria-labelledby="next-title" aria-live="polite">
       <div className="panel-head"><h2 id="next-title"><Icon3D name="orbit" size={34} />What would help</h2></div>
-      {!answer ? <Loading>{state ? 'Asking the contract…' : pending}</Loading>
-        : 'error' in answer ? <p className="empty">{answer.error}</p>
-        : 'none' in answer ? (
+      {!state ? <Loading>{pending}</Loading>
+        : !fresh || error ? <p className="empty">Waiting for a fresh balance before suggesting a transfer.</p>
+        : state.frozen ? <p className="empty">The owner has paused transfers.</p>
+        : best ? <ConfirmedMove key={id + best.key} id={id} best={best} busy={action.busy} move={move} />
+        : state.d === 0n ? (
           <>
-            {answer.onTarget && <p className="move-line calm"><Icon3D name="shield" size={52} /><b>All on target</b></p>}
-            <p className="empty">{answer.none}</p>
+            <p className="move-line calm"><Icon3D name="shield" size={52} /><b>All on target</b></p>
+            <p className="empty">Every network holds what the owner wants it to. No transfer is needed.</p>
           </>
-        )
-        : (
-          <>
-            <p className="move-line"><b><ChainLogo info={pocketInfo(answer.from)} size={28} />{pocketInfo(answer.from).short}</b><ArrowRight size={16} aria-hidden="true" /><span className="sr-only">to</span><b><ChainLogo info={pocketInfo(answer.to)} size={28} />{pocketInfo(answer.to).short}</b><span className="num">{usdc(answer.quote.amount)} USDC</span></p>
-            <dl className="facts compact">
-              <div><dt>Closer to target</dt><dd className="num">{weighted(answer.quote.gain)}</dd></div>
-              <div><dt>Costs</dt><dd className="num">{usdc(answer.quote.fee)}</dd></div>
-              <div><dt>Your reward</dt><dd className="num">{usdc(answer.quote.tip)}</dd></div>
-              {atOnce(state, answer.from, answer.to)
-                ? <div><dt>Arrives</dt><dd>At once</dd></div>
-                : <div><dt>Arrives within</dt><dd className="num">{duration(Number(answer.quote.deadline) - Number(state?.now ?? 0n))}</dd></div>}
-            </dl>
-            {canSign && (
-              <div className="move-act">
-                <SlideButton onActivate={() => void move(answer.from, answer.to, answer.quote.amount)} disabled={!!action.busy}>{action.busy ?? 'Move it'}</SlideButton>
-                <small>Anyone may: the money stays in this treasury.</small>
-              </div>
-            )}
-          </>
-        )}
+        ) : <p className="empty">No transfer meets all the rules right now. Funds may still be on the way.</p>}
       <Problem>{action.error}</Problem>
       {sent && <p className="move-sent"><Moved sent={sent} /></p>}
       {me && <p className="move-sent"><Rewards address={me} treasury={id} /></p>}
+      {id === HUB.contractId && <a className="more pilot-link" href="#/agents/transfer"><Icon3D name="robot" size={32} />Replay Pilot’s transfer to Arc<ArrowRight size={15} aria-hidden="true" /></a>}
     </section>
+  )
+}
+
+/** A changed proposal unmounts the button and cancels its previous quote. */
+function ConfirmedMove({ id, best, busy, move }: {
+  id: string; best: Suggestion; busy?: string; move: (from: string, to: string, amount: bigint) => void
+}) {
+  const [answer, setAnswer] = useState<Quote | string>()
+  const [retry, setRetry] = useState(0)
+  const from = best.from.name
+  const to = best.to.name
+  const amount = best.expected.amount
+  useEffect(() => {
+    const controller = new AbortController()
+    askHub(from, to, amount, controller.signal, id)
+      .then(result => {
+        if (!controller.signal.aborted) setAnswer(result instanceof ContractError
+          ? `The contract refused the suggestion. ${lawCode(result.code).say} (${result.code}).`
+          : result)
+      })
+      .catch(() => { if (!controller.signal.aborted) setAnswer('Could not reach testnet to confirm the transfer.') })
+    return () => controller.abort()
+  }, [from, to, amount, id, retry])
+
+  if (!answer) return <Loading>Asking the contract…</Loading>
+  const changes = typeof answer !== 'string' && projection(best, answer)
+  if (typeof answer === 'string' || !changes) return (
+    <>
+      <p className="empty">{typeof answer === 'string' ? answer : 'The quote changed. Check the next balance update.'}</p>
+      <button type="button" className="glass-button lm-rim" onClick={() => { setAnswer(undefined); setRetry(n => n + 1) }}>Check again</button>
+    </>
+  )
+  const instant = best.from.kind.tag === 'Venue' || best.to.kind.tag === 'Venue'
+  return (
+    <>
+      <p className="move-line"><b><ChainLogo info={pocketInfo(from)} size={28} />{pocketInfo(from).short}</b><ArrowRight size={16} aria-hidden="true" /><span className="sr-only">to</span><b><ChainLogo info={pocketInfo(to)} size={28} />{pocketInfo(to).short}</b><span className="num">{usdcExact(amount)} USDC</span></p>
+      <div className="move-effect">
+        <p>Estimated balances after fees, including funds on the way</p>
+        {changes.map(({ network, after }) => (
+          <p key={network.name}><b>{pocketInfo(network.name).short}</b> {usdcExact(network.e)} → {usdcExact(after)} USDC<span> · Target {bandText(network)}</span></p>
+        ))}
+      </div>
+      <dl className="facts compact">
+        <div><dt>Closer to target</dt><dd className="num">{weighted(answer.gain)}</dd></div>
+        <div><dt>Maximum fee</dt><dd className="num">{usdcExact(answer.fee)}</dd></div>
+        <div><dt>Possible reward</dt><dd className="num">{usdcExact(answer.tip)}</dd></div>
+        {instant ? <div><dt>Arrives</dt><dd>At once</dd></div>
+          : <div><dt>Time limit</dt><dd className="num">{duration(Number(best.from.band.sla_secs + best.to.band.sla_secs))}</dd></div>}
+      </dl>
+      {canSign && (
+        <div className="move-act">
+          <SlideButton onActivate={() => move(from, to, amount)} disabled={!!busy}>{busy ?? 'Move it'}</SlideButton>
+          <small>Any helper can send this. The funds stay in the treasury.</small>
+        </div>
+      )}
+    </>
   )
 }
 
