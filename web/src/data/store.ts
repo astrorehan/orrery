@@ -5,7 +5,7 @@
 // Soroban RPC, as far back as it keeps them (about 7 days); the archive of the
 // live hub and the example treasuries holds the rest.
 
-import { createContext, useCallback, useContext, useSyncExternalStore } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore } from 'react'
 import { DATA_MODE, DESK, HUB, RPC, VENUES, infoFor, isExample, stellar } from './config.ts'
 import { readLabels, readPage, type Card, type Giver, type Page } from './desk.ts'
 import { fromConsole, fromNative, quoteFrom, type HubState, type Quote } from './model.ts'
@@ -400,10 +400,21 @@ export function useTreasury(reading: Reading = 'state'): Snapshot {
 /** Read a treasury again now. */
 export const refresh = (id: string) => feedOf(id).refresh()
 
+/** Expire the live badge and any actionable quote even if the feed stalls. */
+export function useFreshReading(readAt?: number) {
+  const [expired, setExpired] = useState<number>()
+  useEffect(() => {
+    if (!readAt) return
+    const timer = window.setTimeout(() => setExpired(readAt), readAt + 30_000 - Date.now())
+    return () => window.clearTimeout(timer)
+  }, [readAt])
+  return readAt !== undefined && readAt !== expired && Date.now() - readAt < 30_000
+}
+
 /** The same read can fill several folders and the example beside them. */
-export function useGlance(id: string): { page?: Page; missing?: boolean } {
-  const { state, card, givers, others, labels, missing } = useFeed(id, 'glance')
-  return { page: state && card ? { state, card, givers, others, labels } : undefined, missing }
+export function useGlance(id: string): { page?: Page; missing?: boolean; error?: string } {
+  const { state, card, givers, others, labels, missing, error } = useFeed(id, 'glance')
+  return { page: state && card ? { state, card, givers, others, labels } : undefined, missing, error }
 }
 
 /** A treasury's answer to a move, in simulation: a quote, or the law code that refuses it. */

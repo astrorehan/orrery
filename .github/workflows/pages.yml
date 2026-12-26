@@ -10,6 +10,9 @@ on:
     paths:
       - web/**
       - deployments.json
+      - demo/bill-delivery.json
+      - demo/speaker-delivery.json
+      - scripts/record-agents.mjs
       - chains/**
       - contracts/hub/src/errors.rs
       - contracts/desk/src/errors.rs

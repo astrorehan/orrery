@@ -110,6 +110,18 @@
 .next-move .move-line b { font-weight: 560; }
 .next-move .move-line span { margin-left: auto; font-weight: 520; }
 .next-move .move-line svg { opacity: .7; }
+.move-effect { display: grid; gap: 4px; margin-top: 16px; font-size: 14px; line-height: 1.5; color: #e4efff; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.move-effect b { color: #fff; font-weight: 560; }
+.move-effect span { display: inline-block; margin-left: 6px; color: #c4dbff; }
+.pilot-link { margin-top: 14px; }
+.pilot-note { display: flex; align-items: flex-start; gap: 14px; }
+.pilot-note h2 { font-size: 22px; font-weight: 560; }
+.pilot-note p { max-width: 72ch; margin-top: 6px; color: #dbeaff; font-size: 15px; line-height: 1.48; }
+.pilot-note .more { margin-top: 14px; }
+.pilot-link:hover, .pilot-note .more:hover { text-decoration: underline; text-underline-offset: 4px; }
+.plan-agent { color: #d5e6ff; font-size: 15px; max-width: 74ch; line-height: 1.5; margin-bottom: 12px; }
+.club-agent { align-self: center; margin-inline: auto; line-height: 1.4; text-wrap: balance; }
+.club-agent:hover { text-decoration: underline; text-underline-offset: 4px; }
 .move-act { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; margin-top: 20px; }
 .move-act small { font-size: 13px; color: #b9d3f5; }
 .next-move > .move-sent, .next-move > .form-problem { margin-top: 14px; font-size: 14px; }

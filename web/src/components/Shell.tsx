@@ -4,12 +4,12 @@
 // customer's invoice has neither, only the mark.
 
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
-import { ArrowRight, BookOpen, ChevronsUpDown, CodeXml, FolderOpen, HandCoins, History, LayoutDashboard, Orbit, Plus, Swords, UserRound, UsersRound, type LucideIcon } from 'lucide-react'
+import { ArrowRight, BookOpen, Bot, ChevronsUpDown, CodeXml, FolderOpen, HandCoins, History, LayoutDashboard, Orbit, Plus, Swords, UserRound, UsersRound, type LucideIcon } from 'lucide-react'
 import { DATA_MODE, HUB, REPO } from '../data/config.ts'
 import { clockUtc, short } from '../data/format.ts'
 import { KINDS } from '../data/kinds.ts'
 import { routeOf, treasuryHref, type Place, type SectionId } from '../data/route.ts'
-import type { Reading } from '../data/store.ts'
+import { useFreshReading, type Reading } from '../data/store.ts'
 import { useVisit } from '../data/visit.ts'
 import { AccountWindow } from './AccountWindow.tsx'
 import { LetMeInAlarm } from './LetMeIn.tsx'
@@ -49,12 +49,13 @@ const PAGES: { id: string; href: string; name: string; icon: LucideIcon }[] = [
   { id: 'app', href: '#/app', name: 'Treasuries', icon: FolderOpen },
   { id: 'new', href: '#/new', name: 'Open one', icon: Plus },
   { id: 'split', href: '#/split', name: 'Split a bill', icon: UsersRound },
+  { id: 'agents', href: '#/agents', name: 'Agents', icon: Bot },
   { id: 'challenge', href: '#/challenge', name: 'Challenge', icon: Swords },
 ]
 
 function Live() {
   const { state, readAt, error, source } = useVisit()
-  const fresh = state && readAt !== undefined && Date.now() - readAt < 30_000
+  const fresh = useFreshReading(readAt) && !error
   const status = !state ? (error ? 'offline' : 'loading') : fresh ? 'live' : 'offline'
   const label = status === 'live' ? 'Live' : status === 'loading' ? 'Connecting' : 'Offline'
   const detail = state
@@ -184,6 +185,7 @@ export function Footer({ app }: { app?: boolean }) {
       <nav aria-label="More">
         <a href="#/app">Treasuries</a>
         <a href="#/new">Open one</a>
+        <a href="#/agents">Agents at work</a>
         <a href="#/challenge">Challenge</a>
         <a href="#/docs">Docs</a>
         <a href="#/terms">Terms</a>

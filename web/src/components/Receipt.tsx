@@ -5,6 +5,7 @@
 import { useMemo, type ReactNode } from 'react'
 import { Check, Download, Plane, X } from 'lucide-react'
 import recorded from '../../../demo/bill-delivery.json'
+import speaker from '../../../demo/speaker-delivery.json' with { type: 'json' }
 import { GlassWindow } from '../lumen/components/Glass.tsx'
 import { Avatar } from './Avatar.tsx'
 import { BillContributions, BillWindow } from './BillWindow.tsx'
@@ -16,6 +17,7 @@ import { Route } from './Route.tsx'
 import { linkTo } from './ShareWindow.tsx'
 import { World } from './World.tsx'
 import { collection } from '../data/bill.ts'
+import { isSpeaker } from '../data/route.ts'
 import { networkOf, PAID_BILL } from '../data/config.ts'
 import { download } from '../data/csv.ts'
 import { useDelivery } from '../data/delivered.ts'
@@ -29,12 +31,16 @@ import { useVisit } from '../data/visit.ts'
 const at = (e: ChainEvent) => when(Date.parse(e.closedAt) / 1000)
 
 /** Any payout by its number, with the link that shows it to somebody else. */
-export function PayoutWindow({ number, wallet, onClose }: { number: string; wallet: boolean; onClose: () => void }) {
+export function PayoutWindow({ number, wallet, first, onClose }: { number: string; wallet: boolean; first?: boolean; onClose: () => void }) {
   const { id, card, state, events, history, labels, isMe, error, missing } = useVisit('history')
   // The example has its own ledger archive. It can show a past payment
   // without a live balance, but it must never take money on that basis.
-  const saved = !state && (error || missing) && id === PAID_BILL && number === '1'
-  const [payout] = state || saved ? storiesOf(state ? planOf(state).lines : [], events, n => n === number) : []
+  const saved = !state && (error || missing) && ((id === PAID_BILL && number === '1') || isSpeaker(id, number))
+  const [story] = state || saved ? storiesOf(state ? planOf(state).lines : [], events, n => n === number) : []
+  // A new instalment must not change the receipt linked from the replay.
+  const original = first && isSpeaker(id, number)
+  const sent = story?.paid.find(e => e.txHash === speaker.payment)
+  const payout = original ? sent && { ...story, paid: [sent], dropped: undefined, line: undefined } : story
   const bill = collection(card, state)
   if (bill && payout?.line && !payout.paid.length && !payout.dropped) {
     return <BillWindow bill={bill} line={payout.line} approval={payout.approved?.txHash} wallet={wallet} onClose={onClose} />
@@ -42,11 +48,11 @@ export function PayoutWindow({ number, wallet, onClose }: { number: string; wall
   const split = (card?.shares || saved) && number === '1'
   const title = card?.name ?? String(events.find(e => e.name === 'opened')?.data.name ?? 'Paid bill')
   return (
-    <GlassWindow title={split ? title : `A payout from ${card?.name ?? 'this treasury'}`} onClose={onClose} className={split ? 'bill-window' : undefined}>
+    <GlassWindow title={original ? 'Comet Club · First speaker payment' : split ? title : `A payout from ${card?.name ?? 'this treasury'}`} onClose={onClose} className={split ? 'bill-window' : undefined}>
       {payout ? (
         <div className="form">
-          <Receipt payout={payout} name={labels[number] ?? ''} mine={isMe(payout.payee)}
-            link={`${linkTo(id)}?payout=${number}`} bill={split ? title : undefined} />
+          <Receipt payout={payout} name={original ? 'Workshop speaker' : labels[number] ?? ''} mine={isMe(payout.payee)}
+            link={`${linkTo(id)}?payout=${number}${original ? '&first' : ''}`} bill={split ? title : undefined} />
         </div>
       ) : <p className="empty">{history ? 'No payout by that number, as far back as this page can read.' : 'Looking for the payout…'}</p>}
     </GlassWindow>
@@ -60,7 +66,8 @@ export function Receipt({ payout, name, mine, link, bill }: {
   const { id: treasury, card, state, events, givers } = useVisit('history')
   const last = paid.at(-1)
   const example = treasury === PAID_BILL && id === '1'
-  const delivery = useDelivery(last, useMemo(() => events.filter(e => e.name === 'paid'), [events]), example ? recorded : undefined)
+  const savedRecord = example ? recorded : isSpeaker(treasury, id) ? speaker : undefined
+  const delivery = useDelivery(last, useMemo(() => events.filter(e => e.name === 'paid'), [events]), savedRecord)
   const network = payee.tag === 'Cctp' ? networkOf(payee.domain) : undefined
   const there = !!last && (payee.tag === 'Stellar' || !!delivery?.tx)
   const atOnce = !!last && approved?.txHash === last.txHash
@@ -68,7 +75,7 @@ export function Receipt({ payout, name, mine, link, bill }: {
   const fee = last ? feeOf(last) + (delivery?.tx ? big(last.data.amount) - delivery.amount6 * 10n : 0n) : 0n
   const stopped = dropped?.name === 'vetoed' ? 'The guardian stopped it' : 'The owner cancelled it'
   const to = mine && !network ? 'you' : payeeText(payee)
-  const saved = example && (!state || !!delivery?.saved)
+  const saved = !!savedRecord && (!state || !!delivery?.saved)
   function save() {
     if (!bill || !link) return
     const text = receiptText({ title: bill, treasury, link, payout, events, givers, delivery, saved })
@@ -101,8 +108,10 @@ export function Receipt({ payout, name, mine, link, bill }: {
         <>
           {last && <p className="form-note">And the next one:</p>}
           <ul className="payout-list"><PayoutRow line={line} open /></ul>
+          <p className="form-note">Only the owner approves payouts. When one is due and funded, anyone can send it. Orrery runs an agent to do this. If the recipient cannot accept USDC, the payment waits.</p>
         </>
       )}
+      {isSpeaker(treasury, id) && <a className="more" href="#/agents/payment">Replay the speaker’s first payment</a>}
       {bill && <BillContributions until={paid[0] ?? dropped} />}
       {link && (
         <div className="form-foot center">

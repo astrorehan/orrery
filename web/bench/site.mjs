@@ -13,6 +13,7 @@ const viewport = phone ? { width: 390, height: 844 } : { width: 1440, height: 90
 const deviceScaleFactor = Number(process.env.DPR ?? (phone ? 3 : 1))
 const routes = {
   home: ['', '.hero-folders .lm-folder-info'],
+  agents: ['agents', '.demo-ticket'],
   app: ['app', '.folders .lm-folder-info'],
   new: ['new', '.kinds'],
   challenge: ['challenge', '.plot-send:enabled'],

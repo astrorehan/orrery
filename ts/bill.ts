@@ -22,7 +22,7 @@ import sample from "../demo/bill.json" with { type: "json" };
 
 /** The public envelopes from getTransaction are useful even after RPC
  *  drops them. Match the transaction IDs, signatures and actual call arguments. */
-function signedBy(encoded: string, hash: string, desk: string, method: string, args: Native[]) {
+export function signedBy(encoded: string, hash: string, contract: string, method: string, args: Native[]) {
   const tx = TransactionBuilder.fromXDR(encoded, stellar.networkPassphrase);
   assert.equal(Buffer.from(tx.hash()).toString("hex"), hash, "Different transaction ID");
   assert(!("innerTransaction" in tx) && tx.signatures.length === 1 && tx.operations.length === 1);
@@ -30,7 +30,7 @@ function signedBy(encoded: string, hash: string, desk: string, method: string, a
   const [op] = tx.operations;
   assert(!op.source && op.type === "invokeHostFunction" && op.func.type === "hostFunctionTypeInvokeContract");
   const call = op.func.invokeContract;
-  assert.equal(Address.fromScAddress(call.contractAddress).toString(), desk);
+  assert.equal(Address.fromScAddress(call.contractAddress).toString(), contract);
   assert.equal(Buffer.from(call.functionName.bytes).toString(), method);
   const actual = call.args.map(arg => scval(arg.toXDR("base64")));
   if (method === "open") {

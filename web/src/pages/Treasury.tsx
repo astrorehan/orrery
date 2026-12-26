@@ -20,7 +20,7 @@ import { isKey, type Key } from '../data/keys.ts'
 import { KINDS } from '../data/kinds.ts'
 import { remember } from '../data/mine.ts'
 import { newest } from '../data/payouts.ts'
-import { queryOf, treasuryHref, type Place } from '../data/route.ts'
+import { isSpeaker, queryOf, treasuryHref, type Place } from '../data/route.ts'
 import { useVisit } from '../data/visit.ts'
 import { Activity } from './treasury/Activity.tsx'
 import { Networks } from './treasury/Networks.tsx'
@@ -61,6 +61,7 @@ export function Treasury({ place, reduced }: { place: Place; reduced: boolean })
   const [seen, setSeen] = useState(hash)
   const [asked, setAsked] = useState(() => noted(id, queryOf(hash)))
   const [act, setAct] = useState<Act | undefined>(() => actOf(asked))
+  const payout = asked.get('payout') ?? ''
   // A link pasted while its treasury is already open, or left with the back button.
   if (seen !== hash) {
     const next = queryOf(hash)
@@ -89,7 +90,8 @@ export function Treasury({ place, reduced }: { place: Place; reduced: boolean })
         <h1>No treasury here</h1>
         <p>The address may be cut short, or belong to something else.</p>
         <a className="glass-button lm-rim" href="#/app">All treasuries</a>
-        {id === PAID_BILL && act === 'payout' && asked.get('payout') === '1' && <PayoutWindow number="1" wallet={false} onClose={close} />}
+        {act === 'payout' && ((id === PAID_BILL && payout === '1') || isSpeaker(id, payout)) &&
+          <PayoutWindow number={payout} first={asked.has('first')} wallet={false} onClose={close} />}
       </main>
     )
   }
@@ -143,7 +145,7 @@ export function Treasury({ place, reduced }: { place: Place; reduced: boolean })
 
       {(act === 'put' || act === 'cover') && <PutIn from={asked.get('put') === 'network' ? 'network' : undefined} cover={act === 'cover'} ask={asking.get(id)} onClose={close} />}
       {act === 'get' && <GetPaid label={(asked.get('get') ?? '').slice(0, NAME_MAX)} after={BigInt(/^\d{1,18}$/.exec(asked.get('after') ?? '')?.[0] ?? 0)} onClose={close} />}
-      {act === 'payout' && <PayoutWindow key={asked.toString()} number={asked.get('payout') ?? ''} wallet={asked.get('via') === 'network'} onClose={close} />}
+      {act === 'payout' && <PayoutWindow key={asked.toString()} number={payout} first={asked.has('first')} wallet={asked.get('via') === 'network'} onClose={close} />}
       {act === 'plan' && (lack ? state && <KeyWindow be="guardian" link={new URLSearchParams()} state={state} onClose={close} /> : <PlanWindow onClose={close} />)}
       {(act === 'guardian' || act === 'owner') && state && <KeyWindow key={asked.toString()} be={act} link={asked} state={state} onClose={close} />}
       {(act === 'share' || act === 'opened') && <ShareWindow onClose={close} opened={act === 'opened'} />}

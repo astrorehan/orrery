@@ -67,7 +67,7 @@ function csp(): Plugin {
 // testing summary, and it counts the tests in the test sources. Only those
 // files are reachable from the dev server; local keys (.orrery/) never are.
 const host = process.env.HOST ?? '127.0.0.1'
-const shared = ['.', '../deployments.json', '../chains', '../demo/bill-delivery.json', '../contracts/hub/src/errors.rs', '../contracts/desk/src/errors.rs', '../docs/mutation.json']
+const shared = ['.', '../deployments.json', '../chains', '../demo/bill-delivery.json', '../demo/speaker-delivery.json', '../contracts/hub/src/errors.rs', '../contracts/desk/src/errors.rs', '../docs/mutation.json']
 
 export default defineConfig({
   base: './',

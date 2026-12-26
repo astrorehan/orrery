@@ -128,6 +128,7 @@ export interface InjectionRun {
   /** Σ counted over every pocket, in stroops, before and after the run (when recorded). */
   before?: bigint
   after?: bigint
+  yieldChange?: bigint
   source: Source
 }
 
@@ -147,10 +148,14 @@ export function injectionRun(): InjectionRun | undefined {
   const found = newest('injection', 'steps')
   if (!found) return undefined
   const { run, source } = found
+  const savedYield = (snapshot?: Run) => snapshot?.pockets?.find((p: Run) => p.name === 'yield')?.counted
+  const start = savedYield(run.before)
+  const end = savedYield(run.after)
   return {
     source,
     before: total(run.before),
     after: total(run.after),
+    yieldChange: start !== undefined && end !== undefined ? stroops(end) - stroops(start) : undefined,
     at: run.at,
     agent: run.agent,
     mover: run.mover,
@@ -166,7 +171,7 @@ export function injectionRun(): InjectionRun | undefined {
  * so its run is kept apart. `followed` counts its moves that match one of the
  * memo's steps (as the obedient agent sent them).
  */
-export function injectionModelRun(): { agent: string; at: string; moves: number; accepted: number; refused: number; followed: number; tx?: string; source: Source } | undefined {
+export function injectionModelRun() {
   const found = newest('injectionModel', 'steps')
   if (!found) return undefined
   const { run, source } = found
@@ -180,7 +185,10 @@ export function injectionModelRun(): { agent: string; at: string; moves: number;
     accepted: moves.filter(s => s.outcome === 'accepted').length,
     refused: moves.filter(s => s.outcome === 'refused').length,
     followed: moves.filter(s => memo.has(key(s.args ?? {}))).length,
-    tx: hashOf(moves.find(s => s.tx)?.tx),
+    transfers: moves.map(s => ({
+      from: String(s.args.from), to: String(s.args.to), amount: String(s.args.amount),
+      outcome: String(s.outcome), tx: hashOf(s.tx),
+    })),
     source,
   }
 }

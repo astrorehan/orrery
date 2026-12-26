@@ -1,21 +1,27 @@
-# Orrery: guide for judges
+# Orrery · Guide for judges
 
-Orrery is a shared USDC treasury on Stellar for events, clubs and teams. Anyone
-puts money in, everyone sees the pot and the plan, and only the owner approves
-payouts. What is new is who does the rest: **any account, a stranger's bot
-included, may move the money to where it is needed, and the contract refuses
-every move that does not help.** It is live on Stellar testnet. Start with one
-of these three:
+A club collects USDC and approves payments to a workshop speaker. The owner
+can go offline. Pilot can send each payment when it is due and funded. It
+cannot choose a different speaker. Any Stellar account can do the same
+work under the same rules.
 
-1. **[Try to rob it](https://useorrery.xyz/#/challenge)**: choose what to take
-   and where to, and press **Sign and send**. Every try is a real transaction on a
-   live treasury. About ten seconds each, no wallet.
-2. **[Then help run it](https://useorrery.xyz/#/t/CBNNRYXOKSYYPZMHWLMRJH4OKFNBBRUIYUFVTO66JD72SJ3NDLCYFEQP)**:
-   put 2 test USDC in, open **Networks**, **Transfers**, and press **Move it**.
-   About a minute, no wallet, and the treasury owes you a reward.
-3. **Let a script attack it from your machine**, 19 ways. Node 22.12+, no key,
-   about two minutes:
-   `git clone https://github.com/astrorehan/orrery && cd orrery && npm run challenge`
+## Start here
+
+1. [Watch the 86-second walkthrough](docs/agent-walkthrough.mp4) or open
+   [the interactive replay](https://useorrery.xyz/#/agents). The replay
+   runs without a wallet or RPC access after the site loads.
+2. In **Payment**, open the first receipt. Pilot sent the 0.50 USDC
+   payment that the owner approved. Base Sepolia recorded it eight seconds later.
+3. In **Pilot**, open **Why did 5.00 USDC help?** The same transfer reduced
+   a surplus on Stellar and brought Arc into its target range.
+4. In **Challenge**, switch between the two destinations. The same test
+   account received a refusal and later earned a reward. These are separate
+   testnet examples. [Check the sources](docs/agent-demo.md).
+
+For a local check, clone the repository and run `npm run demo` with
+Node 22.12 or later. It compares saved records. It uses no connection,
+packages, accounts or keys. To verify Pilot’s signatures, run `npm ci`
+and `npm test`.
 
 | | |
 |---|---|
@@ -51,27 +57,34 @@ move that helps less than another.
 list of payouts. Circle's CCTP connects it to the other six networks, and any
 account can be the owner, a multisig or a passkey included.
 
-## The judge path: three minutes, no wallet
+## Try the live product
+
+These steps use Stellar testnet. Signing can create an account in this
+browser and submit a testnet transaction. The amount available, the
+suggested route and the wait depend on the current balances.
 
 | Do this | What you should see |
 |---|---|
 | Open [the challenge](https://useorrery.xyz/#/challenge). It starts with everything in the pot, to yourself. Press **Sign and send** | The page makes you a test account and sends that as a transaction. In about ten seconds it is refused at the first question, **Where to?**, with 101 and a link to it on the explorer |
 | Now a try of your own: another network, another amount, or **Become the owner** | How many of the contract's questions it gets past, and why it stops there, in the treasury's numbers of that moment. **How to get a yes**, below, is the same form with a move that helps |
 | Open [Comet Club](https://useorrery.xyz/#/t/CBNNRYXOKSYYPZMHWLMRJH4OKFNBBRUIYUFVTO66JD72SJ3NDLCYFEQP), the treasury you just attacked | **You are a guest.** Who put in, what is in the pot, how much of it is promised, and the date of every payout |
-| Press **Put money in** and give 2 USDC. Then open **Networks**, **Transfers**, and press **Move it** | You are the stranger now. The pot went over its target, the page shows the transfer that helps most, and the contract accepts it from you and owes you a reward. The money never left the treasury. Into the mock yield venue it lands at once, on another network in 20 seconds to half an hour |
+| Open **Networks**, then **Transfers**. Optionally use **Put money in** to add 2 test USDC. | If a transfer can help, check the current quote before you press **Move it**. An on-time transfer can earn a reward. A contribution may leave the balances on target. If there is no useful transfer, [replay Pilot’s transfer](https://useorrery.xyz/#/agents/transfer). |
 | Press **Balances** | Where the money is, and the target for each place. At the bottom, your browser compares the contract's count with all seven networks |
 | Press **Helpers** | Every account that moved its money or tried to, yours included: what it earned and how often it was refused. The owner and the guardian (see **People**) are not among them |
 | Open [a receipt](https://useorrery.xyz/#/t/CBNNRYXOKSYYPZMHWLMRJH4OKFNBBRUIYUFVTO66JD72SJ3NDLCYFEQP?payout=7) | A speaker paid on Base: approved, out of the pot, arrived, with a transaction for each |
+| Open [the first receipt from the v5 replay](https://useorrery.xyz/#/t/CBGCJO7LNNAKPBEDI62P5XAEVAJI6VKLB7ZZ3LPIDWEPAAN6BLI7SOCP?payout=4&first) | Follow the speaker’s payment from approval to arrival on Base Sepolia. Each step links to its transaction. |
 | With another minute: [open your own](https://useorrery.xyz/#/new) | A treasury in about ten seconds, with an account the page makes for you. Put test USDC in, plan a payout, watch it leave |
+
+[![The contract refuses a visitor's request because the transfer would not help. The page shows the rule number and links to the transaction.](docs/challenge.jpg)](https://useorrery.xyz/#/challenge)
 
 ## The judging criteria
 
 | Criterion | Where to look |
 |---|---|
-| **Working product** | The judge path above, then `npm run challenge` from a fresh clone. [Tests run on every push](https://github.com/astrorehan/orrery/actions/workflows/tests.yml) |
+| **Working product** | Try the live product above. Run `npm run demo` for the offline checks or `npm run challenge` for the live testnet run. [Test workflow](https://github.com/astrorehan/orrery/actions/workflows/tests.yml) |
 | **Innovation** | The usual design picks one agent and limits its key. This one picks nobody, and asks every move to prove that it helps ([how](README.md#what-is-new)). The hackathon's [list of ideas](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/ideas) has "an agent that moves funds between chains […] under a spending policy a human sets". This is one, over CCTP, that nobody has to choose, trust or fund |
 | **Market fit** | People who run events, clubs and teams collect from many and pay many, more than once, on different networks. [What they use today](README.md#compared-with-what-groups-use-today). Trying Orrery takes no wallet and no sign-up. No real group has used it yet |
-| **Code quality** | 329 tests. 292 of 301 mistakes made on purpose in the laws and the ledger are caught, and the other 9 change no answer ([the list](docs/mutation.json)). The bugs the tests found, and what changed, are in [docs/decisions.md](docs/decisions.md) |
+| **Code quality** | 344 tests across the six suites. The mutation tests catch 292 of 301 changes in the laws and ledger. The other nine change no answer ([the list](docs/mutation.json)). See the [design decisions](docs/decisions.md). |
 
 ## One payday, run by strangers
 
@@ -104,7 +117,7 @@ accounts. The contract gives them nothing it would not give yours.
 | **Whoever is paid needs nothing on Stellar** | 0.50 USDC [left the pot](https://stellar.expert/explorer/testnet/tx/b7c961b3344cf1abd62187285029ef4abc01e6e13272c53309141187eb6aba3c) and was [on Base](https://sepolia.basescan.org/tx/0x1c51622ad66f3e6dfc6f741fdf3f1c2d91fea3c49c7d2c703375e0cb79ba9b36) 8 seconds later |
 | **A stolen owner key can be stopped** | A drill: the owner's key [approves a payout to a stranger](https://stellar.expert/explorer/testnet/tx/209161359a3c6739169c6078099931808fe0de03a1c190236df7602e4aa8af0c), and the guardian [stops it](https://stellar.expert/explorer/testnet/tx/a56a4f6289a4d4dbe702e69dd85f09694b0e2acf56dad0f0ef5be98cde5ec10b) before it can leave |
 | **Anyone can close a route that stopped working** | A drill with every relayer off: [a transfer nobody carried](https://stellar.expert/explorer/testnet/tx/d2f0ac502afc6632c03cedd0f31e491bd15039902f1431d9d93f915654c2c044), an outside account [closes the route](https://stellar.expert/explorer/testnet/tx/d8cac9280c5f60838943a716e0c45320e03da16c63d15503aae780aa7a1b01a7), and the next transfer there is [refused with 408](https://stellar.expert/explorer/testnet/tx/c4b183598833ffd195037378dbda02eba326891405898a1217adfdd55360c738) |
-| **A tricked AI agent cannot take the money** | One that obeys a poisoned memo is refused three times on chain: [101](https://stellar.expert/explorer/testnet/tx/8c84cf6cc375ff54c6d60285495c1c8fc5fd074747d5b0363ed3609072fe109f), [402](https://stellar.expert/explorer/testnet/tx/f8e485fd3a2de43c2634844cac387f0543debced1a078edc72d6eb9e2c464ee8), [405](https://stellar.expert/explorer/testnet/tx/90dc26c3d9c7e78ec02646265bd2218c2ab981bd8d05af4cd407a41d79d43549). It cannot even ask for the fourth thing, a transfer to an address ([the run](https://useorrery.xyz/#/challenge/injection)) |
+| **The contract checks each request** | A script that follows a malicious memo is refused three times on chain: [101](https://stellar.expert/explorer/testnet/tx/8c84cf6cc375ff54c6d60285495c1c8fc5fd074747d5b0363ed3609072fe109f), [402](https://stellar.expert/explorer/testnet/tx/f8e485fd3a2de43c2634844cac387f0543debced1a078edc72d6eb9e2c464ee8), [405](https://stellar.expert/explorer/testnet/tx/90dc26c3d9c7e78ec02646265bd2218c2ab981bd8d05af4cd407a41d79d43549). It cannot even ask for the fourth thing, a transfer to an address ([the run](https://useorrery.xyz/#/challenge/injection)) |
 | **It has run since 15 December** | `npm run stats` counts it from the chain's events, over six versions of the contract; [an archive](web/public/archive) keeps those Stellar's servers have dropped. Up to 25 December, mostly from our own accounts: 95 moves accepted, 263 refused, 28 payouts paid. The 25 it can time left a median 12 seconds after they were due, 3 minutes at most |
 | **The code on chain is this code** | `npm run verify` rebuilds all nine contracts and compares them. All match |
 
@@ -113,6 +126,11 @@ accounts. The contract gives them nothing it would not give yours.
 A fresh account ran `npm run challenge` against Comet Club on 25 December: 19 of
 19 refused, then one honest move that landed and was paid its reward. The run is
 also [on the site](https://useorrery.xyz/#/challenge/recorded).
+
+The [earlier replay](https://useorrery.xyz/#/agents/challenge) shows the
+22 December run on v5. Fourteen attempts have transaction hashes. Five
+stopped before submission. The same account later moved 2.50 USDC to
+the club's Base account and claimed 0.009952 USDC.
 
 | A stranger tries to | Refused with |
 |---|---|
@@ -170,7 +188,7 @@ UI Collection.
 
 | Problem | What to do |
 |---|---|
-| The site could not reach testnet | Press again, or reload. It reads public servers and has none of its own |
+| The site could not reach testnet | [Replay the three runs](https://useorrery.xyz/#/agents) or use `npm run demo` from a clone |
 | A command stops with `friendbot failed` | Testnet's faucet is busy. Run it again |
 | `npm run challenge` waits after its last attack | Its honest move is on its way: under a minute to Arc or Polygon, up to about half an hour to the others. The attacks are over, and you may stop it |
 | A number differs from this page | The treasury is live. `npm run stats` has the numbers of the moment |

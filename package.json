@@ -9,6 +9,7 @@
     "node": ">=22.12"
   },
   "scripts": {
+    "demo": "node --experimental-strip-types scripts/demo.mjs",
     "prechallenge": "node scripts/ensure-deps.mjs",
     "challenge": "tsx ts/cli.ts challenge",
     "preinjection": "node scripts/ensure-deps.mjs",

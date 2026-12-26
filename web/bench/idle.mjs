@@ -10,6 +10,7 @@ const urls = process.argv.slice(2)
 const runs = Number(process.env.RUNS ?? 5)
 const views = {
   home: ['', '.paper-sum'],
+  agents: ['agents', '.demo-ticket'],
   app: ['app', '.folders .paper-sum'],
   new: ['new', '.kinds'],
   challenge: ['challenge', '.plot-send:enabled'],

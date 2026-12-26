@@ -64,8 +64,9 @@ export const DESK = import.meta.env.VITE_DESK || DEPLOYMENTS.desk?.contractId
 /** Treasuries that show each use, the live one on seven chains last. */
 export const EXAMPLES = [...(DEPLOYMENTS.desk?.examples ?? []), HUB.contractId]
 export const PAID_BILL = DESK === DEPLOYMENTS.desk?.contractId ? DEPLOYMENTS.desk?.bill : undefined
-export const isExample = (id: string) => EXAMPLES.includes(id) || id === PAID_BILL
 export const HISTORY = DEPLOYMENTS.history
+// Keep archived receipts readable after a move without listing old treasuries on Home.
+export const isExample = (id: string) => EXAMPLES.includes(id) || id === PAID_BILL || HISTORY.some(h => h.hub.contractId === id)
 export const AGENT_ACCOUNTS = DEPLOYMENTS.agents ?? {}
 /** The hub's version: 1 for the first hub, one more for every retired one. */
 export const HUB_VERSION = HISTORY.length + 1

@@ -3,6 +3,57 @@
 Every change made for speed, with what it cost before and after. Same machine,
 same script, built site.
 
+## Agents at work
+
+24 December 2026, Jakarta time. Compared `2d9f25c` and the local version
+with the replay. Both used `VITE_DATA=chain`, Node 24.22.3 and the same
+Windows machine. The entry files grew by 794 bytes (0.40%). The new
+page loads its own JavaScript (10.45 kB gzip) and CSS (2.97 kB gzip).
+The entry files do not include the fifteen events.
+
+| Entry bytes from [size.mjs](../web/bench/size.mjs) | Before | With replay |
+|---|---:|---:|
+| JavaScript, gzip | 129,344 | 129,918 |
+| CSS, gzip | 21,018 | 21,205 |
+| HTML, gzip | 1,041 | 1,074 |
+| Inter | 48,368 | 48,368 |
+| Total | 199,771 | 200,565 |
+
+[landing.mjs](../web/bench/landing.mjs) scrolled the whole page in
+Chromium 159.0.8154.6 with software rendering. Values are medians of
+three runs per build, alternating the order. CPU includes all browser
+processes. The phone row uses an emulated viewport at 3× pixel density.
+These measurements describe one machine. Small differences can be noise.
+
+| Viewport | Frames/s before | Frames/s after | CPU ms/s before | CPU ms/s after | Main ms/s before | Main ms/s after |
+|---|---:|---:|---:|---:|---:|---:|
+| 1920 × 960 | 59.4 | 59.5 | 1,172 | 1,239 | 76 | 77 |
+| 390 × 844 | 60.1 | 60.1 | 363 | 391 | 77 | 78 |
+
+Full-page scrolling used 67 more CPU ms/s on desktop and 28 more
+on the emulated phone in this comparison. Main thread time rose by
+1 ms/s on both. The benchmark does not measure battery use.
+
+At 1440 × 900, [site.mjs](../web/bench/site.mjs) used 70 ms latency
+and 5 Mbit/s download speed. [idle.mjs](../web/bench/idle.mjs) measured
+6.3 seconds after a 2.5 second wait. Both used three runs with
+`VIEWS=agents,home` and [saved responses](../web/bench/reads-6387559.json).
+The first ticket marks the replay as ready. Home waits for a folder.
+Both pages had zero measured layout shift and no remote reads at rest.
+
+| Route | Ready (ms) | Initial remote reads | Idle CPU (ms/s) | Idle main thread (ms/s) |
+|---|---:|---:|---:|---:|
+| Replay | 893 | 0 | 1.2 | 0.1 |
+| Home | 729 | 3 | 1.4 | 0.1 |
+
+[feeds.mjs](../web/bench/feeds.mjs) counted the same three initial
+reads on Home in both builds. To compare builds that predate the replay,
+select the routes both builds have with `VIEWS`.
+
+The optional offline export is 1,516,226 bytes. It embeds the font,
+images and replay in one HTML file. The export lives outside the
+site build. Its size does not affect a normal page load.
+
 ## Split a bill, 23 December 2026
 
 Compared `79e92c5` with `f157dc5` on Node 22.23.5, including receipt

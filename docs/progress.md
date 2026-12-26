@@ -1012,6 +1012,61 @@ and the move it suggested was accepted
 ([`ac14b4d3…`](https://stellar.expert/explorer/testnet/tx/ac14b4d338c229802cdab03e94245b97b3f89ef48d9dd45d4479bea0d5ea791e))
 and earned 0.0173.
 
+## Agents at work
+
+24 December 2026, Jakarta time. Local build from `2d9f25c`. The
+[replay](agent-demo.md) shows separate examples from Comet Club on
+22 December. The [86-second walkthrough](agent-walkthrough.mp4) has
+captions and needs no sound. The contracts and deployment did not change.
+
+- The owner approved twelve payments to a workshop speaker. Pilot signed
+  the first send. The speaker received 0.50 USDC on Base Sepolia eight
+  seconds later. The first receipt has a stable link even when more
+  payments have gone out.
+- Pilot moved 5 USDC to Arc. Stellar recorded arrival in 20 seconds.
+  A separate account received refusal 101, later moved 2.50 USDC to Base
+  and claimed 0.009952 USDC. The Challenge report lists fourteen submitted
+  attempts and five that stopped before submission.
+- In a separate reserve test, a helper returned 1.01006 USDC from a
+  simulated yield account. Pilot sent payout 16. The [signature test](../ts/test/agentPayments.test.ts)
+  checks both sends against the saved public Stellar transactions.
+
+The [offline check](../scripts/demo.mjs) reads fifteen event rows and
+compares them with the v5 archive and deployment records. The website
+loads this selection on demand. The first visit needs no key, wallet,
+account or transaction. Home still links to bill splitting, the live
+challenge and opening a treasury.
+
+### Local checks
+
+On Windows, a fresh clone with the working changes passed `npm run demo`
+before installation. After installation, type checks, 108 root tests,
+site lint, 77 site tests and the production build with `VITE_DATA=chain`
+passed. The same 185 tests passed on Node 22.12.0. The file export
+produced identical bytes with Node 22.12.0 and 24.22.3. No contract
+code changed. These checks did not run the Rust or
+Solidity suites.
+
+The standalone export uses the same replay component and data. Run
+`npm run replay --prefix web` to create `target/orrery-replay.html`.
+Chromium and WebKit opened this file directly from disk with the network
+disabled. The steps, transaction links and history worked at 320, 390
+and 1440 pixels. The file does not contain a payment form.
+
+The [browser checks](../web/bench/agents.mjs) passed in Chromium and
+WebKit at widths of 320, 360, 390, 768 and 1440 pixels. They covered
+direct links, history, keyboard focus, reduced motion, an unavailable
+RPC, missing live receipts, quotes that change or expire, and existing
+product flows. The replay sent no external requests. The bill, motion
+and feed checks also passed. See the [measurements](performance.md#agents-at-work).
+
+An automated axe scan at 390 and 1440 pixels found no violations of
+the selected WCAG 2 A, 2 AA and 2.1 AA rules on the three replay steps,
+Home, the AI experiment, Helpers, Transfers and the first receipt.
+This check cannot establish full accessibility. The
+[first visit worksheet](usability-review.md) records the outstanding
+review with people.
+
 ## An owner with a passkey (24 December)
 
 An owner can use a [LetMeIn](https://github.com/astrorehan/letmein) account
@@ -1149,6 +1204,8 @@ phone that waits for an account.
 - A venue for a treasury opened on the site, and new networks for one with a
   guardian: the contracts take both, the site has no page for them yet.
 - A real person's Google login as a LetMeIn owner's spare key, tried by hand.
+- Observe three to five people using the new first visit. Record whether
+  they can find the receipt and explain who approves and who can send.
 - An audit, then a venue adapter for a real lending market on mainnet.
 - A spoke on Avalanche Fuji (no AVAX: its faucets need mainnet activity or a
   coupon).

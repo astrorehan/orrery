@@ -26,9 +26,11 @@ agents, and for people, in two roles:
 | Spoke tests | `cd contracts/spoke && forge test` | 20 tests, including a 1,000-run fuzz. Needs no network and no git submodules. |
 | Spoke fork tests | `npm run fork-test -- [spoke]` | 8 tests per deployed spoke (3 on Arc), on a fork of its chain, against Circle's real CCTP V2 contracts. Needs each chain's public RPC; skipped by plain `forge test`. |
 | Spoke lint | `cd contracts/spoke && forge lint` | Expected: no findings |
-| TypeScript | `npm run typecheck && npm test` | 130 tests. They fail if the laws or the error codes drift from Rust, or if a lockfile points at anything but the public npm registry. |
+| Replay | `npm run demo` | Checks three recorded examples and a reserve transfer against the local testnet records. Needs only Node 22.12+. See [the replay guide](docs/agent-demo.md). |
+| Offline file | `npm run replay --prefix web` | After installing the site packages, export the three recorded examples to `target/orrery-replay.html`. Check it with `node web/bench/agents.mjs --file` and Playwright. |
+| TypeScript | `npm run typecheck && npm test` | 131 tests, including the two signed Pilot payments. They fail if the laws or the error codes drift from Rust, or if a lockfile points at anything but the public npm registry. |
 | Verify | `npm run verify` | Rebuilds the hub, desk, venue and spoke and compares them with what is deployed. Expected: "every contract on chain is this source". The wasm records rustc 1.100.1 and stellar CLI 30.0.1; another toolchain gives other bytes. `-- --no-build` reuses the last build. |
-| Site | `cd web && npm run lint && npm test` | ESLint with the rules of hooks (expected: no findings), then 78 tests covering event filters and recorded runs, the site's own copy of the laws (check order and exact edges), how far a try on the challenge gets and why it is refused, what a plan promises and lacks, the targets an owner sets for a network, splitting a bill, a payout from first to last, pasted lists, the links that hand out a key, its addresses, error codes, XDR and QR codes, what the browser remembers of a LetMeIn account and where it may send USDC, and what a passkey's treasury lacks before a payout |
+| Site | `cd web && npm run lint && npm test` | ESLint with the rules of hooks (expected: no findings), then 92 tests covering replay, quotes, event filters and recorded runs, the site's own copy of the laws (check order and exact edges), how far a try on the challenge gets and why it is refused, what a plan promises and lacks, the targets an owner sets for a network, splitting a bill, a payout from first to last, pasted lists, the links that hand out a key, its addresses, error codes, XDR and QR codes, what the browser remembers of a LetMeIn account and where it may send USDC, and what a passkey's treasury lacks before a payout |
 | An owner with a passkey | `node web/bench/letmein.mjs <url>` | On testnet, about six minutes on a built site at `localhost`. A LetMeIn owner opens a treasury, names a guardian and approves a payout. The owner refuses a stranger with the spare key, recovers on a new phone and removes the lost one. Needs Playwright as below |
 | Paid with a passkey | `node web/bench/paid.mjs <url>` | On testnet, about a minute on a built site at `localhost`. Somebody without a wallet opens a payout link, makes a passkey and replies; the owner pays; they send part of it on. Needs Playwright as below |
 | Landing page cost | `node web/bench/landing.mjs <url>` | CPU and frames by section on a built site. Needs Playwright (`PLAYWRIGHT` names its folder). Results: [docs/performance.md](docs/performance.md) |
@@ -52,8 +54,8 @@ worlds, `ORRERY_SOAK_RUNS` the number of 2,000-action soak runs (5 by default,
 
 ### Map
 
-Only what a file name does not tell you. `ts/cli.ts` maps every `npm run`
-command to its file.
+`ts/cli.ts` maps the live commands to their files. The local check
+`npm run demo` runs `scripts/demo.mjs` with no install step.
 
 ```
 contracts/hub/src/laws.rs     the three laws as pure functions (no Env, no storage)

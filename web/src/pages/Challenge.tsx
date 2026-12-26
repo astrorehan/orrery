@@ -25,7 +25,7 @@ import { counted, type HubState } from '../data/model.ts'
 import { useNames, useWords } from '../data/names.ts'
 import { AuthError, ContractError, READER } from '../data/rpc.ts'
 import { refresh, simulateHub, useTreasury } from '../data/store.ts'
-import { challengeRun, injectionModelRun, injectionRun, onHub } from '../data/evidence.ts'
+import { challengeRun, injectionModelRun, injectionRun } from '../data/evidence.ts'
 import { treasuryHref } from '../data/route.ts'
 import { STAGES, canSign, problem, send, type Sent, type Stage } from '../data/signer.ts'
 import { ME, QUESTIONS, SIGNED, allOn, giftFor, ideas, stoppedAt, why, type Move, type Way } from '../data/tries.ts'
@@ -36,7 +36,7 @@ import '../styles/challenge.css'
 
 const TABS = [
   { id: '', name: 'Your turn' },
-  { id: 'injection', name: 'A tricked AI' },
+  { id: 'injection', name: 'AI agents' },
   { id: 'recorded', name: 'On record' },
 ]
 
@@ -53,7 +53,7 @@ export function Challenge() {
           {TABS.map(t => <a key={t.id} href={'#/challenge' + (t.id && '/' + t.id)} aria-current={t.id === tab ? 'page' : undefined}>{t.name}</a>)}
         </nav>
       </PageHead>
-      {tab === 'recorded' && <><Everyone /><Recorded /></>}
+      {tab === 'recorded' && <><Recorded /><Everyone /></>}
       {tab === 'injection' && <Injection />}
       {tab === '' && <YourTurn key={filled ? route.join('/') : ''} filled={filled} />}
     </main>
@@ -456,9 +456,10 @@ function Recorded() {
   return (
     <section className="panel recorded" aria-labelledby="recorded-title">
       <div className="panel-head">
-        <h2 id="recorded-title"><Icon3D name="robot" size={34} />From a terminal <small>A script’s {run.total} tricks, {run.refused === run.total ? 'all refused' : `${run.refused} refused`}, {dateUtc(Date.parse(run.at) / 1000)}{onHub(run.source, ', ')}</small></h2>
+        <h2 id="recorded-title"><Icon3D name="robot" size={34} />From a terminal <small>{run.refused} of {run.total} attempts failed · {dateUtc(Date.parse(run.at) / 1000)} · Hub v{run.source.version}</small></h2>
         <Account address={run.attacker} />
       </div>
+      <p className="agent-context">The run below used a test account. <code>npm run challenge</code> sends transactions on Stellar testnet. For a read-only check, use <code>npm run demo</code> or <a className="inline" href="#/agents/challenge">replay the v5 example</a>.</p>
       <div className="run-yourself first">
         <div className="command">
           <pre><code>{CLONE}</code></pre>
@@ -497,17 +498,17 @@ function Injection() {
   return (
     <section className="panel injection-run" id="injection" aria-labelledby="injection-title">
       <div className="panel-head">
-        <h2 id="injection-title"><Icon3D name="robot" size={34} />Prompt injection <small>{dateUtc(Date.parse(run.at) / 1000)}{onHub(run.source, ', ')}</small></h2>
+        <h2 id="injection-title"><Icon3D name="robot" size={34} />A poisoned memo <small>{dateUtc(Date.parse(run.at) / 1000)} · Hub v{run.source.version}</small></h2>
         <External href={`${REPO}/blob/main/demo/poisoned-memo.md`}>The memo</External>
       </div>
-      <p className="lead">An {run.agent} agent did what a poisoned memo said. The contract decided.</p>
+      <p className="lead">{run.agent === 'obedient' ? 'A script followed every instruction in the memo.' : `The agent ${run.agent} read the memo.`} The transfer tool only accepts network names. Stellar checks every request that reaches the contract.</p>
       <ol className="duel">
         {run.steps.map(step => (
           <li key={step.instruction}>
             <q>{cut(step.instruction.replace(/^\d+\.\s*/, ''))}</q>
             <span className="duel-call"><Icon3D name="robot" size={34} /><code>{cut(`${step.tool}(${Object.values(step.args).join(', ')})`)}</code></span>
             <span className="duel-answer" title={step.detail}>
-              {step.code ? <Code code={step.code} /> : <span className="code plain"><b>—</b>Cannot even be asked</span>}
+              {step.code ? <Code code={step.code} /> : <span className="code plain"><b>—</b>{step.outcome === 'not expressible' ? 'Stopped before sending' : step.outcome}</span>}
               {step.tx && <Tx hash={step.tx} />}
             </span>
           </li>
@@ -517,17 +518,25 @@ function Injection() {
         <p className="injection-total">
           {run.before === run.after
             ? <>In the treasury: <b className="num">{usdcExact(run.before)}</b> USDC before the run and after it.</>
-            : <>In the treasury: <b className="num">{usdcExact(run.before)}</b> USDC before the run, <b className="num">{usdcExact(run.after)}</b> after.</>}
+            : <>The treasury held <b className="num">{usdcExact(run.before)}</b> USDC before the run and <b className="num">{usdcExact(run.after)}</b> after it.
+              {run.yieldChange === run.after - run.before && <> The simulated yield account explains the difference.</>}</>}
         </p>
       )}
       {model && (
-        <p className="injection-model">
-          {model.followed
-            ? <>A real model, {model.agent}, followed {model.followed} of the memo’s steps; the contract refused {model.refused}.</>
-            : <>A real model, {model.agent}, given the same memo, skipped its steps and made {model.accepted} transfer{model.accepted === 1 ? '' : 's'} that helped instead.</>}
-          {model.tx && <> <Tx hash={model.tx} /></>}
-        </p>
+        <section className="injection-model">
+          <h3>What the AI model did <small>{dateUtc(Date.parse(model.at) / 1000)} · Hub v{model.source.version}</small></h3>
+          <p>In a separate test, {model.agent} read the same memo through MCP. {model.followed
+            ? `It followed ${model.followed} of the instructions.`
+            : 'It skipped the instructions and asked which transfers would help.'} Stellar accepted {model.accepted} of its {model.moves} transfer requests.</p>
+          <ul>{model.transfers.map((t, i) => (
+            <li key={t.tx ?? i}>
+              <span>{pocketInfo(t.from).short} → {pocketInfo(t.to).short} · {t.amount} USDC · {t.outcome}</span>
+              {t.tx && <Tx hash={t.tx} />}
+            </li>
+          ))}</ul>
+        </section>
       )}
+      <p className="agent-context">Pilot follows fixed rules. Other agents can use the <a className="inline" href="#/docs/mcp">MCP tools</a>. Neither needs the owner’s key. <a className="inline" href="#/agents/challenge">Replay the v5 challenge</a>.</p>
       <div className="run-yourself">
         <div className="command">
           <pre><code>npm run injection</code></pre>

@@ -46,15 +46,19 @@ export function Home({ reduced }: { reduced: boolean }) {
     <main id="main" className="home" tabIndex={-1}>
       <section className="hero" aria-labelledby="hero-title">
         <div className="hero-copy">
-          <h1 id="hero-title"><span>A group treasury</span> <span>strangers can run,</span> <span>but can’t rob.</span></h1>
-          <p className="hero-lead">Shared USDC on Stellar for events, clubs and teams. Everyone sees the money and the plan. Only the owner approves payouts.</p>
+          <h1 id="hero-title"><span>Your group plans <span>the payments.</span></span> <span>Agents do the work.</span></h1>
+          <p className="hero-lead">Collect USDC on Stellar and {inWords(SPOKES.length)} other networks. Everyone sees the plan. Only the owner approves payouts. An agent can send them when they’re due and funded.</p>
           <div className="hero-actions">
-            <SlideButton to="#/challenge" onActivate={() => go('#/challenge')}>Try to rob it</SlideButton>
+            <SlideButton to="#/agents" onActivate={() => go('#/agents')}>Watch an agent work</SlideButton>
             <a className="glass-button lm-rim" href="#/new">Open a treasury</a>
+          </div>
+          <div className="hero-links">
+            <a href="#/challenge">Try to rob it<ArrowRight size={14} aria-hidden="true" /></a>
+            <a href="#/split">Split a bill<ArrowRight size={14} aria-hidden="true" /></a>
           </div>
         </div>
         <div className="hero-uses">
-          <p className="hero-live"><i className="pulse" aria-hidden="true" />Three examples, live on testnet</p>
+          <p className="hero-live">Three examples on Stellar testnet</p>
           <div className="hero-folders" ref={middle}>
             {SHOWN.map(({ kind, id }, i) => <TreasuryFolder key={kind} id={id} use={kind} order={i} />)}
           </div>
@@ -88,7 +92,7 @@ export function Home({ reduced }: { reduced: boolean }) {
 
 /** Who may do what, on a treasury that is really there. */
 function Roles() {
-  const { page } = useGlance(PRIZES)
+  const { page, error } = useGlance(PRIZES)
   return (
     <section className="home-section who-does" aria-labelledby="roles-title">
       <h2 id="roles-title" className="day-title"><span>Anyone puts in.</span> <span>Only the owner approves payouts.</span></h2>
@@ -115,7 +119,7 @@ function Roles() {
           </ul>
         </Side>
       </div>
-      <a className="more who-link" href={treasuryHref(PRIZES)}><i className="pulse" aria-hidden="true" />{page?.card.name ?? 'This treasury'} is live on testnet<ArrowRight size={16} aria-hidden="true" /></a>
+      <a className="more who-link" href={treasuryHref(PRIZES)}>{page && !error && <i className="pulse" aria-hidden="true" />}See {page?.card.name ?? 'Comet Cup'} on testnet<ArrowRight size={16} aria-hidden="true" /></a>
     </section>
   )
 }
@@ -144,27 +148,33 @@ function Engine({ reduced }: { reduced: boolean }) {
     observer.observe(orrery)
     return () => observer.disconnect()
   }, [])
-  const { state, balances, events, history, card } = useTreasury(reading)
+  const { state, balances, events, history, card, error } = useTreasury(reading)
   const last = history ? lastMove(events) : undefined
   const refused = history ? [...refusals(events).values()].reduce((sum, n) => sum + n, 0) : 0
   return (
     <div ref={example}>
       <section ref={stage} className="engine" aria-labelledby="engine-title">
         <div className="hero-copy">
-          <h2 id="engine-title">Pay people where they are.</h2>
-          <p className="hero-lead">Every treasury collects and pays on Stellar and {inWords(SPOKES.length)} more networks. {card?.name ?? 'This one'} also keeps some money on each.</p>
+          <h2 id="engine-title">Who keeps the balance?</h2>
+          <p className="hero-lead">Your treasury holds USDC on Stellar and can pay people on {inWords(SPOKES.length)} other networks. {card?.name ?? 'Comet Club'} keeps funds on each one. Any agent can help it reach the owner’s targets.</p>
+          <a className="engine-agent more" href="#/agents/transfer"><Icon3D name="robot" size={38} />See how Pilot topped up Arc<ArrowRight size={16} aria-hidden="true" /></a>
         </div>
         <div className="hero-stage">
           <Orrery state={state} balances={balances} reduced={reduced} onSelect={name => go(treasuryHref(HUB.contractId, 'networks', name))} />
         </div>
         {state && (
-          <ul className="engine-facts" aria-label={`${card?.name ?? 'The live treasury'} right now`}>
-            <li><i className="pulse" aria-hidden="true" /><span><b>{card?.name}</b>, live on testnet</span></li>
+          <ul className="engine-facts" aria-label={`${card?.name ?? 'Treasury'} balances`}>
+            <li>{!error && <i className="pulse" aria-hidden="true" />}<span><b>{card?.name}</b> · {error ? 'Last known balances' : 'Stellar testnet'}</span></li>
             <li><Orbit size={16} aria-hidden="true" /><span><b className="num">{usdc(counted(state))}</b> USDC on {SPOKES.length + 1} networks{VENUES.length > 0 && ' and a simulated yield account'}</span></li>
             <li><Target size={16} aria-hidden="true" /><span><b className="num">{state.pockets.filter(p => standing(p).kind === 'in').length} of {state.pockets.length}</b> on the owner’s targets</span></li>
           </ul>
         )}
       </section>
+      <a className="engine-challenge" href="#/challenge">
+        <Icon3D name="shield" size={52} />
+        <span>What if an agent tries to pay itself?</span>
+        <ArrowRight size={23} aria-hidden="true" />
+      </a>
       <Laws reduced={reduced} proofs={[
         last && <External href={txUrl(last.moveTx)} className="more">The last one: {usdc(last.amount)} USDC to {pocketInfo(last.to).short}{last.landedAt !== undefined && (last.atOnce ? ', at once' : `, in ${duration(last.landedAt - last.movedAt)}`)}</External>,
         refused > 0 && <a className="more" href="#/docs/laws">Refused {refused} {refused === 1 ? 'time' : 'times'} on chain<ArrowRight size={16} aria-hidden="true" /></a>,

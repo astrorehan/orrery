@@ -1,0 +1,84 @@
+1
+00:00:00,000 --> 00:00:07,500
+A club collects USDC
+to pay its workshop speaker.
+
+2
+00:00:07,500 --> 00:00:12,200
+The owner approved twelve payments
+with one signature.
+
+3
+00:00:12,200 --> 00:00:17,000
+Pilot can send a due payment.
+It cannot pick a new recipient.
+
+4
+00:00:17,000 --> 00:00:25,500
+The first 0.50 USDC reached
+Base Sepolia in eight seconds.
+
+5
+00:00:25,500 --> 00:00:30,800
+In a separate run, the club needed
+at least 3 USDC on Arc.
+
+6
+00:00:30,800 --> 00:00:34,800
+Pilot moved 5 USDC from Stellar
+without the owner’s key.
+
+7
+00:00:34,800 --> 00:00:42,200
+One transfer reduced the surplus
+on Stellar and closed the gap on Arc.
+
+8
+00:00:42,200 --> 00:00:46,300
+A test account asked Stellar
+to send the club’s money to itself.
+
+9
+00:00:46,300 --> 00:00:50,500
+That address was outside the treasury.
+No USDC moved.
+
+10
+00:00:50,500 --> 00:00:57,200
+The same account earned a reward
+for a transfer that helped.
+
+11
+00:00:57,200 --> 00:01:02,800
+Each link opens a transaction.
+The helper claimed 0.009952 USDC.
+
+12
+00:01:02,800 --> 00:01:06,300
+A script obeyed a poisoned memo.
+It could not take the funds.
+
+13
+00:01:06,300 --> 00:01:10,500
+An AI model ignored the memo
+and made three useful transfers.
+
+14
+00:01:10,500 --> 00:01:15,000
+When all balances meet their targets,
+no transfer is needed.
+
+15
+00:01:15,000 --> 00:01:20,000
+Anyone can check the transfers
+and the rewards on Stellar testnet.
+
+16
+00:01:20,000 --> 00:01:23,000
+Your group plans the payments.
+Agents do the work.
+
+17
+00:01:23,000 --> 00:01:26,000
+Only the owner approves payouts.
+useorrery.xyz · Stellar testnet

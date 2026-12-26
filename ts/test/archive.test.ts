@@ -91,13 +91,18 @@ test("no earlier copy: nothing changes", () => {
   assert.deepEqual(fs.readdirSync(own), []);
 });
 
-test("a state file is written whole or not at all", () => {
+test("a state file is written whole or not at all", (t) => {
   const { own } = dirs();
   const file = path.join(own, "state.json");
+  const write = t.mock.method(fs, "writeFileSync");
   writeAtomic(file, "old", 0o600);
   writeAtomic(file, "new", 0o600);
+  // Windows stat reports the same access bits for owner, group and others.
+  // Check both requested modes everywhere, and the full result on POSIX.
+  assert.deepEqual(write.mock.calls.map(call => call.arguments[2]), [{ mode: 0o600 }, { mode: 0o600 }]);
+  write.mock.restore();
   assert.equal(fs.readFileSync(file, "utf8"), "new");
-  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  assert.equal(fs.statSync(file).mode & (process.platform === "win32" ? 0o700 : 0o777), 0o600);
   // A write that cannot finish (the name is taken by a directory) leaves what was there, and no temporary file.
   const blocked = path.join(own, "blocked");
   fs.mkdirSync(blocked);
