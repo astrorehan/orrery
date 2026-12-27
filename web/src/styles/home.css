@@ -133,7 +133,6 @@
 @media (max-width: 760px) {
   .hero { min-height: max(640px, 100svh); gap: 26px; align-content: space-between; }
   .hero h1 { font-size: min(9.6vw, 58px); }
-  .hero h1 span span { display: block; }
   .hero-actions { gap: 9px; }
   .hero-actions .lm-slide { padding-right: 19px; font-size: 14.5px; }
   .hero-actions .glass-button { padding-inline: 18px; font-size: 14.5px; }

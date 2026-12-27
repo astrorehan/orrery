@@ -27,7 +27,7 @@ import '../styles/open.css'
 const PAPERS: Record<Kind, React.ReactNode[]> = {
   pool: [['Bima', '15.00'], ['Ana', '20.00'], ['Citra', '10.00']].map(([name, sum]) => <Paper key={name} picture={<Avatar name={name} seed={name} />} name={name} sum={sum} />),
   prizes: [[2, '2nd place', '30.00'], [1, '1st place', '50.00'], [3, '3rd place', '20.00']].map(([place, name, sum]) => <Paper key={name} picture={<Medal place={place as number} />} name={name as string} sum={sum as string} />),
-  cash: [['Hosting', '12.00'], ['Dues', '80.00'], ['Stipend', '25.00']].map(([name, sum]) => <Paper key={name} picture={<Avatar name={name} seed={name + 'x'} />} name={name} sum={sum} />),
+  cash: [['Hosting', '12.00'], ['Mom', '25.00'], ['Rent', '80.00']].map(([name, sum]) => <Paper key={name} picture={<Avatar name={name} seed={name + 'x'} />} name={name} sum={sum} />),
 }
 
 export function Open() {
@@ -81,6 +81,7 @@ export function Open() {
               ))}
             </div>
           </fieldset>
+          {kind === 'cash' && <p className="form-note">For weekly payments, open your treasury and choose Weekly when you plan a payout. Balances and payments are public on Stellar testnet.</p>}
           <Field label="Name" value={name} onChange={e => { setName(e.target.value); action.clear() }} placeholder={k.example} problem={nameProblem} disabled={!!action.busy} maxLength={60} />
           <Field label="What the money is for" note="Optional" value={about} onChange={e => setAbout(e.target.value)} placeholder={k.about} problem={aboutProblem} disabled={!!action.busy} maxLength={170} />
           {k.goal && <Field label={k.goal} note="Optional" unit="USDC" inputMode="decimal" value={goal} onChange={e => setGoal(e.target.value)} placeholder="100.00" problem={goalProblem} disabled={!!action.busy} />}

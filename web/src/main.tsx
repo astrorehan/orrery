@@ -100,7 +100,7 @@ function App() {
   const known = page === '' || page in TITLES || place !== undefined
 
   useEffect(() => {
-    if (!place) document.title = page && known ? `${TITLES[page]} · Orrery` : known ? 'Orrery · Your group plans the payments. Agents do the work.' : 'Not found · Orrery'
+    if (!place) document.title = page && known ? `${TITLES[page]} · Orrery` : known ? 'Orrery · Your treasury. Your payment agent.' : 'Not found · Orrery'
   }, [page, known, place])
 
   // Keep the navigation in place across chapters and tabs. A window over a

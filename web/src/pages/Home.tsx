@@ -46,14 +46,14 @@ export function Home({ reduced }: { reduced: boolean }) {
     <main id="main" className="home" tabIndex={-1}>
       <section className="hero" aria-labelledby="hero-title">
         <div className="hero-copy">
-          <h1 id="hero-title"><span>Your group plans <span>the payments.</span></span> <span>Agents do the work.</span></h1>
-          <p className="hero-lead">Collect USDC on Stellar and {inWords(SPOKES.length)} other networks. Everyone sees the plan. Only the owner approves payouts. An agent can send them when they’re due and funded.</p>
+          <h1 id="hero-title"><span>Your treasury.</span> <span>Your payment agent.</span></h1>
+          <p className="hero-lead">Collect USDC for hackathon prizes or send money home every week. You approve the plan. Orrery’s agents move funds across networks and send payments when they’re due and funded.</p>
           <div className="hero-actions">
             <SlideButton to="#/agents" onActivate={() => go('#/agents')}>Watch an agent work</SlideButton>
             <a className="glass-button lm-rim" href="#/new">Open a treasury</a>
           </div>
           <div className="hero-links">
-            <a href="#/challenge">Try to rob it<ArrowRight size={14} aria-hidden="true" /></a>
+            <a href="#/challenge">Test the rules<ArrowRight size={14} aria-hidden="true" /></a>
             <a href="#/split">Split a bill<ArrowRight size={14} aria-hidden="true" /></a>
           </div>
         </div>
@@ -74,7 +74,7 @@ export function Home({ reduced }: { reduced: boolean }) {
       <section ref={finale} className="finale" aria-labelledby="finale-title">
         <span className="horizon" aria-hidden="true" />
         <span className="finale-worlds" aria-hidden="true">{SPOKES.map((s, i) => <span key={s.name} style={{ '--i': i - (SPOKES.length - 1) / 2 } as CSSProperties}><World info={s} /></span>)}</span>
-        <h2 id="finale-title">Open one for your group.</h2>
+        <h2 id="finale-title">For your team. For you.</h2>
         <p>Free on testnet. No sign-up.</p>
         <div className="hero-actions">
           <SlideButton to="#/new" onActivate={() => go('#/new')}>Open a treasury</SlideButton>
