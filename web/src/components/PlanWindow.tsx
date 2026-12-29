@@ -55,12 +55,20 @@ const stroops = (amount = '') => (parseUsdc6(amount) ?? 0n) * 10n
 const sumOf = (list: { amount: string }[]) => list.reduce((sum, r) => sum + stroops(r.amount), 0n)
 const payouts = (n: number) => `${n} payout${n === 1 ? '' : 's'}`
 
+function localInput(epochSecs: number) {
+  const at = new Date(epochSecs * 1000)
+  return new Date(at.getTime() - at.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+}
+
 /** The visitor's local time as a date field wants it, an hour from now and on the half hour. */
 function soon(notice: number) {
   const at = new Date(Date.now() + Math.max(3600, notice + 300) * 1000)
   at.setMinutes(Math.ceil(at.getMinutes() / 30) * 30, 0, 0)
-  return new Date(at.getTime() - at.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+  return localInput(Math.floor(at.getTime() / 1000))
 }
+
+/** Round up to the next whole minute so a quick preset is always still ahead. */
+const inSeconds = (secs: number) => localInput(Math.ceil((Date.now() / 1000 + secs) / 60) * 60)
 
 export function PlanWindow({ onClose }: { onClose: () => void }) {
   const { id, card, state, me, events } = useVisit('history')
@@ -310,7 +318,18 @@ export function PlanWindow({ onClose }: { onClose: () => void }) {
           <Choice label="When" value={timing} onPick={setTiming} options={[{ id: 'now', name: notice ? `In ${duration(notice)}` : 'Now', icon: Send }, { id: 'date', name: 'On a date', icon: CalendarClock }]} />
           <Choice label="How often" value={every} onPick={setEvery} options={(Object.keys(OFTEN) as Every[]).map(e => ({ id: e, name: OFTEN[e] }))} />
           <div className="plan-times">
-            {timing === 'date' && <Field label={every === 'once' ? 'Date' : 'First on'} note={`Your time, ${zone(at || undefined)}`} type="datetime-local" value={date} onChange={e => setDate(e.target.value)} problem={wrongDate} disabled={!!action.busy} />}
+            {timing === 'date' && (
+              <div className="plan-date-group">
+                <Field label={every === 'once' ? 'Date' : 'First on'} note={`Your time, ${zone(at || undefined)}`} type="datetime-local" value={date} onChange={e => setDate(e.target.value)} problem={wrongDate} disabled={!!action.busy} />
+                <div className="plan-presets" role="group" aria-label="Quick times">
+                  {notice === 0 ? <>
+                    <button type="button" className="to-me" disabled={!!action.busy} onClick={() => setDate(inSeconds(120))}>In 2 min</button>
+                    <button type="button" className="to-me" disabled={!!action.busy} onClick={() => setDate(inSeconds(300))}>In 5 min</button>
+                  </> : <button type="button" className="to-me" disabled={!!action.busy} onClick={() => setDate(inSeconds(notice + 120))}>Soonest</button>}
+                  <button type="button" className="to-me" disabled={!!action.busy} onClick={() => setDate(soon(notice))}>In 1 hour</button>
+                </div>
+              </div>
+            )}
             {every !== 'once' && <Field label="How many times" inputMode="numeric" value={count} onChange={e => setCount(e.target.value)} problem={wrongCount} disabled={!!action.busy} />}
           </div>
         </div>

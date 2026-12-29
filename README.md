@@ -2,12 +2,12 @@
 
 [![Tests](https://github.com/astrorehan/orrery/actions/workflows/tests.yml/badge.svg)](https://github.com/astrorehan/orrery/actions/workflows/tests.yml)
 
-**Your group plans the payments. Agents do the work.**
+**Your treasury. Your payment agent.**
 
-Orrery is a shared USDC treasury on Stellar. A club can collect dues, pay
-speakers on a schedule and show members where the money went. Only the
-owner approves payouts. Any account can send a funded payout when it is
-due. An agent can do that while the owner is offline.
+Orrery is a shared USDC treasury on Stellar for teams and individuals. Collect
+USDC across seven networks, show everyone the plan, and let agents send due
+payments or balance funds without holding the owner's key. Only the owner
+approves payouts.
 
 [Explore agents](https://useorrery.xyz/#/agents) ·
 [Replay the examples](https://useorrery.xyz/#/agents/payment) ·
@@ -219,14 +219,15 @@ behind the claims, [docs/progress.md](docs/progress.md) those of every run, and
 | Contract | |
 |---|---|
 | Desk | [`CCNV5ONODZOHGRVEH3GNMIXJ7D3YFRMUAY4IBBLESMHKNIJJM2YA733W`](https://stellar.expert/explorer/testnet/contract/CCNV5ONODZOHGRVEH3GNMIXJ7D3YFRMUAY4IBBLESMHKNIJJM2YA733W) |
+| Agent guard | [`CA7QH6Q6NKED5TC2QXHYKQIXIPFJZYWX6WIX2TW3HN55T5VDSDDLVFFK`](https://stellar.expert/explorer/testnet/contract/CA7QH6Q6NKED5TC2QXHYKQIXIPFJZYWX6WIX2TW3HN55T5VDSDDLVFFK) |
 | Hub of Comet Club | [`CBNNRYXOKSYYPZMHWLMRJH4OKFNBBRUIYUFVTO66JD72SJ3NDLCYFEQP`](https://stellar.expert/explorer/testnet/contract/CBNNRYXOKSYYPZMHWLMRJH4OKFNBBRUIYUFVTO66JD72SJ3NDLCYFEQP) |
 | Hub of Comet Cup | [`CCGJYNGXJK43EG72LYKHHHPMKSQBR24GFPXVVO3QJUHADRNMVP6UQPLK`](https://stellar.expert/explorer/testnet/contract/CCGJYNGXJK43EG72LYKHHHPMKSQBR24GFPXVVO3QJUHADRNMVP6UQPLK) |
 | Hub of Team Halley | [`CAM4O6LBMEU47LE2XQGS2TRJ5F3XMMLQ2H6NXBQWL7FIMYO6DTKMQKHV`](https://stellar.expert/explorer/testnet/contract/CAM4O6LBMEU47LE2XQGS2TRJ5F3XMMLQ2H6NXBQWL7FIMYO6DTKMQKHV) |
 
 `npm run verify` rebuilds every contract from this source and compares it with
-the chain: the hub, the desk and the venue byte for byte, and each spoke's
-code and constructor arguments. All 9 match. It needs stellar CLI 30.0.1, Rust
-1.100.1 and Foundry.
+the chain: the agent guard, the hub, the desk and the venue byte for byte, and
+each spoke's code and constructor arguments. All 10 match. It needs stellar CLI
+30.0.1, Rust 1.100.1 and Foundry.
 
 ## Run it
 

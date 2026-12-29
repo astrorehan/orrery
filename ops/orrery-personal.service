@@ -11,7 +11,7 @@ Environment=HOST=172.18.0.1
 Environment=PORT=8788
 Environment=ORRERY_RPC_TIMEOUT_MS=12000
 Environment=ORRERY_AGENT_PROXY=172.18.0.2
-Environment=ORRERY_AGENT_ORIGINS=https://useorrery.xyz
+Environment=ORRERY_AGENT_ORIGINS=https://useorrery.xyz,https://astrorehan.github.io
 EnvironmentFile=%h/.config/stellar-full-orbit/orrery-llm.env
 ExecStart=/usr/bin/node --experimental-sqlite --import tsx ts/personal/service.ts
 Restart=always

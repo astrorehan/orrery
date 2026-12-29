@@ -25,7 +25,7 @@
 .hero h1 > span + span { color: #c7e9ff; }
 .hero-lead { max-width: 640px; margin-top: 20px; font-size: clamp(16px, 1.3vw, 19px); line-height: 1.45; color: #d6e8ff; text-wrap: balance; }
 .hero-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 24px; }
-.hero-links { display: flex; align-items: center; gap: 22px; margin-top: 6px; }
+.hero-links { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 20px; margin-top: 6px; }
 .hero-links a { display: flex; align-items: center; gap: 5px; min-height: 40px; color: #e3efff; font-size: 14px; font-weight: 530; }
 .hero-links a:hover, .engine-agent:hover, .engine-challenge:hover span { text-decoration: underline; text-underline-offset: 4px; }
 
@@ -139,7 +139,8 @@
   .hero .hero-actions { margin-top: 18px; }
   .hero .hero-actions .lm-slide { padding-inline: 45px 13px; font-size: 14px; --size: 44px; }
   .hero .hero-actions .glass-button { height: 44px; padding-inline: 12px; font-size: 14px; }
-  .hero-links { margin-top: 4px; }
+  .hero-links { gap: 2px 14px; margin-top: 4px; }
+  .hero-links a { min-height: 36px; font-size: 13.5px; }
   /* Centre with end padding. A centred flex row overflows on the left too,
      beyond the start of the scrollable area. */
   .hero-folders {

@@ -37,7 +37,9 @@
 .plan-read[data-off] { color: #ffe0a8; }
 .plan-when { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px 26px; padding-top: 14px; border-top: 1px solid #ffffff21; }
 .plan-times { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: start; gap: 14px; }
-.plan-times > .field { flex: 0 1 258px; }
+.plan-times > .field, .plan-date-group { flex: 0 1 258px; display: grid; gap: 8px; }
+.plan-presets { display: flex; flex-wrap: wrap; gap: 6px; padding-left: 2px; }
+.plan-presets button { min-height: 28px; padding: 3px 11px; font-weight: 540; }
 .plan-times:empty { display: none; }
 .plan-sum { display: grid; gap: 4px; padding: 15px 18px; border-radius: 20px; background: linear-gradient(156deg, #94d0ff52, #478ee852); box-shadow: inset 0 0 0 1px #ffffff3d; }
 .plan-sum p { font-size: 13.5px; line-height: 1.45; color: #e3f0ff; }

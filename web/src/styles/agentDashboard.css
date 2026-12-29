@@ -203,15 +203,40 @@
 .agent-model { display: inline-block; white-space: nowrap; }
 .personal-agent .ext { margin-top: 5px; color: #124aa8; font-size: 14px; text-decoration-color: currentColor; }
 .personal-agent :focus-visible { outline-color: #143c84; }
-.personal-actions, .agent-bar, .agent-bar > *, .agent-primary, .agent-plan-links a, .agent-next span, .agent-policy,
+.personal-actions, .agent-bar, .agent-bar > *, .agent-primary, .agent-secondary, .personal-next a, .agent-plan-links a, .agent-next span, .agent-policy,
 .setup-context, .setup-context button, .agent-options button, .agent-create, .agent-consent {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.personal-actions { gap: 12px; font-size: 14px; font-weight: 550; }
-.personal-actions button { min-height: 44px; display: flex; align-items: center; gap: 6px; }
+.personal-actions { gap: 10px; font-size: 14px; font-weight: 550; flex-wrap: wrap; justify-content: flex-end; }
+.personal-actions :is(button, a) { min-height: 44px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .personal-actions button:disabled { opacity: .65; cursor: wait; }
+.agent-secondary {
+  justify-content: center;
+  min-height: 44px;
+  padding: 9px 16px;
+  background: #dcebff;
+  color: #1143a3;
+  border-radius: 99px;
+}
+.agent-secondary:hover { background: #cbe2ff; }
+.personal-next {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 10px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: #e9f3ff;
+  color: #15408e;
+  font-size: 13.5px;
+}
+.personal-next > div { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.personal-next a { font-weight: 600; color: #1148b0; }
+.personal-next a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .personal-log { grid-column: 1 / -1; border-top: 1px solid #24549824; padding-top: 10px; }
 .personal-log p { max-width: none; }
 .personal-log b { font-weight: 600; color: #113979; }
@@ -314,7 +339,7 @@
   .personal-agent h2 { font-size: 19px; gap: 6px; }
   .personal-agent p { font-size: 13px; }
   .personal-agent > img { width: 48px; height: 48px; }
-  .personal-actions { flex-direction: row; gap: 14px; grid-column: 1 / -1; }
+  .personal-actions { flex-direction: row; flex-wrap: wrap; justify-content: flex-start; gap: 10px 14px; grid-column: 1 / -1; }
   .personal-actions .agent-primary { flex: 1; padding-inline: 12px; }
   .personal-log { min-width: 0; }
   .agent-private-log li { grid-template-columns: 1fr; gap: 3px; }

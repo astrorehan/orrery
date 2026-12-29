@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowRight, Check, ChevronDown, Eye, KeyRound, Pause, Play, Plus, Send, Settings2, ShieldCheck, Wallet } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, CirclePlay, Eye, KeyRound, Pause, Play, Plus, Send, Settings2, ShieldCheck, Wallet } from 'lucide-react'
 import { AccountWindow } from '../components/AccountWindow.tsx'
 import { Account, Tx } from '../components/Bits.tsx'
 import { Choice, Field, Problem, Submit } from '../components/Form.tsx'
@@ -9,7 +9,7 @@ import { CHECK_MS, limitOf, policyOf, type AgentOperation, type AgentPolicy, typ
 import { chainLabel, infoFor, isExample, SPOKES, VAULT } from '../data/config.ts'
 import { dateUtc, usdcExact as money, when } from '../data/format.ts'
 import { remember } from '../data/mine.ts'
-import type { HubState } from '../data/model.ts'
+import { counted, type HubState } from '../data/model.ts'
 import { checkPlan } from '../data/personalAgent.ts'
 import { treasuryHref } from '../data/route.ts'
 import type { Personal } from './usePersonalAgent.ts'
@@ -61,7 +61,7 @@ function History({ view }: { view: AgentView }) {
   </details>
 }
 
-export function PersonalAgent({ agent: personal, state, open }: { agent: Personal; state?: HubState; open: () => void }) {
+export function PersonalAgent({ id, agent: personal, state, open }: { id: string; agent: Personal; state?: HubState; open: () => void }) {
   const { agent, owner, busy, offline, error } = personal
   const policy = agent?.policy
   const last = agent?.checked
@@ -69,6 +69,8 @@ export function PersonalAgent({ agent: personal, state, open }: { agent: Persona
   const status = offline ? 'Status unavailable' : !agent?.active ? 'Paused' : agent.issue ? 'Check needed' :
     !last ? 'Starting' : !current ? 'Check delayed' : agent.pending && !agent.pending.authorized ? 'Needs review' : 'Running'
   const lastChoice = agent?.history.find(event => (event.kind === 'decision' && !event.hash) || event.kind === 'sent' || event.kind === 'review')
+  const guest = !agent && !!state && !owner
+  const empty = !!agent && !!owner && !!state && (counted(state) === 0n || !state.obligations.length)
   return (
     <section className="personal-agent" aria-labelledby="personal-title">
       <Icon3D name="robot" size={74} />
@@ -83,7 +85,7 @@ export function PersonalAgent({ agent: personal, state, open }: { agent: Persona
             {personal.model && <span className="agent-model"> · {personal.model === 'muse-ember-1.1' ? 'Muse Ember 1.1' : personal.model}</span>}</p>
         </> : <>
           <p>Check balances, send approved payouts or balance networks. Your agent runs on Orrery even when you close your browser.</p>
-          {!!state && !owner && <p>Only the treasury owner can set up and manage an agent.</p>}
+          {guest && <p>Only the treasury owner can manage an agent here. Open your own treasury to start one, or watch the 90-second replay.</p>}
         </>}
         <div role="status">
           {agent && <p>{offline ? 'Cannot reach the server. Showing the last update.' : agent.issue ?? agent.message}</p>}
@@ -91,16 +93,31 @@ export function PersonalAgent({ agent: personal, state, open }: { agent: Persona
         </div>
       </div>
       <div className="personal-actions">
-        {agent && <button type="button" disabled={!!busy || (!agent.active && !state)}
-          onClick={() => void personal.run({ action: agent.active ? 'pause' : 'resume', revision: agent.revision })}>
-          {agent.active ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}{agent.active ? 'Pause' : 'Resume'}
-        </button>}
-        <button type="button" className="agent-primary" disabled={!!busy} onClick={open}>
-          {agent ? <Settings2 size={17} aria-hidden="true" /> : <Plus size={18} aria-hidden="true" />}
-          {agent ? 'Edit setup' : owner && !personal.unlocked ? 'Open my agent' : 'Set up agent'}
-        </button>
+        {guest ? <>
+          <a className="agent-primary" href="#/new?kind=cash&agents"><Plus size={18} aria-hidden="true" />Start my agent</a>
+          <a className="agent-secondary" href="#/agents/payment"><CirclePlay size={16} aria-hidden="true" />Watch replay</a>
+          <button type="button" disabled={!!busy} onClick={open}>Owner access</button>
+        </> : <>
+          {agent && <button type="button" disabled={!!busy || (!agent.active && !state)}
+            onClick={() => void personal.run({ action: agent.active ? 'pause' : 'resume', revision: agent.revision })}>
+            {agent.active ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}{agent.active ? 'Pause' : 'Resume'}
+          </button>}
+          <button type="button" className="agent-primary" disabled={!!busy} onClick={open}>
+            {agent ? <Settings2 size={17} aria-hidden="true" /> : <Plus size={18} aria-hidden="true" />}
+            {agent ? 'Edit setup' : owner && !personal.unlocked ? 'Open my agent' : 'Set up agent'}
+          </button>
+        </>}
       </div>
       {agent && <div className="personal-log">
+        {empty && <div className="personal-next">
+          <span>{counted(state) === 0n
+            ? 'Next: add free test USDC and schedule a payout (for example in 2 min) so your agent has live work.'
+            : 'Next: schedule a payout (for example in 2 min) to watch your agent run while this tab is closed.'}</span>
+          <div>
+            {counted(state) === 0n && <a href={treasuryHref(id) + '?put'}>Put test USDC in<ArrowRight size={14} aria-hidden="true" /></a>}
+            {!state.obligations.length && <a href={treasuryHref(id, 'payouts')}>Plan a payout<ArrowRight size={14} aria-hidden="true" /></a>}
+          </div>
+        </div>}
         <Review personal={personal} view={agent} />
         {!agent.pending && lastChoice && <p><b>Latest decision</b> · {lastChoice.message} {lastChoice.hash && <Tx hash={lastChoice.hash} />}</p>}
         <History view={agent} />

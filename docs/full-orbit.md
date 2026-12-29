@@ -6,46 +6,59 @@ before sending.
 
 ## Short description
 
-Orrery lets groups collect USDC and approve payouts on Stellar. Agents
-can send scheduled payments and balance funds without the owner’s key.
+Your treasury. Your payment agent. Collect USDC across seven networks, approve
+payouts on Stellar, and let agents send due payments or balance funds without
+holding the owner’s key.
 
 ## Project description
 
-A club collects dues on several networks. The workshop speaker wants
-USDC on Base. Who makes the next payment if the organizer is offline?
+**Your treasury. Your payment agent.**
 
-In Orrery, the owner approves the recipient, amount and schedule. Members
-can see the plan and follow each receipt. Any account can send a payment
-when it is due and funded. Pilot does this automatically. In our testnet
-example, the owner approved twelve payments with one signature. Pilot
-sent the first 0.50 USDC. The speaker received it on Base Sepolia eight
-seconds later.
+Collect USDC for a club, hackathon prizes, or recurring personal payments across
+Stellar and six EVM networks. Only the owner approves recipients, amounts, and
+schedules. Everyone can see the balance, the plan, and each receipt.
 
-The same club can hold funds on seven networks. An agent can move USDC
-between registered accounts without taking custody. A Soroban contract
-on Stellar checks the route, amounts, fees and time available before
-payouts. Each transfer must improve the balances enough to justify its
-cost. In one test, Stellar refused an outside address. The same account
-later helped the club and claimed a reward.
+Once a payment is due and funded, any account can send it—and an agent can run
+it while the owner is offline without ever holding an owner key:
 
-Pilot uses fixed rules. A separate AI experiment shows how the contract
-handles requests from software that follows a malicious memo.
+- **Personal AI agents (`#/agents`).** Open a treasury, verify ownership with a
+  browser account, wallet, or LetMeIn passkey, and pick **Watch only**, **Ask me
+  first**, or **Automatic** with per-action limits and allowed networks. The
+  hosted worker checks Stellar every 30 seconds, uses Muse Ember 1.1 inside your
+  policy bounds, and verifies owner proofs and exact instalments through the
+  stateless [agent guard](https://stellar.expert/explorer/testnet/contract/CA7QH6Q6NKED5TC2QXHYKQIXIPFJZYWX6WIX2TW3HN55T5VDSDDLVFFK).
+- **Permissionless cross-chain balancing.** A treasury can hold vaults on six
+  EVM testnets connected over Circle’s CCTP V2 and Forwarding Service. Any
+  account (or MCP client) can call `move_funds` for a small reward; a Soroban
+  contract checks perimeter, conservation, and convergence rules on chain and
+  refuses invalid moves with a numbered code.
+- **Interactive 90-second replay (`#/agents/payment`) and live Challenge
+  (`#/challenge`).** Follow Pilot’s 0.50 USDC speaker payment arriving on Base
+  Sepolia in 8 seconds, Pilot’s 5 USDC rebalance to Arc, and 19/19 refused
+  attack attempts followed by a rewarded honest move.
 
-These are project examples on testnet. The owner can cancel unpaid
-payouts. The yield account is simulated. New treasuries start on Stellar.
-Owners without a guardian can add vaults on other networks. The replay
-uses Comet Club v5. The current treasury uses v6.
+These are project examples on Stellar testnet. The owner can cancel unpaid
+payouts. The yield account and Comet Club’s passkey authenticator are simulated.
+New treasuries start on Stellar; owners without a guardian can add vaults on
+other networks. The replay uses Comet Club v5; the live treasury uses v6.
+375 automated tests across seven suites (plus 292/301 mutants caught and 10
+verified on-chain contracts).
 
 ## Links and evidence
 
 - [Source and setup](https://github.com/astrorehan/orrery) and
   [guide for judges](../JUDGE.md)
-- [Site](https://useorrery.xyz/) and [interactive replay](https://useorrery.xyz/#/agents/payment)
+- [Site](https://useorrery.xyz/), [agent dashboard](https://useorrery.xyz/#/agents),
+  [interactive replay](https://useorrery.xyz/#/agents/payment), and
+  [live challenge](https://useorrery.xyz/#/challenge)
 - [Product walkthrough](agent-walkthrough.mp4) and [English captions](agent-walkthrough.srt)
-- [Comet Club on Stellar testnet](https://stellar.expert/explorer/testnet/contract/CBNNRYXOKSYYPZMHWLMRJH4OKFNBBRUIYUFVTO66JD72SJ3NDLCYFEQP)
-  and [the treasury desk](https://stellar.expert/explorer/testnet/contract/CCNV5ONODZOHGRVEH3GNMIXJ7D3YFRMUAY4IBBLESMHKNIJJM2YA733W)
+- [Comet Club on Stellar testnet](https://stellar.expert/explorer/testnet/contract/CBNNRYXOKSYYPZMHWLMRJH4OKFNBBRUIYUFVTO66JD72SJ3NDLCYFEQP),
+  [the treasury desk](https://stellar.expert/explorer/testnet/contract/CCNV5ONODZOHGRVEH3GNMIXJ7D3YFRMUAY4IBBLESMHKNIJJM2YA733W),
+  and [the agent guard](https://stellar.expert/explorer/testnet/contract/CA7QH6Q6NKED5TC2QXHYKQIXIPFJZYWX6WIX2TW3HN55T5VDSDDLVFFK)
 - [Pilot’s payment](https://stellar.expert/explorer/testnet/tx/c7f7af5ebfca3b8da433982835df5df26ab7df36439021b3bb9e18081461de1d)
   and [the Base receipt](https://sepolia.basescan.org/tx/0x8e341225beb82abcebe4157cea32fec7e63d241f6720a9cedf2606941c60a3ff)
+- [Personal agent testnet receipts](personal-agents.md#testnet-receipts)
+  (automatic mode, one-time review, and offline Arc round-trip)
 - [Reproduction guide](agent-demo.md). From a clean clone, run
   `npm run demo` with Node 22.12 or later. No wallet or keys are needed.
 

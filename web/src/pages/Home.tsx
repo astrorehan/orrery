@@ -53,6 +53,7 @@ export function Home({ reduced }: { reduced: boolean }) {
             <a className="glass-button lm-rim" href="#/new">Open a treasury</a>
           </div>
           <div className="hero-links">
+            <a href="#/agents/payment">Watch replay<ArrowRight size={14} aria-hidden="true" /></a>
             <a href="#/challenge">Test the rules<ArrowRight size={14} aria-hidden="true" /></a>
             <a href="#/split">Split a bill<ArrowRight size={14} aria-hidden="true" /></a>
           </div>

@@ -120,7 +120,7 @@ export function AgentDashboard({ invalid }: { invalid: boolean }) {
         {(pilot?.error || relayer?.error) && <p>Some activity is missing. We could not check {pilot?.error && relayer?.error ? 'either account' : pilot?.error ? 'Pilot’s account' : 'the Relayer account'} on Stellar.</p>}
       </div>}
 
-      <PersonalAgent agent={personal} state={live} open={() => open('setup')} />
+      <PersonalAgent id={id} agent={personal} state={live} open={() => open('setup')} />
       <div className="agent-bar">
         <a href={treasuryHref(id)}>{isExample(id) ? 'Example treasury' : role === 'owner' ? 'Your treasury' : 'Shared treasury'}<ArrowRight size={14} aria-hidden="true" /></a>
         <button type="button" onClick={() => open('developer')}><CodeXml size={16} aria-hidden="true" />Connect MCP</button>

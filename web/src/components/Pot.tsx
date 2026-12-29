@@ -41,11 +41,11 @@ export function Pot({ as: H = 'h2', plan, goal = 0n, givers = [], others = 0n, p
 
 /** What is promised against what is there: the sum of the payouts, though what is missing counts their delivery too. */
 function Promised({ plan, paid }: { plan: Plan; paid: boolean }) {
-  if (!plan.promised) return <p className="promise">{paid ? 'No payouts waiting' : 'Nothing promised to anyone yet'}</p>
+  if (!plan.promised) return <p className="promise">{paid ? 'No payouts waiting' : 'Nothing planned yet'}</p>
   const promised = <b className="num">{usdc(plan.promised - plan.fees)}</b>
   return plan.short
-    ? <p className="promise" data-short=""><b className="num">{usdc(centUp(plan.short))}</b> still missing for the {promised} promised</p>
-    : <p className="promise"><Check size={16} strokeWidth={3} aria-hidden="true" />{promised} promised, and it is all here</p>
+    ? <p className="promise" data-short=""><b className="num">{usdc(centUp(plan.short))}</b> still missing for the {promised} planned</p>
+    : <p className="promise"><Check size={16} strokeWidth={3} aria-hidden="true" />{promised} planned and covered · owner can cancel unpaid payouts</p>
 }
 
 const COUNT_MS = 1100

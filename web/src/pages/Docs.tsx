@@ -23,7 +23,7 @@ const CHAPTERS: { id: string; title: string; hint: string; icon: IconName }[] = 
   { id: 'architecture', title: 'How money travels', hint: 'In, across and out', icon: 'comet' },
   { id: 'laws', title: 'The three laws', hint: 'What every move must obey', icon: 'shield' },
   { id: 'codes', title: 'Refusals', hint: 'Every no, by number', icon: 'stop' },
-  { id: 'agents', title: 'Become a helper', hint: 'Move money, earn the reward', icon: 'robot' },
+  { id: 'agents', title: 'Agents & helpers', hint: 'Personal agents, moves and rewards', icon: 'robot' },
   { id: 'mcp', title: 'For AI agents', hint: 'Five tools over MCP', icon: 'bolt' },
   { id: 'threats', title: 'What can go wrong', hint: 'And what it costs', icon: 'magnet' },
   { id: 'deployments', title: 'Contracts', hint: 'Every address, every network', icon: 'planet' },
@@ -429,6 +429,7 @@ function Deployments() {
   const migration = migrationRun()
   const notice = guard ? duration(guard.notice) : 'the notice'
   const desk = DEPLOYMENTS.desk
+  const agentGuard = DEPLOYMENTS.agentGuard
   const all = [
     { info: VAULT, label: 'Comet Club, on Stellar testnet', href: stellarAccount(HUB.contractId), address: HUB.contractId, deploy: HUB.deployTx && stellarTx(HUB.deployTx), settles: 'The hub' },
     ...SPOKES.map(s => ({ info: s, label: s.label, href: `${s.explorer}/address/${s.address}`, address: s.address, deploy: s.deployTx && txUrl(s.deployTx, s.name), settles: `Settles within ${duration(s.sla)}` })),
@@ -444,6 +445,16 @@ function Deployments() {
               <h2>The desk</h2>
               <small>Opens treasuries, on Stellar testnet</small>
               <p><External href={stellarAccount(DESK)} className="mono">{short(DESK, 6, 4)}</External>{desk?.contractId === DESK && desk.deployTx && <External href={stellarTx(desk.deployTx)}>Deployed</External>}</p>
+            </div>
+          </li>
+        )}
+        {agentGuard && (
+          <li>
+            <Icon3D name="shield" size={68} />
+            <div>
+              <h2>The agent guard</h2>
+              <small>Checks owner proofs and exact personal agent actions, on Stellar testnet</small>
+              <p><External href={stellarAccount(agentGuard.contractId)} className="mono">{short(agentGuard.contractId, 6, 4)}</External>{agentGuard.deployTx && <External href={stellarTx(agentGuard.deployTx)}>Deployed</External>}</p>
             </div>
           </li>
         )}
@@ -516,6 +527,7 @@ function Status() {
         <h2><Check size={18} strokeWidth={3} aria-hidden="true" />Real, on testnet</h2>
         <ul>
           <li>Every treasury on this site, and the desk that opens them</li>
+          <li>The agent guard contract and hosted personal agent service (<code>agents.useorrery.xyz</code>), using Muse Ember 1.1 for owner-scoped decisions</li>
           <li>The vaults of Comet Club, and of any treasury that adds a network, on {SPOKES.map(s => s.label).join(', ')}</li>
           <li>Circle’s CCTP V2 contracts and attestation service (sandbox), and its Forwarding Service for payouts</li>
           <li>The OpenZeppelin smart account and WebAuthn verifier that own Comet Club</li>

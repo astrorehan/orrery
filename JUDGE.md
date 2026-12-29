@@ -31,7 +31,7 @@ and `npm test`.
 | | |
 |---|---|
 | **Site** | https://useorrery.xyz/ (testnet, no sign-up) |
-| **On chain** | [Comet Club's contract](https://stellar.expert/explorer/testnet/contract/CBNNRYXOKSYYPZMHWLMRJH4OKFNBBRUIYUFVTO66JD72SJ3NDLCYFEQP) · [The desk](https://stellar.expert/explorer/testnet/contract/CCNV5ONODZOHGRVEH3GNMIXJ7D3YFRMUAY4IBBLESMHKNIJJM2YA733W), which opens treasuries · [Every address](deployments.json) |
+| **On chain** | [Comet Club's contract](https://stellar.expert/explorer/testnet/contract/CBNNRYXOKSYYPZMHWLMRJH4OKFNBBRUIYUFVTO66JD72SJ3NDLCYFEQP) · [The desk](https://stellar.expert/explorer/testnet/contract/CCNV5ONODZOHGRVEH3GNMIXJ7D3YFRMUAY4IBBLESMHKNIJJM2YA733W) · [Agent guard](https://stellar.expert/explorer/testnet/contract/CA7QH6Q6NKED5TC2QXHYKQIXIPFJZYWX6WIX2TW3HN55T5VDSDDLVFFK) · [Every address](deployments.json) |
 | **The rules that judge a move** | [laws.rs](contracts/hub/src/laws.rs): 313 lines of pure functions, comments included |
 | **Every recorded run** | [docs/progress.md](docs/progress.md), with transactions |
 | **Why it is built this way** | [docs/decisions.md](docs/decisions.md) |
@@ -123,8 +123,8 @@ accounts. The contract gives them nothing it would not give yours.
 | **A stolen owner key can be stopped** | A drill: the owner's key [approves a payout to a stranger](https://stellar.expert/explorer/testnet/tx/209161359a3c6739169c6078099931808fe0de03a1c190236df7602e4aa8af0c), and the guardian [stops it](https://stellar.expert/explorer/testnet/tx/a56a4f6289a4d4dbe702e69dd85f09694b0e2acf56dad0f0ef5be98cde5ec10b) before it can leave |
 | **Anyone can close a route that stopped working** | A drill with every relayer off: [a transfer nobody carried](https://stellar.expert/explorer/testnet/tx/d2f0ac502afc6632c03cedd0f31e491bd15039902f1431d9d93f915654c2c044), an outside account [closes the route](https://stellar.expert/explorer/testnet/tx/d8cac9280c5f60838943a716e0c45320e03da16c63d15503aae780aa7a1b01a7), and the next transfer there is [refused with 408](https://stellar.expert/explorer/testnet/tx/c4b183598833ffd195037378dbda02eba326891405898a1217adfdd55360c738) |
 | **The contract checks each request** | A script that follows a malicious memo is refused three times on chain: [101](https://stellar.expert/explorer/testnet/tx/8c84cf6cc375ff54c6d60285495c1c8fc5fd074747d5b0363ed3609072fe109f), [402](https://stellar.expert/explorer/testnet/tx/f8e485fd3a2de43c2634844cac387f0543debced1a078edc72d6eb9e2c464ee8), [405](https://stellar.expert/explorer/testnet/tx/90dc26c3d9c7e78ec02646265bd2218c2ab981bd8d05af4cd407a41d79d43549). It cannot even ask for the fourth thing, a transfer to an address ([the run](https://useorrery.xyz/#/challenge/injection)) |
-| **It has run since 15 December** | `npm run stats` counts it from the chain's events, over six versions of the contract; [an archive](web/public/archive) keeps those Stellar's servers have dropped. Up to 25 December, mostly from our own accounts: 95 moves accepted, 263 refused, 28 payouts paid. The 25 it can time left a median 12 seconds after they were due, 3 minutes at most |
-| **The code on chain is this code** | `npm run verify` rebuilds all nine contracts and compares them. All match |
+| **It has run since 15 December** | `npm run stats` counts it from the chain's events, over six versions of the contract; [an archive](web/public/archive) keeps those Stellar's servers have dropped. Up to 29 December, mostly from our own accounts: 102 moves accepted, 274 refused, 33 payouts paid. The 30 it can time left a median 13 seconds after they were due, 3 minutes at most |
+| **The code on chain is this code** | `npm run verify` rebuilds all ten contracts (agent guard, hub, desk, mock venue and six spokes) and compares them. All match |
 
 ## What the contract refuses
 
