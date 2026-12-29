@@ -83,7 +83,7 @@ export function loadMandate(): {
 }
 
 /** Build a Soroban contract's wasm with the stellar CLI (reproducible release profile). */
-export function buildWasm(crate: "hub" | "desk" | "venue-mock", log: Log, quiet = false): Buffer {
+export function buildWasm(crate: "hub" | "desk" | "venue-mock" | "agent-guard", log: Log, quiet = false): Buffer {
   log(`building ${crate} (stellar contract build)…`);
   try {
     execFileSync("stellar", ["contract", "build", "--manifest-path", path.join(ROOT, `contracts/${crate}/Cargo.toml`)], {

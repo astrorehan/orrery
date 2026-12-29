@@ -34,9 +34,15 @@ export interface Snapshot {
   events: ChainEvent[]
   /** True once events from the hub's deploy ledger (or the RPC's oldest) are loaded. */
   history: boolean
+  /** The event feed can stop while the balance feed is still fresh. */
+  eventsReadAt?: number
+  eventsError?: boolean
   /** The first ledger the event history covers. */
   since?: number
   agents: string[] | null
+  agentAccounts?: { pilot?: string; relayer?: string }
+  /** Last successful Stellar reads in milliseconds, when hosted by the console. */
+  agentReads?: { pilot?: number; relayer?: number }
   error?: string
 }
 
@@ -180,11 +186,16 @@ class Feed {
     const response = await fetch('api', { signal, cache: 'no-store' })
     if (!response.ok || !response.headers.get('content-type')?.includes('json')) return false
     const body = await response.json() as {
+      hub?: { contractId?: string }
+      stateHub?: string
       state: Record<string, unknown>
       spokes: { name: string; onChain6: string | null }[]
       agents?: string[]
+      agentAccounts?: Snapshot['agentAccounts']
+      agentReads?: Snapshot['agentReads']
     }
-    if (signal.aborted) return false
+    // A console pinned to another treasury cannot supply this dashboard's balances.
+    if (signal.aborted || (body.stateHub ?? body.hub?.contractId) !== this.id) return false
     const state = fromConsole(body.state)
     const balances: Record<string, bigint | null> = {}
     for (const spoke of body.spokes) balances[spoke.name] = spoke.onChain6 === null ? null : BigInt(spoke.onChain6)
@@ -195,6 +206,8 @@ class Feed {
       offset: Number(state.now) - Date.now() / 1000,
       balances,
       agents: body.agents ?? null,
+      agentAccounts: body.agentAccounts,
+      agentReads: body.agentReads,
       error: undefined,
     })
     return true
@@ -218,7 +231,8 @@ class Feed {
     state ??= fromNative(await simulate(RPC, READER, this.id, 'state', [], signal))
     if (signal.aborted) return
     const more = state.pockets.length !== (this.snapshot.state ?? state).pockets.length
-    this.set({ ...words, source: 'chain', state, readAt: Date.now(), offset: Number(state.now) - Date.now() / 1000, missing: false, error: undefined })
+    this.set({ ...words, source: 'chain', state, readAt: Date.now(), offset: Number(state.now) - Date.now() / 1000,
+      agents: null, agentAccounts: undefined, agentReads: undefined, missing: false, error: undefined })
     // A network added just now has a balance to read too.
     if (more) this.refresh()
   }
@@ -361,12 +375,14 @@ class Feed {
           if (signal.aborted) return
           this.cursor = cursor ?? this.cursor
         }
-        await this.readPastLabels(signal)
+        this.set({ eventsReadAt: Date.now(), eventsError: false })
+        await this.readPastLabels(signal).catch(() => {})
         if (signal.aborted) return
         this.nextEvents = Date.now() + EVENTS_MS
         this.failures = 0
       } catch {
         if (signal.aborted) return
+        this.set({ eventsError: true })
         // The next round retries; the rest of the page keeps working meanwhile.
         // A cursor older than RPC keeps (a tab hidden for more than its ~7 days)
         // fails every time: after three rounds, start again from the archive.

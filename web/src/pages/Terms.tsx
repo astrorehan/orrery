@@ -9,7 +9,7 @@ export function Terms() {
     <main id="main" className="page docs legal" tabIndex={-1}>
       <header className="docs-intro">
         <h1>Terms</h1>
-        <p>Effective 22 December 2026. They change with the code; their history is in the repository.</p>
+        <p>Updated 29 December 2026.</p>
       </header>
       <div className="terms">
         <Term icon="planet" title="Testnet only">
@@ -26,11 +26,18 @@ export function Terms() {
           <p>You can paste the key of another testnet account instead. Never paste one that holds real money.</p>
           <p>Or connect a wallet: Varial on Stellar, or an Ethereum wallet to pay from another network. It shows you each transaction, and the site never sees its keys.</p>
         </Term>
+        <Term icon="robot" title="Personal agents">
+          <p>Only the treasury owner can set up a hosted agent. It checks the treasury even when you close your browser. Watch only gives alerts. Ask me first requires a separate decision for each action. Automatic permits actions within your rules, including future instalments. The limit applies per action and includes delivery.</p>
+          <p>When you assign a task to a personal agent, Orrery’s shared helpers leave that task to it, including while paused. Switching to Watch only or removing the agent returns the task to them. Anyone can still send a due, funded payout or make a transfer that the treasury allows.</p>
+          <p>Pausing cannot cancel a submitted transaction. Changes in network conditions, model errors or service limits can delay or prevent actions. Check the treasury history for a payment before relying on it.</p>
+        </Term>
         <Term icon="passkey" title="Privacy">
+          <p>The agent service stores your settings and recent activity. Muse receives your instructions, balance and summaries of possible actions. Keep secrets out of these instructions. Remove the agent to delete its stored settings and history.</p>
           <p>No sign-up, cookies, analytics or tracking. Your browser keeps the account above, which passkey opens your LetMeIn account, your name as you last typed it, the treasuries you opened or visited, a plan you have not signed yet, where you asked to be paid, and transfers still on their way. Some of that information also becomes public when you send a transaction. <a className="inline" href="privacy.html">The privacy page</a> says what happens to a Google login, and what is public.</p>
           <p>The endpoints under Other services see your IP address, as any website does. When the Orrery console serves the page, it also reads the console’s <code>/api</code>.</p>
         </Term>
         <Term icon="antenna" title="Other services">
+          {stellar.horizon && <p>The agent dashboard checks the project’s public accounts on Stellar Horizon (<code>{new URL(stellar.horizon).host}</code>).</p>}
           <p>Your browser reads public endpoints run by others: Stellar testnet RPC (<code>{new URL(RPC).host}</code>), the public RPC of {SPOKES.map(s => s.label).join(', ')}, Circle’s service that signs for transfers between networks (<code>{new URL(IRIS).host}</code>){FRIENDBOT && <>, and friendbot (<code>{new URL(FRIENDBOT).host}</code>)</>}. Signing in with Google, if you choose to, opens <code>accounts.google.com</code>. Explorer links lead to <code>{new URL(stellar.explorer).host}</code> and each network’s explorer. Their own terms and privacy policies apply.</p>
           <p>The site’s Content-Security-Policy lets it reach only these endpoints, and run only its own scripts.</p>
         </Term>

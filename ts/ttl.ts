@@ -41,6 +41,7 @@ async function treasuryEntries(): Promise<(Named & { liveUntil: number })[]> {
   const live = await hubEntries(hubId(), "live");
   const venues = Object.values(d.venues ?? {}).map((v) => v.contractId);
   const named = [...live.named];
+  if (d.agentGuard) named.push({ key: instance(d.agentGuard.contractId), name: "agent guard instance" });
   for (const c of [...venues, stellar.smartAccount.webauthnVerifier, ...(live.st.owner.startsWith("C") ? [live.st.owner] : [])]) named.push({ key: instance(c), name: `instance ${c.slice(0, 6)}…` });
   for (const v of venues) {
     named.push({ key: data(v, variant("Shares", Address.fromString(hubId()).toScVal())), name: `shares in ${v.slice(0, 6)}…` });

@@ -121,7 +121,7 @@ export async function verify(args: string[], log: (line: string) => void = conso
 
   // Soroban: the hub, desk and each venue, byte for byte.
   const builds = new Map<string, Buffer>();
-  const wasmOf = (crate: "hub" | "desk" | "venue-mock") => {
+  const wasmOf = (crate: "hub" | "desk" | "venue-mock" | "agent-guard") => {
     if (!builds.has(crate)) {
       const file = path.join(ROOT, `target/wasm32v1-none/release/orrery_${crate.replace("-", "_")}.wasm`);
       builds.set(crate, build || !fs.existsSync(file) ? buildWasm(crate, log, true) : fs.readFileSync(file));
@@ -129,6 +129,7 @@ export async function verify(args: string[], log: (line: string) => void = conso
     return builds.get(crate)!;
   };
   const wasms = [
+    ...(d.agentGuard ? [{ what: "agent guard", crate: "agent-guard" as const, id: d.agentGuard.contractId, recorded: d.agentGuard.wasmHash }] : []),
     { what: "hub", crate: "hub" as const, id: d.hub.contractId, recorded: d.hub.wasmHash },
     ...(d.desk ? [{ what: "desk", crate: "desk" as const, id: d.desk.contractId, recorded: d.desk.wasmHash }] : []),
     ...Object.entries(d.venues ?? {}).map(([name, v]) => ({ what: `venue ${name}`, crate: "venue-mock" as const, id: v.contractId, recorded: v.wasmHash })),

@@ -28,6 +28,7 @@ import { bestMove, moveLabel } from "./laws.ts";
 import { chat, llmConfig } from "./llm.ts";
 import { ContractError, RECEIVE_REFUSALS, TxFailed, ensureUsdcTrust } from "./stellar.ts";
 import { Quiet, type Logger } from "./relayer.ts";
+import type { Assignment } from "./personal/assignments.ts";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -42,6 +43,9 @@ const lateRail = (f: HubState["flights"][number]) => (f.stage === "Push" || f.st
 
 export interface PilotOptions {
   log?: Logger;
+  /** The hosted console shows when Pilot last read the live treasury. */
+  onRead?: () => void;
+  assigned?: Assignment;
   /** The treasury it looks after; the live one when left out. */
   hub?: string;
   /** That treasury's vaults on other networks, when it is not the live one. */
@@ -91,6 +95,10 @@ export class Pilot {
 
   private vaults = () => this.opts.vaults?.() ?? this.fleet.of(this.hub);
 
+  private assigned(owner: string, task: "payouts" | "transfers") {
+    return this.opts.assigned?.(this.hub, task) === owner;
+  }
+
   /** Whether money may be sent there: a vault registered but not up yet could not take it in. */
   private async ready(pocket: string): Promise<boolean> {
     const v = this.guest && this.vaults().find((x) => x.name === pocket);
@@ -103,8 +111,12 @@ export class Pilot {
   /** One round: keeper duties, then at most one move. Returns the move's flight id. */
   async tick(): Promise<bigint | undefined> {
     let st = await state(this.hub);
+    if (!this.guest) this.opts.onRead?.();
     await this.keep(st);
-    if (this.opts.keeperOnly) return undefined;
+    if (this.opts.keeperOnly || this.assigned(st.owner, "transfers")) {
+      this.open = undefined;
+      return undefined;
+    }
     st = await state(this.hub);
     const c = bestMove(st);
     if (!c) {
@@ -133,7 +145,9 @@ export class Pilot {
       this.log(`pilot: planned ${from} → ${to} ${usdc7(c.quote.amount)} but quote_move says ${code}; waiting`);
       return undefined;
     }
-    const r = await moveFunds(this.key, from, to, q.amount, this.hub);
+    const r = await moveFunds(this.key, from, to, q.amount, this.hub, () => {
+      if (this.assigned(st.owner, "transfers")) throw new Error("The owner assigned transfers to a personal agent.");
+    });
     if (!r.result.accepted) {
       this.log(`pilot: ${from} → ${to} refused with ${describe(r.result.code)} (state changed since the quote)`);
       return undefined;
@@ -154,10 +168,12 @@ export class Pilot {
         this.log(`pilot: flight #${f.id} is late, breaker opened on ${rail.name} · stellar tx ${r.hash}`);
       }
     }
-    for (const o of this.guest ? [] : st.obligations) {
+    for (const o of this.guest || this.assigned(st.owner, "payouts") ? [] : st.obligations) {
       if (st.now < o.due) continue;
       try {
-        const r = await executeObligation(this.key, o.id);
+        const r = await executeObligation(this.key, o.id, this.hub, () => {
+          if (this.assigned(st.owner, "payouts")) throw new Error("The owner assigned payouts to a personal agent.");
+        });
         this.log(`pilot: paid obligation #${o.id}, ${usdc7(o.amount)} USDC · stellar tx ${r.hash}`);
       } catch (err) {
         if (err instanceof TxFailed && err.code === 105) {
@@ -274,7 +290,7 @@ const LOOK_FOR_GUESTS_MS = 60_000;
  * treasuries that use more networks, in turn. One loop, since one account
  * signs for all of them.
  */
-export async function tendAll(key: Keypair, opts: Pick<PilotOptions, "log" | "graceSecs">, intervalMs: number): Promise<void> {
+export async function tendAll(key: Keypair, opts: Pick<PilotOptions, "log" | "graceSecs" | "onRead" | "assigned">, intervalMs: number): Promise<void> {
   const own = new Pilot(key, opts);
   const fleet = new Fleet();
   const guests = new Map<string, Pilot>();

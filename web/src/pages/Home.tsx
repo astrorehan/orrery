@@ -49,7 +49,7 @@ export function Home({ reduced }: { reduced: boolean }) {
           <h1 id="hero-title"><span>Your treasury.</span> <span>Your payment agent.</span></h1>
           <p className="hero-lead">Collect USDC for hackathon prizes or send money home every week. You approve the plan. Orrery’s agents move funds across networks and send payments when they’re due and funded.</p>
           <div className="hero-actions">
-            <SlideButton to="#/agents" onActivate={() => go('#/agents')}>Watch an agent work</SlideButton>
+            <SlideButton to="#/agents" onActivate={() => go('#/agents')}>Explore agents</SlideButton>
             <a className="glass-button lm-rim" href="#/new">Open a treasury</a>
           </div>
           <div className="hero-links">

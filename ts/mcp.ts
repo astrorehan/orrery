@@ -76,7 +76,7 @@ function stateView(st: HubState) {
   };
 }
 
-interface Tool {
+export interface Tool {
   name: string;
   description: string;
   inputSchema: { type: "object"; properties: Record<string, unknown>; required?: string[]; additionalProperties: false };
@@ -218,7 +218,13 @@ function text(v: unknown): string {
 }
 
 /** Handles one message; returns the response, or undefined for notifications. */
-export async function handle(req: Request): Promise<object | undefined> {
+export async function handle(req: Request, readOnly = false): Promise<object | undefined> {
+  const tools = readOnly ? TOOLS.filter(t => ["orrery_state", "orrery_best_move", "orrery_quote_move"].includes(t.name)) : TOOLS;
+  return dispatch(req, tools, readOnly ? "Read the treasury and simulate transfers on Stellar testnet. This connection cannot send transactions." : INSTRUCTIONS);
+}
+
+/** A private session can supply its own tools without exposing the CLI's keys or tools. */
+export async function dispatch(req: Request, tools: readonly Tool[], instructions: string): Promise<object | undefined> {
   const ok = (result: unknown) => ({ jsonrpc: "2.0", id: req.id, result });
   const fail = (code: number, message: string) => ({ jsonrpc: "2.0", id: req.id ?? null, error: { code, message } });
   if (req.id === undefined) return undefined; // notifications (initialized, cancelled) need no answer
@@ -229,15 +235,15 @@ export async function handle(req: Request): Promise<object | undefined> {
         protocolVersion: PROTOCOLS.includes(asked) ? asked : PROTOCOLS[0],
         capabilities: { tools: { listChanged: false } },
         serverInfo: SERVER,
-        instructions: INSTRUCTIONS,
+          instructions,
       });
     }
     case "ping":
       return ok({});
     case "tools/list":
-      return ok({ tools: TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) });
+      return ok({ tools: tools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) });
     case "tools/call": {
-      const tool = TOOLS.find((t) => t.name === req.params?.name);
+      const tool = tools.find((t) => t.name === req.params?.name);
       if (!tool) return fail(-32602, `unknown tool: ${String(req.params?.name)}`);
       try {
         const out = await tool.run((req.params?.arguments as Record<string, unknown>) ?? {});
@@ -252,7 +258,7 @@ export async function handle(req: Request): Promise<object | undefined> {
   }
 }
 
-export async function serveMcp(): Promise<void> {
+export async function serveMcp(readOnly = false): Promise<void> {
   // stdout carries the protocol; anything a library prints goes to stderr.
   console.log = console.info = (...a: unknown[]) => console.error(...a);
   const out = (msg: object) => process.stdout.write(JSON.stringify(msg) + "\n");
@@ -268,7 +274,7 @@ export async function serveMcp(): Promise<void> {
       continue;
     }
     // Calls run concurrently; each answer carries its request id.
-    const job: Promise<void> = handle(req).then((res) => void (res && out(res)));
+    const job: Promise<void> = handle(req, readOnly).then((res) => void (res && out(res)));
     running.add(job);
     void job.finally(() => running.delete(job));
   }

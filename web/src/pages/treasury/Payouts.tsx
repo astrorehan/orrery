@@ -12,6 +12,7 @@ import { eventsCsv, describe } from '../../data/history.ts'
 import { big, type ChainEvent } from '../../data/model.ts'
 import { useWords } from '../../data/names.ts'
 import { feeOf, planOf } from '../../data/payouts.ts'
+import { dashboardHref } from '../../data/personalAgent.ts'
 import { useVisit } from '../../data/visit.ts'
 import type { Act } from '../Treasury.tsx'
 
@@ -45,7 +46,7 @@ export function Payouts({ onAct }: { onAct: (act: Act) => void }) {
           <h2 id="plan-title"><Icon3D name="calendar" size={34} />On the plan{plan.lines.length > 0 && <small>your time, {zone()}</small>}</h2>
           {role !== 'owner' && <p className="locked"><Lock size={15} aria-hidden="true" />{role === 'guardian' ? 'You can stop a payout, not add one' : 'Only the owner approves payouts'}</p>}
         </div>
-        {plan.lines.length > 0 && <p className="plan-agent">When a payment is due and funded, anyone can send it. Orrery runs an agent that checks the schedule and sends it for you. <a className="inline" href="#/agents/payment">See an example</a>.</p>}
+        {plan.lines.length > 0 && <p className="plan-agent">When a payment is due and funded, anyone can send it. Orrery checks the schedule for you. <a className="inline" href={dashboardHref(id)}>{role === 'owner' ? 'Manage your agent' : 'View agent activity'}</a> or <a className="inline" href="#/agents/payment">see an example</a>.</p>}
         {plan.lines.length
           ? <ul className="payout-list">{plan.lines.map(line => <PayoutRow key={String(line.o.id)} line={line} manage />)}</ul>
           : (

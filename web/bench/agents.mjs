@@ -1,6 +1,8 @@
 // Offline browser checks against a production build. Run after VITE_DATA=chain
 // npm run build. Use PLAYWRIGHT to point to a separate Playwright install.
 import assert from 'node:assert/strict'
+import { createHash, generateKeyPairSync, randomBytes, verify } from 'node:crypto'
+import { AGENT_ORIGIN, proofFor } from '../src/data/agentProtocol.ts'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
@@ -8,7 +10,8 @@ import { replay, club, example } from './snapshot.mjs'
 import frozen from './reads-6387559.json' with { type: 'json' }
 import speaker from '../../demo/speaker-delivery.json' with { type: 'json' }
 import deployment from '../../deployments.json' with { type: 'json' }
-import { argBase64, invocation, scval } from '../src/data/xdr.ts'
+import stellar from '../../chains/stellar.json' with { type: 'json' }
+import { argBase64, consentPayload, invocation, scval, strkey } from '../src/data/xdr.ts'
 import { fromNative, U } from '../src/data/model.ts'
 import { suggestion } from '../src/data/suggestion.ts'
 import { REPLAY_HUB } from '../src/data/route.ts'
@@ -53,7 +56,7 @@ function quoteFixture(gift) {
     xdr: argBase64({ map: Object.entries(terms).map(([key, n]) => [key, key === 'deadline' ? { u64: n } : { i128: n }]) }),
   }] })
   return {
-    call, quote, state: { latestLedger: saved.latestLedger, results: [{ xdr }] },
+    call, quote, from, to, expected, state: { latestLedger: saved.latestLedger, results: [{ xdr }] },
     good: response(expected), changed: response({ ...expected, tip: 0n }),
   }
 }
@@ -104,6 +107,227 @@ async function assets(route) {
   return route.fulfill({ path: fileURLToPath(file) })
 }
 
+async function agentAccounts(page) {
+  const { events } = JSON.parse(readFileSync(new URL('../public/archive/' + club + '.json', import.meta.url)))
+  await page.route(stellar.horizon + '/accounts/**', route => {
+    const account = new URL(route.request().url()).pathname.split('/')[2]
+    const types = account === deployment.agents.pilot ? ['checkpoint', 'paid'] : ['receipt']
+    const records = events.filter(e => types.includes(scval(e.topic[0]))).slice(-50).map(e => ({
+      source_account: account, transaction_successful: true, type: 'invoke_host_function', transaction_hash: e.txHash,
+    }))
+    return route.fulfill({ json: { _embedded: { records } }, headers: { 'access-control-allow-origin': '*' } })
+  })
+}
+
+async function dashboard() {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
+  page.setDefaultTimeout(8000)
+  const sample = quoteFixture(5n)
+  const refused = invocation(reader, club, 'quote_move', [{ symbol: 'vault' }, { symbol: 'vault' }, { i128: U }])
+  const calls = { ...readings, [sample.call]: sample.state, [sample.quote]: sample.good, [refused]: { error: 'Error(Contract, #102)' } }
+  await page.route('http://localhost/**', assets)
+  const { errors, requests } = await replay(page, calls)
+  await agentAccounts(page)
+  page.on('pageerror', e => errors.add(e.message))
+  await page.clock.install()
+  await page.goto('http://localhost/#/agents')
+  const feed = page.locator('.agent-activity')
+  const sim = page.locator('.agent-sim')
+  await feed.getByText('Balance snapshot', { exact: true }).waitFor()
+  await feed.getByRole('button', { name: 'Relayer' }).click()
+  await feed.locator('li[data-agent="relayer"]').first().waitFor()
+  assert.equal(await feed.locator('li[data-agent="pilot"]').count(), 0)
+  await feed.getByRole('button', { name: 'Pilot' }).click()
+  assert.equal(await feed.locator('li[data-agent="relayer"]').count(), 0)
+  await feed.getByText('Show more').click()
+  assert(await feed.locator('li').count() > 5)
+  assert.equal(await sim.count(), 0)
+  await page.getByRole('button', { name: 'Simulator' }).click()
+  await page.getByRole('dialog', { name: 'Decision simulator' }).waitFor()
+  await sim.getByRole('button', { name: '+10' }).click()
+  assert.equal(await sim.locator('input').inputValue(), '10')
+  await sim.getByText('Custom transfer').click()
+  await sim.getByLabel('To', { exact: true }).selectOption('vault')
+  await sim.getByText('Check on Stellar').click()
+  await sim.getByText('Refused · 102').waitFor()
+  await sim.getByLabel('From', { exact: true }).selectOption(sample.from.name)
+  await sim.getByLabel('To', { exact: true }).selectOption(sample.to.name)
+  await sim.locator('input').fill('0.0000001')
+  await sim.locator('.sim-invalid').waitFor()
+  assert.equal(await sim.locator('.sim-check').count(), 0)
+  await sim.locator('input').fill(String(Number(sample.expected.amount) / Number(U)))
+  await sim.getByText('Check on Stellar').click()
+  await sim.getByText('Allowed in simulation').waitFor()
+  await sim.getByRole('button', { name: 'Swap networks' }).click()
+  assert.equal(await sim.getByText('Allowed in simulation').count(), 0)
+  const outage = route => route.abort()
+  await page.route('https://**/*', outage)
+  await page.clock.fastForward(31_000)
+  await sim.getByText('Waiting for a fresh balance.').waitFor()
+  assert.equal(await sim.locator('.sim-check').count(), 0)
+  await page.keyboard.press('Escape')
+  await page.getByText(/Activity updates stopped/).waitFor()
+  await page.unroute('https://**/*', outage)
+  await page.getByRole('button', { name: 'Refresh agent data' }).click()
+  await page.locator('.agent-warning').waitFor({ state: 'detached' })
+  await page.getByRole('button', { name: 'Simulator' }).click()
+  await sim.locator('.sim-route').waitFor()
+  assert(!requests.includes('sendTransaction'))
+  assert.deepEqual([...errors], [])
+  console.log(engine, 'dashboard, filters, simulation and stale balances passed')
+  await page.close()
+}
+
+// The browser signs a real owner challenge. The fixture verifies the signature
+// and keeps the agent alive while the dashboard goes away. No RPC can submit.
+async function personalAgent() {
+  const page = await browser.newPage({ viewport: { width: 360, height: 760 }, reducedMotion: 'reduce' })
+  page.setDefaultTimeout(9000)
+  const address = strkey('C', new Uint8Array(32).fill(83))
+  const multi = strkey('C', new Uint8Array(32).fill(84))
+  const { privateKey, publicKey } = generateKeyPairSync('ed25519')
+  const owner = strkey('G', publicKey.export({ type: 'spki', format: 'der' }).subarray(-32))
+  const pkcs8 = privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64')
+  await page.addInitScript(account => localStorage.setItem('orrery.account', JSON.stringify(account)), { address: owner, pkcs8 })
+  const { state } = scval(readings[pageCall(example)].results[0].xdr)
+  const addr = a => Buffer.from(argBase64({ address: a }), 'base64').toString('hex')
+  const original = Buffer.from(readings[pageCall(example)].results[0].xdr, 'base64').toString('hex')
+  const xdr = Buffer.from(original.replace(addr(state.owner), addr(owner)), 'hex').toString('base64')
+  const check = invocation(reader, multi, 'quote_move', [{ symbol: 'vault' }, { symbol: 'yield' }, { i128: U }])
+  const calls = { ...readings, [pageCall(address)]: { results: [{ xdr }] }, [pageCall(multi)]: readings[pageCall(club)],
+    [check]: { error: 'Error(Contract, #301)' } }
+  const { errors, requests } = await replay(page, calls)
+  await page.route('http://localhost/**', assets)
+  await agentAccounts(page)
+  page.on('pageerror', e => errors.add(e.message))
+  const hash = data => createHash('sha256').update(data).digest()
+  let current = null
+  let proof
+  const tokens = new Set()
+  const actions = []
+  await page.route(AGENT_ORIGIN + '/**', async route => {
+    const req = route.request()
+    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'authorization, content-type' }
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
+    const input = req.postDataJSON()
+    assert(!req.postData().includes(pkcs8))
+    if (req.url().endsWith('/challenge')) {
+      assert.equal(input.owner, owner)
+      assert.equal(input.treasury, address)
+      const challenge = { id: randomBytes(32).toString('hex'), until: 9000000, expires: Date.now() + 120000 }
+      proof = { challenge, command: input.command }
+      return route.fulfill({ json: challenge, headers })
+    }
+    if (req.url().endsWith('/commit')) {
+      const { command, challenge } = proof
+      assert.equal(input.id, challenge.id)
+      const { call, consent } = await proofFor(deployment.agentGuard.contractId, address, owner, command, challenge)
+      assert(verify(null, hash(consentPayload(hash(stellar.networkPassphrase), call, consent)), publicKey, Buffer.from(input.signature, 'base64')))
+      proof = undefined
+      actions.push(command.action)
+      const token = randomBytes(32).toString('hex')
+      tokens.add('Bearer ' + token)
+      if (command.action === 'save') current = { treasury: address, owner, active: true, policy: command.policy,
+        history: [], checked: Date.now(), message: 'Low balance. The treasury has 1 USDC.', issue: null, pending: null }
+      if (command.action === 'pause') current.active = false
+      if (command.action === 'resume') current.active = true
+      if (command.action === 'remove') {
+        current = null
+        tokens.clear()
+        tokens.add('Bearer ' + token)
+      }
+      if (current) current.revision = randomBytes(16).toString('hex')
+      return route.fulfill({ headers, json: { agent: current, available: true, token, model: 'muse-ember-1.1' } })
+    }
+    // A read already in flight can reach the server after the next mutation.
+    if (!tokens.has(req.headers().authorization)) return route.fulfill({ status: 401, headers, json: { error: 'Session expired.' } })
+    return route.fulfill({ headers, json: { agent: current, available: true, model: 'muse-ember-1.1' } })
+  })
+  const button = name => page.getByRole('button', { name, exact: true })
+  const modal = page.locator('dialog')
+  await page.goto('http://localhost/#/agents')
+  await button('Set up agent').click()
+  await modal.getByText('Owner access required').waitFor()
+  assert.equal(await page.getByLabel('Agent name').count(), 0)
+  assert.equal(actions.length, 0)
+  await button('Change treasury').click()
+  const link = page.getByLabel('Treasury link or contract address')
+  await link.fill('invalid')
+  await button('Open dashboard').click()
+  await modal.locator('.field-problem').waitFor()
+  await link.fill('https://useorrery.xyz/#/t/' + address + '/payouts?put')
+  await button('Open dashboard').click()
+  await button('Verify and continue').click()
+  await page.getByLabel('Agent name').fill('Rent checks')
+  await button('Continue').click()
+  await page.getByLabel('Show an alert below').fill('100')
+  await button('Review setup').click()
+  assert(await button('Start watching').isDisabled())
+  await page.getByLabel(/Enable monitoring/).check()
+  await button('Start watching').click()
+  await page.getByText(/Low balance\./).waitFor()
+  assert.equal(await page.locator('.agent-plan a[href*="' + club + '"]').count(), 0)
+  assert.equal(await page.locator('.agent-profile').count(), 0)
+  await button('Simulator').click()
+  await modal.getByText('New balance').waitFor()
+  assert.equal(await modal.locator('.sim-check').count(), 0)
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')))
+  await page.goto('http://localhost/#/agents')
+  await page.reload()
+  await button('Open my agent').waitFor()
+  assert.equal(current.active, true)
+  assert.equal(await page.getByText('Rent checks').count(), 0)
+  assert.equal(await page.evaluate(() => JSON.stringify(localStorage).includes('Rent checks')), false)
+  await button('Connect MCP').click()
+  await page.getByLabel('Full path to the Orrery folder').fill('/home/user/orrery')
+  const config = JSON.parse(await modal.locator('pre').innerText()).mcpServers.orrery
+  assert.equal(config.env.ORRERY_HUB, address)
+  assert.equal(config.args.at(-1), '--read-only')
+  await button('Change treasury').click()
+  await modal.getByLabel('Treasury link or contract address').fill(club)
+  await button('Open dashboard').click()
+  await page.getByLabel('Full path to the Orrery folder').fill('/home/user/orrery')
+  assert.equal(JSON.parse(await modal.locator('pre').innerText()).mcpServers.orrery.env.ORRERY_HUB, club)
+  await page.keyboard.press('Escape')
+  await page.goto('http://localhost/#/agents?treasury=' + address)
+  await button('Open my agent').click()
+  await button('Verify and continue').click()
+  await button('View activity and controls').click()
+  await button('Pause').click()
+  await button('Resume').waitFor()
+  assert.equal(current.active, false)
+  await button('Resume').click()
+  await button('Pause').waitFor()
+  await button('Edit setup').click()
+  await page.getByLabel('Automatic').check()
+  await button('Continue').click()
+  await page.getByLabel(/Maximum per action/).fill('5')
+  await button('Review setup').click()
+  assert(await button('Save changes').isDisabled())
+  await page.getByLabel(/Allow automatic actions/).check()
+  await button('Save changes').click()
+  await page.getByText(/Automatic · Stellar/).waitFor()
+  await button('Edit setup').click()
+  await button('Remove agent').click()
+  await button('Confirm removal').click()
+  await button('Set up agent').waitFor()
+  assert.deepEqual(actions, ['view', 'save', 'view', 'pause', 'resume', 'save', 'remove'])
+  await page.goto('http://localhost/#/agents?treasury=' + multi)
+  await button('Simulator').click()
+  await button('Custom transfer').click()
+  await button('Check on Stellar').click()
+  await modal.getByText('Refused · 301').waitFor()
+  await page.keyboard.press('Escape')
+  await page.goto('http://localhost/#/agents?treasury=broken')
+  await page.locator('.agent-missing').waitFor()
+  assert.equal(await page.locator('.personal-agent').count(), 0)
+  assert(!requests.includes('sendTransaction'))
+  assert.deepEqual([...errors], [])
+  console.log(engine, 'hosted agent, signed owner actions, guest gate, privacy, simulator and MCP passed')
+  await page.close()
+}
+
 async function visit(width, height, base, reduced) {
   const phone = width < 760
   const page = await browser.newPage({
@@ -149,7 +373,7 @@ async function visit(width, height, base, reduced) {
   }
 
   // The entire replay works before a single external read, including cold links.
-  await go('#/agents')
+  await go('#/agents/payment')
   await active('payment')
   assert.match(await main.innerText(), /Pilot sent the first payment/)
   assert.equal(await page.locator('.demo-links a').getAttribute('href'), receipt)
@@ -211,8 +435,9 @@ async function visit(width, height, base, reduced) {
   await dialog.locator('a[href="#/agents/payment"]').click()
   await active('payment')
   const { requests, errors: unexpected } = await replay(page, readings)
+  await agentAccounts(page)
   await go('#/')
-  const watch = page.getByRole('button', { name: 'Watch an agent work' })
+  const watch = page.getByRole('button', { name: 'Explore agents' })
   await watch.waitFor()
   await page.locator('.hero-folders .paper-sum').first().waitFor()
   for (const item of [watch, ...['new', 'split', 'challenge'].map(name => page.locator('.hero a[href="#/' + name + '"]'))]) {
@@ -221,6 +446,14 @@ async function visit(width, height, base, reduced) {
   }
   assert.equal(await page.locator('.hero-folders a').count(), 3)
   await watch.click()
+  await page.getByRole('button', { name: 'Set up agent' }).waitFor()
+  await page.getByRole('button', { name: 'Simulator' }).click()
+  await page.locator('.agent-sim .sim-route').waitFor()
+  assert(await page.locator('dialog').evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+  await page.keyboard.press('Escape')
+  await page.locator('.agent-activity li[data-agent="relayer"]').first().waitFor()
+  assert.equal(await page.evaluate(() => document.body.scrollWidth), width)
+  await page.locator('.agent-examples a[href="#/agents/payment"]').click()
   await active('payment')
   await page.locator('.demo-links a').click()
   await dialog.locator('.way[data-state="done"]').waitFor()
@@ -228,7 +461,7 @@ async function visit(width, height, base, reduced) {
   await page.keyboard.press('Escape')
   await go('#/t/' + club + '/payouts')
   await page.locator('.plan-agent').waitFor()
-  await page.locator('.plan-agent a').click()
+  await page.locator('.plan-agent a[href="#/agents/payment"]').click()
   await active('payment')
   await go('#/t/' + club + '/networks/transfers')
   await page.locator('.pilot-link').waitFor()
@@ -254,7 +487,8 @@ async function visit(width, height, base, reduced) {
   await go('#/new')
   await page.locator('.kinds').waitFor()
   await page.locator('.app-nav a[href="#/agents"]').click()
-  await active('payment')
+  await page.locator('.agent-board').waitFor()
+  await page.locator('.app-nav a[href="#/agents"][aria-current="page"]').waitFor()
   await go('#/split')
   await page.getByText('See a paid bill').waitFor()
   assert(!requests.includes('sendTransaction'))
@@ -281,7 +515,7 @@ async function fromDisk() {
       await page.locator('.demo-steps a[aria-current="step"][href="#/agents/' + id + '"]').waitFor()
       await page.locator('.demo-proofs summary').click()
       assert(await page.locator('.demo-records a[href^="https://"]').count() >= 3)
-      assert.equal(await page.locator('a[href^="#/"]:not([href^="#/agents"])').count(), 0)
+      assert.equal(await page.locator('a[href^="#/"]:not([href^="#/agents/"])').count(), 0)
       assert.equal(await page.evaluate(() => document.body.scrollWidth), width)
       await page.evaluate(() => Promise.all([...document.images].map(image => image.decode())))
     }
@@ -300,8 +534,11 @@ async function fromDisk() {
 
 try {
   if (process.argv.includes('--file')) await fromDisk()
+  else if (process.argv.includes('--personal')) await personalAgent()
   else {
     await quotes()
+    await dashboard()
+    await personalAgent()
     for (const [width, height, base, reduced] of [
       [390, 844, '/orrery/', true], [1440, 900, '/', false], [360, 740, '/', false],
       [768, 1024, '/orrery/', false], [320, 640, '/', true],

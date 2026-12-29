@@ -36,6 +36,8 @@
     "state": "tsx ts/cli.ts state",
     "relay": "tsx ts/cli.ts relay",
     "pilot": "tsx ts/cli.ts pilot",
+    "personal": "node --experimental-sqlite --import tsx ts/personal/service.ts",
+    "deploy-guard": "tsx ts/personal/deploy.ts",
     "console": "tsx ts/cli.ts console",
     "e2e": "tsx ts/cli.ts e2e",
     "deploy": "tsx ts/cli.ts deploy",
@@ -43,7 +45,7 @@
     "mandate": "tsx ts/cli.ts mandate",
     "fund": "tsx ts/cli.ts fund",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test ts/test/*.test.ts"
+    "test": "node --experimental-sqlite --import tsx --test ts/test/*.test.ts"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.5.0",

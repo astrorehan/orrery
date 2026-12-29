@@ -40,7 +40,7 @@ uses Comet Club v5. The current treasury uses v6.
 
 - [Source and setup](https://github.com/astrorehan/orrery) and
   [guide for judges](../JUDGE.md)
-- [Site](https://useorrery.xyz/) and [interactive replay](https://useorrery.xyz/#/agents)
+- [Site](https://useorrery.xyz/) and [interactive replay](https://useorrery.xyz/#/agents/payment)
 - [Product walkthrough](agent-walkthrough.mp4) and [English captions](agent-walkthrough.srt)
 - [Comet Club on Stellar testnet](https://stellar.expert/explorer/testnet/contract/CBNNRYXOKSYYPZMHWLMRJH4OKFNBBRUIYUFVTO66JD72SJ3NDLCYFEQP)
   and [the treasury desk](https://stellar.expert/explorer/testnet/contract/CCNV5ONODZOHGRVEH3GNMIXJ7D3YFRMUAY4IBBLESMHKNIJJM2YA733W)

@@ -9,12 +9,36 @@ speakers on a schedule and show members where the money went. Only the
 owner approves payouts. Any account can send a funded payout when it is
 due. An agent can do that while the owner is offline.
 
-[Watch an agent work](https://useorrery.xyz/#/agents) ·
+[Explore agents](https://useorrery.xyz/#/agents) ·
+[Replay the examples](https://useorrery.xyz/#/agents/payment) ·
 [86-second walkthrough](docs/agent-walkthrough.mp4) ·
 [Open a treasury](https://useorrery.xyz/#/new) ·
 [Guide for judges](JUDGE.md)
 
-[![Comet Club on a phone. Pilot sends a workshop payment, restores the Arc balance and the contract refuses a separate request to pay a stranger.](docs/agents.jpg)](https://useorrery.xyz/#/agents)
+[![Comet Club on a phone. Pilot sends a workshop payment, restores the Arc balance and the contract refuses a separate request to pay a stranger.](docs/agents.jpg)](https://useorrery.xyz/#/agents/payment)
+
+## Set up a personal agent
+
+Open [Agents](https://useorrery.xyz/#/agents) and choose a treasury you
+own. Select **Open my agent** and verify with your browser account, wallet
+or passkey. Only the current owner can manage a hosted agent.
+
+1. Select **Watch only** for alerts, **Ask me first** to review actions,
+   or **Automatic** to allow actions while you are offline.
+2. Choose the tasks, allowed networks and maximum per action including
+   delivery. You can require review above a smaller amount.
+3. Review the settings and confirm. Close the browser. Return to check
+   decisions, approvals, errors and receipts in **Private activity**.
+
+The server checks about every 30 seconds. Muse can select an eligible
+action or wait. Only the owner can schedule payments. The shared Keeper
+and Pilot yield assigned tasks, even during a pause. Other people can
+still send due payouts or make lawful transfers. Read the
+[hosting and permissions guide](docs/personal-agents.md).
+
+Use **Connect MCP** to configure an external client for this treasury.
+The default configuration permits only reads and quotes. **Simulator**
+opens a separate window and never moves money.
 
 ## Check the demo
 
@@ -237,9 +261,10 @@ npm run deploy -- --fresh arc base yield    # a treasury with networks of its ow
 Every other account is a throwaway one, funded by friendbot and kept in
 `.orrery/`, which git ignores. [ts/cli.ts](ts/cli.ts) lists the live commands.
 
-This project's server runs the keeper, a relayer and a mover
-([ops/orrery-agents.service](ops/orrery-agents.service)). None of them holds
-power over any treasury. If they stop, nothing is lost: anyone can run them.
+This project's server runs the [shared helpers](ops/orrery-agents.service)
+and a separate [personal agent service](ops/orrery-personal.service).
+Neither service holds an owner key. Any Stellar account can still perform
+the public duties.
 
 ## Tests
 
@@ -247,10 +272,11 @@ power over any treasury. If they stop, nothing is lost: anyone can run them.
 |---|---|---|
 | Hub (Rust) | 79 | Every law at its exact edge, random worlds where relayers stall, reorder and forge, a 10,000-action soak |
 | Desk (Rust) | 19 | Opening, giving, planning and paying, against the deployed hub's wasm |
+| Agent guard (Rust) | 3 | Owner authentication, the exact instalment and the transfer signer |
 | Mock venue (Rust) | 3 | Its shares and its rate |
 | Spoke (Solidity) | 20 | With a 1,000-run fuzz. 8 more per chain run on forks, against Circle's real CCTP contracts (3 on Arc, whose native USDC a fork cannot move) |
-| Agents and tools (TypeScript) | 131 | The laws and codes against Rust, messages, payment signatures, the relayer, whom it serves and what it may spend, MCP, the desk, wallet calls and vault addresses against viem |
-| Site (TypeScript) | 92 | The laws, replay, quotes, targets, plans, bill splits, receipts, pasted lists, links and codes |
+| Agents and tools (TypeScript) | 152 | Hosted authorization, review and recovery, laws, messages, payment signatures, the relayer, MCP, the desk, wallet calls and vault addresses |
+| Site (TypeScript) | 99 | The laws, personal agents, activity, simulations, replay, quotes, targets, plans, bill splits, receipts, pasted lists, links and codes |
 | Mutants | 292 of 301 caught | Changes made on purpose to the laws and the ledger. The other 9 change no answer ([docs/mutation.json](docs/mutation.json)) |
 
 After every action, the random worlds check that nothing leaves except approved
@@ -318,10 +344,12 @@ receipt while it is visible.
 ```
 contracts/hub/        the treasury (Rust, Soroban): laws.rs, ledger.rs, cctp.rs, lib.rs
 contracts/desk/       opens treasuries, givers' names, lists of payouts (Rust, Soroban)
+contracts/agent-guard/ verifies owner proofs and checks the exact action on Stellar
 contracts/spoke/      a treasury's vault on another chain (Solidity, Foundry)
 contracts/venue-mock/ the mock yield venue
 web/                  the site (React, Vite)
 ts/                   keeper, relayer, mover, MCP server, challenge, drills, deploy (TypeScript)
+ts/personal/          hosted worker, owner API, SQLite, Muse and task assignments
 demo/                 the examples' payout lists, and the poisoned memo
 chains/               one settings file per chain
 docs/                 decisions.md, progress.md (every run, with transactions), mutation.json

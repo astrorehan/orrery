@@ -14,6 +14,7 @@ import { Guard } from './components/Guard.tsx'
 import { Loading } from './components/Loading.tsx'
 import { PageScrollbar } from './components/Scrollbar.tsx'
 import { HUB } from './data/config.ts'
+import { preferredTreasury, treasuryAddress } from './data/personalAgent.ts'
 import { elsewhere, placeOf, queryOf } from './data/route.ts'
 import { TreasuryId, useTreasury } from './data/store.ts'
 import { Home } from './pages/Home.tsx'
@@ -37,13 +38,14 @@ const Treasury = page(() => import('./pages/Treasury.tsx').then(m => m.Treasury)
 const Split = page(() => import('./pages/Split.tsx').then(m => m.Split))
 const Challenge = page(() => import('./pages/Challenge.tsx').then(m => m.Challenge))
 const Agents = page(() => import('./pages/Agents.tsx').then(m => m.Agents))
+const AgentDashboard = page(() => import('./pages/AgentDashboard.tsx').then(m => m.AgentDashboard))
 const Docs = page(() => import('./pages/Docs.tsx').then(m => m.Docs))
 const Terms = page(() => import('./pages/Terms.tsx').then(m => m.Terms))
 const Pay = page(() => import('./pages/Pay.tsx').then(m => m.Pay))
 const NotFound = page(() => import('./pages/Terms.tsx').then(m => m.NotFound))
 
 const pages = new Map<string, { preload(): Promise<unknown> }>([
-  ['agents', Agents], ['challenge', Challenge], ['split', Split],
+  ['agents', AgentDashboard], ['challenge', Challenge], ['split', Split],
   ['t', Treasury], ['treasury', Treasury], ['docs', Docs], ['terms', Terms], ['pay', Pay],
 ])
 
@@ -52,7 +54,8 @@ function warm({ target }: { target: EventTarget }) {
   if (!link) return
   const href = link.dataset.to ?? link.getAttribute('href')!
   const route = href.slice(2).split(/[/?]/, 1)[0]
-  void pages.get(route)?.preload().catch(() => {}) // Guard handles an error on navigation.
+  const targetPage = href.startsWith('#/agents/') ? Agents : pages.get(route)
+  void targetPage?.preload().catch(() => {}) // Guard handles an error on navigation.
 }
 
 const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -97,6 +100,10 @@ function App() {
   const reduced = useReducedMotion()
   const page = route[0] ?? ''
   const place = placeOf(route, HUB.contractId)
+  const dashboard = page === 'agents' && !route[1]
+  const asked = queryOf(window.location.hash)
+  const agentId = dashboard && (asked.has('treasury')
+    ? treasuryAddress(asked.get('treasury')!) : preferredTreasury(HUB.contractId))
   const known = page === '' || page in TITLES || place !== undefined
 
   useEffect(() => {
@@ -105,13 +112,12 @@ function App() {
 
   // Keep the navigation in place across chapters and tabs. A window over a
   // network is still the same tab, so opening it preserves the scroll position.
-  const screen = place ? `${place.id}/${place.section}` : page
+  const screen = place ? `${place.id}/${place.section}` : dashboard ? `agents/${agentId}` : page
   const where = place?.section === 'networks' ? `${screen}/${place.tab}`
-    : page === 'docs' || page === 'challenge' || page === 'agents' ? `${page}/${route[1] ?? ''}` : screen
+    : page === 'docs' || page === 'challenge' || (page === 'agents' && !dashboard) ? `${page}/${route[1] ?? ''}` : screen
   const previous = useRef(where)
 
   // A payment link with an invoice in it is a customer's checkout; without one, someone is making the link.
-  const asked = queryOf(window.location.hash)
   const invoice = page === 'pay' && asked.has('amount') && asked.has('ref')
   const away = elsewhere(window.location.hostname, window.location.hash)
   const view = away ? <Away to={away} />
@@ -120,13 +126,14 @@ function App() {
     : page === 'app' ? <Treasuries />
     : page === 'new' ? <Open />
     : page === 'split' ? <Split />
+    : dashboard ? <AgentDashboard invalid={!agentId} />
     : page === 'agents' ? <Agents step={route[1]} />
     : page === 'challenge' ? <Challenge />
     : page === 'docs' ? <Docs section={route[1]} />
     : page === 'terms' ? <Terms />
     : page === 'pay' ? <Pay />
     : <NotFound />
-  const inApp = !!place || IN_APP.includes(page) || (page === 'pay' && !invoice)
+  const inApp = !!place || IN_APP.includes(page) || (page === 'pay' && !invoice) || dashboard
   const body = (
     <Suspense fallback={<main id="main" className="page opening" tabIndex={-1}><Loading>Loading…</Loading></main>}>
       <Guard key={screen}>{view}</Guard>
@@ -136,7 +143,7 @@ function App() {
   )
 
   return (
-    <TreasuryId.Provider value={place?.id ?? HUB.contractId}>
+    <TreasuryId.Provider value={place?.id ?? (agentId || HUB.contractId)}>
     <div className={`lumen page-${place ? 'treasury' : known ? page || 'home' : 'missing'}`} data-motion={reduced ? 'off' : 'on'}
       onPointerOver={warm} onFocus={warm} onPointerDown={warm}>
       <button type="button" className="skip-link" onClick={() => {

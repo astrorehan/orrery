@@ -22,20 +22,21 @@ agents, and for people, in two roles:
 | Hub mutants | `cargo mutants -p orrery-hub -f contracts/hub/src/laws.rs -f contracts/hub/src/ledger.rs` | About 80 minutes on two cores (set `ORRERY_WORLD_CASES=4 ORRERY_SOAK_RUNS=1`, and `--cargo-test-arg=--lib`). Expected: the 9 equivalent mutants in [docs/mutation.json](docs/mutation.json) survive, nothing else. |
 | Hub wasm | `stellar contract build --manifest-path contracts/hub/Cargo.toml` | Writes `target/wasm32v1-none/release/orrery_hub.wasm` (about 76 KB) |
 | Desk tests | `cargo test -p orrery-desk` | 19 tests against the deployed hub's wasm |
+| Agent guard | `cargo test -p orrery-agent-guard` | 3 tests for owner proofs, exact instalments and transfer authorization |
 | Mock venue tests | `cargo test -p orrery-venue-mock` | 3 tests |
 | Spoke tests | `cd contracts/spoke && forge test` | 20 tests, including a 1,000-run fuzz. Needs no network and no git submodules. |
 | Spoke fork tests | `npm run fork-test -- [spoke]` | 8 tests per deployed spoke (3 on Arc), on a fork of its chain, against Circle's real CCTP V2 contracts. Needs each chain's public RPC; skipped by plain `forge test`. |
 | Spoke lint | `cd contracts/spoke && forge lint` | Expected: no findings |
 | Replay | `npm run demo` | Checks three recorded examples and a reserve transfer against the local testnet records. Needs only Node 22.12+. See [the replay guide](docs/agent-demo.md). |
 | Offline file | `npm run replay --prefix web` | After installing the site packages, export the three recorded examples to `target/orrery-replay.html`. Check it with `node web/bench/agents.mjs --file` and Playwright. |
-| TypeScript | `npm run typecheck && npm test` | 131 tests, including the two signed Pilot payments. They fail if the laws or the error codes drift from Rust, or if a lockfile points at anything but the public npm registry. |
+| TypeScript | `npm run typecheck && npm test` | 152 tests including hosted agents, owner authorization, recovery and the two signed Pilot payments. They fail if the laws or error codes drift from Rust, or if a lockfile points at anything but the public npm registry. |
 | Verify | `npm run verify` | Rebuilds the hub, desk, venue and spoke and compares them with what is deployed. Expected: "every contract on chain is this source". The wasm records rustc 1.100.1 and stellar CLI 30.0.1; another toolchain gives other bytes. `-- --no-build` reuses the last build. |
-| Site | `cd web && npm run lint && npm test` | ESLint with the rules of hooks (expected: no findings), then 92 tests covering replay, quotes, event filters and recorded runs, the site's own copy of the laws (check order and exact edges), how far a try on the challenge gets and why it is refused, what a plan promises and lacks, the targets an owner sets for a network, splitting a bill, a payout from first to last, pasted lists, the links that hand out a key, its addresses, error codes, XDR and QR codes, what the browser remembers of a LetMeIn account and where it may send USDC, and what a passkey's treasury lacks before a payout |
+| Site | `cd web && npm run lint && npm test` | ESLint with the rules of hooks (expected: no findings), then 99 tests covering personal agents, activity, simulations, replay, quotes, event filters and recorded runs, the site's own copy of the laws (check order and exact edges), how far a try on the challenge gets and why it is refused, what a plan promises and lacks, the targets an owner sets for a network, splitting a bill, a payout from first to last, pasted lists, the links that hand out a key, its addresses, error codes, XDR and QR codes, what the browser remembers of a LetMeIn account and where it may send USDC, and what a passkey's treasury lacks before a payout |
 | An owner with a passkey | `node web/bench/letmein.mjs <url>` | On testnet, about six minutes on a built site at `localhost`. A LetMeIn owner opens a treasury, names a guardian and approves a payout. The owner refuses a stranger with the spare key, recovers on a new phone and removes the lost one. Needs Playwright as below |
 | Paid with a passkey | `node web/bench/paid.mjs <url>` | On testnet, about a minute on a built site at `localhost`. Somebody without a wallet opens a payout link, makes a passkey and replies; the owner pays; they send part of it on. Needs Playwright as below |
 | Landing page cost | `node web/bench/landing.mjs <url>` | CPU and frames by section on a built site. Needs Playwright (`PLAYWRIGHT` names its folder). Results: [docs/performance.md](docs/performance.md) |
 
-GitHub Actions runs the hub, desk, venue, spoke, TypeScript and site tests, and
+GitHub Actions runs the hub, desk, agent guard, venue, spoke, TypeScript and site tests, and
 lints the site, on every push
 ([.github/workflows/tests.yml](.github/workflows/tests.yml)). Mutants, fork
 tests and verify run by hand.
@@ -64,6 +65,7 @@ contracts/hub/src/lib.rs      the contract: registry, flights, obligations, brea
 contracts/hub/src/cctp.rs     CCTP V2 message codec and Orrery's command/receipt formats
 contracts/hub/src/test/       laws_props, world + world_props (P1–P5), hub_unit, venue_unit, codec, mock CCTP
 contracts/desk/src/lib.rs     opens treasuries, records contributions and labels, approves and pays lists of payouts
+contracts/agent-guard/       stateless owner proof and conditional personal agent calls
 contracts/venue-mock/         the MOCK yield venue deployed on testnet (fixed APR from a reserve)
 contracts/spoke/src/          OrrerySpoke.sol (keyless, immutable), CCTP interfaces
 ts/config.ts                  chains/*.json, deployments.json, keys; writeAtomic() for state files
@@ -90,9 +92,14 @@ web/src/data/vault.ts         a vault's address before it exists (CREATE2); the 
 web/src/data/                 what the site reads and computes: its copy of the laws, codes, XDR, plans, payments, the graph's flows
 web/src/data/letmein-key.ts   an owner's LetMeIn account; the only part of the site that loads Stellar's SDK, and only when used
 web/src/pages/treasury/       one file per tab of a treasury
+web/src/pages/AgentDashboard.tsx  selected treasury, personal agent setup, activity and simulator
+web/src/pages/usePersonalAgent.ts  private dashboard session, owner signatures and status
+ts/personal/                 owner API, SQLite, shared worker, Muse decisions and recovery
+docs/personal-agents.md      owner controls, hosting, limits and verification
 demo/plans/                   the examples' payout lists, as npm run desk -- plan takes them
 docs/                         progress.md (every run, with transactions), decisions.md, mutation.json
 ops/orrery-agents.service     the systemd unit that hosts the relayer, the Pilot and the console
+ops/orrery-personal.service   the separate systemd unit for hosted personal agents
 scripts/ensure-deps.mjs       installs dependencies on a fresh clone before a command needs them
 ```
 
@@ -197,6 +204,9 @@ if (best) {
   console.log(r.result.accepted, r.result.code, r.hash);
 }
 ```
+
+For a read-only MCP client, use `npx tsx ts/cli.ts mcp --read-only`.
+It lists and accepts only state, best move and quote requests.
 
 Through MCP: `npx tsx ts/cli.ts mcp` serves the same loop as five tools
 (`orrery_state`, `orrery_best_move`, `orrery_quote_move`, `orrery_move_funds`,

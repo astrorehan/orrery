@@ -21,6 +21,8 @@ SuccessExitStatus=143
 WorkingDirectory=%h/orrery
 Environment=EVM_KEY_FILE=%h/.config/stellar-full-orbit/evm-testnet.key
 Environment=PORT=8787
+# If this host also runs orrery-personal, enable this after its database exists.
+# Environment=ORRERY_PERSONAL_DB=%h/.local/share/orrery-personal/state/personal.sqlite
 # Optional LLM for the Pilot's explanations (ORRERY_LLM_KEY=...); the leading - means it may be missing.
 EnvironmentFile=-%h/.config/stellar-full-orbit/orrery-llm.env
 ExecStart=/usr/bin/node node_modules/.bin/tsx ts/cli.ts console --agents --grace 180

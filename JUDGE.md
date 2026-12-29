@@ -8,7 +8,7 @@ work under the same rules.
 ## Start here
 
 1. [Watch the 86-second walkthrough](docs/agent-walkthrough.mp4) or open
-   [the interactive replay](https://useorrery.xyz/#/agents). The replay
+   [the interactive replay](https://useorrery.xyz/#/agents/payment). The replay
    runs without a wallet or RPC access after the site loads.
 2. In **Payment**, open the first receipt. Pilot sent the 0.50 USDC
    payment that the owner approved. Base Sepolia recorded it eight seconds later.
@@ -17,6 +17,11 @@ work under the same rules.
 4. In **Challenge**, switch between the two destinations. The same test
    account received a refusal and later earned a reward. These are separate
    testnet examples. [Check the sources](docs/agent-demo.md).
+5. Open the [agent dashboard](https://useorrery.xyz/#/agents) to check
+   public activity or try the **Simulator**. Select a treasury you own and
+   verify ownership. Choose **Watch only** for a balance alert. Close the
+   tab and return later to check the timestamp and private decision history.
+   See [hosted agents](docs/personal-agents.md) for review and automatic modes.
 
 For a local check, clone the repository and run `npm run demo` with
 Node 22.12 or later. It compares saved records. It uses no connection,
@@ -84,7 +89,7 @@ suggested route and the wait depend on the current balances.
 | **Working product** | Try the live product above. Run `npm run demo` for the offline checks or `npm run challenge` for the live testnet run. [Test workflow](https://github.com/astrorehan/orrery/actions/workflows/tests.yml) |
 | **Innovation** | The usual design picks one agent and limits its key. This one picks nobody, and asks every move to prove that it helps ([how](README.md#what-is-new)). The hackathon's [list of ideas](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/ideas) has "an agent that moves funds between chains […] under a spending policy a human sets". This is one, over CCTP, that nobody has to choose, trust or fund |
 | **Market fit** | People who run events, clubs and teams collect from many and pay many, more than once, on different networks. [What they use today](README.md#compared-with-what-groups-use-today). Trying Orrery takes no wallet and no sign-up. No real group has used it yet |
-| **Code quality** | 344 tests across the six suites. The mutation tests catch 292 of 301 changes in the laws and ledger. The other nine change no answer ([the list](docs/mutation.json)). See the [design decisions](docs/decisions.md). |
+| **Code quality** | 375 tests across seven suites. The mutation tests catch 292 of 301 changes in the laws and ledger. The other nine change no answer ([the list](docs/mutation.json)). See the [design decisions](docs/decisions.md). |
 
 ## One payday, run by strangers
 
@@ -188,7 +193,7 @@ UI Collection.
 
 | Problem | What to do |
 |---|---|
-| The site could not reach testnet | [Replay the three runs](https://useorrery.xyz/#/agents) or use `npm run demo` from a clone |
+| The site could not reach testnet | [Replay the three runs](https://useorrery.xyz/#/agents/payment) or use `npm run demo` from a clone |
 | A command stops with `friendbot failed` | Testnet's faucet is busy. Run it again |
 | `npm run challenge` waits after its last attack | Its honest move is on its way: under a minute to Arc or Polygon, up to about half an hour to the others. The attacks are over, and you may stop it |
 | A number differs from this page | The treasury is live. `npm run stats` has the numbers of the moment |

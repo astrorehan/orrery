@@ -1,6 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { U, type ChainEvent, type HubState, type Obligation } from '../src/data/model.ts'
+import { checkPlan } from '../src/data/personalAgent.ts'
+import { limitOf, policyOf, type AgentPolicy } from '../src/data/agentProtocol.ts'
 import { deliveryOf, type CircleMessage } from '../src/data/cctp.ts'
 import { answer, answers, batches, collected, comesHomeIn, feeOf, newest, parseList, payoutsNamed, planOf, roleOf, storiesOf, type Story } from '../src/data/payouts.ts'
 
@@ -17,6 +19,34 @@ const world = (here: number, away: number, obligations: Obligation[], more: Part
   params: {} as HubState['params'], budget: { day: 0n, fee_left: 0n, tip_left: 0n }, ...more,
 })
 const said = (st: HubState) => planOf(st).lines.map(l => [Number(l.o.id), l.status, Number(l.missing) / Number(U)])
+
+const agent: AgentPolicy = {
+  name: 'Rent', mode: 'auto', minimum: '6', maximum: '5', reviewAbove: '', payouts: true,
+  transfers: false, networks: [27], instructions: '',
+}
+
+test('agent limits include delivery and reject ambiguous or invalid input', () => {
+  assert.equal(limitOf('1.001'), usdc(1.001))
+  assert.equal(limitOf('0,000001'), 10n)
+  for (const value of ['0', '-1', '1e4', '1,200.00', '1.0000001', 'Infinity', '']) assert.equal(limitOf(value), undefined)
+  assert.equal(policyOf({ ...agent, mode: 'yes' }), undefined)
+  assert.equal(policyOf({ ...agent, maximum: 5 }), undefined)
+  const st = world(20, 0, [payout(1, 5, 90, { max_fee: usdc(.1) }), payout(2, 5, 100), payout(3, 1, 101)])
+  assert.deepEqual(checkPlan(st, agent).eligible.map(l => l.o.id), [2n])
+  assert.deepEqual(checkPlan(st, { ...agent, maximum: '5.1' }).eligible.map(l => l.o.id), [1n, 2n])
+})
+
+test('watch mode cannot send and preview respects the selected destination and available funds', () => {
+  const first = payout(1, 3, 90, { every: 10n, left: 2 })
+  const st = world(4, 1, [first, payout(2, 2, 100)])
+  const watch = checkPlan(st, { ...agent, mode: 'watch' })
+  assert.equal(watch.low, true)
+  assert.equal(watch.eligible.length, 0)
+  assert.equal(checkPlan(st, { ...agent, networks: [6] }).eligible.length, 0)
+  assert.equal(checkPlan(world(2, 4, [first]), agent).eligible.length, 0)
+  assert.equal(checkPlan(world(4, 0, [payout(1, 8, 80), first]), agent).eligible.length, 0)
+  assert.equal(checkPlan(world(4, 0, [{ ...first, due: 100n, left: 1 }]), agent).eligible.length, 1)
+})
 
 test('a plan the pot covers: what is due can go, the rest waits for its day', () => {
   const st = world(20, 0, [payout(2, 5, 500), payout(1, 10, 50)])

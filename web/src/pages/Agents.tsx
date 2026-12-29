@@ -49,7 +49,7 @@ export function Agents({ step }: { step?: string }) {
       </div>
       <div className="demo-exit">
         <p><History size={16} aria-hidden="true" />Three separate runs with project test accounts.</p>
-        <a className="more" href={live}>See Comet Club now<ArrowRight size={15} aria-hidden="true" /></a>
+        <a className="more" href="#/agents">Agent dashboard<ArrowRight size={15} aria-hidden="true" /></a>
         {!next && <a className="more" href="#/new">Open a treasury<ArrowRight size={15} aria-hidden="true" /></a>}
       </div>
     </main>

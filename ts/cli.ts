@@ -4,7 +4,7 @@
 //   challenge            a fresh account attacks the live treasury, then makes one honest move
 //   injection            an agent obeys a poisoned memo through MCP; the hub refuses
 //   desk <command>       open a treasury, put money in, plan payouts and pay them
-//   mcp                  the MCP server on stdio, for any agent (tsx ts/cli.ts mcp)
+//   mcp [--read-only]    the MCP server on stdio, for any agent (tsx ts/cli.ts mcp)
 //   state, books         what the hub counts; the same against every chain's balances
 //   stats, archive       what every hub did; keep its events beyond RPC's seven days
 //   verify, fork-test    every contract against this source; the spokes on forks, with Circle's real CCTP
@@ -134,7 +134,8 @@ async function main(): Promise<void> {
     }
     case "mcp": {
       const { serveMcp } = await import("./mcp.ts");
-      await serveMcp();
+      if (args.some((arg) => arg !== "--read-only")) throw new Error("usage: npm run mcp -- [--read-only]");
+      await serveMcp(args.includes("--read-only"));
       break;
     }
     case "ttl": {

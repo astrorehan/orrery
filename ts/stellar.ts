@@ -42,7 +42,8 @@ class PatientServer extends rpc.Server {
   }
 }
 
-export const server = new PatientServer(stellar.rpc);
+export const server = new PatientServer(stellar.rpc, process.env.ORRERY_RPC_TIMEOUT_MS
+  ? { timeout: Number(process.env.ORRERY_RPC_TIMEOUT_MS) } : undefined);
 
 // ----------------------------------------------------------------------
 // ScVal builders (contracttype structs are maps with sorted symbol keys,
@@ -265,9 +266,9 @@ export interface Signers {
 export type Signer = Keypair | Signers;
 
 /** Signed call, submitted and awaited. Throws ContractError if the contract refuses. */
-export async function invoke<T = unknown>(signer: Signer, contractId: string, method: string, args: xdr.ScVal[]): Promise<TxResult<T>> {
-  if (signer instanceof Keypair) return hostOp<T>(signer, new Contract(contractId).call(method, ...args));
-  return invokeWithAuth<T>(signer, contractId, method, args);
+export async function invoke<T = unknown>(signer: Signer, contractId: string, method: string, args: xdr.ScVal[], beforeSend?: () => void): Promise<TxResult<T>> {
+  if (signer instanceof Keypair) return hostOp<T>(signer, new Contract(contractId).call(method, ...args), beforeSend);
+  return invokeWithAuth<T>(signer, contractId, method, args, beforeSend);
 }
 
 /** The address an auth entry's credentials speak for, if they are address credentials. */
@@ -305,7 +306,7 @@ export function onlyThisCall(entries: xdr.SorobanAuthorizationEntry[], contractI
  * their signers sign, simulate again (signatures change the resources, and a
  * WebAuthn check is not cheap), then sign the envelope and submit.
  */
-async function invokeWithAuth<T>(s: Signers, contractId: string, method: string, args: xdr.ScVal[]): Promise<TxResult<T>> {
+async function invokeWithAuth<T>(s: Signers, contractId: string, method: string, args: xdr.ScVal[], beforeSend?: () => void): Promise<TxResult<T>> {
   const account = await server.getAccount(s.source.publicKey());
   const build = (auth: xdr.SorobanAuthorizationEntry[]) =>
     new TransactionBuilder(new Account(account.accountId(), account.sequenceNumber()), { fee: BASE_FEE, networkPassphrase: stellar.networkPassphrase })
@@ -327,7 +328,7 @@ async function invokeWithAuth<T>(s: Signers, contractId: string, method: string,
   const tx = build(signed);
   const second = await server.simulateTransaction(tx);
   if (rpc.Api.isSimulationError(second)) throw simulationFailure(second);
-  const res = await submit(priced(s.source, tx, second));
+  const res = await submit(priced(s.source, tx, second), beforeSend);
   const ret = res.returnValue;
   return { ...res, result: (ret ? scValToNative(ret) : undefined) as T };
 }
@@ -372,12 +373,12 @@ export async function refusedOnLedger(s: Signers, contractId: string, method: st
 }
 
 /** Any Soroban host-function operation (call, upload, create), simulated, signed and awaited. */
-export async function hostOp<T = unknown>(kp: Keypair, op: xdr.Operation): Promise<TxResult<T>> {
+export async function hostOp<T = unknown>(kp: Keypair, op: xdr.Operation, beforeSend?: (hash: string) => void): Promise<TxResult<T>> {
   const account = await server.getAccount(kp.publicKey());
   const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: stellar.networkPassphrase }).addOperation(op).setTimeout(120).build();
   const sim = await server.simulateTransaction(tx);
   if (rpc.Api.isSimulationError(sim)) throw simulationFailure(sim);
-  const res = await submit(priced(kp, tx, sim));
+  const res = await submit(priced(kp, tx, sim), beforeSend);
   const ret = res.returnValue;
   return { ...res, result: (ret ? scValToNative(ret) : undefined) as T };
 }
@@ -409,10 +410,13 @@ export async function classic(kp: Keypair, ops: xdr.Operation[]): Promise<TxResu
   return { ...res, result: undefined };
 }
 
-async function submit(tx: Transaction | FeeBumpTransaction) {
+async function submit(tx: Transaction | FeeBumpTransaction, beforeSend?: (hash: string) => void) {
+  const check = () => beforeSend?.(Buffer.from(tx.hash()).toString("hex"));
+  check();
   let sent = await server.sendTransaction(tx);
   for (let i = 0; sent.status === "TRY_AGAIN_LATER" && i < 10; i++) {
     await sleep(2000);
+    check();
     sent = await server.sendTransaction(tx);
   }
   if (sent.status === "ERROR") {

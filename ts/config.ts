@@ -69,6 +69,7 @@ export interface VenueDeployment {
 
 export interface Deployments {
   network: "testnet";
+  agentGuard?: { contractId: string; wasmHash: string; deployTx: string; ledger: number };
   hub?: {
     contractId: string;
     wasmHash: string;

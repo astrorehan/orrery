@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { afterContribution } from '../src/data/agentActivity.ts'
 import { bestMove, checkMove, plan, type Side } from '../src/data/laws.ts'
 import { projection, suggestion } from '../src/data/suggestion.ts'
 import { BPS, U, UNBOUNDED, type Band, type HubState, type Pocket } from '../src/data/model.ts'
@@ -69,6 +70,20 @@ test('a balanced treasury has no lawful move', () => {
   assert.equal(plan(st, 0, 1, -U), 405)
   assert.equal(plan(st, 0, 1, U / 50n), 401)
   assert.equal(plan(st, 0, 1, 10n * U), 402)
+})
+
+test('a simulated contribution changes Pilot’s choice without changing the live balances', () => {
+  const st = world([pocket(0, 'vault', 12, band(10, 12, 2)), pocket(1, 'arc', 3, band(3, 100))])
+  const original = structuredClone(st)
+  assert.equal(suggestion(st), undefined)
+  const choice = afterContribution(st, 5n * U)!
+  assert.equal(choice.from.e, 17n * U)
+  assert.equal(choice.from.w, 17n * U)
+  assert.equal(choice.to.name, 'arc')
+  assert.equal(choice.expected.credit, 5n * U)
+  assert.equal(choice.expected.amount, 5n * U + st.pockets[1].route.max_fee_out)
+  assert.equal(afterContribution({ ...st, frozen: true }, 5n * U), undefined)
+  assert.deepEqual(st, original)
 })
 
 test('a short pocket gets the move that closes its gap', () => {

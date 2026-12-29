@@ -28,8 +28,8 @@
     <header><a href="./"><img src="./favicon.svg" alt="" width="30" height="30" />Orrery</a></header>
     <main>
       <h1>Privacy</h1>
-      <p>Last changed on 25 December 2026.</p>
-      <p>Orrery runs in your browser and on public test networks. It has no sign-up, no cookies, no analytics and no server that collects your data.</p>
+      <p>Last changed on 29 December 2026.</p>
+      <p>Orrery uses public test networks. You can use a treasury without a personal agent. If you enable one, it runs on Orrery’s server while your browser is closed. The site uses no analytics or tracking cookies.</p>
 
       <h2>What we get from Google</h2>
       <p>Signing in with Google is optional. It gives an account with a passkey a spare key, for the day the phone is gone. We ask Google for one thing: a signed login token. It holds your Google account’s ID number, and not your name, email address or picture. Your browser receives it, and no server of ours does. What happens next depends on what you do:</p>
@@ -47,12 +47,19 @@
         <li><b>On other networks:</b> payments you send from your own Ethereum wallet, with your address, the amount, and the name or invoice number that goes with them.</li>
       </ul>
 
+      <h2>Personal agents</h2>
+      <p>Only the treasury owner can open the private dashboard or change an agent. The browser sends a signed, single-use request to <code>agents.useorrery.xyz</code>. The server checks the owner on Stellar testnet. The verification sends the signature and a digest of the request to Stellar RPC. Your signing key stays on your device or in your wallet.</p>
+      <p>The server can see your IP address. It stores the treasury and owner addresses, agent name, tasks, networks, limits, instructions, pending reviews and the latest 60 activity entries. The operator can access these records. Other visitors cannot read them through the dashboard. The browser keeps a read token in memory for up to 30 minutes.</p>
+      <p>For alerts and decisions, the server sends your optional instructions, balances, payout counts and eligible action summaries to Meta’s Muse API. These summaries omit recipient addresses and treasury names. Do not type secrets or personal details into instructions. The server saves the short answer in your activity. Transactions stay public.</p>
+      <p>Pause stops new work by your agent. Remove agent deletes its settings and private history. A per-treasury usage counter remains until the next UTC day to limit model requests. Shared helpers resume the selected tasks when you remove the agent. Clearing browser data does not stop it.</p>
+
       <h2>What stays in your browser</h2>
       <p>The site keeps these in this browser’s storage, and clearing the site’s data removes them:</p>
       <ul>
         <li>the test account it made for you, <b>with its secret key</b>, or the address of the wallet you connected</li>
         <li>your LetMeIn account’s name and address, and which passkey opens it. The passkey itself is kept by your phone or your password manager</li>
         <li>your name as you last typed it, and the treasuries you opened or visited</li>
+        <li>the address of the last treasury you selected for your agent</li>
         <li>a plan you haven’t signed yet, an address you gave to be paid at, and transfers still on their way</li>
       </ul>
 

@@ -5,6 +5,7 @@ import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import type { Deployments } from './src/data/config.ts'
 import { runAccounts, visibleRuns } from './src/data/runs.ts'
+import { AGENT_ORIGIN } from './src/data/agentProtocol.ts'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 
@@ -22,6 +23,7 @@ function testCounts() {
   return {
     hub: count('contracts/hub/src/test', /\.rs$/, /#\[test\]/g),
     desk: count('contracts/desk/src', /^test\.rs$/, /#\[test\]/g),
+    guard: count('contracts/agent-guard/src', /^test\.rs$/, /#\[test\]/g),
     spoke: count('contracts/spoke/test', /^OrrerySpoke\.t\.sol$/, /function test/g),
     fork: count('contracts/spoke/test', /^Fork\.t\.sol$/, /function test/g),
     ts: count('ts/test', /\.test\.ts$/, /^test\(/gm),
@@ -32,16 +34,17 @@ function testCounts() {
 /**
  * A Content-Security-Policy for the built site: scripts and styles from the
  * site itself, and requests only to its own origin (the console's /api, the
- * event archive), to the RPC (and friendbot) of Stellar and of each chain with
+ * event archive), to Stellar RPC, Horizon and friendbot, to the RPC of each chain with
  * a deployed spoke, and to Circle's service that signs for USDC on its way in,
  * read from chains/*.json and deployments.json. Build only: Vite's dev client
  * needs more.
  */
 function csp(): Plugin {
-  const origins = new Set<string>()
+  const origins = new Set<string>([AGENT_ORIGIN])
   // Stellar, and each chain with a deployed spoke: a chain file alone (Fuji) is never read.
   for (const name of ['stellar', ...Object.keys(deployed.spokes ?? {})]) {
     const chain = JSON.parse(fs.readFileSync(path.join(root, 'chains', `${name}.json`), 'utf8'))
+    if (name === 'stellar' && chain.horizon) origins.add(new URL(chain.horizon).origin)
     for (const key of ['rpc', 'friendbot', 'iris']) if (typeof chain[key] === 'string') origins.add(new URL(chain[key]).origin)
   }
   const policy = [
@@ -83,7 +86,10 @@ export default defineConfig({
     port: Number(process.env.PORT ?? 5180),
     strictPort: true,
     fs: { allow: shared, deny: ['.env', '.env.*', '*.{crt,pem,key}', '**/.orrery/**', '**/.git/**'] },
-    proxy: { '/api': 'http://127.0.0.1:8787' },
+    proxy: {
+      '/api': 'http://127.0.0.1:8787',
+      '/personal-api': { target: 'http://127.0.0.1:8788', rewrite: url => url.replace(/^\/personal-api/, '') },
+    },
   },
   preview: { host, port: Number(process.env.PORT ?? 5181), strictPort: true },
   build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 600 },

@@ -17,6 +17,7 @@ import { DESK } from '../data/config.ts'
 import { usdc } from '../data/format.ts'
 import { KINDS, KIND_IDS } from '../data/kinds.ts'
 import { remember } from '../data/mine.ts'
+import { dashboardHref, preferTreasury } from '../data/personalAgent.ts'
 import { queryOf, treasuryHref } from '../data/route.ts'
 import { canSign } from '../data/signer.ts'
 import { useVisit } from '../data/visit.ts'
@@ -61,7 +62,10 @@ export function Open() {
       const { id } = await openTreasury({ name: name.trim(), about: about.trim(), kind, goal: units * 10n }, salt, onStage, passkey ? letmein : undefined)
       remember(id)
       // A passkey's treasury pays nobody before it has a guardian (guard.ts), so that comes next. It can wait: the treasury asks again.
-      window.location.hash = passkey ? `${treasuryHref(id, 'people')}?be=guardian` : `${treasuryHref(id)}?opened`
+      const forAgent = queryOf(window.location.hash).has('agents')
+      if (forAgent) preferTreasury(id)
+      window.location.hash = passkey ? `${treasuryHref(id, 'people')}?be=guardian`
+        : forAgent ? dashboardHref(id) + '&setup' : `${treasuryHref(id)}?opened`
     })
   }
 

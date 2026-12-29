@@ -297,8 +297,8 @@ export async function quoteMove(from: string, to: string, amount: bigint, id = h
   return quote(await simulate<Raw>(id, "quote_move", [sv.sym(from), sv.sym(to), sv.i128(amount)]));
 }
 
-export async function moveFunds(mover: Keypair, from: string, to: string, amount: bigint, id = hubId()): Promise<TxResult<MoveResult>> {
-  const r = await invoke<Raw>(mover, id, "move_funds", [sv.address(mover.publicKey()), sv.sym(from), sv.sym(to), sv.i128(amount)]);
+export async function moveFunds(mover: Keypair, from: string, to: string, amount: bigint, id = hubId(), beforeSend?: () => void): Promise<TxResult<MoveResult>> {
+  const r = await invoke<Raw>(mover, id, "move_funds", [sv.address(mover.publicKey()), sv.sym(from), sv.sym(to), sv.i128(amount)], beforeSend);
   const m = r.result;
   return { ...r, result: { accepted: Boolean(m.accepted), code: Number(m.code), id: big(m.id), quote: quote(m.quote) } };
 }
@@ -308,7 +308,8 @@ export const hubCall = (signer: Signer, method: string, args: xdr.ScVal[], id = 
 export const settleInbound = (kp: Keypair, message: Uint8Array, attestation: Uint8Array, id = hubId()) =>
   hubCall(kp, "settle_inbound", [sv.bytes(message), sv.bytes(attestation)], id);
 export const flagOverdue = (kp: Keypair, flightId: bigint, id = hubId()) => hubCall(kp, "flag_overdue", [sv.u64(flightId)], id);
-export const executeObligation = (kp: Keypair, obligationId: bigint) => hubCall(kp, "execute_obligation", [sv.u64(obligationId)]);
+export const executeObligation = (kp: Keypair, obligationId: bigint, id = hubId(), beforeSend?: () => void) =>
+  invoke(kp, id, "execute_obligation", [sv.u64(obligationId)], beforeSend);
 export const requestReport = (kp: Keypair, pocket: string, id = hubId()) => hubCall(kp, "request_report", [sv.sym(pocket)], id);
 export const claimTips = (kp: Keypair, id = hubId()) => hubCall(kp, "claim_tips", [sv.address(kp.publicKey())], id);
 export const approveObligation = (owner: Signer, p: Payee, amount: bigint, maxFee: bigint, due: bigint) =>

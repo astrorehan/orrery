@@ -1,0 +1,31 @@
+[Unit]
+Description=Orrery personal agents and owner API (Stellar testnet)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+WorkingDirectory=%h/.local/share/orrery-personal/current
+Environment=NODE_ENV=production
+Environment=HOST=172.18.0.1
+Environment=PORT=8788
+Environment=ORRERY_RPC_TIMEOUT_MS=12000
+Environment=ORRERY_AGENT_PROXY=172.18.0.2
+Environment=ORRERY_AGENT_ORIGINS=https://useorrery.xyz
+EnvironmentFile=%h/.config/stellar-full-orbit/orrery-llm.env
+ExecStart=/usr/bin/node --experimental-sqlite --import tsx ts/personal/service.ts
+Restart=always
+RestartSec=10
+TimeoutStopSec=30
+UMask=0077
+NoNewPrivileges=yes
+MemoryHigh=320M
+MemoryMax=448M
+CPUQuota=65%
+TasksMax=80
+LimitCORE=0
+LogRateLimitIntervalSec=60s
+LogRateLimitBurst=20
+
+[Install]
+WantedBy=default.target

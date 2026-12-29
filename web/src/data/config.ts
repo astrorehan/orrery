@@ -45,6 +45,7 @@ export interface RetiredHub { hub: HubDeployment; spokes: Record<string, SpokeDe
 
 export interface Deployments {
   network: string
+  agentGuard?: { contractId: string; wasmHash: string; deployTx: string; ledger: number }
   hub?: HubDeployment
   spokes: Record<string, SpokeDeployment>
   venues?: Record<string, VenueDeployment>

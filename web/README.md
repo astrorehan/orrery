@@ -2,8 +2,8 @@
 
 The site has a landing page, the app (treasuries, bill splits, the challenge), a
 payer's checkout, docs and terms. React and Vite, styled with Lumen (UI
-Collection #001). It reads and writes testnet from the browser, so it needs
-no backend.
+Collection #001). It reads and writes testnet from the browser. Hosted
+personal agents use a separate [owner API](../docs/personal-agents.md).
 
 ```
 cd web
@@ -34,7 +34,8 @@ happens to a Google login. Change it with the code: Google links to it.
 | Route | Page | Frame |
 |---|---|---|
 | `#/` | Landing | Site header |
-| `#/agents`, `#/agents/payment`, `#/agents/transfer`, `#/agents/challenge` | Three read-only Comet Club recordings with transaction links | Site header |
+| `#/agents`, `#/agents?treasury=<address>` | Personal agent setup, activity, payments, MCP configuration and transfer simulator | App |
+| `#/agents/payment`, `#/agents/transfer`, `#/agents/challenge` | Three read-only Comet Club recordings with transaction links | Site header |
 | `#/app` | Your treasuries, ones you were sent, and the examples | App |
 | `#/new?kind=prizes` | Opening one (`pool`, `prizes` or `cash`) | App |
 | `#/split` | Divide a bill, open a treasury and approve one payout | App |
@@ -56,6 +57,23 @@ happens to a Google login. Change it with the code: Google links to it.
 
 ## Where the data comes from
 
+- **The agent dashboard** reads the selected treasury and its events. Transfers
+  and rewards name the helper. For other actions, the dashboard matches
+  transaction hashes to the last 50 Stellar operations of each agent on
+  Horizon. The console can also report when each hosted agent last read
+  Stellar. Public transactions alone cannot show if an agent is running.
+  A hypothetical contribution uses Pilot’s planner in the browser. A custom
+  transfer uses an unsigned `quote_move` simulation on Stellar.
+- **Personal agents** run on the server when the browser closes. A one-time
+  owner signature opens a private read session. Each change or approval
+  requires another signature. The browser keeps only the selected address
+  across visits. The server checks the treasury, consults Muse for eligible
+  actions and uses a fee account to submit them. Run
+  `node bench/agents.mjs --personal` to verify the browser signer, guest
+  access, setup, persistence, pause and removal against local fixtures.
+- **Connect MCP** generates a client entry with `ORRERY_HUB` set to the
+  selected treasury. The default `mcp --read-only` server lists and accepts
+  only `orrery_state`, `orrery_best_move` and `orrery_quote_move`.
 - **The [agent replay](../docs/agent-demo.md)** reads a small, fixed set
   of events. It needs no accounts or live network data. From a production
   build, run `node bench/agents.mjs` with `PLAYWRIGHT` set to a Playwright

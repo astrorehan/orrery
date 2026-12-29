@@ -10,6 +10,7 @@ import { evmFrom32, hex, parseUsdc, plainUsdc, usdc7 } from "./cctp.ts";
 import { buildWasm, create } from "./deploy.ts";
 import { decodeState, enc as hub, payee, state, type HubState, type Obligation, type Payee } from "./hub.ts";
 import { ownerSigner } from "./passkey.ts";
+import type { Assignment } from "./personal/assignments.ts";
 import { Quiet, sleep, type Logger } from "./relayer.ts";
 import { buyUsdc, invoke, localKey, native, ownerKey, server, simulate, sv, usdcBalance, xdr, type Keypair, type Signer } from "./stellar.ts";
 
@@ -107,8 +108,8 @@ export const settle = (kp: Signer, treasury: string, message: Uint8Array, attest
   invoke<bigint>(kp, deskId(), "settle", [sv.address(treasury), sv.bytes(message), sv.bytes(attestation)]);
 export const plan = (owner: Signer, treasury: string, payouts: Payout[]) =>
   invoke<bigint[]>(owner, deskId(), "plan", [sv.address(treasury), xdr.ScVal.scvVec(payouts.map(enc.payout))]);
-export const pay = (kp: Signer, treasury: string, ids: bigint[], id = deskId()) =>
-  invoke<bigint[]>(kp, id, "pay", [sv.address(treasury), idsArg(ids)]);
+export const pay = (kp: Signer, treasury: string, ids: bigint[], id = deskId(), beforeSend?: () => void) =>
+  invoke<bigint[]>(kp, id, "pay", [sv.address(treasury), idsArg(ids)], beforeSend);
 export const label = (owner: Signer, treasury: string, id: bigint, value: string) =>
   invoke<void>(owner, deskId(), "label", [sv.address(treasury), sv.u64(id), sv.str(value)]);
 
@@ -284,7 +285,7 @@ async function obligations(treasuries: string[]): Promise<Map<string, Scheduled[
 interface KeeperClient {
   treasuries(from: number, limit: number): Promise<string[]>;
   obligations: typeof obligations;
-  pay(treasury: string, ids: bigint[]): Promise<{ result: bigint[]; hash?: string }>;
+  pay(treasury: string, ids: bigint[]): Promise<{ result: bigint[]; hash?: string; deferred?: boolean }>;
 }
 
 const MINUTE = 60_000;
@@ -332,6 +333,7 @@ export class Keeper {
         try {
           const r = await this.client.pay(t, ids);
           if (!r.hash) calls = 1; // stopped at the preview
+          if (r.deferred) return;
           if (r.result.length) this.log(`keeper: ${t} paid #${r.result.join(", #")} · stellar tx ${r.hash}`);
           const refused = this.refused.get(t)!;
           for (const id of ids) {
@@ -379,7 +381,18 @@ export class Keeper {
 }
 
 /** A separate fee account so the Pilot and keeper never compete for the same sequence number. */
-export async function keepDesk(log: Logger = console.log): Promise<void> {
+/** Skip a private task only while the same owner holds the treasury. Check
+ * again immediately before submitting, including a retry after congestion. */
+export async function keeperPermission(t: string, assigned?: Assignment, read = state) {
+  const account = assigned?.(t, "payouts");
+  if (account && (await read(t)).owner === account) return;
+  return () => {
+    const current = assigned?.(t, "payouts");
+    if (current && current !== account) throw new Error("The owner assigned payouts to a personal agent.");
+  };
+}
+
+export async function keepDesk(log: Logger = console.log, assigned?: Assignment): Promise<void> {
   const id = configured();
   if (!id) return;
   let key: Keypair | undefined;
@@ -387,11 +400,13 @@ export async function keepDesk(log: Logger = console.log): Promise<void> {
     treasuries: (from, limit) => treasuries(from, limit, id),
     obligations,
     async pay(t, ids) {
+      const permit = await keeperPermission(t, assigned);
+      if (!permit) return { result: [], deferred: true };
       // pay succeeds even when it pays nothing. Spare the fee on a stuck payout.
       const ready = await simulate<bigint[]>(id, "pay", [sv.address(t), idsArg(ids)]);
       if (!ready.length) return { result: [] };
       key ??= await localKey("desk-keeper");
-      return pay(key, t, ready, id);
+      return pay(key, t, ready, id, permit);
     },
   };
   const keeper = new Keeper(client, log);

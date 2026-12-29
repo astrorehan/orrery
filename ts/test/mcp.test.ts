@@ -26,6 +26,16 @@ test("lists the five tools, none of which can name an address", async () => {
   assert.equal(TOOLS.length, 5);
 });
 
+test("a read-only client can inspect and quote but cannot dispatch either signing tool", async () => {
+  const read = (method: string, name?: string) => handle({ jsonrpc: "2.0", id: 1, method, params: { name } }, true);
+  const list = await read("tools/list") as { result: { tools: { name: string }[] } };
+  assert.deepEqual(list.result.tools.map(t => t.name), ["orrery_state", "orrery_best_move", "orrery_quote_move"]);
+  for (const name of ["orrery_move_funds", "orrery_claim_tips"]) {
+    const answer = await read("tools/call", name) as { error: { code: number } };
+    assert.equal(answer.error.code, -32602);
+  }
+});
+
 test("an outside address is not a pocket name, so it never reaches the chain", async () => {
   const r = (await call(4, "tools/call", {
     name: "orrery_move_funds",

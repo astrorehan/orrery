@@ -16,7 +16,8 @@ import { Pot } from '../../components/Pot.tsx'
 import { World } from '../../components/World.tsx'
 import { useAccounts } from '../../data/account.ts'
 import { useTrips } from '../../data/arriving.ts'
-import { HUB, infoFor, pocketInfo } from '../../data/config.ts'
+import { infoFor, pocketInfo } from '../../data/config.ts'
+import { dashboardHref } from '../../data/personalAgent.ts'
 import { toPlan } from '../../data/draft.ts'
 import { eventKind } from '../../data/events.ts'
 import { shortOf, usdc, usdc6, when } from '../../data/format.ts'
@@ -97,7 +98,7 @@ export function Overview({ onAct }: { onAct: (act: Act) => void }) {
       </div>
 
       {state.frozen && state.pockets.length > 1 && <p className="frozen">The owner has stopped transfers between networks. Payouts still work.</p>}
-      {id === HUB.contractId && <a className="more club-agent" href="#/agents"><Icon3D name="robot" size={40} />How Pilot sends payments and balances the club’s funds<ArrowRight size={15} aria-hidden="true" /></a>}
+      <a className="more club-agent" href={dashboardHref(id)}><Icon3D name="robot" size={40} />{role === 'owner' ? 'Set up and manage your agent' : 'View agent activity'}<ArrowRight size={15} aria-hidden="true" /></a>
       <KeyChanges />
 
       {recent.length > 0 && (

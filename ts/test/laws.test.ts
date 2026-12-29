@@ -150,6 +150,15 @@ test("the greedy policy finds the move with the largest gain", () => {
   assert.ok(c.quote.gain >= best, `greedy ${c.quote.gain} < brute force ${best}`);
 });
 
+test("a personal transfer stays inside both the approved route and the action limit", () => {
+  const st = demo();
+  const route = (from: number, to: number) => from === 0 && to === 2;
+  assert.equal(bestMove(st, route, U), undefined);
+  const choice = bestMove(st, route, 2000n * U)!;
+  assert.deepEqual([choice.from, choice.to, choice.quote.amount], [0, 2, 2000n * U]);
+  assert.equal(bestMove(st, () => false, 2000n * U), undefined);
+});
+
 test("amounts round down to whole CCTP units", () => {
   assert.equal(wholeUnits(123_456_789n), 123_456_780n);
   assert.equal(wholeUnits(-5n), -10n);

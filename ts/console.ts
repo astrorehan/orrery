@@ -83,9 +83,11 @@ function snapshotCached(): Promise<string> {
 
 /** The public addresses of the relayer and Pilot this process runs, if any. */
 let hostedAgents: { relayer?: string; pilot?: string } = {};
+const agentReads: { relayer?: number; pilot?: number } = {};
 
 async function snapshot(): Promise<string> {
-  const st = await state();
+  const stateHub = hubId();
+  const st = await state(stateHub);
   const spokes = await Promise.all(
     deployedSpokes().map(async (s) => ({
       name: s.name,
@@ -98,7 +100,7 @@ async function snapshot(): Promise<string> {
   );
   const d = loadDeployments();
   const agentAccounts = { ...d.agents, ...hostedAgents };
-  return json({ hub: d.hub, hubExplorer: `${stellar.explorer}/contract/${hubId()}`, contractExplorer: `${stellar.explorer}/contract/`, txExplorer: `${stellar.explorer}/tx/`, state: st, spokes, codes: CODES, events: feed.slice(-200), agents: agentLog.slice(-100), agentAccounts });
+  return json({ hub: d.hub, hubExplorer: `${stellar.explorer}/contract/${stateHub}`, contractExplorer: `${stellar.explorer}/contract/`, txExplorer: `${stellar.explorer}/tx/`, stateHub, state: st, spokes, codes: CODES, events: feed.slice(-200), agents: agentLog.slice(-100), agentAccounts, agentReads });
 }
 
 // The web app, when built (`web/dist`), is served at `/`; the plain console
@@ -140,14 +142,17 @@ export async function serve(port: number, agents: boolean, graceSecs = 0): Promi
     const { Relayer } = await import("./relayer.ts");
     const { tendAll } = await import("./pilot.ts");
     const { keepDesk } = await import("./desk.ts");
+    const assigned = process.env.ORRERY_PERSONAL_DB
+      ? (await import("./personal/assignments.ts")).readAssignments(process.env.ORRERY_PERSONAL_DB).assigned
+      : undefined;
     loadAgentLog();
     const log = agentLine;
     const relayer = await localKey("relayer");
     const pilot = await localKey("pilot");
     hostedAgents = { relayer: relayer.publicKey(), pilot: pilot.publicKey() };
-    void new Relayer({ stellarKey: relayer, log }).start();
-    void tendAll(pilot, { log, graceSecs }, 15_000);
-    void keepDesk(log);
+    void new Relayer({ stellarKey: relayer, log, onRead: () => { agentReads.relayer = Date.now(); } }).start();
+    void tendAll(pilot, { log, graceSecs, assigned, onRead: () => { agentReads.pilot = Date.now(); } }, 15_000);
+    void keepDesk(log, assigned);
     log(`relayer and Pilot started (Pilot every 15 s, grace ${graceSecs} s)`);
     // RPC forgets events after about 7 days: keep every hub's events in web/public/archive.
     const { archive } = await import("./archive.ts");

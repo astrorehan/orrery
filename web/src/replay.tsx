@@ -18,7 +18,7 @@ function Replay() {
   useLayoutEffect(() => {
     // Keep the proof links usable from file:// without loading any of
     // the live application or its account controls into this document.
-    for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href^="#/"]:not([href^="#/agents"])')) {
+    for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href^="#/"]:not([href^="#/agents/"])')) {
       a.href = 'https://useorrery.xyz/' + a.hash
       a.target = '_blank'
       a.rel = 'noreferrer'

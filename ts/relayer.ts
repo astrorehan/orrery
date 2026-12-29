@@ -207,6 +207,8 @@ export class Quiet {
 
 export interface RelayerOptions {
   stellarKey: Keypair;
+  /** The first group includes the live treasury. Report successful Stellar reads only. */
+  onRead?: () => void;
   evm?: PrivateKeyAccount;
   log?: Logger;
   /** Where to start when there is no saved cursor: this many ledgers back. */
@@ -368,6 +370,7 @@ export class Relayer {
           const cursor = this.saved.cursors[group];
           const from = cursor ? { cursor } : { startLedger: this.restart.get(group) ?? (await this.lookback()) };
           const page = await this.hubEvents(hubs.slice(at, at + GROUP), from);
+          if (group === 0) this.opts.onRead?.();
           this.saved.cursors[group] = page.cursor;
           this.restart.delete(group);
           this.save();

@@ -70,7 +70,7 @@ const WORDS: [string, string][] = [
   ['Balance snapshot', 'checkpoint'],
 ]
 
-const MCP = 'claude mcp add orrery -- /path/to/orrery/node_modules/.bin/tsx /path/to/orrery/ts/cli.ts mcp'
+const MCP = 'claude mcp add orrery -- /path/to/orrery/node_modules/.bin/tsx /path/to/orrery/ts/cli.ts mcp --read-only'
 
 function Block({ code, name }: { code: string; name: string }) {
   return (
@@ -209,7 +209,12 @@ function Codes() {
 function Agents() {
   return (
     <>
-      <p><a className="inline" href="#/agents">Watch an agent work</a> in three recorded testnet examples. Run <code>npm run demo</code> from a fresh clone to check the saved records without a wallet or network connection.</p>
+      <p>Open <a className="inline" href="#/agents">Agents</a> and choose a treasury you own. Choose <b>Open my agent</b> and verify ownership with your browser account, wallet or passkey. Guests can see public activity and use the <b>Simulator</b> without sending money.</p>
+      <p>Choose the tasks, networks and limit per action, including delivery. <b>Watch only</b> shows alerts. <b>Ask me first</b> lets you review each action for 15 minutes. <b>Automatic</b> can act while you are offline. You can set a lower amount above which it must ask first.</p>
+      <p>Orrery checks about every 30 seconds on its server. Muse can select an eligible action or wait. The worker checks the latest treasury state again. Only the owner can schedule payouts, choose recipients or change the agent’s rules. The server pays transaction fees from a separate test account.</p>
+      <p>Orrery’s shared helpers leave assigned tasks to your agent, even while it is paused or an action exceeds its limits. Remove the agent or choose Watch only to return these tasks. Other people can still send approved payouts or make transfers allowed by the treasury. Pausing cannot stop a transaction already sent.</p>
+      <p>The test service accepts up to ten active agents, one per treasury. It allows 48 Muse calls per treasury per UTC day. Monitoring continues when the limit is reached. Alerts and requests appear in the private dashboard. Check <a className="inline" href="privacy.html">what the server stores</a> before writing instructions.</p>
+      <p>You can also <a className="inline" href="#/agents/payment">replay three recorded examples</a>. Run <code>npm run demo</code> from a fresh clone to check the saved records without a wallet or network connection.</p>
       <p>Open Comet Club’s <a className="inline" href={treasuryHref(HUB.contractId, 'networks', 'transfers')}>Transfers</a>, take the next one it suggests and send it with your account on this site. Nothing to install. When the money lands in time, the reward is yours. All on target? Put 2 USDC in first.</p>
       <h2>From a program</h2>
       <ol className="doc-steps">
@@ -243,6 +248,7 @@ function Agents() {
 function Mcp() {
   return (
     <>
+      <p>In <a className="inline" href="#/agents">Agents</a>, select a treasury and choose <b>Connect MCP</b> to get a configuration for your client. It starts with <code>--read-only</code>. This gives the client the first three tools below. Enabling transfers also allows reward claims.</p>
       <Block code={MCP} name="MCP command" />
       <ul className="doc-tools">
         <li><FileSearch size={20} aria-hidden="true" /><code>orrery_state</code></li>
@@ -473,11 +479,12 @@ function Api() {
     <>
       <p><code>npm run console</code> serves this site and a read-only JSON API on port 8787. Any origin may read it.</p>
       <ul className="doc-list">
-              <li><code>GET /api</code>: <code>hub</code>, <code>hubExplorer</code>, <code>contractExplorer</code>, <code>txExplorer</code>, <code>state</code> (the hub’s view), <code>spokes</code> (each with its on-chain USDC balance, 6 decimals), <code>codes</code>, <code>events</code> (the latest 200), <code>agents</code> (the relayer and Pilot log) and <code>agentAccounts</code> (their testnet accounts). Big integers are decimal strings. Cached for 2.5 s.</li>
+              <li><code>GET /api</code> returns <code>hub</code>, <code>hubExplorer</code>, <code>contractExplorer</code>, <code>txExplorer</code>, <code>stateHub</code> (the selected contract), <code>state</code> (its balances and plan), <code>spokes</code> (each with its on-chain USDC balance, 6 decimals), <code>codes</code>, <code>events</code> (the latest 200), <code>agents</code> (the log), <code>agentAccounts</code> (testnet accounts) and <code>agentReads</code> (each hosted agent’s last successful Stellar read in Unix milliseconds). Big integers are decimal strings. Cached for 2.5 s.</li>
               <li><code>GET /api/deployments</code>: deployments.json.</li>
               <li><code>/plain</code>: the console’s plain page.</li>
             </ul>
       <p>Without a console, this site reads Stellar testnet RPC and each spoke chain’s RPC straight from the browser.</p>
+      <p>Personal agents use a separate service at <code>agents.useorrery.xyz</code>. It verifies a fresh owner signature for each change. A temporary token gives read access for up to 30 minutes.</p>
     </>
   )
 }
@@ -486,6 +493,7 @@ function Tests() {
   const suites: { n: ReactNode; name: string; what: string }[] = [
     { n: __TESTS__.hub, name: 'Hub, Rust', what: 'Each law at its exact edge, the ledger, the codec against Circle’s bytes, the venue, key recovery against a model, random worlds and a 10,000-action soak' },
     { n: __TESTS__.desk, name: 'Desk, Rust', what: 'Opening, giving, planning and paying, against the wasm of the hub that is deployed' },
+    { n: __TESTS__.guard, name: 'Agent guard, Rust', what: 'Owner signatures, the exact instalment and the account that sends a transfer' },
     { n: __TESTS__.spoke, name: 'Spoke, Foundry', what: 'Every command and receipt, with a 1,000-run fuzz' },
     { n: <>{__TESTS__.fork}<i>per spoke</i></>, name: 'Fork, Foundry', what: 'Each deployed spoke against Circle’s real CCTP V2 contracts, on a fork of its chain' },
     { n: __TESTS__.ts, name: 'TypeScript', what: 'The Pilot’s laws in parity with Rust, the relayer’s decisions, which treasuries it serves and what it may spend, MCP, the site’s XDR and payments' },

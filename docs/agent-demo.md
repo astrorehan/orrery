@@ -1,6 +1,6 @@
 # Agents at work
 
-[Replay the examples](https://useorrery.xyz/#/agents) ·
+[Replay the examples](https://useorrery.xyz/#/agents/payment) ·
 [Watch the 86-second walkthrough](agent-walkthrough.mp4) ·
 [English captions](agent-walkthrough.srt) ·
 [Review the contract](../contracts/hub/src/lib.rs)
@@ -52,7 +52,7 @@ npm ci --prefix web
 npm run dev --prefix web
 ```
 
-Open [the local replay](http://127.0.0.1:5180/#/agents). Navigation
+Open [the local replay](http://127.0.0.1:5180/#/agents/payment). Navigation
 within the replay reads only the local site files. The explorer links
 and live treasury use external services. The Challenge page can sign
 and send testnet transactions after an explicit action.

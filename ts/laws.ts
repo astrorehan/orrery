@@ -163,7 +163,7 @@ export interface Candidate {
  * the amounts that close a gap exactly, and keep the accepted move with the
  * largest gain. Deterministic.
  */
-export function bestMove(st: HubState, allow: (from: number, to: number) => boolean = () => true): Candidate | undefined {
+export function bestMove(st: HubState, allow: (from: number, to: number) => boolean = () => true, maximum?: bigint): Candidate | undefined {
   let best: Candidate | undefined;
   for (const p of st.pockets) {
     for (const q of st.pockets) {
@@ -174,7 +174,7 @@ export function bestMove(st: HubState, allow: (from: number, to: number) => bool
       const deficit = q.lo_eff - q.e;
       const room = q.hi_eff === UNBOUNDED ? 1n << 100n : q.hi_eff - q.e;
       // The most the route caps let through now (moves into and out of venues are capped too).
-      let capped = 1n << 100n;
+      let capped = maximum ?? 1n << 100n;
       for (const v of [p, q]) if (v.index !== VAULT) capped = min(capped, v.route.cap - inFlightThrough(v.index, st.flights));
       const amounts: bigint[] = [];
       for (const credit of [deficit, room, surplus, spare - fee, min(deficit, spare - fee), min(surplus, room), st.params.min_move]) {
